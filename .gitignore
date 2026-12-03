@@ -62,5 +62,24 @@ lerna-debug.log*
 /backend/*.seed
 /backend/*.pid.lock
 
+# Frontend build output, dependencies, and Next.js cache
+/frontend/node_modules
+/frontend/.pnp
+/frontend/.pnp.*
+/frontend/.yarn/*
+!/frontend/.yarn/patches
+!/frontend/.yarn/plugins
+!/frontend/.yarn/releases
+!/frontend/.yarn/versions
+/frontend/coverage
+/frontend/.next/
+/frontend/out/
+/frontend/build
+/frontend/.vercel
+/frontend/next-env.d.ts
+/frontend/.env
+/frontend/.env.*
+!/frontend/.env.example
+
 # Node diagnostic reports
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json

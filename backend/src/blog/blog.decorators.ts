@@ -1,13 +1,16 @@
 import { applyDecorators } from '@nestjs/common';
-import { ApiCookieAuth, ApiUnauthorizedResponse } from '@nestjs/swagger';
-import { ACCESS_TOKEN_COOKIE } from '../auth/auth.helper.js';
+import { ApiCookieAuth, ApiForbiddenResponse, ApiUnauthorizedResponse } from '@nestjs/swagger';
+import { Roles } from '../auth/decorators/roles.decorator.js';
+import { UserRole } from '../database/schemas/user.schema.js';
 
 /**
- * Swagger only: marks a route as needing the login cookie.
- * The global JwtAuthGuard already protects every route that isn't @Public() (ACC-10).
+ * Blog author/member routes: registered users only (BLG-01..BLG-13).
+ * The global JwtAuthGuard checks the login cookie and RolesGuard enforces UserRole.USER.
  */
 export const LoginRequired = () =>
   applyDecorators(
-    ApiCookieAuth(ACCESS_TOKEN_COOKIE),
+    Roles(UserRole.USER),
+    ApiCookieAuth(),
     ApiUnauthorizedResponse({ description: 'Not logged in.' }),
+    ApiForbiddenResponse({ description: 'Only registered users can perform this action.' }),
   );

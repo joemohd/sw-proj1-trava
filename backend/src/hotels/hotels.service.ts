@@ -39,7 +39,7 @@ export class HotelsService {
     @InjectModel(City.name) private readonly cityModel: Model<City>,
     @InjectModel(Country.name) private readonly countryModel: Model<Country>,
     @InjectConnection() private readonly connection: Connection,
-  ) {}
+  ) { }
 
   async create(admin: AuthenticatedUser, dto: CreateHotelDto): Promise<HotelProfileDto> {
     if (admin.role !== UserRole.ADMIN) throw new ForbiddenException('Administrator access is required.');
@@ -91,8 +91,10 @@ export class HotelsService {
     const rooms = await this.roomModel.find({ hotelId: hotel._id, status: RoomStatus.ACTIVE }).exec();
     const bookings = await this.protectedBookingsForRooms(rooms.map((room) => room._id));
     const roomTypes = await this.roomTypesForHotel(hotel._id);
-    return { ...details, checkIn: stay.startDate, checkOut: stay.endDate,
-      availableRooms: rooms.filter((room) => this.isBookable(room, stay, bookings)).map((room) => this.roomResponse(room, roomTypes.get(room.roomTypeId.toString()) ?? null)) };
+    return {
+      ...details, checkIn: stay.startDate, checkOut: stay.endDate,
+      availableRooms: rooms.filter((room) => this.isBookable(room, stay, bookings)).map((room) => this.roomResponse(room, roomTypes.get(room.roomTypeId.toString()) ?? null))
+    };
   }
 
   async createRoom(hotelId: string, user: AuthenticatedUser, dto: CreateRoomDto) {
@@ -102,8 +104,10 @@ export class HotelsService {
     const roomType = await this.roomTypeModel.findOneAndUpdate({ hotelId: hotel._id, name: typeName },
       { $setOnInsert: { hotelId: hotel._id, name: typeName } }, { new: true, upsert: true, setDefaultsOnInsert: true }).exec();
     try {
-      const room = await this.roomModel.create({ hotelId: hotel._id, number: dto.number, roomTypeId: roomType._id, bedCount: dto.bedCount,
-        maxOccupancy: dto.maxOccupancy, pricePerNight: dto.pricePerNight, availability: [], blockedDates: [], status: RoomStatus.ACTIVE });
+      const room = await this.roomModel.create({
+        hotelId: hotel._id, number: dto.number, roomTypeId: roomType._id, bedCount: dto.bedCount,
+        maxOccupancy: dto.maxOccupancy, pricePerNight: dto.pricePerNight, availability: [], blockedDates: [], status: RoomStatus.ACTIVE
+      });
       return this.roomResponse(room, roomType.name);
     } catch (error) { if (isDuplicateKeyError(error)) throw new ConflictException('A room with this number already exists in this hotel.'); throw error; }
   }
@@ -143,10 +147,13 @@ export class HotelsService {
     const hotel = await this.findOwnedHotelOrThrow(hotelId, user); const period = this.parseRange(query);
     const rooms = await this.roomModel.find({ hotelId: hotel._id }).exec(); const bookings = await this.protectedBookingsForRooms(rooms.map((room) => room._id));
     const roomTypes = await this.roomTypesForHotel(hotel._id);
-    return { hotelId: hotel._id.toString(), startDate: period.startDate, endDate: period.endDate, rooms: rooms.map((room) => {
-      const booking = this.bookingOverlappingRoom(room._id, period, bookings); const bookable = this.isBookable(room, period, bookings);
-      return { ...this.roomResponse(room, roomTypes.get(room.roomTypeId.toString()) ?? null), availabilityStatus: booking ? 'booked' : bookable ? 'available' : 'blocked', reservationReference: booking?._id.toString() ?? null, deactivated: room.status === RoomStatus.DEACTIVATED };
-    }) };
+    return {
+      hotelId: hotel._id.toString(), startDate: period.startDate, endDate: period.endDate, rooms: rooms.map((room) => {
+        const booking = this.bookingOverlappingRoom(room._id, period, bookings); const bookable = this.isBookable(room, period, bookings);
+        const availabilityStatus: 'available' | 'booked' | 'blocked' = booking ? 'booked' : bookable ? 'available' : 'blocked';
+      return { ...this.roomResponse(room, roomTypes.get(room.roomTypeId.toString()) ?? null), availabilityStatus, reservationReference: booking?._id.toString() ?? null, deactivated: room.status === RoomStatus.DEACTIVATED };
+      })
+    };
   }
 
   async updatePolicies(hotelId: string, user: AuthenticatedUser, dto: UpdateHotelPoliciesDto) {
@@ -329,7 +336,7 @@ export class HotelsService {
   private toProfile(hotel: HotelRecord, countryId: string): HotelProfileDto { return { id: hotel._id.toString(), name: hotel.name, address: hotel.address, cityId: hotel.cityId.toString(), countryId, description: hotel.description ?? '', imageUrls: hotel.imageUrls, starClass: hotel.starClass, amenities: hotel.amenities }; }
   private async findHotelOrThrow(id: string) { if (!isValidObjectId(id)) throw new NotFoundException('Hotel not found.'); const hotel = await this.hotelModel.findById(id).exec(); if (!hotel) throw new NotFoundException('Hotel not found.'); return hotel; }
   private async findOwnedHotelOrThrow(id: string, user: AuthenticatedUser) { const hotel = await this.findHotelOrThrow(id); if (hotel.moderatorId.toString() !== user.id) throw new ForbiddenException('You can only manage rooms for your own hotel.'); return hotel; }
-  private async findRoomOrThrow(hotelId: string, roomId: string) { if (!isValidObjectId(roomId)) throw new NotFoundException('Room not found.'); const room = await this.roomModel.findOne({ _id: roomId, hotelId }).exec(); if (!room) throw new NotFoundException('Room not found.'); return room; }
+  private async findRoomOrThrow(hotelId: string, roomId: string) { if (!isValidObjectId(roomId) || !isValidObjectId(hotelId)) throw new NotFoundException('Room not found.'); const room = await this.roomModel.findOne({ _id: roomId, hotelId: new Types.ObjectId(hotelId) }).exec(); if (!room) throw new NotFoundException('Room not found.'); return room; }
   private async roomTypeName(id: Types.ObjectId): Promise<string | null> { return (await this.roomTypeModel.findById(id).exec())?.name ?? null; }
   private async roomTypesForHotel(id: Types.ObjectId): Promise<Map<string, string>> { const types = await this.roomTypeModel.find({ hotelId: id }).exec(); return new Map(types.map((type) => [type._id.toString(), type.name])); }
   private hotelDetails(hotel: Hotel & { _id: Types.ObjectId }) { return { id: hotel._id.toString(), name: hotel.name, description: hotel.description ?? null, address: hotel.address, cityId: hotel.cityId.toString(), imageUrls: hotel.imageUrls ?? [], starClass: hotel.starClass, amenities: hotel.amenities ?? [], checkInTime: hotel.checkingPolicy ? this.minutesToTime(hotel.checkingPolicy.checkInTime) : null, checkOutTime: hotel.checkingPolicy ? this.minutesToTime(hotel.checkingPolicy.checkOutTime) : null, cancellationTiers: this.cancellationTiers(hotel), averageRating: hotel.averageRating }; }

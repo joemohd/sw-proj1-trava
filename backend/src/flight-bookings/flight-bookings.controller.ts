@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, StreamableFile } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, StreamableFile } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -13,6 +13,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { UserRole } from '../database/schemas/user.schema.js';
@@ -25,14 +26,15 @@ import {
   FlightBookingResponseDto,
 } from './dto/flight-booking-response.dto.js';
 import { ListFlightBookingsQueryDto } from './dto/list-flight-bookings.dto.js';
+import { SelectSeatDto } from './dto/select-seat.dto.js';
 import { FlightBookingsService } from './flight-bookings.service.js';
 
-// FLT-19, FLT-25: registered users book and see their own bookings (moderators and admins get 403); email verification
-// is optional, so unverified users are not rejected
+// FLT-19, FLT-25: registered users book and see their own bookings (moderators and admins get 403);
+// ACC-02: booking creation is blocked until the user's email is verified.
 @ApiTags('Flight bookings')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ description: 'Not logged in' })
-@ApiForbiddenResponse({ description: 'Not a registered user (moderator/admin), or account suspended or inactive' })
+@ApiForbiddenResponse({ description: 'Not a registered user (moderator/admin), email not verified, or account suspended or inactive' })
 @Roles(UserRole.USER)
 @Controller('flight-bookings')
 export class FlightBookingsController {
@@ -46,8 +48,8 @@ export class FlightBookingsController {
       'One segment = one-way, two = round trip (outbound first; the return flies the reverse route after the outbound lands). ' +
       'Passenger types come from the date of birth on the outbound departure date: adult 12+, child 2-11, infant under 2 ' +
       '(no seat, 10% of the seat price). At least one adult, no more infants than adults. Extra bags: up to the airline\'s ' +
-      "maximum per passenger, each up to the flight's maximum bag weight, charged per flight. The booking is saved as " +
-      'Pending Payment and expires if not paid before holdExpiresAt. Prices are in cents. ' +
+      "maximum per passenger, each up to the booked cabin's free baggage weight allowance (FLT-08), charged per flight. The booking is saved as " +
+      'Pending Payment and expires if not paid before holdExpiresAt. Before paying, view and accept policies via GET/POST /api/bookings/flight/:id/policies and /accept-policies (PAY-02). Prices are in cents. ' +
       'The reference is null until the booking is Confirmed.',
   })
   @ApiCreatedResponse({ type: FlightBookingResponseDto, description: 'Booking summary (FLT-21)' })
@@ -60,8 +62,11 @@ export class FlightBookingsController {
   @ApiConflictResponse({
     description: 'Flight not Scheduled or already departed, airline inactive, not enough seats, or seats taken by concurrent bookings',
   })
-  create(@CurrentUser('id') userId: string, @Body() dto: CreateFlightBookingDto): Promise<FlightBookingResponseDto> {
-    return this.flightBookingsService.create(userId, dto);
+  create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateFlightBookingDto): Promise<FlightBookingResponseDto> {
+    if (!user.isVerified) {
+      throw new ForbiddenException('Please verify your email address before making a booking.');
+    }
+    return this.flightBookingsService.create(user.id, dto);
   }
 
   // POST /api/flight-bookings/hold (FLT-22): the name used in the project's endpoint table; same as POST /api/flight-bookings
@@ -76,8 +81,11 @@ export class FlightBookingsController {
   @ApiBadRequestResponse({ description: 'Invalid body or passengers/baggage (see POST /api/flight-bookings)' })
   @ApiNotFoundResponse({ description: 'Flight not found' })
   @ApiConflictResponse({ description: 'Flight not bookable, or not enough seats left' })
-  hold(@CurrentUser('id') userId: string, @Body() dto: CreateFlightBookingDto): Promise<FlightBookingResponseDto> {
-    return this.flightBookingsService.create(userId, dto);
+  hold(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateFlightBookingDto): Promise<FlightBookingResponseDto> {
+    if (!user.isVerified) {
+      throw new ForbiddenException('Please verify your email address before making a booking.');
+    }
+    return this.flightBookingsService.create(user.id, dto);
   }
 
   // GET /api/flight-bookings (FLT-25)
@@ -178,5 +186,30 @@ export class FlightBookingsController {
     @Body() dto: ChangeFlightDto,
   ): Promise<ChangeFlightResponseDto> {
     return this.flightBookingsService.changeFlight(userId, bookingId, dto);
+  }
+
+  // PATCH /api/flight-bookings/:id/seat (FLT-28)
+  @Patch(':id/seat')
+  @ApiOperation({
+    summary: 'Select or change seat assignments on your flight booking (FLT-28)',
+    description:
+      'Assigns specific available seats in the booked cabin for one or more seated passengers on an outbound (segmentIndex 0) or return (segmentIndex 1) flight segment. ' +
+      'Atomically reserves the new seat(s) on the flight and releases the previous seat(s). Infants travel on an adult\'s lap and have no seat.',
+  })
+  @ApiParam({ name: 'id', description: 'Booking id' })
+  @ApiOkResponse({ type: FlightBookingResponseDto })
+  @ApiBadRequestResponse({
+    description: 'Invalid seat format, segmentIndex or passengerIndex out of range, infant passenger, duplicate seat, or seat not in the booked cabin',
+  })
+  @ApiNotFoundResponse({ description: "Booking not found (also when it is someone else's)" })
+  @ApiConflictResponse({
+    description: 'Booking not Confirmed or Pending Payment, flight already departed or not Scheduled, or the chosen seat is already taken',
+  })
+  selectSeat(
+    @CurrentUser('id') userId: string,
+    @Param('id') bookingId: string,
+    @Body() dto: SelectSeatDto,
+  ): Promise<FlightBookingResponseDto> {
+    return this.flightBookingsService.selectSeat(userId, bookingId, dto);
   }
 }

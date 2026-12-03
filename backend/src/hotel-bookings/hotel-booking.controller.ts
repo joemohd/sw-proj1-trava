@@ -1,4 +1,4 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -10,6 +10,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { UserRole } from '../database/schemas/user.schema.js';
@@ -22,7 +23,7 @@ import { HotelBookingService } from './hotel-booking.service.js';
 @ApiTags('Hotel bookings')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ description: 'Not logged in' })
-@ApiForbiddenResponse({ description: 'Not a registered user' })
+@ApiForbiddenResponse({ description: 'Not a registered user or email not verified' })
 @Roles(UserRole.USER)
 @Controller('hotel-bookings')
 export class HotelBookingController {
@@ -45,7 +46,10 @@ export class HotelBookingController {
   })
   @ApiNotFoundResponse({ description: 'Hotel not found or not active, or a room not in this hotel' })
   @ApiConflictResponse({ description: 'A room is deactivated, blocked, or already booked or held for overlapping dates' })
-  create(@CurrentUser('id') userId: string, @Body() dto: CreateHotelBookingDto): Promise<HotelBookingResponseDto> {
-    return this.hotelBookingService.create(userId, dto);
+  create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateHotelBookingDto): Promise<HotelBookingResponseDto> {
+    if (!user.isVerified) {
+      throw new ForbiddenException('Please verify your email address before making a booking.');
+    }
+    return this.hotelBookingService.create(user.id, dto);
   }
 }
