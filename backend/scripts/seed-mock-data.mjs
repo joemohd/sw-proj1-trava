@@ -1,7 +1,6 @@
-import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
+import dns from 'node:dns';
 import mongoose from 'mongoose';
+import mockData from '../src/database/seed/mock-data.json' with { type: 'json' };
 import { AirportSchema } from '../dist/database/schemas/airport.schema.js';
 import { CitySchema } from '../dist/database/schemas/city.schema.js';
 import { CountrySchema } from '../dist/database/schemas/country.schema.js';
@@ -12,63 +11,11 @@ if (!uri) {
     throw new Error('MONGODB_URI is required to seed mock data.');
 }
 
-const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const mockDataDirectory = path.join(projectRoot, 'docs/mock-data');
-
-function parseCsv(contents, fileName) {
-    const lines = contents.trimEnd().split(/\r?\n/);
-    if (lines.length < 2) {
-        throw new Error(`${fileName} must contain a header and at least one row.`);
-    }
-
-    const parseRow = (line) => {
-        const values = [];
-        let value = '';
-        let quoted = false;
-
-        for (let i = 0; i < line.length; i += 1) {
-            const character = line[i];
-            if (character === '"') {
-                if (quoted && line[i + 1] === '"') {
-                    value += '"';
-                    i += 1;
-                } else {
-                    quoted = !quoted;
-                }
-            } else if (character === ',' && !quoted) {
-                values.push(value);
-                value = '';
-            } else {
-                value += character;
-            }
-        }
-
-        if (quoted) {
-            throw new Error(`${fileName} contains an unterminated quoted field.`);
-        }
-        values.push(value);
-        return values;
-    };
-
-    const headers = parseRow(lines[0]);
-    return lines.slice(1).map((line, index) => {
-        const values = parseRow(line);
-        if (values.length !== headers.length) {
-            throw new Error(`${fileName} row ${index + 2} has the wrong number of columns.`);
-        }
-        return Object.fromEntries(headers.map((header, column) => [header, values[column].trim()]));
-    });
+if (uri.startsWith('mongodb+srv://')) {
+    dns.setServers(['1.1.1.1', '8.8.8.8']);
 }
 
-async function readCsv(fileName) {
-    return parseCsv(await readFile(path.join(mockDataDirectory, fileName), 'utf8'), fileName);
-}
-
-const [cityRows, airportRows, attractionRows] = await Promise.all([
-    readCsv('Mock Data - Cities.csv.csv'),
-    readCsv('Mock Data - Airports.csv.csv'),
-    readCsv('Mock Data - Attractions.csv.csv')
-]);
+const { cities: cityRows, airports: airportRows, attractions: attractionRows } = mockData;
 
 let connection;
 try {
@@ -92,14 +39,14 @@ try {
     const missingCountryCodes = [...new Set(cityRows.map(({ countryCode }) => countryCode))]
         .filter((code) => !countryIds.has(code));
     if (missingCountryCodes.length) {
-        throw new Error(`Countries are missing from the database: ${missingCountryCodes.join(', ')}.`);
+        throw new Error(`Countries are missing from the database: ${missingCountryCodes.join(', ')}. Run seed:reference-data first.`);
     }
 
-    await City.bulkWrite(cityRows.map(({ name, countryCode }) => ({
+    await City.bulkWrite(cityRows.map(({ name, countryCode, timeZone }) => ({
         updateOne: {
             filter: { name, countryId: countryIds.get(countryCode) },
             update: {
-                $set: { name, countryId: countryIds.get(countryCode) },
+                $set: { name, countryId: countryIds.get(countryCode), timeZone },
                 $setOnInsert: { imageUrls: [] }
             },
             upsert: true
@@ -146,9 +93,9 @@ try {
         }
     })));
 
-    console.log(`Seeded ${cityRows.length} cities, ${airportRows.length} airports, and ${attractionRows.length} tourist attractions from CSV. Existing countries were read only.`);
-} catch {
-    console.error('Mock data seeding failed. Check MongoDB connectivity, reference records, and database indexes.');
+    console.log(`Seeded ${cityRows.length} cities (with IANA timeZones), ${airportRows.length} airports, and ${attractionRows.length} tourist attractions.`);
+} catch (error) {
+    console.error('Mock data seeding failed:', error);
     process.exitCode = 1;
 } finally {
     await connection?.close();

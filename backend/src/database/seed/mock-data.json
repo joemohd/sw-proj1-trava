@@ -1,0 +1,38 @@
+{
+  "cities": [
+    { "name": "Cairo", "countryCode": "EG", "timeZone": "Africa/Cairo" },
+    { "name": "Alexandria", "countryCode": "EG", "timeZone": "Africa/Cairo" },
+    { "name": "Dubai", "countryCode": "AE", "timeZone": "Asia/Dubai" },
+    { "name": "London", "countryCode": "GB", "timeZone": "Europe/London" },
+    { "name": "Paris", "countryCode": "FR", "timeZone": "Europe/Paris" },
+    { "name": "Berlin", "countryCode": "DE", "timeZone": "Europe/Berlin" },
+    { "name": "New York", "countryCode": "US", "timeZone": "America/New_York" },
+    { "name": "Tokyo", "countryCode": "JP", "timeZone": "Asia/Tokyo" },
+    { "name": "Istanbul", "countryCode": "TR", "timeZone": "Europe/Istanbul" },
+    { "name": "Rome", "countryCode": "IT", "timeZone": "Europe/Rome" }
+  ],
+  "airports": [
+    { "iataCode": "CAI", "name": "Cairo International Airport", "cityName": "Cairo", "countryCode": "EG" },
+    { "iataCode": "HBE", "name": "Borg El Arab Airport", "cityName": "Alexandria", "countryCode": "EG" },
+    { "iataCode": "DXB", "name": "Dubai International Airport", "cityName": "Dubai", "countryCode": "AE" },
+    { "iataCode": "LHR", "name": "London Heathrow Airport", "cityName": "London", "countryCode": "GB" },
+    { "iataCode": "CDG", "name": "Charles de Gaulle Airport", "cityName": "Paris", "countryCode": "FR" },
+    { "iataCode": "BER", "name": "Berlin Brandenburg Airport", "cityName": "Berlin", "countryCode": "DE" },
+    { "iataCode": "JFK", "name": "John F. Kennedy International Airport", "cityName": "New York", "countryCode": "US" },
+    { "iataCode": "HND", "name": "Tokyo Haneda Airport", "cityName": "Tokyo", "countryCode": "JP" },
+    { "iataCode": "IST", "name": "Istanbul Airport", "cityName": "Istanbul", "countryCode": "TR" },
+    { "iataCode": "FCO", "name": "Leonardo da Vinci–Fiumicino Airport", "cityName": "Rome", "countryCode": "IT" }
+  ],
+  "attractions": [
+    { "name": "Pyramids of Giza", "cityName": "Cairo", "countryCode": "EG" },
+    { "name": "Bibliotheca Alexandrina", "cityName": "Alexandria", "countryCode": "EG" },
+    { "name": "Burj Khalifa", "cityName": "Dubai", "countryCode": "AE" },
+    { "name": "Tower of London", "cityName": "London", "countryCode": "GB" },
+    { "name": "Eiffel Tower", "cityName": "Paris", "countryCode": "FR" },
+    { "name": "Brandenburg Gate", "cityName": "Berlin", "countryCode": "DE" },
+    { "name": "Statue of Liberty", "cityName": "New York", "countryCode": "US" },
+    { "name": "Senso-ji Temple", "cityName": "Tokyo", "countryCode": "JP" },
+    { "name": "Hagia Sophia", "cityName": "Istanbul", "countryCode": "TR" },
+    { "name": "Colosseum", "cityName": "Rome", "countryCode": "IT" }
+  ]
+}

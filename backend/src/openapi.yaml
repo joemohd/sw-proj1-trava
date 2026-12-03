@@ -1205,6 +1205,8 @@ paths:
           description: Validation failed.
         '401':
           description: Not logged in.
+        '403':
+          description: Only registered users can perform this action.
       security:
         - cookie: []
       summary: Create a post as Draft or Published (BLG-01)
@@ -1230,6 +1232,8 @@ paths:
                 $ref: '#/components/schemas/MyPostsPageDto'
         '401':
           description: Not logged in.
+        '403':
+          description: Only registered users can perform this action.
       security:
         - cookie: []
       summary: List my own posts, drafts included (BLG-03)
@@ -1254,7 +1258,10 @@ paths:
         '401':
           description: Not logged in.
         '403':
-          description: The post belongs to another user.
+          description: |-
+            The post belongs to another user.
+
+            Only registered users can perform this action.
         '404':
           description: Post not found.
       security:
@@ -1316,7 +1323,10 @@ paths:
         '401':
           description: Not logged in.
         '403':
-          description: The post belongs to another user.
+          description: |-
+            The post belongs to another user.
+
+            Only registered users can perform this action.
         '404':
           description: Post not found.
       security:
@@ -1338,7 +1348,10 @@ paths:
         '401':
           description: Not logged in.
         '403':
-          description: The post belongs to another user.
+          description: |-
+            The post belongs to another user.
+
+            Only registered users can perform this action.
         '404':
           description: Post not found.
       security:
@@ -1372,6 +1385,8 @@ paths:
           description: Empty comment or longer than 500 characters.
         '401':
           description: Not logged in.
+        '403':
+          description: Only registered users can perform this action.
         '404':
           description: Post not found or not published.
       security:
@@ -1397,6 +1412,8 @@ paths:
                 $ref: '#/components/schemas/LikeStatusDto'
         '401':
           description: Not logged in.
+        '403':
+          description: Only registered users can perform this action.
         '404':
           description: Post not found or not published.
         '409':
@@ -1423,6 +1440,8 @@ paths:
                 $ref: '#/components/schemas/LikeStatusDto'
         '401':
           description: Not logged in.
+        '403':
+          description: Only registered users can perform this action.
         '404':
           description: You have not liked this post.
       security:
@@ -1463,7 +1482,10 @@ paths:
         '401':
           description: Not logged in.
         '403':
-          description: The post belongs to another user.
+          description: |-
+            The post belongs to another user.
+
+            Only registered users can perform this action.
         '404':
           description: Post not found.
       security:
@@ -1495,7 +1517,10 @@ paths:
         '401':
           description: Not logged in.
         '403':
-          description: The post belongs to another user.
+          description: |-
+            The post belongs to another user.
+
+            Only registered users can perform this action.
         '404':
           description: Post or image not found.
       security:
@@ -1528,7 +1553,10 @@ paths:
         '401':
           description: Not logged in.
         '403':
-          description: The post belongs to another user.
+          description: |-
+            The post belongs to another user.
+
+            Only registered users can perform this action.
         '404':
           description: Post not found, or the itinerary is not one of yours.
       security:
@@ -2363,7 +2391,7 @@ paths:
         '401':
           description: Not logged in
         '403':
-          description: Not a registered user (moderator/admin), or account suspended or inactive
+          description: Not a registered user (moderator/admin), email not verified, or account suspended or inactive
         '404':
           description: Flight not found
         '409':
@@ -2417,7 +2445,7 @@ paths:
         '401':
           description: Not logged in
         '403':
-          description: Not a registered user (moderator/admin), or account suspended or inactive
+          description: Not a registered user (moderator/admin), email not verified, or account suspended or inactive
       security:
         - cookie: []
       summary: Your flight bookings, grouped as upcoming, past and cancelled
@@ -2448,7 +2476,7 @@ paths:
         '401':
           description: Not logged in
         '403':
-          description: Not a registered user (moderator/admin), or account suspended or inactive
+          description: Not a registered user (moderator/admin), email not verified, or account suspended or inactive
         '404':
           description: Flight not found
         '409':
@@ -2479,7 +2507,7 @@ paths:
         '401':
           description: Not logged in
         '403':
-          description: Not a registered user (moderator/admin), or account suspended or inactive
+          description: Not a registered user (moderator/admin), email not verified, or account suspended or inactive
         '404':
           description: Booking not found (also when it is someone else's)
       security:
@@ -2508,7 +2536,7 @@ paths:
         '401':
           description: Not logged in
         '403':
-          description: Not a registered user (moderator/admin), or account suspended or inactive
+          description: Not a registered user (moderator/admin), email not verified, or account suspended or inactive
         '404':
           description: Booking not found (also when it is someone else's)
         '409':
@@ -2539,7 +2567,7 @@ paths:
         '401':
           description: Not logged in
         '403':
-          description: Not a registered user (moderator/admin), or account suspended or inactive
+          description: Not a registered user (moderator/admin), email not verified, or account suspended or inactive
         '404':
           description: Booking not found (also when it is someone else's)
       security:
@@ -2570,7 +2598,7 @@ paths:
         '401':
           description: Not logged in
         '403':
-          description: Not a registered user (moderator/admin), or account suspended or inactive
+          description: Not a registered user (moderator/admin), email not verified, or account suspended or inactive
         '404':
           description: Booking not found (also when it is someone else's)
         '409':
@@ -2618,7 +2646,7 @@ paths:
         '401':
           description: Not logged in
         '403':
-          description: Not a registered user (moderator/admin), or account suspended or inactive
+          description: Not a registered user (moderator/admin), email not verified, or account suspended or inactive
         '404':
           description: Booking or new flight not found (also when the booking is someone else's)
         '409':
@@ -2664,7 +2692,7 @@ paths:
         '401':
           description: Not logged in
         '403':
-          description: Not a registered user (moderator/admin), or account suspended or inactive
+          description: Not a registered user (moderator/admin), email not verified, or account suspended or inactive
         '404':
           description: Booking not found (also when it is someone else's)
         '409':
@@ -3352,7 +3380,7 @@ paths:
         '401':
           description: Not logged in
         '403':
-          description: Not a registered user
+          description: Not a registered user or email not verified
         '404':
           description: Hotel not found or not active, or a room not in this hotel
         '409':

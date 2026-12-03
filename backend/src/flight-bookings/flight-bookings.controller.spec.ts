@@ -32,4 +32,18 @@ describe('FlightBookingsController roles', () => {
     expect(guard.canActivate(contextFor(UserRole.USER, false, method))).toBe(true);
     expect(() => guard.canActivate(contextFor(UserRole.AIRLINE_MODERATOR, true, method))).toThrow(ForbiddenException);
   });
+
+  // ACC-02: booking creation is blocked until the user's email is verified
+  it.each(['create', 'hold'] as const)('%s: rejects unverified users with 403 and allows verified users', async (method) => {
+    const service = { create: vi.fn().mockResolvedValue({ id: 'booking-1' }) };
+    const controller = new FlightBookingsController(service as never);
+    const unverifiedUser = { id: '507f1f77bcf86cd799439011', role: UserRole.USER, status: UserActivityStatus.ACTIVE, isVerified: false };
+    const verifiedUser = { ...unverifiedUser, isVerified: true };
+
+    expect(() => controller[method](unverifiedUser, {} as never)).toThrow(ForbiddenException);
+    expect(service.create).not.toHaveBeenCalled();
+
+    await expect(controller[method](verifiedUser, {} as never)).resolves.toEqual({ id: 'booking-1' });
+    expect(service.create).toHaveBeenCalledWith(verifiedUser.id, {});
+  });
 });

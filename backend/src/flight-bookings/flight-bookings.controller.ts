@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, StreamableFile } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, StreamableFile } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -13,6 +13,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { UserRole } from '../database/schemas/user.schema.js';
@@ -28,12 +29,12 @@ import { ListFlightBookingsQueryDto } from './dto/list-flight-bookings.dto.js';
 import { SelectSeatDto } from './dto/select-seat.dto.js';
 import { FlightBookingsService } from './flight-bookings.service.js';
 
-// FLT-19, FLT-25: registered users book and see their own bookings (moderators and admins get 403); email verification
-// is optional, so unverified users are not rejected
+// FLT-19, FLT-25: registered users book and see their own bookings (moderators and admins get 403);
+// ACC-02: booking creation is blocked until the user's email is verified.
 @ApiTags('Flight bookings')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ description: 'Not logged in' })
-@ApiForbiddenResponse({ description: 'Not a registered user (moderator/admin), or account suspended or inactive' })
+@ApiForbiddenResponse({ description: 'Not a registered user (moderator/admin), email not verified, or account suspended or inactive' })
 @Roles(UserRole.USER)
 @Controller('flight-bookings')
 export class FlightBookingsController {
@@ -61,8 +62,11 @@ export class FlightBookingsController {
   @ApiConflictResponse({
     description: 'Flight not Scheduled or already departed, airline inactive, not enough seats, or seats taken by concurrent bookings',
   })
-  create(@CurrentUser('id') userId: string, @Body() dto: CreateFlightBookingDto): Promise<FlightBookingResponseDto> {
-    return this.flightBookingsService.create(userId, dto);
+  create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateFlightBookingDto): Promise<FlightBookingResponseDto> {
+    if (!user.isVerified) {
+      throw new ForbiddenException('Please verify your email address before making a booking.');
+    }
+    return this.flightBookingsService.create(user.id, dto);
   }
 
   // POST /api/flight-bookings/hold (FLT-22): the name used in the project's endpoint table; same as POST /api/flight-bookings
@@ -77,8 +81,11 @@ export class FlightBookingsController {
   @ApiBadRequestResponse({ description: 'Invalid body or passengers/baggage (see POST /api/flight-bookings)' })
   @ApiNotFoundResponse({ description: 'Flight not found' })
   @ApiConflictResponse({ description: 'Flight not bookable, or not enough seats left' })
-  hold(@CurrentUser('id') userId: string, @Body() dto: CreateFlightBookingDto): Promise<FlightBookingResponseDto> {
-    return this.flightBookingsService.create(userId, dto);
+  hold(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateFlightBookingDto): Promise<FlightBookingResponseDto> {
+    if (!user.isVerified) {
+      throw new ForbiddenException('Please verify your email address before making a booking.');
+    }
+    return this.flightBookingsService.create(user.id, dto);
   }
 
   // GET /api/flight-bookings (FLT-25)

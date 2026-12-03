@@ -96,12 +96,6 @@ export class CheckingPolicies {
             {
                 validator: Number.isInteger,
                 message: 'Check-out time must be an integer.'
-            },
-            {
-                validator: function (this: CheckingPolicies, value: number) {
-                    return this.checkInTime === undefined || value > this.checkInTime;
-                },
-                message: 'Check-out must be after check-in.'
             }
         ]
     })
