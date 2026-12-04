@@ -1,0 +1,637 @@
+/* ==========================================================================
+   TRAVA DESIGN SYSTEM — DOCUMENTATION SHELL (docs.css)
+   Layout & annotation chrome for docs/design-system/index.html only.
+   Never imported into frontend/ — keeps documentation separate from app CSS.
+   ========================================================================== */
+
+@layer docs {
+  .ds-container {
+    width: min(100% - (var(--page-gutter) * 2), var(--container-max));
+    margin-inline: auto;
+  }
+
+  .skip-link {
+    position: absolute;
+    inset-block-start: -100%;
+    inset-inline-start: var(--page-gutter);
+    z-index: 100;
+    background: var(--accent);
+    color: var(--text-on-accent);
+    padding: var(--space-3) var(--space-4);
+    font-size: var(--text-small);
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .skip-link:focus {
+    inset-block-start: var(--space-3);
+  }
+
+  /* Masthead */
+  .ds-masthead {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: var(--z-sticky);
+    background-color: color-mix(in oklab, var(--bg-primary) 94%, transparent);
+    backdrop-filter: blur(8px);
+    border-block-end: 1px solid var(--border-subtle);
+  }
+
+  .ds-masthead-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-5);
+    padding-block: var(--space-3);
+  }
+
+  .ds-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    text-decoration: none;
+    color: var(--accent);
+  }
+
+  .ds-brand-logo {
+    inline-size: 2.1rem;
+    block-size: auto;
+    display: block;
+  }
+
+  .ds-brand-wordmark {
+    font-family: var(--font-editorial);
+    font-size: 1.65rem;
+    line-height: 0.85;
+  }
+
+  .ds-brand-divider {
+    inline-size: 1px;
+    block-size: 1.1rem;
+    background-color: var(--border-default);
+  }
+
+  .ds-brand-sub {
+    font-size: var(--text-caption);
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  .ds-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .ds-nav a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: 44px;
+    padding-inline: var(--space-3);
+    font-size: var(--text-small);
+    font-weight: 500;
+    color: var(--text-secondary);
+    text-decoration: none;
+    transition: color var(--duration-hover) ease-out,
+      background-color var(--duration-hover) ease-out;
+  }
+
+  .ds-nav a:hover {
+    color: var(--accent);
+    background-color: var(--bg-accent-tint);
+  }
+
+  .ds-nav a[aria-current="true"] {
+    color: var(--accent);
+    font-weight: 600;
+    box-shadow: inset 0 -2px 0 0 var(--accent);
+  }
+
+  .ds-nav-idx {
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    color: var(--text-muted);
+  }
+
+  /* Hero */
+  .ds-hero {
+    padding-block: clamp(3rem, 6vw, 5.5rem) clamp(2.5rem, 5vw, 4rem);
+    border-block-end: 1px solid var(--border-subtle);
+  }
+
+  .ds-hero-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-6);
+    align-items: end;
+  }
+
+  @media (min-width: 58rem) {
+    .ds-hero-grid {
+      grid-template-columns: minmax(0, 1.45fr) minmax(18rem, 0.85fr);
+    }
+  }
+
+  .ds-hero-title {
+    font-size: var(--text-display);
+    line-height: var(--leading-display);
+    letter-spacing: var(--tracking-display);
+    margin-block: var(--space-3) var(--space-4);
+    max-inline-size: 16ch;
+  }
+
+  .ds-hero-lead {
+    font-size: var(--text-lead);
+    line-height: var(--leading-lead);
+    color: var(--text-secondary);
+    max-inline-size: 56ch;
+  }
+
+  .ds-hero-meta {
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+    padding: var(--space-5);
+    display: grid;
+    gap: var(--space-3);
+    font-size: var(--text-caption);
+  }
+
+  .ds-meta-row {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding-block-end: var(--space-2);
+    border-block-end: 1px solid var(--border-subtle);
+  }
+
+  .ds-meta-row:last-child {
+    padding-block-end: 0;
+    border-block-end: 0;
+  }
+
+  .ds-meta-row dt {
+    color: var(--text-muted);
+  }
+
+  .ds-meta-row dd {
+    font-weight: 500;
+    color: var(--text-primary);
+    text-align: end;
+  }
+
+  /* Major Sections (01 Tokens, 02 Components, 03 Composition) */
+  .ds-section {
+    padding-block: var(--section-space);
+    border-block-end: 1px solid var(--border-subtle);
+    scroll-margin-block-start: 4.5rem;
+  }
+
+  .ds-section-head {
+    display: grid;
+    gap: var(--space-3);
+    padding-block-end: var(--space-5);
+    margin-block-end: clamp(2rem, 4vw, 3.5rem);
+    border-block-end: 1px solid var(--border-default);
+  }
+
+  .ds-section-title {
+    font-size: var(--text-h1);
+    line-height: var(--leading-heading);
+    letter-spacing: var(--tracking-heading);
+  }
+
+  .ds-section-intro {
+    font-size: var(--text-body);
+    color: var(--text-secondary);
+    max-inline-size: var(--measure-prose);
+  }
+
+  /* Subsections & Component Blocks */
+  .ds-group {
+    margin-block-start: clamp(2.5rem, 5vw, 4rem);
+  }
+
+  .ds-group:first-of-type {
+    margin-block-start: 0;
+  }
+
+  .ds-group-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    margin-block-end: var(--space-4);
+  }
+
+  .ds-group-title {
+    font-size: var(--text-h2);
+    line-height: var(--leading-heading);
+  }
+
+  .ds-sub-title {
+    font-family: var(--font-display);
+    font-size: var(--text-h3);
+    line-height: 1.24;
+    color: var(--text-primary);
+  }
+
+  /* UI/UX Justification Callout (Why + App Handoff Guardrail) */
+  .ds-rationale {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-5);
+    margin-block: var(--space-4);
+    background-color: var(--bg-secondary);
+    border-inline-start: 2px solid var(--accent);
+    font-size: var(--text-small);
+    color: var(--text-secondary);
+  }
+
+  @media (min-width: 52rem) {
+    .ds-rationale.is-split {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-6);
+    }
+  }
+
+  .ds-rationale-label {
+    display: block;
+    font-size: var(--text-micro);
+    font-weight: 600;
+    letter-spacing: var(--tracking-eyebrow);
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-block-end: var(--space-1);
+  }
+
+  .ds-rationale p {
+    line-height: 1.55;
+  }
+
+  .ds-rationale ul {
+    padding-inline-start: 1.1rem;
+    display: grid;
+    gap: var(--space-1);
+    line-height: 1.5;
+  }
+
+  /* Specimen Stage & State Matrix */
+  .ds-stage {
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    padding: var(--card-padding);
+  }
+
+  .ds-stage-linen {
+    background-color: var(--bg-secondary);
+  }
+
+  .ds-matrix {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+    border-block-start: 1px solid var(--border-subtle);
+    border-inline-start: 1px solid var(--border-subtle);
+    background-color: var(--bg-elevated);
+  }
+
+  .ds-matrix-cell {
+    padding: var(--space-4);
+    border-block-end: 1px solid var(--border-subtle);
+    border-inline-end: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .ds-matrix-label {
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    color: var(--text-muted);
+  }
+
+  /* Token Swatches & Lists */
+  .swatch-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: var(--space-4);
+  }
+
+  .swatch-card {
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .swatch-chip {
+    min-block-size: 4.5rem;
+    padding: var(--space-3) var(--space-4);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    border-block-end: 1px solid var(--border-subtle);
+    forced-color-adjust: none;
+  }
+
+  .swatch-body {
+    padding: var(--space-4);
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .swatch-name {
+    font-size: var(--text-small);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .swatch-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .copy-btn {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 32px;
+    padding: 0 var(--space-2);
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-primary);
+    transition: background-color var(--duration-hover) ease-out,
+      color var(--duration-hover) ease-out,
+      border-color var(--duration-hover) ease-out;
+  }
+
+  .copy-btn:hover {
+    background-color: var(--bg-accent-tint);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .copy-btn[data-copied="true"] {
+    background-color: var(--status-success-bg);
+    color: var(--status-success);
+    border-color: var(--status-success);
+  }
+
+  .token-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-elevated);
+    margin-block-start: var(--space-4);
+  }
+
+  .token-dot {
+    display: inline-block;
+    inline-size: 1rem;
+    block-size: 1rem;
+    vertical-align: middle;
+    border: 1px solid rgba(28, 30, 34, 0.16);
+    margin-inline-end: var(--space-2);
+    forced-color-adjust: none;
+  }
+
+  /* Typography Specimens */
+  .voice-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: var(--space-4);
+  }
+
+  .voice-card {
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    padding: var(--space-5);
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .voice-specimen {
+    font-size: clamp(1.5rem, 1.25rem + 1.1vw, 2.15rem);
+    line-height: 1.15;
+    color: var(--text-primary);
+  }
+
+  .voice-specimen.is-display { font-family: var(--font-display); }
+  .voice-specimen.is-editorial { font-family: var(--font-editorial); color: var(--accent); }
+  .voice-specimen.is-sans { font-family: var(--font-sans); letter-spacing: -0.02em; }
+
+  .type-scale-list {
+    display: grid;
+    border-block-start: 1px solid var(--border-subtle);
+    margin-block-start: var(--space-5);
+  }
+
+  .type-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
+    padding-block: var(--space-4);
+    border-block-end: 1px solid var(--border-subtle);
+    align-items: baseline;
+  }
+
+  @media (min-width: 52rem) {
+    .type-row {
+      grid-template-columns: 15rem minmax(0, 1fr);
+      gap: var(--space-6);
+    }
+  }
+
+  .type-specs {
+    display: grid;
+    gap: 2px;
+  }
+
+  .type-live-px {
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sample-display { font-family: var(--font-display); font-size: var(--text-display); line-height: var(--leading-display); letter-spacing: var(--tracking-display); }
+  .sample-h1 { font-family: var(--font-display); font-size: var(--text-h1); line-height: var(--leading-heading); letter-spacing: var(--tracking-heading); }
+  .sample-h2 { font-family: var(--font-display); font-size: var(--text-h2); line-height: var(--leading-heading); letter-spacing: var(--tracking-heading); }
+  .sample-h3 { font-family: var(--font-display); font-size: var(--text-h3); line-height: 1.24; }
+  .sample-editorial { font-family: var(--font-editorial); font-size: var(--text-editorial-lg); line-height: var(--leading-editorial); color: var(--accent); }
+  .sample-body { font-family: var(--font-sans); font-size: var(--text-body); line-height: var(--leading-body); max-inline-size: var(--measure-prose); }
+  .sample-small { font-family: var(--font-sans); font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
+
+  /* Spacing Bars */
+  .fluid-space-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
+    gap: var(--space-4);
+  }
+
+  .fluid-space-card {
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    padding: var(--space-4);
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .fluid-live-value {
+    font-family: var(--font-mono);
+    font-size: var(--text-lead);
+    font-weight: 600;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .spacing-list {
+    display: grid;
+    border-block-start: 1px solid var(--border-subtle);
+    margin-block-start: var(--space-5);
+  }
+
+  .spacing-row {
+    display: grid;
+    grid-template-columns: 7rem 4rem minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: center;
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--border-subtle);
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+  }
+
+  .spacing-bar {
+    display: block;
+    block-size: 0.7rem;
+    background-color: var(--accent);
+    forced-color-adjust: none;
+  }
+
+  /* Grids inside Component & Composition Showcases */
+  .ds-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .ds-two-col {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--grid-gap);
+    align-items: start;
+  }
+
+  @media (min-width: 56rem) {
+    .ds-two-col {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .ds-comp-layout {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--grid-gap);
+    align-items: start;
+  }
+
+  @media (min-width: 58rem) {
+    .ds-comp-layout {
+      grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 0.9fr);
+    }
+  }
+
+  .ds-stack {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .ds-stack-sm {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  /* Composition A: Flight Result */
+  .flight-route {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: var(--space-4);
+    padding-block: var(--space-3);
+    border-block: 1px solid var(--border-subtle);
+  }
+
+  .flight-time {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    line-height: 1.1;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .route-line {
+    block-size: 1px;
+    background-color: var(--border-strong);
+    margin-block: var(--space-1);
+  }
+
+  .flight-duration {
+    text-align: center;
+  }
+
+  /* Composition B: Editorial Pull-Quote */
+  .editorial-pullquote {
+    font-family: var(--font-editorial);
+    font-size: var(--text-editorial-lg);
+    line-height: var(--leading-editorial);
+    color: var(--accent);
+    padding-inline-start: var(--space-4);
+    border-inline-start: 2px solid var(--accent);
+    max-inline-size: 36ch;
+  }
+
+  /* Viewport Bar */
+  .viewport-bar {
+    position: fixed;
+    inset-block-end: var(--space-4);
+    inset-inline-end: var(--page-gutter);
+    z-index: 40;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-default);
+    box-shadow: var(--shadow-elevated);
+    font-size: var(--text-micro);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
+  }
+
+  .viewport-dot {
+    inline-size: 6px;
+    block-size: 6px;
+    background-color: var(--accent);
+    forced-color-adjust: none;
+  }
+
+  .ds-footer {
+    padding-block: var(--space-6) var(--space-10);
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+}

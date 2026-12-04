@@ -26,10 +26,15 @@
         </svg>
         <span class="masthead-wordmark">trava</span>
       </a>
-      <nav class="masthead-nav" aria-label="Design system pillars">
+      <nav class="masthead-nav" aria-label="Design system sections">
         <a href="#colour"><span class="nav-index">01</span> Colour</a>
         <a href="#typography"><span class="nav-index">02</span> Typography</a>
         <a href="#spacing"><span class="nav-index">03</span> Spacing</a>
+        <a href="#primitives"><span class="nav-index">04</span> Primitives</a>
+        <a href="#navigation"><span class="nav-index">05</span> Navigation</a>
+        <a href="#booking"><span class="nav-index">06</span> Booking</a>
+        <a href="#community"><span class="nav-index">07</span> Community</a>
+        <a href="#dashboards"><span class="nav-index">08</span> Dashboards</a>
       </nav>
     </div>
   </header>
@@ -387,7 +392,2300 @@
         </div>
       </div>
     </section>
+
+    <!-- ====================================================================
+         04 · PRIMITIVES
+         ==================================================================== -->
+    <section id="primitives" class="pillar" aria-labelledby="primitives-heading">
+      <div class="container">
+        <header class="pillar-header">
+          <div>
+            <span class="card-label">04 · Foundation</span>
+            <h2 id="primitives-heading" class="pillar-heading">Primitives</h2>
+          </div>
+        </header>
+
+        <!-- Buttons -->
+        <div class="component-block">
+          <div class="subsection-header">
+            <h3 class="component-heading">Buttons</h3>
+            <span class="card-label">Click to test: &gt;400ms lock · &lt;400ms instant · Timed Undo · Toggle</span>
+          </div>
+          <div class="demo-surface">
+            <div class="button-row">
+              <button
+                type="button"
+                class="btn btn-primary"
+                data-btn-demo="slow"
+                data-pending-label="Confirming…"
+                data-done-label="Confirmed"
+              >Confirm reservation</button>
+              <button
+                type="button"
+                class="btn btn-secondary"
+                data-btn-demo="fast"
+                data-done-label="Saved"
+              >Save to itinerary</button>
+              <button
+                type="button"
+                class="btn btn-ghost"
+                data-btn-demo="fast"
+                data-done-label="Rules copied"
+              >View fare rules</button>
+              <button
+                type="button"
+                class="btn btn-destructive"
+                data-btn-demo="undo"
+                data-done-label="Cancelled"
+                data-undo-toast="Reservation TRV-84K2 cancelled."
+              >Cancel booking</button>
+              <button
+                type="button"
+                class="btn btn-icon"
+                data-btn-toggle
+                aria-pressed="false"
+                aria-label="Bookmark itinerary"
+              >
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M3.5 2.5h9v11l-4.5-3-4.5 3v-11Z"/>
+                </svg>
+              </button>
+              <button type="button" class="btn btn-primary" disabled>Unavailable</button>
+              <button type="button" class="btn btn-primary is-pending" aria-busy="true" aria-disabled="true">
+                <span class="btn-spinner" aria-hidden="true"></span>
+                Holding seat…
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Form Controls -->
+        <div class="subsection component-block">
+          <div class="subsection-header">
+            <h3 class="component-heading">Form Controls</h3>
+            <span class="card-label">Single-Column Flow · Blur Validation · Postel Normalization · Instant Switches</span>
+          </div>
+
+          <div class="forms-layout">
+            <!-- Delayed-Submit Form (Single-Column, Chunked, Left-Aligned Submit) -->
+            <form class="demo-surface form-showcase" novalidate data-demo-form>
+              <fieldset class="form-chunk">
+                <legend class="form-chunk-title">01 · Traveller details</legend>
+
+                <!-- Coupled pair exception: First & Last Name -->
+                <div class="field-pair">
+                  <div class="field">
+                    <label class="field-label" for="demo-first-name">First name</label>
+                    <input
+                      class="input"
+                      id="demo-first-name"
+                      name="firstName"
+                      type="text"
+                      value="Elena"
+                      autocomplete="given-name"
+                      required
+                      data-error="demo-first-name-error"
+                    >
+                    <div id="demo-first-name-error" class="field-error">
+                      <span role="img" aria-label="Error" class="error-icon">!</span>
+                      Enter the traveller's given name as shown on their passport.
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label class="field-label" for="demo-last-name">Last name</label>
+                    <input
+                      class="input"
+                      id="demo-last-name"
+                      name="lastName"
+                      type="text"
+                      value="Rostova"
+                      autocomplete="family-name"
+                      required
+                      data-error="demo-last-name-error"
+                    >
+                    <div id="demo-last-name-error" class="field-error">
+                      <span role="img" aria-label="Error" class="error-icon">!</span>
+                      Enter the traveller's family name as shown on their passport.
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Blur-validated email (never validates on keystroke) -->
+                <div class="field">
+                  <label class="field-label" for="demo-email">Contact email</label>
+                  <span id="demo-email-hint" class="field-hint">Booking confirmation is sent here. Validates after leaving the field.</span>
+                  <input
+                    class="input"
+                    id="demo-email"
+                    name="email"
+                    type="email"
+                    placeholder="name@domain.com"
+                    autocomplete="email"
+                    required
+                    aria-describedby="demo-email-hint"
+                    data-error="demo-email-error"
+                  >
+                  <div id="demo-email-error" class="field-error">
+                    <span role="img" aria-label="Error" class="error-icon">!</span>
+                    Enter an email address in the format name@domain.com.
+                  </div>
+                </div>
+
+                <!-- Postel's Law: liberal phone input with automatic blur normalization -->
+                <div class="field">
+                  <div class="field-label-row">
+                    <label class="field-label" for="demo-phone">Mobile phone</label>
+                    <span class="field-status" id="demo-phone-status" aria-live="polite"></span>
+                  </div>
+                  <span id="demo-phone-hint" class="field-hint">Accepts spaces, dashes, or parentheses — normalized automatically on blur.</span>
+                  <input
+                    class="input"
+                    id="demo-phone"
+                    name="phone"
+                    type="tel"
+                    inputmode="tel"
+                    autocomplete="tel"
+                    placeholder="+45 31 44 89 20"
+                    aria-describedby="demo-phone-hint"
+                    data-normalize="phone"
+                  >
+                </div>
+
+                <!-- Native <select> reserved strictly for 7+ predictable, alphabetical options -->
+                <div class="field">
+                  <label class="field-label" for="demo-country">Country or region of residence</label>
+                  <select class="input select" id="demo-country" name="country" autocomplete="country-name">
+                    <option value="AU">Australia</option>
+                    <option value="CA">Canada</option>
+                    <option value="DK" selected>Denmark</option>
+                    <option value="FR">France</option>
+                    <option value="DE">Germany</option>
+                    <option value="IT">Italy</option>
+                    <option value="JP">Japan</option>
+                    <option value="NO">Norway</option>
+                    <option value="CH">Switzerland</option>
+                    <option value="GB">United Kingdom</option>
+                    <option value="US">United States</option>
+                  </select>
+                </div>
+              </fieldset>
+
+              <fieldset class="form-chunk">
+                <legend class="form-chunk-title">02 · Journey preferences</legend>
+
+                <!-- Segmented Control for 2–4 mutually exclusive short choices (Hick's Law) -->
+                <div class="field">
+                  <span class="field-label" id="demo-cabin-label">Preferred cabin</span>
+                  <div class="form-segmented" role="radiogroup" aria-labelledby="demo-cabin-label">
+                    <label class="form-segment">
+                      <input type="radio" name="demo-cabin" value="economy">
+                      <span>Economy</span>
+                    </label>
+                    <label class="form-segment">
+                      <input type="radio" name="demo-cabin" value="premium">
+                      <span>Premium</span>
+                    </label>
+                    <label class="form-segment">
+                      <input type="radio" name="demo-cabin" value="business" checked>
+                      <span>Business</span>
+                    </label>
+                    <label class="form-segment">
+                      <input type="radio" name="demo-cabin" value="first">
+                      <span>First</span>
+                    </label>
+                  </div>
+                </div>
+
+                <!-- Radio Group: strictly round, mutually exclusive with descriptive copy -->
+                <fieldset class="field choice-fieldset">
+                  <legend class="field-label">Cancellation flexibility</legend>
+                  <div class="choice-stack">
+                    <label class="choice-item">
+                      <input class="choice-radio" type="radio" name="demo-tier" value="standard">
+                      <span class="choice-copy">
+                        <span class="choice-title">Standard fare</span>
+                        <span class="choice-desc">Non-refundable after the 24-hour grace window.</span>
+                      </span>
+                    </label>
+                    <label class="choice-item">
+                      <input class="choice-radio" type="radio" name="demo-tier" value="flexible" checked>
+                      <span class="choice-copy">
+                        <span class="choice-title">Flexible change</span>
+                        <span class="choice-desc">One free date change up to 48 hours before departure.</span>
+                      </span>
+                    </label>
+                    <label class="choice-item">
+                      <input class="choice-radio" type="radio" name="demo-tier" value="refundable">
+                      <span class="choice-copy">
+                        <span class="choice-title">Fully refundable</span>
+                        <span class="choice-desc">100% refund to original payment method before check-in.</span>
+                      </span>
+                    </label>
+                  </div>
+                </fieldset>
+
+                <!-- Checkboxes: strictly square, independent binary options -->
+                <fieldset class="field choice-fieldset">
+                  <legend class="field-label">Optional add-ons</legend>
+                  <div class="choice-stack">
+                    <label class="choice-item">
+                      <input class="choice-check" type="checkbox" name="addons" value="baggage" checked>
+                      <span class="choice-copy">
+                        <span class="choice-title">Include checked baggage (23 kg)</span>
+                      </span>
+                    </label>
+                    <label class="choice-item">
+                      <input class="choice-check" type="checkbox" name="addons" value="boarding">
+                      <span class="choice-copy">
+                        <span class="choice-title">Priority boarding</span>
+                      </span>
+                    </label>
+                  </div>
+                </fieldset>
+
+                <!-- Textarea with honest dynamic character counter -->
+                <div class="field">
+                  <div class="field-label-row">
+                    <label class="field-label" for="demo-notes">Special requests</label>
+                    <span class="char-counter tabular-val" id="demo-notes-count">0 / 240</span>
+                  </div>
+                  <span id="demo-notes-hint" class="field-hint">Shared with the airline or property concierge.</span>
+                  <textarea
+                    class="input textarea"
+                    id="demo-notes"
+                    name="notes"
+                    rows="3"
+                    maxlength="240"
+                    aria-describedby="demo-notes-hint demo-notes-count"
+                    placeholder="Quiet room away from the lift, late check-in after 21:00…"
+                    data-char-counter="demo-notes-count"
+                  ></textarea>
+                </div>
+              </fieldset>
+
+              <!-- Left-aligned primary submit button (aligned with input left edge) -->
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" data-form-submit>Save traveller profile</button>
+              </div>
+            </form>
+
+            <!-- Instant Preferences (Toggle Switches kept outside submit forms) -->
+            <aside class="ui-card ui-card-linen preferences-panel" aria-labelledby="instant-prefs-heading">
+              <header class="ui-card-header">
+                <div>
+                  <span class="card-label">Live switches · No submit</span>
+                  <h4 id="instant-prefs-heading" class="ui-card-title">Instant preferences</h4>
+                </div>
+              </header>
+              <div class="ui-card-body">
+                <p class="meta-text">Toggle switches take effect immediately without a Save button, preserving the physical switch metaphor.</p>
+
+                <div class="switch-list">
+                  <label class="switch-row">
+                    <span class="switch-copy">
+                      <span class="choice-title">Public itinerary visibility</span>
+                      <span class="choice-desc">Allow guests to view and clone your shared trips.</span>
+                    </span>
+                    <input
+                      class="toggle-switch"
+                      type="checkbox"
+                      role="switch"
+                      switch
+                      checked
+                      data-instant-switch="Public itinerary visibility"
+                    >
+                  </label>
+
+                  <label class="switch-row">
+                    <span class="switch-copy">
+                      <span class="choice-title">Price drop alerts</span>
+                      <span class="choice-desc">Notify when watched routes drop by more than 10%.</span>
+                    </span>
+                    <input
+                      class="toggle-switch"
+                      type="checkbox"
+                      role="switch"
+                      switch
+                      data-instant-switch="Price drop alerts"
+                    >
+                  </label>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </div>
+
+        <!-- Badges & Tags -->
+        <div class="subsection component-block">
+          <div class="subsection-header">
+            <h3 class="component-heading">Badges &amp; Tags</h3>
+            <span class="card-label">Status · Cabin &amp; Room · System Roles</span>
+          </div>
+          <div class="demo-surface badge-showcase">
+            <div class="badge-group">
+              <span class="card-label">Booking status</span>
+              <div class="badge-row">
+                <span class="badge badge-success"><span class="badge-dot" aria-hidden="true"></span>Confirmed</span>
+                <span class="badge badge-warning"><span class="badge-dot" aria-hidden="true"></span>Pending</span>
+                <span class="badge badge-error"><span class="badge-dot" aria-hidden="true"></span>Cancelled</span>
+                <span class="badge badge-accent"><span class="badge-dot" aria-hidden="true"></span>10m Hold</span>
+              </div>
+            </div>
+            <div class="badge-group">
+              <span class="card-label">Inventory tags</span>
+              <div class="badge-row">
+                <span class="tag">Business</span>
+                <span class="tag">Direct Flight</span>
+                <span class="tag">Corner Suite</span>
+                <span class="tag">Free Cancellation</span>
+                <span class="tag">Non-refundable</span>
+              </div>
+            </div>
+            <div class="badge-group">
+              <span class="card-label">System roles</span>
+              <div class="badge-row">
+                <span class="tag tag-muted">Guest</span>
+                <span class="tag tag-accent">Registered User</span>
+                <span class="tag tag-ink">Airline Mod</span>
+                <span class="tag tag-ink">Hotel Mod</span>
+                <span class="tag tag-ink">Administrator</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Surface Cards (Static Containment + Interactive Stretched-Link Grid) -->
+        <div class="subsection component-block">
+          <div class="subsection-header">
+            <h3 class="component-heading">Surface Cards</h3>
+            <span class="card-label">Hairline Containment · Stretched-Link Hitboxes · Nested Actions</span>
+          </div>
+
+          <!-- Static Informational Surfaces (Hairline vs. Pure Tonal Offset, no internal box clutter) -->
+          <div class="card-pair-grid">
+            <article class="ui-card ui-card-static">
+              <div class="static-card-body">
+                <span class="card-label">Hairline Containment · 1px Neutral</span>
+                <h4 class="ui-card-title">Informational ledger container</h4>
+                <p>Delimited by a crisp 1px hairline border and subtle paper lift. Whitespace and proximity establish hierarchy without heavy drop shadows or internal dividers.</p>
+              </div>
+              <footer class="static-card-footer">
+                <span class="meta-text">Static surface · Updated 4 mins ago</span>
+                <span class="meta-text tabular-val">01 / 02</span>
+              </footer>
+            </article>
+
+            <article class="ui-card ui-card-linen ui-card-static">
+              <div class="static-card-body">
+                <span class="card-label">Tonal Offset · Warm Linen</span>
+                <h4 class="ui-card-title">Recessed summary surface</h4>
+                <p>A 3% warm linen value shift separates supporting checkout totals, policy notes, and sidebar summaries from primary editorial content—zero border required.</p>
+              </div>
+              <footer class="static-card-footer">
+                <span class="meta-text">Static surface · Single currency USD</span>
+                <span class="meta-text tabular-val">02 / 02</span>
+              </footer>
+            </article>
+          </div>
+
+          <!-- Interactive Editorial Cards (Stretched-Link Pattern + 3:2 Compartments + Nested Bookmark) -->
+          <div class="editorial-card-grid">
+            <article class="ui-card ui-card-interactive">
+              <div class="card-media-frame" aria-hidden="true">
+                <span class="media-placeholder-eyebrow">Kyoto · 35°N</span>
+                <span class="media-placeholder-code">DISPATCH 01</span>
+              </div>
+              <div class="editorial-card-body">
+                <div class="editorial-card-top">
+                  <span class="card-label">Slow Travel · Essay</span>
+                  <button
+                    type="button"
+                    class="card-nested-action"
+                    data-btn-toggle
+                    aria-pressed="false"
+                    aria-label="Bookmark Quiet bookshops in Kyoto"
+                  >
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <path d="M3.5 2.5h9v11l-4.5-3-4.5 3v-11Z"/>
+                    </svg>
+                  </button>
+                </div>
+                <h4 class="editorial-card-title">
+                  <a href="#demo-article" class="card-stretched-link">Quiet bookshops and cedar baths in northern Kyoto</a>
+                </h4>
+                <p class="editorial-card-excerpt">Skipping the midday temple rush reveals a slower rhythm of side streets and hand-bound stationery.</p>
+              </div>
+              <footer class="editorial-card-footer">
+                <span class="meta-text">5 min read · 12 Nov</span>
+                <span class="card-arrow" aria-hidden="true">→</span>
+              </footer>
+            </article>
+
+            <article class="ui-card ui-card-interactive">
+              <div class="card-media-frame" aria-hidden="true">
+                <span class="media-placeholder-eyebrow">Liguria · 44°N</span>
+                <span class="media-placeholder-code">ROUTE 04</span>
+              </div>
+              <div class="editorial-card-body">
+                <div class="editorial-card-top">
+                  <span class="card-label">Rail · Itinerary</span>
+                  <button
+                    type="button"
+                    class="card-nested-action"
+                    data-btn-toggle
+                    aria-pressed="false"
+                    aria-label="Bookmark A coastal train through Liguria"
+                  >
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <path d="M3.5 2.5h9v11l-4.5-3-4.5 3v-11Z"/>
+                    </svg>
+                  </button>
+                </div>
+                <h4 class="editorial-card-title">
+                  <a href="#community" class="card-stretched-link">A coastal train through Liguria in late October</a>
+                </h4>
+                <p class="editorial-card-excerpt">Four cliffside stops linked by regional rail, leaving afternoons open for harbour walks.</p>
+              </div>
+              <footer class="editorial-card-footer">
+                <span class="meta-text">4 min read · 28 Oct</span>
+                <span class="card-arrow" aria-hidden="true">→</span>
+              </footer>
+            </article>
+
+            <article class="ui-card ui-card-interactive">
+              <div class="card-media-frame" aria-hidden="true">
+                <span class="media-placeholder-eyebrow">Oslo · 59°N</span>
+                <span class="media-placeholder-code">GUIDE 09</span>
+              </div>
+              <div class="editorial-card-body">
+                <div class="editorial-card-top">
+                  <span class="card-label">Architecture · Guide</span>
+                  <button
+                    type="button"
+                    class="card-nested-action"
+                    data-btn-toggle
+                    aria-pressed="false"
+                    aria-label="Bookmark Winter saunas along the Oslo fjord"
+                  >
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <path d="M3.5 2.5h9v11l-4.5-3-4.5 3v-11Z"/>
+                    </svg>
+                  </button>
+                </div>
+                <h4 class="editorial-card-title">
+                  <a href="#community" class="card-stretched-link">Winter timber saunas along the Oslo fjord</a>
+                </h4>
+                <p class="editorial-card-excerpt">Floating cedar structures, cold-water ladders, and bakeries within ten minutes on foot.</p>
+              </div>
+              <footer class="editorial-card-footer">
+                <span class="meta-text">6 min read · 03 Nov</span>
+                <span class="card-arrow" aria-hidden="true">→</span>
+              </footer>
+            </article>
+          </div>
+        </div>
+
+        <!-- Overlays & Feedback -->
+        <div class="subsection component-block">
+          <div class="subsection-header">
+            <h3 class="component-heading">Overlays &amp; Feedback</h3>
+            <span class="card-label">Modal · Drawer · Anchored Popover · 350ms Tooltip · Passive &amp; Undo Toast</span>
+          </div>
+          <div class="demo-surface overlay-bar">
+            <button type="button" class="btn btn-secondary" data-open-dialog="demo-modal">Open modal dialog</button>
+            <button type="button" class="btn btn-secondary" data-open-dialog="demo-drawer">Open slide-over drawer</button>
+
+            <!-- Anchored Popover Action Menu (Gestalt Proximity & Jakob's Law Keyboard Nav) -->
+            <div class="popover-anchor">
+              <button
+                type="button"
+                class="btn btn-ghost"
+                id="demo-menu-trigger"
+                aria-haspopup="menu"
+                aria-expanded="false"
+                aria-controls="demo-popover-menu"
+                data-popover-trigger="demo-popover-menu"
+              >
+                <span>Trip actions</span>
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M2.5 4.5 6 8l3.5-3.5"/>
+                </svg>
+              </button>
+
+              <ul id="demo-popover-menu" class="ui-popover-menu" role="menu" aria-labelledby="demo-menu-trigger" hidden>
+                <li role="none"><button type="button" class="popover-menu-item" role="menuitem" data-menu-action="Itinerary duplicated to drafts.">Duplicate itinerary</button></li>
+                <li role="none"><button type="button" class="popover-menu-item" role="menuitem" data-menu-action="Public share link copied.">Copy share link</button></li>
+                <li role="none"><button type="button" class="popover-menu-item" role="menuitem" data-menu-action="Ledger exported as PDF.">Export PDF ledger</button></li>
+                <li role="separator" class="popover-menu-divider"></li>
+                <li role="none"><button type="button" class="popover-menu-item is-danger" role="menuitem" data-menu-action="Trip archived." data-menu-undo="true">Archive itinerary</button></li>
+              </ul>
+            </div>
+
+            <!-- Micro-Context Tooltip on Icon-Only Button (350ms hover delay, WCAG 1.4.13) -->
+            <div class="tooltip-anchor" data-tooltip-host>
+              <button
+                type="button"
+                class="btn btn-icon"
+                aria-label="Airport-local time convention"
+                aria-describedby="demo-tooltip"
+              >
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <circle cx="8" cy="8" r="6"/>
+                  <path d="M8 4.5V8l2.5 1.5"/>
+                </svg>
+              </button>
+              <div id="demo-tooltip" role="tooltip" class="ui-tooltip">
+                Flight times display in airport-local time (stored in UTC).
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-ghost" data-trigger-toast="Draft saved to your workspace.">Passive toast</button>
+            <button type="button" class="btn btn-ghost" data-trigger-undo-toast="Itinerary archived.">Undo toast</button>
+          </div>
+
+          <div class="feedback-grid">
+            <div class="empty-state">
+              <div class="empty-state-mark" aria-hidden="true">—</div>
+              <h4 class="empty-state-title">No saved itineraries yet</h4>
+              <p class="empty-state-copy">Start a new trip ledger or clone a public itinerary from the community journal.</p>
+              <button type="button" class="btn btn-primary btn-sm">Create itinerary</button>
+            </div>
+
+            <div class="skeleton-demo-wrap" id="demo-skeleton-wrap" data-loaded="false">
+              <div class="skeleton-demo-bar">
+                <span class="card-label">Zero-CLS Skeleton Parity</span>
+                <button type="button" class="link-btn" id="demo-skeleton-toggle" aria-pressed="false">Preview loaded</button>
+              </div>
+              <div class="skeleton-stage">
+                <div class="skeleton-card is-skeleton-layer" aria-label="Loading result preview" aria-busy="true">
+                  <div class="skeleton-line is-short"></div>
+                  <div class="skeleton-line is-title"></div>
+                  <div class="skeleton-line"></div>
+                  <div class="skeleton-line is-medium"></div>
+                  <div class="skeleton-footer">
+                    <div class="skeleton-block"></div>
+                    <div class="skeleton-block"></div>
+                  </div>
+                </div>
+                <div class="skeleton-card is-loaded-layer" aria-hidden="true">
+                  <span class="card-label">Kamo River · Kyoto</span>
+                  <h4 class="ui-card-title">Corner Cedar Suite</h4>
+                  <p class="meta-text">Quiet canal-facing courtyard suite with private soaking tub and breakfast.</p>
+                  <div class="skeleton-footer is-loaded-footer">
+                    <span class="tabular-val"><strong>$385</strong> / night</span>
+                    <button type="button" class="btn btn-secondary btn-sm">View rooms</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         05 · NAVIGATION
+         ==================================================================== -->
+    <section id="navigation" class="pillar" aria-labelledby="navigation-heading">
+      <div class="container">
+        <header class="pillar-header">
+          <div>
+            <span class="card-label">05 · Wayfinding</span>
+            <h2 id="navigation-heading" class="pillar-heading">Navigation</h2>
+          </div>
+        </header>
+
+        <!-- Public Global Header (Part 1: Primacy Wordmark · 4 Pillars · Utility Recency) -->
+        <div class="component-block">
+          <div class="subsection-header">
+            <h3 class="component-heading">Global Header</h3>
+            <div class="segmented-control" role="group" aria-label="Navbar state">
+              <button type="button" class="segment-btn" data-nav-state="guest" aria-pressed="true">Guest</button>
+              <button type="button" class="segment-btn" data-nav-state="auth" aria-pressed="false">Registered User</button>
+            </div>
+          </div>
+
+          <div class="app-navbar" id="demo-app-navbar" data-state="guest">
+            <a href="#colour" class="app-navbar-brand" aria-label="Trava home">
+              <span class="app-wordmark">trava</span>
+            </a>
+            <nav class="app-navbar-links" aria-label="Primary application navigation">
+              <a href="#booking" class="is-active" aria-current="page">Flights</a>
+              <a href="#booking">Hotels</a>
+              <a href="#community">Itineraries</a>
+              <a href="#community">Journal</a>
+            </nav>
+            <div class="app-navbar-right">
+              <button type="button" class="nav-cmd-trigger" data-open-dialog="demo-command-palette">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <circle cx="7" cy="7" r="4.75"/>
+                  <path d="m10.75 10.75 3 3"/>
+                </svg>
+                <span>Search</span>
+                <kbd class="shortcut-kbd">⌘K</kbd>
+              </button>
+
+              <div class="app-navbar-actions is-guest-only">
+                <button type="button" class="btn btn-ghost btn-sm">Sign in</button>
+                <button type="button" class="btn btn-primary btn-sm">Join</button>
+              </div>
+              <div class="app-navbar-actions is-auth-only">
+                <a href="#dashboards" class="btn btn-ghost btn-sm">My bookings</a>
+                <span class="avatar-chip" aria-label="Signed in as Elena Rostova">ER</span>
+              </div>
+
+              <!-- Mobile-only labeled Menu button (<768px) -->
+              <button type="button" class="btn btn-ghost btn-sm nav-mobile-trigger" data-open-dialog="demo-mobile-nav">Menu</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sectional Sub-Navigation (Part 2.2: Local Scope Closer to Canvas) -->
+        <div class="subsection component-block">
+          <div class="subsection-header">
+            <h3 class="component-heading">Sectional Sub-Navigation</h3>
+            <span class="card-label">Local Scope · Active Baseline Signifier</span>
+          </div>
+          <nav class="section-subnav" aria-label="Trip chapter navigation" data-demo-subnav>
+            <button type="button" class="subnav-link" aria-current="true">Overview</button>
+            <button type="button" class="subnav-link">Schedule</button>
+            <button type="button" class="subnav-link">Budget Ledger</button>
+            <button type="button" class="subnav-link">Booked Segments</button>
+            <button type="button" class="subnav-link">Notes</button>
+          </nav>
+        </div>
+
+        <!-- Dashboard Sidebar + Breadcrumbs & Pagination -->
+        <div class="subsection nav-split-grid">
+          <div class="component-block">
+            <div class="subsection-header">
+              <h3 class="component-heading">Dashboard Sidebar</h3>
+              <span class="card-label">Scoped Moderator Shell</span>
+            </div>
+            <aside class="dashboard-sidebar" aria-label="Moderator navigation">
+              <div class="sidebar-header">
+                <span class="tag tag-ink">Airline Mod</span>
+                <div class="sidebar-provider">Nordic Air · NA</div>
+                <div class="meta-text">Single assigned airline</div>
+              </div>
+              <nav class="sidebar-nav">
+                <a href="#dashboards" class="sidebar-link is-active">
+                  <span>Overview</span>
+                  <span class="sidebar-count">04</span>
+                </a>
+                <a href="#dashboards" class="sidebar-link">
+                  <span>Flights &amp; Routes</span>
+                  <span class="sidebar-count">18</span>
+                </a>
+                <a href="#dashboards" class="sidebar-link">
+                  <span>Cabins &amp; Pricing</span>
+                </a>
+                <a href="#dashboards" class="sidebar-link">
+                  <span>Baggage &amp; Policies</span>
+                </a>
+                <a href="#dashboards" class="sidebar-link">
+                  <span>Bookings</span>
+                  <span class="sidebar-count">142</span>
+                </a>
+              </nav>
+            </aside>
+          </div>
+
+          <div class="nav-right-stack">
+            <div class="component-block">
+              <div class="subsection-header">
+                <h3 class="component-heading">Breadcrumbs</h3>
+              </div>
+              <div class="demo-surface">
+                <nav class="breadcrumbs" aria-label="Breadcrumb">
+                  <ol>
+                    <li><a href="#navigation">Home</a></li>
+                    <li><a href="#booking">Flights</a></li>
+                    <li><a href="#booking">CPH → KIX</a></li>
+                    <li aria-current="page">Checkout</li>
+                  </ol>
+                </nav>
+              </div>
+            </div>
+
+            <div class="component-block">
+              <div class="subsection-header">
+                <h3 class="component-heading">Pagination</h3>
+                <span class="card-label">10 items per page · GEN-05</span>
+              </div>
+              <div class="demo-surface">
+                <nav class="pagination" aria-label="Results pagination" data-demo-pagination>
+                  <span class="pagination-summary">Showing <strong>11–20</strong> of <strong>84</strong> results</span>
+                  <div class="pagination-controls">
+                    <button type="button" class="page-btn" data-page="prev" aria-label="Previous page">Prev</button>
+                    <button type="button" class="page-btn" data-page="1">1</button>
+                    <button type="button" class="page-btn is-current" data-page="2" aria-current="page">2</button>
+                    <button type="button" class="page-btn" data-page="3">3</button>
+                    <span class="page-ellipsis" aria-hidden="true">…</span>
+                    <button type="button" class="page-btn" data-page="9">9</button>
+                    <button type="button" class="page-btn" data-page="next" aria-label="Next page">Next</button>
+                  </div>
+                </nav>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         06 · SEARCH & BOOKING
+         ==================================================================== -->
+    <section id="booking" class="pillar" aria-labelledby="booking-heading">
+      <div class="container">
+        <header class="pillar-header">
+          <div>
+            <span class="card-label">06 · Core Workflows</span>
+            <h2 id="booking-heading" class="pillar-heading">Search &amp; Booking</h2>
+          </div>
+        </header>
+
+        <!-- Unified Search Bar -->
+        <div class="component-block">
+          <div class="subsection-header">
+            <h3 class="component-heading">Search &amp; Discovery</h3>
+            <span class="card-label">⌘K Shortcut · 200ms Typeahead · Postel Tolerance · Recovery</span>
+          </div>
+
+          <!-- Instant Discovery Search Input (Part 1: Search Query Interface) -->
+          <div class="discovery-search-wrap" data-discovery-search>
+            <label class="field-label" for="discovery-search-input">Search flights, hotels, destinations, or amenities</label>
+            <div class="discovery-input-box">
+              <svg class="search-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <circle cx="7" cy="7" r="4.75"/>
+                <path d="m10.75 10.75 3 3"/>
+              </svg>
+              <input
+                id="discovery-search-input"
+                class="discovery-input"
+                type="search"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="discovery-suggestions"
+                placeholder="Try “Kyoto”, “non-stop”, “Nordic Air”, or a typo like “kioto”…"
+                autocomplete="off"
+              >
+              <button type="button" class="search-clear-btn" id="discovery-clear-btn" aria-label="Clear search" hidden>✕</button>
+              <kbd class="shortcut-kbd" aria-hidden="true">⌘K</kbd>
+            </div>
+
+            <!-- Docked Autocomplete / Recent & Curated Suggestions -->
+            <div id="discovery-suggestions" class="suggestions-panel" role="listbox" aria-label="Search suggestions" hidden></div>
+          </div>
+
+          <!-- Unified Route / Stay Search Bar -->
+          <div class="search-bar-shell" id="demo-search-bar" data-mode="flights">
+            <div class="search-tabs" role="tablist" aria-label="Search type">
+              <button type="button" role="tab" class="search-tab" data-search-mode="flights" aria-selected="true">Flights</button>
+              <button type="button" role="tab" class="search-tab" data-search-mode="hotels" aria-selected="false">Hotels</button>
+            </div>
+            <form class="search-fields" onsubmit="return false;">
+              <div class="search-field is-flights-only search-origin-field">
+                <label for="search-origin">From</label>
+                <div class="origin-swap-row">
+                  <input id="search-origin" type="text" value="Copenhagen (CPH)">
+                  <button type="button" class="route-swap-btn" id="demo-route-swap" aria-label="Swap origin and destination" title="Swap origin and destination">⇄</button>
+                </div>
+              </div>
+              <div class="search-field">
+                <label for="search-dest" id="search-dest-label">To</label>
+                <input id="search-dest" type="text" value="Osaka Kansai (KIX)">
+              </div>
+              <div class="search-field">
+                <label for="search-dates">Dates</label>
+                <input id="search-dates" type="text" value="14 Nov – 24 Nov">
+              </div>
+              <div class="search-field search-occupancy-field">
+                <span class="search-field-label" id="search-guests-label">Passengers · Cabin</span>
+                <button
+                  type="button"
+                  class="occupancy-trigger"
+                  id="demo-occupancy-trigger"
+                  aria-expanded="false"
+                  aria-controls="demo-occupancy-popover"
+                >
+                  <span id="demo-occupancy-summary">2 Adults · Business</span>
+                  <span aria-hidden="true">▾</span>
+                </button>
+                <div id="demo-occupancy-popover" class="occupancy-popover" hidden>
+                  <div class="stepper-row">
+                    <div>
+                      <div class="choice-title" id="stepper-guest-title">Adults</div>
+                      <div class="meta-text">1–9 travellers</div>
+                    </div>
+                    <div class="stepper-controls">
+                      <button type="button" class="btn btn-icon stepper-btn" id="stepper-dec" aria-label="Decrease travellers">−</button>
+                      <span class="tabular-val stepper-val" id="stepper-count">2</span>
+                      <button type="button" class="btn btn-icon stepper-btn" id="stepper-inc" aria-label="Increase travellers">+</button>
+                    </div>
+                  </div>
+                  <div class="stepper-cabin-group">
+                    <span class="field-label">Cabin class</span>
+                    <div class="segmented-control" role="group" aria-label="Select cabin">
+                      <button type="button" class="segment-btn" data-occ-cabin="Economy" aria-pressed="false">Economy</button>
+                      <button type="button" class="segment-btn" data-occ-cabin="Business" aria-pressed="true">Business</button>
+                      <button type="button" class="segment-btn" data-occ-cabin="First" aria-pressed="false">First</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="search-submit">
+                <button type="submit" class="btn btn-primary btn-block">Search</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Horizontal Quick-Filter Pill Bar (1–4 shallow facets) -->
+        <div class="subsection quick-filter-bar" aria-label="Quick filters">
+          <div class="quick-pills" role="group" aria-label="Instant facet toggles">
+            <button type="button" class="filter-pill" data-quick-facet="stops:direct" aria-pressed="false">Direct only</button>
+            <button type="button" class="filter-pill" data-quick-facet="amenity:free-cancel" aria-pressed="false">Free cancellation</button>
+            <button type="button" class="filter-pill" data-quick-facet="amenity:breakfast" aria-pressed="false">Breakfast included</button>
+            <button type="button" class="filter-pill" data-quick-facet="type:hotel" aria-pressed="false">Hotels only</button>
+          </div>
+          <div class="quick-filter-meta">
+            <span class="meta-text tabular-val" id="results-count-label">Showing 4 of 4 results</span>
+            <select class="input select select-sm" id="filter-sort" aria-label="Sort results">
+              <option value="recommended">Sort: Recommended</option>
+              <option value="price-asc">Price: low to high</option>
+              <option value="price-desc">Price: high to low</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Active Filter Chips Row (Nielsen #1 & Shneiderman #6) -->
+        <div class="active-chips-bar" id="active-chips-bar" aria-label="Active filters" hidden>
+          <div class="active-chips-list" id="active-chips-list"></div>
+          <button type="button" class="link-btn" id="clear-all-filters">Clear all</button>
+        </div>
+
+        <!-- Collapsible Filter Sidebar + Live Result Cards -->
+        <div class="booking-results-layout">
+          <aside class="filter-panel" aria-label="Search filters" id="demo-filter-sidebar">
+            <div class="filter-panel-head">
+              <h3 class="filter-title">Refine results</h3>
+              <button type="button" class="link-btn" data-reset-filters>Reset</button>
+            </div>
+
+            <div class="filter-section">
+              <div class="filter-range-head">
+                <label class="field-label" for="filter-price">Max price</label>
+                <span class="tabular-val" id="filter-price-val">$2,000</span>
+              </div>
+              <input type="range" id="filter-price" class="range-input" min="250" max="2000" step="50" value="2000">
+            </div>
+
+            <details class="filter-disclosure" open>
+              <summary class="filter-summary">Stops</summary>
+              <div class="filter-options">
+                <label class="facet-option">
+                  <span class="facet-left">
+                    <input class="choice-check" type="checkbox" data-facet-group="stops" value="direct">
+                    <span>Direct only</span>
+                  </span>
+                  <span class="facet-count tabular-val" data-count-for="stops:direct">0</span>
+                </label>
+                <label class="facet-option">
+                  <span class="facet-left">
+                    <input class="choice-check" type="checkbox" data-facet-group="stops" value="1-stop">
+                    <span>1 stop</span>
+                  </span>
+                  <span class="facet-count tabular-val" data-count-for="stops:1-stop">0</span>
+                </label>
+                <label class="facet-option">
+                  <span class="facet-left">
+                    <input class="choice-check" type="checkbox" data-facet-group="stops" value="2-stops">
+                    <span>2+ stops</span>
+                  </span>
+                  <span class="facet-count tabular-val" data-count-for="stops:2-stops">0</span>
+                </label>
+              </div>
+            </details>
+
+            <details class="filter-disclosure" open>
+              <summary class="filter-summary">Amenities &amp; Policies</summary>
+              <div class="filter-options">
+                <label class="facet-option">
+                  <span class="facet-left">
+                    <input class="choice-check" type="checkbox" data-facet-group="amenity" value="free-cancel">
+                    <span>Free cancellation</span>
+                  </span>
+                  <span class="facet-count tabular-val" data-count-for="amenity:free-cancel">0</span>
+                </label>
+                <label class="facet-option">
+                  <span class="facet-left">
+                    <input class="choice-check" type="checkbox" data-facet-group="amenity" value="breakfast">
+                    <span>Breakfast included</span>
+                  </span>
+                  <span class="facet-count tabular-val" data-count-for="amenity:breakfast">0</span>
+                </label>
+                <label class="facet-option">
+                  <span class="facet-left">
+                    <input class="choice-check" type="checkbox" data-facet-group="amenity" value="baggage">
+                    <span>Checked baggage</span>
+                  </span>
+                  <span class="facet-count tabular-val" data-count-for="amenity:baggage">0</span>
+                </label>
+              </div>
+            </details>
+
+            <!-- Miller's Law (7±2): Truncate >7 options with "View all" toggle -->
+            <details class="filter-disclosure" open>
+              <summary class="filter-summary">Carriers &amp; Houses</summary>
+              <div class="filter-options" data-truncate-list="5">
+                <label class="facet-option">
+                  <span class="facet-left"><input class="choice-check" type="checkbox" data-facet-group="provider" value="nordic-air"><span>Nordic Air</span></span>
+                  <span class="facet-count tabular-val" data-count-for="provider:nordic-air">0</span>
+                </label>
+                <label class="facet-option">
+                  <span class="facet-left"><input class="choice-check" type="checkbox" data-facet-group="provider" value="kamo-ryokan"><span>Kamo River Ryokan</span></span>
+                  <span class="facet-count tabular-val" data-count-for="provider:kamo-ryokan">0</span>
+                </label>
+                <label class="facet-option">
+                  <span class="facet-left"><input class="choice-check" type="checkbox" data-facet-group="provider" value="alpine-air"><span>Alpine Express</span></span>
+                  <span class="facet-count tabular-val" data-count-for="provider:alpine-air">0</span>
+                </label>
+                <label class="facet-option">
+                  <span class="facet-left"><input class="choice-check" type="checkbox" data-facet-group="provider" value="palazzo-brera"><span>Palazzo Brera</span></span>
+                  <span class="facet-count tabular-val" data-count-for="provider:palazzo-brera">0</span>
+                </label>
+                <label class="facet-option">
+                  <span class="facet-left"><input class="choice-check" type="checkbox" data-facet-group="provider" value="fjord-line"><span>Fjord Line Air</span></span>
+                  <span class="facet-count tabular-val" data-count-for="provider:fjord-line">0</span>
+                </label>
+                <label class="facet-option is-truncated" hidden>
+                  <span class="facet-left"><input class="choice-check" type="checkbox" data-facet-group="provider" value="casa-liguria"><span>Casa Liguria</span></span>
+                  <span class="facet-count tabular-val" data-count-for="provider:casa-liguria">0</span>
+                </label>
+                <label class="facet-option is-truncated" hidden>
+                  <span class="facet-left"><input class="choice-check" type="checkbox" data-facet-group="provider" value="harbour-house"><span>Harbour House</span></span>
+                  <span class="facet-count tabular-val" data-count-for="provider:harbour-house">0</span>
+                </label>
+                <label class="facet-option is-truncated" hidden>
+                  <span class="facet-left"><input class="choice-check" type="checkbox" data-facet-group="provider" value="zenith-air"><span>Zenith Air</span></span>
+                  <span class="facet-count tabular-val" data-count-for="provider:zenith-air">0</span>
+                </label>
+                <button type="button" class="link-btn facet-expand-btn" data-expand-facets aria-expanded="false">View all (3 more) ↓</button>
+              </div>
+            </details>
+          </aside>
+
+          <div class="results-stack" id="demo-results-list">
+            <!-- Flight Result Card 1 -->
+            <article
+              class="result-card flight-card"
+              data-result-item
+              data-type="flight"
+              data-price="1640"
+              data-stops="direct"
+              data-amenities="free-cancel baggage"
+              data-provider="nordic-air"
+              data-keywords="nordic air na 412 copenhagen cph osaka kansai kix kyoto japan direct nonstop business flight refundable baggage"
+            >
+              <div class="flight-carrier">
+                <span class="carrier-monogram" aria-hidden="true">NA</span>
+                <div>
+                  <div class="carrier-name">Nordic Air</div>
+                  <div class="meta-text">NA 412 · Airbus A350</div>
+                </div>
+                <span class="tag">Business</span>
+              </div>
+
+              <div class="flight-route">
+                <div class="flight-leg">
+                  <div class="flight-time">14:20</div>
+                  <div class="flight-code">CPH · Local</div>
+                </div>
+                <div class="flight-duration">
+                  <span class="meta-text">11h 45m</span>
+                  <div class="route-line" aria-hidden="true"></div>
+                  <span class="meta-text">Direct</span>
+                </div>
+                <div class="flight-leg is-arrival">
+                  <div class="flight-time">10:05 <sup class="day-offset">+1</sup></div>
+                  <div class="flight-code">KIX · Local</div>
+                </div>
+              </div>
+
+              <div class="result-footer">
+                <div class="result-policies">
+                  <span>2 × 32 kg checked</span>
+                  <span>·</span>
+                  <span>Free cancellation up to 48h</span>
+                </div>
+                <div class="result-price-cta">
+                  <div class="price-block">
+                    <span class="price-amount">$1,640</span>
+                    <span class="meta-text">per passenger</span>
+                  </div>
+                  <button type="button" class="btn btn-primary btn-sm">Select flight</button>
+                </div>
+              </div>
+              <details class="result-policy-disclosure">
+                <summary>Fare &amp; baggage rules</summary>
+                <p class="meta-text">Includes 2 × 32 kg checked bags, 10 kg cabin bag, seat selection, and 100% refund to original payment method up to 48 hours before departure (UTC).</p>
+              </details>
+            </article>
+
+            <!-- Hotel Result Card 1 (Domain-neutral typographic frame) -->
+            <article
+              class="result-card hotel-card"
+              data-result-item
+              data-type="hotel"
+              data-price="385"
+              data-stops=""
+              data-amenities="free-cancel breakfast"
+              data-provider="kamo-ryokan"
+              data-keywords="kamo river ryokan suites higashiyama kyoto japan hotel cedar breakfast free cancellation"
+            >
+              <div class="media-placeholder" aria-hidden="true">
+                <span class="media-placeholder-eyebrow">Property</span>
+                <span class="media-placeholder-code">KIX · 04</span>
+              </div>
+              <div class="hotel-body">
+                <div class="hotel-head">
+                  <div>
+                    <div class="hotel-rating-line">
+                      <span class="star-rating" aria-label="5 star hotel">★★★★★</span>
+                      <span class="meta-text">Higashiyama Ward, Kyoto</span>
+                    </div>
+                    <h4 class="hotel-name">Kamo River Ryokan &amp; Suites</h4>
+                  </div>
+                  <div class="guest-score" aria-label="Guest rating 9.4 out of 10">
+                    <span class="score-num">9.4</span>
+                    <span class="meta-text">128 reviews</span>
+                  </div>
+                </div>
+
+                <p class="hotel-excerpt">Cedar-framed courtyard suites overlooking the eastern canal, with private soaking tubs and seasonal breakfast service.</p>
+
+                <div class="hotel-tags">
+                  <span class="badge badge-success"><span class="badge-dot" aria-hidden="true"></span>2 suites left</span>
+                  <span class="tag">Free cancellation</span>
+                  <span class="tag">Breakfast included</span>
+                </div>
+
+                <div class="result-footer">
+                  <span class="meta-text">Taxes &amp; local fees calculated at checkout</span>
+                  <div class="result-price-cta">
+                    <div class="price-block">
+                      <span class="price-amount">$385</span>
+                      <span class="meta-text">per night</span>
+                    </div>
+                    <button type="button" class="btn btn-primary btn-sm">View rooms</button>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Flight Result Card 2 -->
+            <article
+              class="result-card flight-card"
+              data-result-item
+              data-type="flight"
+              data-price="890"
+              data-stops="1-stop"
+              data-amenities="baggage"
+              data-provider="alpine-air"
+              data-keywords="alpine express ae 108 zurich zrh milan mxp italy osaka kix 1 stop economy flight baggage"
+            >
+              <div class="flight-carrier">
+                <span class="carrier-monogram" aria-hidden="true">AE</span>
+                <div>
+                  <div class="carrier-name">Alpine Express</div>
+                  <div class="meta-text">AE 108 · Boeing 787-9</div>
+                </div>
+                <span class="tag">Premium</span>
+              </div>
+
+              <div class="flight-route">
+                <div class="flight-leg">
+                  <div class="flight-time">09:15</div>
+                  <div class="flight-code">CPH · Local</div>
+                </div>
+                <div class="flight-duration">
+                  <span class="meta-text">14h 10m</span>
+                  <div class="route-line" aria-hidden="true"></div>
+                  <span class="meta-text">1 stop · ZRH</span>
+                </div>
+                <div class="flight-leg is-arrival">
+                  <div class="flight-time">07:25 <sup class="day-offset">+1</sup></div>
+                  <div class="flight-code">KIX · Local</div>
+                </div>
+              </div>
+
+              <div class="result-footer">
+                <div class="result-policies">
+                  <span>1 × 23 kg checked</span>
+                  <span>·</span>
+                  <span>Standard fare</span>
+                </div>
+                <div class="result-price-cta">
+                  <div class="price-block">
+                    <span class="price-amount">$890</span>
+                    <span class="meta-text">per passenger</span>
+                  </div>
+                  <button type="button" class="btn btn-primary btn-sm">Select flight</button>
+                </div>
+              </div>
+            </article>
+
+            <!-- Hotel Result Card 2 -->
+            <article
+              class="result-card hotel-card"
+              data-result-item
+              data-type="hotel"
+              data-price="460"
+              data-stops=""
+              data-amenities="free-cancel"
+              data-provider="palazzo-brera"
+              data-keywords="palazzo brera milan italy hotel boutique courtyard free cancellation"
+            >
+              <div class="media-placeholder" aria-hidden="true">
+                <span class="media-placeholder-eyebrow">Property</span>
+                <span class="media-placeholder-code">MIL · 09</span>
+              </div>
+              <div class="hotel-body">
+                <div class="hotel-head">
+                  <div>
+                    <div class="hotel-rating-line">
+                      <span class="star-rating" aria-label="4 star hotel">★★★★</span>
+                      <span class="meta-text">Brera District, Milan</span>
+                    </div>
+                    <h4 class="hotel-name">Palazzo Brera Residenza</h4>
+                  </div>
+                  <div class="guest-score" aria-label="Guest rating 9.1 out of 10">
+                    <span class="score-num">9.1</span>
+                    <span class="meta-text">86 reviews</span>
+                  </div>
+                </div>
+
+                <p class="hotel-excerpt">Quiet sandstone courtyard rooms steps from the Pinacoteca, with library lounge and espresso bar.</p>
+
+                <div class="hotel-tags">
+                  <span class="badge badge-success"><span class="badge-dot" aria-hidden="true"></span>Available</span>
+                  <span class="tag">Free cancellation</span>
+                </div>
+
+                <div class="result-footer">
+                  <span class="meta-text">Taxes &amp; local fees calculated at checkout</span>
+                  <div class="result-price-cta">
+                    <div class="price-block">
+                      <span class="price-amount">$460</span>
+                      <span class="meta-text">per night</span>
+                    </div>
+                    <button type="button" class="btn btn-primary btn-sm">View rooms</button>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Zero-State Search Failure Recovery (Nielsen #9 & Peak-End Rule) -->
+            <div class="empty-state search-zero-state" id="search-zero-state" hidden>
+              <div class="empty-state-mark" aria-hidden="true">—</div>
+              <h4 class="empty-state-title" id="zero-state-title">No results matching your criteria</h4>
+              <p class="empty-state-copy" id="zero-state-copy">Try loosening active filters or exploring one of these curated searches:</p>
+              <div class="recovery-suggestions" id="zero-state-suggestions">
+                <button type="button" class="filter-pill" data-recovery-query="Kyoto">Kyoto</button>
+                <button type="button" class="filter-pill" data-recovery-query="Direct">Direct flights</button>
+                <button type="button" class="filter-pill" data-recovery-query="Milan">Milan</button>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" data-reset-filters>Loosen filters &amp; reset search</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hold Countdown Banner & Checkout Summary -->
+        <div class="subsection checkout-layout">
+          <div class="checkout-left">
+            <div class="hold-banner" id="demo-hold-banner" data-hold-state="normal" role="status" aria-live="polite">
+              <div class="hold-banner-copy">
+                <span class="badge badge-accent" id="demo-hold-badge"><span class="badge-dot" aria-hidden="true"></span>Inventory hold</span>
+                <p id="demo-hold-text">Seat <strong>4A (Business)</strong> and fare price are reserved while you complete payment.</p>
+              </div>
+              <div class="hold-timer-box">
+                <span class="hold-timer-label" id="demo-hold-label">Expires in</span>
+                <span class="hold-timer-value" id="demo-hold-timer">09:42</span>
+                <div class="hold-controls">
+                  <button type="button" class="link-btn" id="demo-hold-warn">Test &lt;2m</button>
+                  <button type="button" class="link-btn" id="demo-hold-expire">Test expired</button>
+                  <button type="button" class="link-btn" id="demo-hold-reset">Reset</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="ui-card">
+              <header class="ui-card-header">
+                <div>
+                  <span class="card-label">Payment · PAY-01</span>
+                  <h4 class="ui-card-title">Stripe test-mode card</h4>
+                </div>
+                <span class="tag tag-muted">Test mode</span>
+              </header>
+              <div class="ui-card-body stripe-container">
+                <div class="field">
+                  <label class="field-label" for="stripe-cardholder">Cardholder name</label>
+                  <input class="input" id="stripe-cardholder" type="text" value="Elena Rostova" autocomplete="cc-name">
+                </div>
+                <div class="stripe-element-box" aria-label="Stripe card element placeholder">
+                  <span class="stripe-card-num">4242 •••• •••• 4242</span>
+                  <span class="stripe-card-meta">12 / 28 · 424</span>
+                </div>
+                <p class="meta-text">Card details are tokenized directly by Stripe and never stored on Trava servers.</p>
+                <button
+                  type="button"
+                  class="btn btn-primary btn-block"
+                  id="demo-pay-btn"
+                  data-btn-demo="slow"
+                  data-pending-label="Authorizing…"
+                  data-done-label="Payment confirmed"
+                >Pay $1,640.00 USD</button>
+              </div>
+            </div>
+          </div>
+
+          <aside class="ui-card ui-card-linen checkout-summary financial-doc" aria-label="Booking summary and receipt">
+            <header class="financial-doc-head">
+              <div>
+                <span class="card-label">Receipt #TRV-84K2 · 14 Nov 2026</span>
+                <h4 class="ui-card-title">Order summary</h4>
+              </div>
+              <span class="badge badge-success"><span class="badge-dot" aria-hidden="true"></span>Paid</span>
+            </header>
+
+            <div class="financial-settlement-proof">
+              Billed to Visa ending in <strong>4242</strong> on 14 Nov 2026 (UTC) · Currency: USD
+            </div>
+
+            <div class="financial-doc-body">
+              <table class="ledger-table">
+                <caption class="visually-hidden">Itemized fare and baggage breakdown</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Description</th>
+                    <th scope="col" class="is-num">Qty</th>
+                    <th scope="col" class="is-num">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>
+                      <div class="ledger-item-title">NA 412 · CPH → KIX (Business)</div>
+                      <div class="meta-text">Nordic Air · Seat 4A · Refundable</div>
+                    </td>
+                    <td class="is-num">1</td>
+                    <td class="is-num">$1,480.00</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <div class="ledger-item-title">Checked baggage (2 × 32 kg)</div>
+                      <div class="meta-text">Cabin allowance included</div>
+                    </td>
+                    <td class="is-num">2</td>
+                    <td class="is-num">$140.00</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <!-- Sequential Arithmetic Summary: Subtotal → Discounts (−) → Taxes (+) → Grand Total -->
+              <dl class="finance-math">
+                <div class="math-row">
+                  <dt>Subtotal</dt>
+                  <dd>$1,620.00</dd>
+                </div>
+                <div class="math-row is-deduction">
+                  <dt>Business cabin baggage credit</dt>
+                  <dd>−$140.00</dd>
+                </div>
+                <div class="math-row">
+                  <dt>Airport taxes &amp; carrier fees (10.8%)</dt>
+                  <dd>+$160.00</dd>
+                </div>
+                <div class="math-row is-grand-total">
+                  <dt>Grand Total (USD)</dt>
+                  <dd>$1,640.00</dd>
+                </div>
+              </dl>
+
+              <div class="policy-note">
+                <span class="card-label">Cancellation policy</span>
+                <p>Full refund to original payment method up to 48 hours prior to scheduled departure (UTC).</p>
+              </div>
+            </div>
+
+            <!-- Utility Bar separated from contractual/dispute actions (Part 4.1) -->
+            <footer class="financial-doc-footer">
+              <div class="finance-utility-group">
+                <button type="button" class="btn btn-secondary btn-sm" data-print-receipt>Print</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-trigger-toast="Receipt TRV-84K2 downloaded as PDF.">Download PDF</button>
+              </div>
+              <button type="button" class="link-btn" data-trigger-toast="Support inquiry opened for TRV-84K2.">Dispute charge</button>
+            </footer>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         07 · ITINERARIES & COMMUNITY
+         ==================================================================== -->
+    <section id="community" class="pillar" aria-labelledby="community-heading">
+      <div class="container">
+        <header class="pillar-header">
+          <div>
+            <span class="card-label">07 · Planning &amp; Journal</span>
+            <h2 id="community-heading" class="pillar-heading">Itineraries &amp; Community</h2>
+          </div>
+        </header>
+
+        <!-- Itinerary Day Schedule (Vertical Spine, Activity Nodes vs. Transit Vectors) + Budget Tracker -->
+        <div class="itinerary-grid">
+          <article class="ui-card itinerary-day-card" id="demo-schedule-card">
+            <header class="ui-card-header">
+              <div>
+                <span class="card-label">Day 01 · Saturday, 14 Nov · Drag nodes to reorder</span>
+                <h3 class="ui-card-title">Arrival in Kyoto</h3>
+              </div>
+              <span class="meta-text">Morning · Afternoon · Evening</span>
+            </header>
+
+            <div class="ui-card-body schedule-body">
+              <!-- Floating Unscheduled Bucket (Postel's Law: Anytime Today) -->
+              <details class="anytime-drawer">
+                <summary class="anytime-summary">
+                  <span class="anytime-title">
+                    <svg class="sched-icon" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <path d="M10 3.5 16.5 10 10 16.5 3.5 10 10 3.5Z"/>
+                    </svg>
+                    <span>Anytime Today</span>
+                    <span class="meta-text">· 2 unscheduled</span>
+                  </span>
+                </summary>
+                <ul class="anytime-list">
+                  <li class="anytime-item">
+                    <span class="anytime-item-name">Pick up ICOCA transit card at Kyoto Station</span>
+                    <span class="meta-text">Uncategorized · ~10 min</span>
+                  </li>
+                  <li class="anytime-item">
+                    <span class="anytime-item-name">Browse hand-bound notebooks near Teramachi</span>
+                    <span class="meta-text">Culture · Flexible</span>
+                  </li>
+                </ul>
+              </details>
+
+              <!-- Chronological Vertical Spine (Nodes + Dynamic Transit Vectors) -->
+              <div class="schedule-spine" id="demo-schedule-spine" aria-label="Day 1 chronological timeline">
+                <!-- Node 1: Morning -->
+                <div class="schedule-slot" data-schedule-slot>
+                  <div class="phase-marker">Morning</div>
+                  <article
+                    class="schedule-node"
+                    draggable="true"
+                    data-node-id="n1"
+                    data-phase="Morning"
+                    data-city="Osaka (KIX)"
+                    data-start-min="605"
+                    data-end-min="645"
+                    data-transit-to="n2"
+                    data-transit-mode="train"
+                    data-transit-label="Haruka Express 18"
+                    data-transit-mins="75"
+                  >
+                    <div class="node-grip" aria-hidden="true" title="Drag to reorder">⋮⋮</div>
+                    <div class="node-main">
+                      <div class="node-top">
+                        <span class="node-time tabular-val">10:05 – 10:45</span>
+                        <span class="node-category">
+                          <svg class="sched-icon" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                            <path d="M10 3v14M4 11l6-3 6 3M7 16l3-1.5L13 16"/>
+                          </svg>
+                          <span>Arrival</span>
+                        </span>
+                      </div>
+                      <h4 class="node-title">Osaka Kansai Airport (KIX)</h4>
+                      <p class="meta-text">Osaka (KIX) · Nordic Air NA 412 · Immigration &amp; luggage (40 min)</p>
+                    </div>
+                  </article>
+                </div>
+
+                <!-- Node 2: Afternoon (Exact) -->
+                <div class="schedule-slot" data-schedule-slot>
+                  <div class="phase-marker">Afternoon</div>
+                  <article
+                    class="schedule-node"
+                    draggable="true"
+                    data-node-id="n2"
+                    data-phase="Afternoon"
+                    data-city="Kyoto · Higashiyama"
+                    data-start-min="840"
+                    data-end-min="885"
+                    data-transit-to="n3"
+                    data-transit-mode="walk"
+                    data-transit-label="Canal footpath"
+                    data-transit-mins="20"
+                  >
+                    <div class="node-grip" aria-hidden="true" title="Drag to reorder">⋮⋮</div>
+                    <div class="node-main">
+                      <div class="node-top">
+                        <span class="node-time tabular-val">14:00 – 14:45</span>
+                        <span class="node-category">
+                          <svg class="sched-icon" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                            <path d="M3 14V7m0 4h14v3M3 11V9a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v2m0 0h7v-1a2 2 0 0 0-2-2h-5"/>
+                          </svg>
+                          <span>Stay</span>
+                        </span>
+                      </div>
+                      <h4 class="node-title">Check-in: Kamo River Ryokan</h4>
+                      <p class="meta-text">Kyoto · Higashiyama · Corner Cedar Suite · 45 min allocated</p>
+                    </div>
+                  </article>
+                </div>
+
+                <!-- Node 3: Afternoon (Fuzzy Window) -->
+                <div class="schedule-slot" data-schedule-slot>
+                  <article
+                    class="schedule-node"
+                    draggable="true"
+                    data-node-id="n3"
+                    data-phase="Afternoon"
+                    data-city="Kyoto · Nanzen-ji"
+                    data-start-min="930"
+                    data-end-min="1050"
+                    data-transit-to="n4"
+                    data-transit-mode="none"
+                    data-transit-label=""
+                    data-transit-mins="0"
+                  >
+                    <div class="node-grip" aria-hidden="true" title="Drag to reorder">⋮⋮</div>
+                    <div class="node-main">
+                      <div class="node-top">
+                        <span class="node-time">Afternoon · ~2 hrs</span>
+                        <span class="node-category">
+                          <svg class="sched-icon" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                            <path d="M4 16h12M6 16V8m4 8V8m4 8V8M3 8l7-4 7 4H3Z"/>
+                          </svg>
+                          <span>Culture</span>
+                        </span>
+                      </div>
+                      <h4 class="node-title">Philosopher’s Path &amp; Nanzen-ji</h4>
+                      <p class="meta-text">Kyoto · Nanzen-ji · Unhurried walk &amp; cedar aqueduct</p>
+                    </div>
+                  </article>
+                </div>
+
+                <!-- Node 4: Evening (Triggers Overlap if dragged before Afternoon or too tight) -->
+                <div class="schedule-slot" data-schedule-slot>
+                  <div class="phase-marker">Evening</div>
+                  <article
+                    class="schedule-node"
+                    draggable="true"
+                    data-node-id="n4"
+                    data-phase="Evening"
+                    data-city="Kyoto · Pontocho"
+                    data-start-min="1080"
+                    data-end-min="1170"
+                    data-transit-to=""
+                    data-transit-mode="none"
+                    data-transit-label=""
+                    data-transit-mins="0"
+                  >
+                    <div class="node-grip" aria-hidden="true" title="Drag to reorder">⋮⋮</div>
+                    <div class="node-main">
+                      <div class="node-top">
+                        <span class="node-time tabular-val">18:00 – 19:30</span>
+                        <span class="node-category">
+                          <svg class="sched-icon" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                            <path d="M6 3v6a2 2 0 0 0 2 2v6M8 3v4M14 3v14m0-14c1.5 1 2 3 2 5h-2"/>
+                          </svg>
+                          <span>Dining</span>
+                        </span>
+                      </div>
+                      <h4 class="node-title">Seasonal Kaiseki at Pontocho</h4>
+                      <p class="meta-text">Kyoto · Pontocho · Counter reservation for 2 · 1.5 hrs</p>
+                    </div>
+                  </article>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Budget Tracker Widget (Collapsible Category Subtotals + Postel Budget Cap Input) -->
+          <aside class="ui-card ui-card-linen budget-widget" aria-label="Trip budget tracker" id="demo-budget-widget">
+            <header class="ui-card-header">
+              <div>
+                <span class="card-label">Budget · FXRatesAPI</span>
+                <h3 class="ui-card-title">Kyoto Autumn Ledger</h3>
+              </div>
+              <select class="input select select-sm" id="demo-currency-select" aria-label="Display currency">
+                <option value="USD" selected>USD ($)</option>
+                <option value="EUR">EUR (€)</option>
+                <option value="JPY">JPY (¥)</option>
+                <option value="GBP">GBP (£)</option>
+              </select>
+            </header>
+            <div class="ui-card-body">
+              <div class="budget-totals">
+                <div>
+                  <span class="meta-text">Allocated spend</span>
+                  <div class="budget-amount tabular-val" data-fx-usd="3180">$3,180</div>
+                </div>
+                <div class="budget-limit">
+                  <label class="meta-text" for="demo-budget-cap-input">Budget cap (USD)</label>
+                  <input
+                    id="demo-budget-cap-input"
+                    class="input budget-cap-input tabular-val"
+                    type="text"
+                    inputmode="decimal"
+                    value="$4,500"
+                    aria-describedby="demo-budget-diagnostic"
+                  >
+                </div>
+              </div>
+
+              <div class="budget-bar-meta">
+                <div class="progress-track" role="progressbar" id="demo-budget-progress" aria-valuenow="71" aria-valuemin="0" aria-valuemax="100" aria-label="Budget used">
+                  <div class="progress-fill" id="demo-budget-fill" style="width: 71%;"></div>
+                </div>
+                <span class="meta-text tabular-val" id="demo-budget-pct">71% allocated</span>
+              </div>
+
+              <!-- Non-blocking diagnostic warning when allocation > 100% (Nielsen #5 & #9) -->
+              <div class="budget-diagnostic" id="demo-budget-diagnostic" role="status" aria-live="polite" hidden></div>
+
+              <!-- Categorical Common Region with Collapsible Section Subtotals (Miller's Law) -->
+              <div class="budget-categories">
+                <details class="budget-group">
+                  <summary class="budget-group-summary">
+                    <span>Flights</span>
+                    <span class="tabular-val" data-fx-usd="1640">$1,640</span>
+                  </summary>
+                  <dl class="budget-subitems">
+                    <div class="budget-subrow">
+                      <dt>NA 412 · CPH → KIX</dt>
+                      <dd data-fx-usd="1480">$1,480</dd>
+                    </div>
+                    <div class="budget-subrow">
+                      <dt>Taxes &amp; carrier fees</dt>
+                      <dd data-fx-usd="160">$160</dd>
+                    </div>
+                  </dl>
+                </details>
+
+                <details class="budget-group">
+                  <summary class="budget-group-summary">
+                    <span>Accommodation</span>
+                    <span class="tabular-val" data-fx-usd="1155">$1,155</span>
+                  </summary>
+                  <dl class="budget-subitems">
+                    <div class="budget-subrow">
+                      <dt>Kamo River Ryokan (3 nights)</dt>
+                      <dd data-fx-usd="1155">$1,155</dd>
+                    </div>
+                  </dl>
+                </details>
+
+                <details class="budget-group">
+                  <summary class="budget-group-summary">
+                    <span>Rail &amp; Dining</span>
+                    <span class="tabular-val" data-fx-usd="385">$385</span>
+                  </summary>
+                  <dl class="budget-subitems">
+                    <div class="budget-subrow">
+                      <dt>Haruka Express &amp; ICOCA</dt>
+                      <dd data-fx-usd="65">$65</dd>
+                    </div>
+                    <div class="budget-subrow">
+                      <dt>Pontocho Kaiseki &amp; cafés</dt>
+                      <dd data-fx-usd="320">$320</dd>
+                    </div>
+                  </dl>
+                </details>
+              </div>
+
+              <div class="budget-footer-row">
+                <button type="button" class="btn btn-primary btn-sm" id="demo-budget-save" data-trigger-toast="Budget ledger saved.">Save budget</button>
+                <span class="meta-text" id="demo-fx-note">1 USD = 1.00 USD</span>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <!-- Blog Post Card & Hotel Review Card -->
+        <div class="subsection community-grid">
+          <article class="ui-card ui-card-interactive blog-card">
+            <div class="media-placeholder is-editorial" aria-hidden="true">
+              <span class="media-placeholder-eyebrow">Journal Dispatch</span>
+              <span class="media-placeholder-quote">“Three mornings without an alarm.”</span>
+            </div>
+            <div class="ui-card-body">
+              <div class="blog-meta-top">
+                <span class="card-label">Slow Travel · 6 min read</span>
+                <span class="meta-text">12 Nov 2026</span>
+              </div>
+              <h3 class="blog-title">
+                <a href="#demo-article" class="card-stretched-link">Quiet bookshops and cedar baths in northern Kyoto</a>
+              </h3>
+              <p class="blog-excerpt">Skipping the midday temple rush reveals a quieter rhythm of side streets, hand-bound stationery shops, and neighbourhood coffee counters.</p>
+            </div>
+            <footer class="ui-card-footer">
+              <div class="author-chip">
+                <span class="avatar-chip is-sm" aria-hidden="true">ML</span>
+                <span class="meta-text">Maren Lindholm</span>
+              </div>
+              <div class="blog-actions">
+                <button type="button" class="btn btn-ghost btn-sm" data-like-btn aria-pressed="false">Like · <span>42</span></button>
+                <button type="button" class="btn btn-ghost btn-sm">11 comments</button>
+                <button type="button" class="link-btn">Report</button>
+              </div>
+            </footer>
+          </article>
+
+          <article class="ui-card review-card">
+            <header class="ui-card-header">
+              <div>
+                <div class="hotel-rating-line">
+                  <span class="star-rating" aria-label="5 out of 5 stars">★★★★★</span>
+                  <span class="meta-text">Verified stay · Oct 2026</span>
+                </div>
+                <h3 class="ui-card-title">Restful stay with impeccable hospitality</h3>
+              </div>
+              <span class="meta-text">Jonas K.</span>
+            </header>
+            <div class="ui-card-body">
+              <!-- Compact 3-Dimension Rating Summary (reviews.md Part 1) -->
+              <div class="review-breakdown" aria-label="Property rating summary">
+                <div class="breakdown-row">
+                  <span>Quietness</span>
+                  <div class="breakdown-track"><div class="breakdown-fill" style="width: 96%;"></div></div>
+                  <span class="tabular-val">9.6</span>
+                </div>
+                <div class="breakdown-row">
+                  <span>Hospitality</span>
+                  <div class="breakdown-track"><div class="breakdown-fill" style="width: 98%;"></div></div>
+                  <span class="tabular-val">9.8</span>
+                </div>
+                <div class="breakdown-row">
+                  <span>Location</span>
+                  <div class="breakdown-track"><div class="breakdown-fill" style="width: 91%;"></div></div>
+                  <span class="tabular-val">9.1</span>
+                </div>
+              </div>
+
+              <p>The courtyard suite was silent even during peak foliage week. Morning breakfast arrived right on time, and the concierge mapped out an uncrowded walking loop for us.</p>
+
+              <div class="moderator-reply">
+                <div class="moderator-reply-head">
+                  <span class="tag tag-ink">Hotel Mod</span>
+                  <strong>Kamo River Ryokan</strong>
+                  <span class="meta-text">Replied 2 days later</span>
+                </div>
+                <p>Thank you for staying with us, Jonas. We are delighted you enjoyed the autumn walk and hope to welcome you back in spring.</p>
+              </div>
+            </div>
+            <footer class="ui-card-footer">
+              <button type="button" class="btn btn-ghost btn-sm" data-helpful-btn aria-pressed="false">Helpful (<span class="tabular-val">9</span>)</button>
+              <button type="button" class="link-btn" data-report-review>Report review</button>
+            </footer>
+          </article>
+        </div>
+
+        <!-- Editorial Article Reader & Threaded Discussion (posts.md) -->
+        <div class="subsection component-block">
+          <div class="subsection-header">
+            <h3 class="component-heading">Blog Post Reader &amp; Discussion</h3>
+            <span class="card-label">65ch Measure · 2px Progress · Optimistic Reactions · LocalStorage Drafts</span>
+          </div>
+
+          <article class="article-shell" id="demo-article" aria-labelledby="demo-article-title">
+            <!-- Quiet 2px reading progress bar pinned to top of reader -->
+            <div class="reading-progress-track" aria-hidden="true">
+              <div class="reading-progress-bar" id="demo-reading-progress"></div>
+            </div>
+
+            <div class="article-layout">
+              <!-- Desktop Lateral Utility Rail (>= 1024px, collapses below) -->
+              <aside class="article-rail" aria-label="Article actions">
+                <button
+                  type="button"
+                  class="rail-btn"
+                  data-article-like
+                  aria-pressed="false"
+                  aria-label="Like article"
+                >
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M9 15.25 3.1 9.6A3.75 3.75 0 0 1 8.4 4.3L9 4.95l.6-.65a3.75 3.75 0 0 1 5.3 5.3L9 15.25Z"/>
+                  </svg>
+                  <span class="tabular-val" data-like-count>42</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="rail-btn"
+                  data-article-bookmark
+                  aria-pressed="false"
+                  aria-label="Bookmark article"
+                >
+                  <svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M3.5 2.5h9v11l-4.5-3-4.5 3v-11Z"/>
+                  </svg>
+                  <span class="rail-label">Save</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="rail-btn"
+                  data-article-share
+                  aria-label="Copy link or share article"
+                >
+                  <svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M6.5 9.5 9.5 6.5M7 4.5l1.3-1.3a2.5 2.5 0 0 1 3.5 3.5L10.5 8M9 11.5l-1.3 1.3a2.5 2.5 0 0 1-3.5-3.5L5.5 8"/>
+                  </svg>
+                  <span class="rail-label">Share</span>
+                </button>
+              </aside>
+
+              <!-- Centered 65ch Reading Column -->
+              <div class="article-column">
+                <header class="article-header">
+                  <div class="article-meta-line">
+                    <span class="card-label">Journal Dispatch · Slow Travel</span>
+                    <span class="meta-text">5 min read · 12 Nov 2026</span>
+                  </div>
+                  <h2 id="demo-article-title" class="article-headline">Quiet bookshops and cedar baths in northern Kyoto</h2>
+                  <p class="article-standfirst">Skipping the midday temple rush reveals a slower rhythm of side streets, hand-bound stationery shops, and neighbourhood coffee counters.</p>
+                  <div class="article-byline">
+                    <span class="avatar-chip is-sm" aria-hidden="true">ML</span>
+                    <div>
+                      <div class="byline-name">Maren Lindholm</div>
+                      <div class="meta-text">Copenhagen · 14 published itineraries</div>
+                    </div>
+                  </div>
+                </header>
+
+                <div class="article-prose">
+                  <p>Morning light enters through paper screens long before the main avenues wake. If you step outside around seven, the canal path north of Nanzen-ji belongs almost entirely to cyclists and shopkeepers sweeping damp stone thresholds.</p>
+
+                  <h3>Leaving half the afternoon unscheduled</h3>
+                  <p>Most travellers pack Kyoto into an ambitious checklist of landmarks separated by cross-town buses. Yet the city rewards restraint: pick one neighbourhood for the morning, walk until your appetite catches up, and leave the rest of the day open to weather and curiosity.</p>
+
+                  <blockquote class="article-pullquote">
+                    “A good itinerary is a light pencil sketch, never a timetable.”
+                  </blockquote>
+
+                  <h3>Stationery, steam, and quiet counters</h3>
+                  <p>By late afternoon, the air cools quickly along the Kamo River. A twenty-minute soak in a neighbourhood sentō followed by filter coffee at a six-seat counter restores more energy than any luxury lounge—and leaves the evening unhurried.</p>
+                </div>
+
+                <!-- Post-Article Dock (Peak-End Rule & Fogg Behavior Model) -->
+                <footer class="article-dock" aria-label="End of article actions">
+                  <div class="dock-left">
+                    <button type="button" class="btn btn-ghost btn-sm dock-reaction-btn" data-article-like aria-pressed="false">
+                      <svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                        <path d="M9 15.25 3.1 9.6A3.75 3.75 0 0 1 8.4 4.3L9 4.95l.6-.65a3.75 3.75 0 0 1 5.3 5.3L9 15.25Z"/>
+                      </svg>
+                      <span>Like · <span class="tabular-val" data-like-count>42</span></span>
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-sm dock-reaction-btn" data-article-bookmark aria-pressed="false">
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                        <path d="M3.5 2.5h9v11l-4.5-3-4.5 3v-11Z"/>
+                      </svg>
+                      <span data-bookmark-label>Bookmark</span>
+                    </button>
+                  </div>
+                  <div class="dock-right">
+                    <button type="button" class="btn btn-secondary btn-sm" data-article-copy-link>Copy link</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-article-share>Share</button>
+                  </div>
+                </footer>
+
+                <!-- Discussion Thread (Max 2–3 Indent Levels, Progressive Disclosure & Draft Preservation) -->
+                <section class="discussion-section" aria-labelledby="discussion-heading">
+                  <header class="discussion-head">
+                    <h3 id="discussion-heading" class="component-heading">Discussion <span class="meta-text tabular-val" id="discussion-count">(6)</span></h3>
+                    <span class="meta-text" id="draft-status" aria-live="polite"></span>
+                  </header>
+
+                  <!-- Comment Composer (Auto-expanding, LocalStorage draft, whitespace-disabled submit) -->
+                  <form class="comment-composer" id="demo-comment-form" novalidate>
+                    <label class="field-label" for="demo-comment-input">Add a note to the discussion</label>
+                    <textarea
+                      id="demo-comment-input"
+                      class="input comment-textarea"
+                      rows="2"
+                      placeholder="Share a quiet neighbourhood spot or ask about the route…"
+                    ></textarea>
+                    <div class="composer-footer">
+                      <span class="meta-text">Drafts auto-save locally on every keystroke.</span>
+                      <button type="submit" class="btn btn-primary btn-sm" id="demo-comment-submit" disabled>Publish comment</button>
+                    </div>
+                  </form>
+
+                  <!-- Comment List -->
+                  <ol class="comment-list" id="demo-comment-list">
+                    <li class="comment-node">
+                      <div class="comment-card">
+                        <div class="comment-meta">
+                          <strong>Henrik Solberg</strong>
+                          <span class="meta-text">· 2 hours ago</span>
+                        </div>
+                        <p class="comment-body">We followed a similar rhythm last November and stumbled upon a tiny paper workshop just off Demachiyanagi. Skipping the midday crowds made the whole week feel twice as long.</p>
+                        <div class="comment-actions">
+                          <button type="button" class="link-btn" data-toggle-replies="thread-1" aria-expanded="false">Show 2 replies ↓</button>
+                        </div>
+                      </div>
+
+                      <!-- Level 1 Reply (Indented + Left Connector Line) -->
+                      <ol class="comment-replies" id="thread-1" hidden>
+                        <li class="comment-node">
+                          <div class="comment-card">
+                            <div class="comment-meta">
+                              <strong>Maren Lindholm</strong>
+                              <span class="tag tag-accent">Author</span>
+                              <span class="meta-text">· 1 hour ago</span>
+                            </div>
+                            <p class="comment-body">Demachiyanagi is such a peaceful pocket—especially right where the two rivers meet before sunset.</p>
+                          </div>
+
+                          <!-- Level 2 Reply (Max Visual Depth; further replies flatten with @mention) -->
+                          <ol class="comment-replies is-max-depth">
+                            <li class="comment-node">
+                              <div class="comment-card">
+                                <div class="comment-meta">
+                                  <strong>Sora Takahashi</strong>
+                                  <span class="meta-text">· 38 mins ago</span>
+                                </div>
+                                <p class="comment-body"><span class="mention-tag">@Maren</span> Adding the stepping stones at Kamogawa Delta to my spring itinerary—thank you both.</p>
+                              </div>
+                            </li>
+                          </ol>
+                        </li>
+                      </ol>
+                    </li>
+
+                    <li class="comment-node">
+                      <div class="comment-card">
+                        <div class="comment-meta">
+                          <strong>Clara Moreau</strong>
+                          <span class="meta-text">· 5 hours ago</span>
+                        </div>
+                        <p class="comment-body">Did you book the cedar bath in advance or walk in on the afternoon? Travelling solo in late autumn and hoping to keep evenings spontaneous.</p>
+                      </div>
+                    </li>
+
+                    <!-- Progressively Disclosed Additional Comments -->
+                    <li class="comment-node is-more-comment" hidden>
+                      <div class="comment-card">
+                        <div class="comment-meta">
+                          <strong>Lukas Lind</strong>
+                          <span class="meta-text">· Yesterday</span>
+                        </div>
+                        <p class="comment-body">Most neighbourhood sentō are walk-in only—bring a small towel and coins for the locker.</p>
+                      </div>
+                    </li>
+                    <li class="comment-node is-more-comment" hidden>
+                      <div class="comment-card">
+                        <div class="comment-meta">
+                          <strong>Nadia Chen</strong>
+                          <span class="meta-text">· 2 days ago</span>
+                        </div>
+                        <p class="comment-body">Cloned this route into my November itinerary. The morning pacing is spot on.</p>
+                      </div>
+                    </li>
+                  </ol>
+
+                  <div class="discussion-more">
+                    <button type="button" class="btn btn-ghost btn-sm" id="demo-show-more-comments" aria-expanded="false">Show 2 more comments</button>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         08 · DASHBOARDS
+         ==================================================================== -->
+    <section id="dashboards" class="pillar" aria-labelledby="dashboards-heading">
+      <div class="container">
+        <header class="pillar-header">
+          <div>
+            <span class="card-label">08 · Moderator &amp; Admin</span>
+            <h2 id="dashboards-heading" class="pillar-heading">Dashboards</h2>
+          </div>
+        </header>
+
+        <!-- Top Tier: Global Scope Bar & Period Selector (Part 3) -->
+        <div class="dashboard-scope-bar">
+          <div class="scope-context">
+            <span class="tag tag-ink">Airline Mod</span>
+            <span class="scope-entity">Nordic Air · NA</span>
+            <span class="sync-status" id="dashboard-sync-status" aria-live="polite">Synced</span>
+          </div>
+
+          <div class="scope-controls">
+            <div class="segmented-control" role="group" aria-label="Dashboard timeframe">
+              <button type="button" class="segment-btn" data-dash-period="7d" aria-pressed="false">7D</button>
+              <button type="button" class="segment-btn" data-dash-period="30d" aria-pressed="true">30D</button>
+              <button type="button" class="segment-btn" data-dash-period="qtd" aria-pressed="false">QTD</button>
+              <button type="button" class="segment-btn" data-dash-period="ytd" aria-pressed="false">YTD</button>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="dash-custom-toggle" aria-expanded="false" aria-controls="dash-custom-range">Custom…</button>
+          </div>
+        </div>
+
+        <div class="custom-range-panel" id="dash-custom-range" hidden>
+          <div class="custom-range-fields">
+            <label class="custom-range-field">
+              <span class="field-label">From</span>
+              <input type="date" class="input" value="2026-10-15">
+            </label>
+            <label class="custom-range-field">
+              <span class="field-label">To</span>
+              <input type="date" class="input" value="2026-11-14">
+            </label>
+            <button type="button" class="btn btn-primary btn-sm" id="dash-custom-apply">Apply range</button>
+          </div>
+        </div>
+
+        <!-- Upper Tier: Open Editorial KPI Deck (Generous 32px Gutters + Hairline Rules, No Cages) -->
+        <div class="kpi-deck" id="demo-kpi-deck" aria-label="Key performance metrics">
+          <article class="kpi-module">
+            <span class="kpi-label">Booking Volume</span>
+            <div class="kpi-value" data-kpi="volume">$86,420</div>
+            <div class="kpi-delta-row">
+              <span class="kpi-delta is-positive" data-kpi-delta="volume">+8.4% ↑</span>
+              <span class="kpi-comparator" data-kpi-comp>vs. prior 30 days</span>
+            </div>
+          </article>
+
+          <article class="kpi-module">
+            <span class="kpi-label">Confirmed Bookings</span>
+            <div class="kpi-value" data-kpi="bookings">142</div>
+            <div class="kpi-delta-row">
+              <span class="kpi-delta is-positive" data-kpi-delta="bookings">+12.1% ↑</span>
+              <span class="kpi-comparator" data-kpi-comp>vs. prior 30 days</span>
+            </div>
+          </article>
+
+          <article class="kpi-module">
+            <span class="kpi-label">Cabin Load Factor</span>
+            <div class="kpi-value" data-kpi="load">84.6%</div>
+            <div class="kpi-delta-row">
+              <span class="kpi-delta is-positive" data-kpi-delta="load">+3.2 pts ↑</span>
+              <span class="kpi-comparator" data-kpi-comp>vs. prior 30 days</span>
+            </div>
+          </article>
+
+          <article class="kpi-module">
+            <span class="kpi-label">Cancellation Rate</span>
+            <div class="kpi-value" data-kpi="cancel">2.4%</div>
+            <div class="kpi-delta-row">
+              <span class="kpi-delta is-negative" data-kpi-delta="cancel">+0.6 pts ↑</span>
+              <span class="kpi-comparator" data-kpi-comp>vs. prior 30 days</span>
+            </div>
+          </article>
+        </div>
+
+        <!-- Mid Tier: Coordinated Temporal Charts with Synchronized Cross-Chart Scrubbing -->
+        <div class="subsection charts-stack" id="demo-charts-stack">
+          <div class="chart-panel" data-sync-chart="volume">
+            <header class="chart-head">
+              <div>
+                <h3 class="chart-title">Booking Volume (USD)</h3>
+                <span class="meta-text">Hover anywhere along the timeline to scrub both charts simultaneously</span>
+              </div>
+              <span class="chart-legend-item"><span class="legend-swatch is-accent" aria-hidden="true"></span>Gross settled volume</span>
+            </header>
+            <div class="chart-stage" data-chart-stage="volume">
+              <svg class="chart-svg" viewBox="0 0 720 170" preserveAspectRatio="none" aria-label="Booking volume trend chart"></svg>
+              <div class="chart-scrub-line" aria-hidden="true" hidden></div>
+              <div class="chart-scrub-dot is-accent" aria-hidden="true" hidden></div>
+              <div class="chart-tooltip" role="status" aria-live="off" hidden></div>
+            </div>
+            <div class="chart-axis-labels" data-chart-axis></div>
+          </div>
+
+          <div class="chart-panel" data-sync-chart="bookings">
+            <header class="chart-head">
+              <div>
+                <h3 class="chart-title">Confirmed Bookings</h3>
+                <span class="meta-text">Daily completed reservations · Coordinated timeline</span>
+              </div>
+              <span class="chart-legend-item"><span class="legend-swatch is-ink" aria-hidden="true"></span>Confirmed orders</span>
+            </header>
+            <div class="chart-stage" data-chart-stage="bookings">
+              <svg class="chart-svg" viewBox="0 0 720 150" preserveAspectRatio="none" aria-label="Confirmed bookings trend chart"></svg>
+              <div class="chart-scrub-line" aria-hidden="true" hidden></div>
+              <div class="chart-scrub-dot is-ink" aria-hidden="true" hidden></div>
+              <div class="chart-tooltip" role="status" aria-live="off" hidden></div>
+            </div>
+            <div class="chart-axis-labels" data-chart-axis></div>
+          </div>
+        </div>
+
+        <!-- Responsive Sortable Data Table -->
+        <div class="subsection component-block">
+          <div class="subsection-header">
+            <h3 class="component-heading">Bookings &amp; Audit Data Table</h3>
+            <div class="table-filters" role="group" aria-label="Filter bookings by status">
+              <button type="button" class="btn btn-ghost btn-sm is-active-filter" data-table-filter="all">All</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-table-filter="Confirmed">Confirmed</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-table-filter="Pending">Pending</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-table-filter="Cancelled">Cancelled</button>
+            </div>
+          </div>
+
+          <div tabindex="0" role="region" aria-labelledby="bookings-table-caption" class="table-wrapper">
+            <table class="data-table" id="demo-data-table">
+              <caption id="bookings-table-caption" class="visually-hidden">Recent flight and hotel bookings</caption>
+              <thead>
+                <tr>
+                  <th scope="col" aria-sort="none">
+                    <button type="button" class="sort-btn" data-sort-col="0">Reference <span class="sort-indicator" aria-hidden="true">↕</span></button>
+                  </th>
+                  <th scope="col" aria-sort="none">
+                    <button type="button" class="sort-btn" data-sort-col="1">Traveller <span class="sort-indicator" aria-hidden="true">↕</span></button>
+                  </th>
+                  <th scope="col">Route / Property</th>
+                  <th scope="col" aria-sort="none">
+                    <button type="button" class="sort-btn" data-sort-col="3">Date (UTC) <span class="sort-indicator" aria-hidden="true">↕</span></button>
+                  </th>
+                  <th scope="col">Status</th>
+                  <th scope="col" class="is-numeric" aria-sort="none">
+                    <button type="button" class="sort-btn" data-sort-col="5">Total <span class="sort-indicator" aria-hidden="true">↕</span></button>
+                  </th>
+                  <th scope="col" class="is-actions">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-status="Confirmed" data-ref="TRV-84K2" data-traveller="Elena Rostova" data-route="NA 412 · CPH → KIX" data-date="2026-11-14" data-total="$1,640">
+                  <th scope="row">TRV-84K2</th>
+                  <td>Elena Rostova</td>
+                  <td>NA 412 · CPH → KIX</td>
+                  <td class="tabular-val">2026-11-14</td>
+                  <td><span class="badge badge-success"><span class="badge-dot" aria-hidden="true"></span>Confirmed</span></td>
+                  <td class="is-numeric tabular-val" data-sort-val="1640">$1,640</td>
+                  <td class="is-actions"><button type="button" class="link-btn" data-inspect-row>Inspect</button></td>
+                </tr>
+                <tr data-status="Pending" data-ref="TRV-79M1" data-traveller="Henrik Solberg" data-route="Kamo River Ryokan · 3n" data-date="2026-11-16" data-total="$1,155">
+                  <th scope="row">TRV-79M1</th>
+                  <td>Henrik Solberg</td>
+                  <td>Kamo River Ryokan · 3n</td>
+                  <td class="tabular-val">2026-11-16</td>
+                  <td><span class="badge badge-warning"><span class="badge-dot" aria-hidden="true"></span>Pending</span></td>
+                  <td class="is-numeric tabular-val" data-sort-val="1155">$1,155</td>
+                  <td class="is-actions"><button type="button" class="link-btn" data-inspect-row>Inspect</button></td>
+                </tr>
+                <tr data-status="Confirmed" data-ref="TRV-72P8" data-traveller="Sora Takahashi" data-route="NA 208 · OSL → FCO" data-date="2026-11-19" data-total="$620">
+                  <th scope="row">TRV-72P8</th>
+                  <td>Sora Takahashi</td>
+                  <td>NA 208 · OSL → FCO</td>
+                  <td class="tabular-val">2026-11-19</td>
+                  <td><span class="badge badge-success"><span class="badge-dot" aria-hidden="true"></span>Confirmed</span></td>
+                  <td class="is-numeric tabular-val" data-sort-val="620">$620</td>
+                  <td class="is-actions"><button type="button" class="link-btn" data-inspect-row>Inspect</button></td>
+                </tr>
+                <tr data-status="Cancelled" data-ref="TRV-65B4" data-traveller="Clara Moreau" data-route="Palazzo Brera · 2n" data-date="2026-11-22" data-total="$740">
+                  <th scope="row">TRV-65B4</th>
+                  <td>Clara Moreau</td>
+                  <td>Palazzo Brera · 2n</td>
+                  <td class="tabular-val">2026-11-22</td>
+                  <td><span class="badge badge-error"><span class="badge-dot" aria-hidden="true"></span>Cancelled</span></td>
+                  <td class="is-numeric tabular-val" data-sort-val="740">$740</td>
+                  <td class="is-actions"><button type="button" class="link-btn" data-inspect-row>Inspect</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <!-- Editorial Footer & Colophon (navigation.md Part 4) -->
+  <footer class="editorial-footer" aria-label="Site directory and colophon">
+    <div class="container">
+      <div class="footer-sitemap">
+        <div class="footer-brand-col">
+          <a href="#colour" class="app-navbar-brand" aria-label="Back to top">
+            <span class="app-wordmark">trava</span>
+          </a>
+          <p class="footer-ethos">An editorial slow-travel concierge for unhurried itineraries, transparent flight and hotel bookings, and reader dispatches.</p>
+        </div>
+
+        <nav class="footer-col" aria-label="Explore directory">
+          <h2 class="footer-heading">Explore</h2>
+          <ul>
+            <li><a href="#booking">Flights</a></li>
+            <li><a href="#booking">Hotels &amp; Ryokans</a></li>
+            <li><a href="#community">Public Itineraries</a></li>
+            <li><a href="#booking">Direct Routes</a></li>
+          </ul>
+        </nav>
+
+        <nav class="footer-col" aria-label="Community directory">
+          <h2 class="footer-heading">Journal</h2>
+          <ul>
+            <li><a href="#demo-article">Dispatches</a></li>
+            <li><a href="#community">Field Notes</a></li>
+            <li><a href="#community">Hotel Reviews</a></li>
+            <li><a href="#community">Budget Ledgers</a></li>
+          </ul>
+        </nav>
+
+        <nav class="footer-col" aria-label="Partners directory">
+          <h2 class="footer-heading">Partners</h2>
+          <ul>
+            <li><a href="#dashboards">Airline Portal</a></li>
+            <li><a href="#dashboards">Hotel Portal</a></li>
+            <li><a href="#dashboards">Moderation Standards</a></li>
+            <li><a href="#dashboards">Audit Transparency</a></li>
+          </ul>
+        </nav>
+
+        <nav class="footer-col" aria-label="Institutional links">
+          <h2 class="footer-heading">Institutional</h2>
+          <ul>
+            <li><a href="#colour">Design System</a></li>
+            <li><a href="#typography">Editorial Ethos</a></li>
+            <li><a href="#spacing">Accessibility</a></li>
+            <li><a href="#primitives">Privacy &amp; Terms</a></li>
+          </ul>
+        </nav>
+      </div>
+
+      <div class="footer-colophon">
+        <div class="colophon-left">
+          <span>© 2026 Trava Concierge</span>
+          <span aria-hidden="true">·</span>
+          <span>Typeset in Konkhmer Sleokchher, Betania Patmos &amp; Inter</span>
+        </div>
+        <div class="colophon-right">
+          <span>WCAG 2.2 AA · Tabular Numerals · UTC Storage</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Keyboard Command Palette Modal (Cmd+K, navigation.md Part 3.2) -->
+  <dialog id="demo-command-palette" class="ui-dialog command-dialog" closedby="any" aria-labelledby="cmd-palette-title">
+    <h1 id="cmd-palette-title" class="visually-hidden">Quick jump command palette</h1>
+    <div class="cmd-input-row">
+      <svg class="search-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <circle cx="7" cy="7" r="4.75"/>
+        <path d="m10.75 10.75 3 3"/>
+      </svg>
+      <input
+        type="search"
+        id="cmd-palette-input"
+        class="cmd-input"
+        placeholder="Jump to a section, component, or action…"
+        autocomplete="off"
+        autofocus
+      >
+      <kbd class="shortcut-kbd">ESC</kbd>
+    </div>
+    <ul class="cmd-list" id="cmd-palette-list" role="listbox" aria-label="Quick navigation commands">
+      <li><button type="button" class="cmd-item" role="option" data-cmd-href="#colour"><span>01 · Colour Palette</span><span class="meta-text">Section</span></button></li>
+      <li><button type="button" class="cmd-item" role="option" data-cmd-href="#typography"><span>02 · Typography Scale</span><span class="meta-text">Section</span></button></li>
+      <li><button type="button" class="cmd-item" role="option" data-cmd-href="#spacing"><span>03 · Spacing Rhythm</span><span class="meta-text">Section</span></button></li>
+      <li><button type="button" class="cmd-item" role="option" data-cmd-href="#primitives"><span>04 · Primitives (Buttons, Forms, Cards)</span><span class="meta-text">Section</span></button></li>
+      <li><button type="button" class="cmd-item" role="option" data-cmd-href="#navigation"><span>05 · Navigation &amp; Wayfinding</span><span class="meta-text">Section</span></button></li>
+      <li><button type="button" class="cmd-item" role="option" data-cmd-href="#booking"><span>06 · Search, Filters &amp; Checkout</span><span class="meta-text">Section</span></button></li>
+      <li><button type="button" class="cmd-item" role="option" data-cmd-href="#community"><span>07 · Itineraries, Budgets &amp; Journal</span><span class="meta-text">Section</span></button></li>
+      <li><button type="button" class="cmd-item" role="option" data-cmd-href="#dashboards"><span>08 · Moderator Dashboards</span><span class="meta-text">Section</span></button></li>
+    </ul>
+  </dialog>
+
+  <!-- Mobile Overflow Navigation Drawer (<768px) -->
+  <dialog id="demo-mobile-nav" class="ui-dialog ui-drawer" closedby="any" aria-labelledby="mobile-nav-title">
+    <div class="dialog-header">
+      <div>
+        <span class="card-label">Directory</span>
+        <h1 id="mobile-nav-title" class="dialog-title">trava</h1>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="btn btn-icon" value="close" aria-label="Close menu" autofocus>✕</button>
+      </form>
+    </div>
+    <nav class="dialog-body mobile-nav-links" aria-label="Mobile site navigation">
+      <a href="#booking" data-close-mobile-nav>Flights</a>
+      <a href="#booking" data-close-mobile-nav>Hotels</a>
+      <a href="#community" data-close-mobile-nav>Itineraries</a>
+      <a href="#demo-article" data-close-mobile-nav>Journal</a>
+      <a href="#dashboards" data-close-mobile-nav>Moderator Dashboard</a>
+    </nav>
+  </dialog>
+
+  <!-- Native Modal Dialog (with closedby="any" light dismiss) -->
+  <dialog id="demo-modal" class="ui-dialog" closedby="any" aria-labelledby="demo-modal-title">
+    <div class="dialog-header">
+      <div>
+        <span class="card-label">Confirmation</span>
+        <h1 id="demo-modal-title" class="dialog-title">Cancel reservation TRV-84K2?</h1>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="btn btn-icon" value="close" aria-label="Close dialog">✕</button>
+      </form>
+    </div>
+    <div class="dialog-body">
+      <p>Your seat on Nordic Air NA 412 will be released immediately and a full refund of <strong>$1,640.00 USD</strong> will be issued to your original payment method.</p>
+    </div>
+    <form method="dialog" class="dialog-footer">
+      <button type="submit" class="btn btn-secondary" value="cancel" autofocus>Keep booking</button>
+      <button type="submit" class="btn btn-destructive" value="confirm">Cancel reservation</button>
+    </form>
+  </dialog>
+
+  <!-- Native Slide-Over Drawer Dialog -->
+  <dialog id="demo-drawer" class="ui-dialog ui-drawer" closedby="any" aria-labelledby="demo-drawer-title">
+    <div class="dialog-header">
+      <div>
+        <span class="card-label">Booking inspection</span>
+        <h1 id="demo-drawer-title" class="dialog-title">TRV-84K2 · Flight Ledger</h1>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="btn btn-icon" value="close" aria-label="Close drawer" autofocus>✕</button>
+      </form>
+    </div>
+    <div class="dialog-body">
+      <dl class="summary-ledger">
+        <div class="ledger-row">
+          <dt>Passenger</dt>
+          <dd id="drawer-traveller">Elena Rostova</dd>
+        </div>
+        <div class="ledger-row">
+          <dt>Route / Property</dt>
+          <dd id="drawer-route">NA 412 · Business</dd>
+        </div>
+        <div class="ledger-row">
+          <dt>Date (UTC)</dt>
+          <dd id="drawer-date">2026-11-14</dd>
+        </div>
+        <div class="ledger-row">
+          <dt>Total</dt>
+          <dd id="drawer-total">$1,640</dd>
+        </div>
+        <div class="ledger-row">
+          <dt>Status</dt>
+          <dd id="drawer-status">Confirmed</dd>
+        </div>
+      </dl>
+    </div>
+    <form method="dialog" class="dialog-footer">
+      <button type="submit" class="btn btn-primary btn-block" value="done">Done</button>
+    </form>
+  </dialog>
 
   <div class="viewport-bar" aria-live="polite" aria-label="Live viewport dimensions">
     <span class="viewport-dot" aria-hidden="true"></span>
