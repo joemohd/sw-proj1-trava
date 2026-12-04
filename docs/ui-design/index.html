@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trava — UI Design System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Betania+Patmos&family=Inter:ital,opsz,wght@0,14..32,400..600;1,14..32,400..500&family=Konkhmer+Sleokchher&display=swap"
+    rel="stylesheet"
+  >
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="container masthead-inner">
+      <a class="masthead-title" href="#colour">
+        <svg class="masthead-logo" viewBox="0 0 120 82" aria-hidden="true">
+          <style>
+            .bird { fill: currentColor; }
+            .wave { fill: none; stroke: currentColor; stroke-width: 5.5; stroke-linecap: round; }
+          </style>
+          <path class="bird" d="M2 10C18 11 32 23 44 43C51 54 57 57 60 57C63 57 69 54 76 43C88 23 102 11 118 10C103 -3 82 0 68 20L60 32L52 20C38 0 17 -3 2 10Z"/>
+          <path class="wave" d="M4 75C12 69 19 69 27 75C35 81 42 81 50 75C58 69 65 69 73 75C81 81 88 81 96 75C104 69 111 69 116 74"/>
+        </svg>
+        <span class="masthead-wordmark">trava</span>
+      </a>
+      <nav class="masthead-nav" aria-label="Design system pillars">
+        <a href="#colour"><span class="nav-index">01</span> Colour</a>
+        <a href="#typography"><span class="nav-index">02</span> Typography</a>
+        <a href="#spacing"><span class="nav-index">03</span> Spacing</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ====================================================================
+         01 · COLOUR
+         ==================================================================== -->
+    <section id="colour" class="pillar" aria-labelledby="colour-heading">
+      <div class="container">
+        <header class="pillar-header">
+          <div>
+            <h1 id="colour-heading" class="pillar-heading">Colour</h1>
+          </div>
+        </header>
+
+        <div class="swatch-grid">
+          <article class="swatch-card">
+            <div class="swatch-chip" style="background-color: #fdfdfc; color: #1c1e22;">
+              <span class="swatch-label">Background 1</span>
+            </div>
+            <div class="swatch-body">
+              <div class="swatch-name">Archival Paper</div>
+              <div class="swatch-actions">
+                <button type="button" class="copy-btn" data-copy="#fdfdfc">#fdfdfc</button>
+                <button type="button" class="copy-btn" data-copy="var(--bg-primary)">--bg-primary</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="swatch-card">
+            <div class="swatch-chip" style="background-color: #f5f4ef; color: #1c1e22;">
+              <span class="swatch-label">Background 2</span>
+            </div>
+            <div class="swatch-body">
+              <div class="swatch-name">Warm Linen</div>
+              <div class="swatch-actions">
+                <button type="button" class="copy-btn" data-copy="#f5f4ef">#f5f4ef</button>
+                <button type="button" class="copy-btn" data-copy="var(--bg-secondary)">--bg-secondary</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="swatch-card">
+            <div class="swatch-chip" style="background-color: #1c1e22; color: #fdfdfc;">
+              <span class="swatch-label">Primary Text</span>
+            </div>
+            <div class="swatch-body">
+              <div class="swatch-name">Letterpress Ink</div>
+              <div class="swatch-actions">
+                <button type="button" class="copy-btn" data-copy="#1c1e22">#1c1e22</button>
+                <button type="button" class="copy-btn" data-copy="var(--text-primary)">--text-primary</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="swatch-card">
+            <div class="swatch-chip" style="background-color: #315f61; color: #fdfdfc;">
+              <span class="swatch-label">Accent</span>
+            </div>
+            <div class="swatch-body">
+              <div class="swatch-name">Fjord Slate</div>
+              <div class="swatch-actions">
+                <button type="button" class="copy-btn" data-copy="#315f61">#315f61</button>
+                <button type="button" class="copy-btn" data-copy="var(--accent)">--accent</button>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="subsection">
+          <div class="token-strip-grid">
+            <div class="token-strip">
+              <span class="token-dot" style="background-color: #52565d;"></span>
+              <div>
+                <div class="token-strip-name">Secondary Ink</div>
+                <div class="token-strip-detail">#52565d</div>
+              </div>
+            </div>
+            <div class="token-strip">
+              <span class="token-dot" style="background-color: #666a71;"></span>
+              <div>
+                <div class="token-strip-name">Muted Ink</div>
+                <div class="token-strip-detail">#666a71</div>
+              </div>
+            </div>
+            <div class="token-strip">
+              <span class="token-dot" style="background-color: #24484a;"></span>
+              <div>
+                <div class="token-strip-name">Accent Hover</div>
+                <div class="token-strip-detail">#24484a</div>
+              </div>
+            </div>
+            <div class="token-strip">
+              <span class="token-dot" style="background-color: #eaf0f0;"></span>
+              <div>
+                <div class="token-strip-name">Accent Wash</div>
+                <div class="token-strip-detail">#eaf0f0</div>
+              </div>
+            </div>
+            <div class="token-strip">
+              <span class="token-dot" style="background-color: #e4e2da;"></span>
+              <div>
+                <div class="token-strip-name">Subtle Hairline</div>
+                <div class="token-strip-detail">#e4e2da</div>
+              </div>
+            </div>
+            <div class="token-strip">
+              <span class="token-dot" style="background-color: #878983;"></span>
+              <div>
+                <div class="token-strip-name">Input Boundary</div>
+                <div class="token-strip-detail">#878983</div>
+              </div>
+            </div>
+            <div class="token-strip">
+              <span class="token-dot" style="background-color: #315a45;"></span>
+              <div>
+                <div class="token-strip-name">Success</div>
+                <div class="token-strip-detail">#315a45</div>
+              </div>
+            </div>
+            <div class="token-strip">
+              <span class="token-dot" style="background-color: #875818;"></span>
+              <div>
+                <div class="token-strip-name">Warning</div>
+                <div class="token-strip-detail">#875818</div>
+              </div>
+            </div>
+            <div class="token-strip">
+              <span class="token-dot" style="background-color: #8f342e;"></span>
+              <div>
+                <div class="token-strip-name">Error</div>
+                <div class="token-strip-detail">#8f342e</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         02 · TYPOGRAPHY
+         ==================================================================== -->
+    <section id="typography" class="pillar" aria-labelledby="typography-heading">
+      <div class="container">
+        <header class="pillar-header">
+          <div>
+            <h2 id="typography-heading" class="pillar-heading">Typography</h2>
+          </div>
+        </header>
+
+        <div class="voice-grid">
+          <article class="voice-card">
+            <span class="card-label">Display</span>
+            <div class="voice-specimen is-display">Konkhmer Sleokchher</div>
+            <div class="voice-meta">400</div>
+          </article>
+
+          <article class="voice-card">
+            <span class="card-label">Editorial</span>
+            <div class="voice-specimen is-editorial">Betania Patmos</div>
+            <div class="voice-meta">400</div>
+          </article>
+
+          <article class="voice-card">
+            <span class="card-label">Sans</span>
+            <div class="voice-specimen is-sans">Inter</div>
+            <div class="voice-meta">400 · 500 · 600</div>
+          </article>
+        </div>
+
+        <div class="subsection">
+          <div class="type-scale-list">
+            <div class="type-row">
+              <div class="type-specs">
+                <span class="type-role-name">Display</span>
+                <span class="type-metrics">
+                  <span class="type-live-px" data-measure-target="display">—</span> · 36→72px
+                </span>
+              </div>
+              <div class="type-sample sample-display" data-measure-id="display">
+                Kyoto in November
+              </div>
+            </div>
+
+            <div class="type-row">
+              <div class="type-specs">
+                <span class="type-role-name">H1</span>
+                <span class="type-metrics">
+                  <span class="type-live-px" data-measure-target="h1">—</span> · 30→52px
+                </span>
+              </div>
+              <div class="type-sample sample-h1" data-measure-id="h1">
+                A coastal train through Liguria
+              </div>
+            </div>
+
+            <div class="type-row">
+              <div class="type-specs">
+                <span class="type-role-name">H2</span>
+                <span class="type-metrics">
+                  <span class="type-live-px" data-measure-target="h2">—</span> · 24→38px
+                </span>
+              </div>
+              <div class="type-sample sample-h2" data-measure-id="h2">
+                Three mornings without an alarm
+              </div>
+            </div>
+
+            <div class="type-row">
+              <div class="type-specs">
+                <span class="type-role-name">H3</span>
+                <span class="type-metrics">
+                  <span class="type-live-px" data-measure-target="h3">—</span> · 20→28px
+                </span>
+              </div>
+              <div class="type-sample sample-h3" data-measure-id="h3">
+                Cedar baths &amp; quiet bookshops
+              </div>
+            </div>
+
+            <div class="type-row">
+              <div class="type-specs">
+                <span class="type-role-name">Editorial</span>
+                <span class="type-metrics">
+                  <span class="type-live-px" data-measure-target="editorial-lg">—</span> · 22→32px
+                </span>
+              </div>
+              <div class="type-sample sample-editorial-lg" data-measure-id="editorial-lg">
+                “Leave half the afternoon unscheduled.”
+              </div>
+            </div>
+
+            <div class="type-row">
+              <div class="type-specs">
+                <span class="type-role-name">Body</span>
+                <span class="type-metrics">
+                  <span class="type-live-px" data-measure-target="body">—</span> · 62ch
+                </span>
+              </div>
+              <div class="type-sample sample-body" data-measure-id="body">
+                Morning light enters through paper screens before the street wakes.
+              </div>
+            </div>
+
+            <div class="type-row">
+              <div class="type-specs">
+                <span class="type-role-name">Small</span>
+                <span class="type-metrics">
+                  <span class="type-live-px" data-measure-target="small">—</span> · fixed
+                </span>
+              </div>
+              <div class="type-sample sample-small" data-measure-id="small">
+                Free cancellation up to 72 hours before check-in.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         03 · SPACING
+         ==================================================================== -->
+    <section id="spacing" class="pillar" aria-labelledby="spacing-heading">
+      <div class="container">
+        <header class="pillar-header">
+          <div>
+            <h2 id="spacing-heading" class="pillar-heading">Spacing</h2>
+          </div>
+        </header>
+
+        <div class="fluid-space-grid">
+          <div class="fluid-space-card">
+            <div class="fluid-space-head">
+              <span class="card-label">Gutter</span>
+              <span class="fluid-live-value" data-space-token="--page-gutter">—</span>
+            </div>
+            <code class="fluid-clamp-code">--page-gutter</code>
+          </div>
+
+          <div class="fluid-space-card">
+            <div class="fluid-space-head">
+              <span class="card-label">Section</span>
+              <span class="fluid-live-value" data-space-token="--section-space">—</span>
+            </div>
+            <code class="fluid-clamp-code">--section-space</code>
+          </div>
+
+          <div class="fluid-space-card">
+            <div class="fluid-space-head">
+              <span class="card-label">Padding</span>
+              <span class="fluid-live-value" data-space-token="--card-padding">—</span>
+            </div>
+            <code class="fluid-clamp-code">--card-padding</code>
+          </div>
+
+          <div class="fluid-space-card">
+            <div class="fluid-space-head">
+              <span class="card-label">Gap</span>
+              <span class="fluid-live-value" data-space-token="--grid-gap">—</span>
+            </div>
+            <code class="fluid-clamp-code">--grid-gap</code>
+          </div>
+        </div>
+
+        <div class="subsection">
+          <div class="spacing-list">
+            <div class="spacing-row">
+              <span class="spacing-token">--space-1</span>
+              <span class="spacing-value">4px</span>
+              <span class="spacing-bar" style="width: 4px;"></span>
+            </div>
+            <div class="spacing-row">
+              <span class="spacing-token">--space-2</span>
+              <span class="spacing-value">8px</span>
+              <span class="spacing-bar" style="width: 8px;"></span>
+            </div>
+            <div class="spacing-row">
+              <span class="spacing-token">--space-3</span>
+              <span class="spacing-value">12px</span>
+              <span class="spacing-bar" style="width: 12px;"></span>
+            </div>
+            <div class="spacing-row">
+              <span class="spacing-token">--space-4</span>
+              <span class="spacing-value">16px</span>
+              <span class="spacing-bar" style="width: 16px;"></span>
+            </div>
+            <div class="spacing-row">
+              <span class="spacing-token">--space-5</span>
+              <span class="spacing-value">24px</span>
+              <span class="spacing-bar" style="width: 24px;"></span>
+            </div>
+            <div class="spacing-row">
+              <span class="spacing-token">--space-6</span>
+              <span class="spacing-value">32px</span>
+              <span class="spacing-bar" style="width: 32px;"></span>
+            </div>
+            <div class="spacing-row">
+              <span class="spacing-token">--space-8</span>
+              <span class="spacing-value">48px</span>
+              <span class="spacing-bar" style="width: 48px;"></span>
+            </div>
+            <div class="spacing-row">
+              <span class="spacing-token">--space-10</span>
+              <span class="spacing-value">64px</span>
+              <span class="spacing-bar" style="width: 64px;"></span>
+            </div>
+            <div class="spacing-row">
+              <span class="spacing-token">--space-12</span>
+              <span class="spacing-value">96px</span>
+              <span class="spacing-bar" style="width: 96px;"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="viewport-bar" aria-live="polite" aria-label="Live viewport dimensions">
+    <span class="viewport-dot" aria-hidden="true"></span>
+    <span class="viewport-width" id="viewport-width">—</span>
+    <span id="viewport-tier">—</span>
+  </div>
+
+  <div class="toast" id="copy-toast" role="status" aria-live="polite"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
