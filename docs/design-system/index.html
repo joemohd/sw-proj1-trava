@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trava — Formalised UI/UX Design System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Betania+Patmos&family=Inter:ital,opsz,wght@0,14..32,400..600;1,14..32,400..500&family=Konkhmer+Sleokchher&display=swap"
+    rel="stylesheet"
+  >
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="components.css">
+  <link rel="stylesheet" href="docs.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to design system content</a>
+
+  <!-- ======================================================================
+       DOCUMENTATION MASTHEAD
+       ====================================================================== -->
+  <header class="ds-masthead">
+    <div class="ds-container ds-masthead-inner">
+      <a class="ds-brand" href="#top" aria-label="Trava Design System top">
+        <svg class="ds-brand-logo" viewBox="0 0 120 82" aria-hidden="true">
+          <path fill="currentColor" d="M2 10C18 11 32 23 44 43C51 54 57 57 60 57C63 57 69 54 76 43C88 23 102 11 118 10C103 -3 82 0 68 20L60 32L52 20C38 0 17 -3 2 10Z"/>
+          <path fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" d="M4 75C12 69 19 69 27 75C35 81 42 81 50 75C58 69 65 69 73 75C81 81 88 81 96 75C104 69 111 69 116 74"/>
+        </svg>
+        <span class="ds-brand-wordmark">trava</span>
+        <span class="ds-brand-divider" aria-hidden="true"></span>
+        <span class="ds-brand-sub">UI/UX Design System</span>
+      </a>
+
+      <nav class="ds-nav" aria-label="Design system sections">
+        <a href="#tokens"><span class="ds-nav-idx">01</span> Design Tokens</a>
+        <a href="#components"><span class="ds-nav-idx">02</span> Components</a>
+        <a href="#composition"><span class="ds-nav-idx">03</span> Composition</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ====================================================================
+         OPENING BRIEF
+         ==================================================================== -->
+    <section id="top" class="ds-hero" aria-labelledby="hero-heading">
+      <div class="ds-container ds-hero-grid">
+        <div>
+          <span class="eyebrow">Prototype → Design System → Application</span>
+          <h1 id="hero-heading" class="ds-hero-title">Editorial calm, engineered for clarity.</h1>
+          <p class="ds-hero-lead">
+            This specification formalises Trava’s prototype into three portable layers—<strong>tokens</strong>,
+            <strong>components with states &amp; variants</strong>, and <strong>simple compositions</strong>—paired with
+            the UI/UX rationale required to preserve every interaction guarantee in the Next.js application.
+          </p>
+        </div>
+
+        <dl class="ds-hero-meta" aria-label="Architecture summary">
+          <div class="ds-meta-row">
+            <dt>Token Layer</dt>
+            <dd><code>tokens.css</code> (app-ready)</dd>
+          </div>
+          <div class="ds-meta-row">
+            <dt>Component Layer</dt>
+            <dd><code>components.css</code></dd>
+          </div>
+          <div class="ds-meta-row">
+            <dt>Accessibility Baseline</dt>
+            <dd>WCAG 2.2 AA · 44px targets</dd>
+          </div>
+          <div class="ds-meta-row">
+            <dt>Domain Invariants</dt>
+            <dd>10m Hold · UTC/Local · 10/page</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION 01 · DESIGN TOKENS
+         ==================================================================== -->
+    <section id="tokens" class="ds-section" aria-labelledby="tokens-heading">
+      <div class="ds-container">
+        <header class="ds-section-head">
+          <span class="eyebrow">Section 01</span>
+          <h2 id="tokens-heading" class="ds-section-title">Design Tokens</h2>
+          <p class="ds-section-intro">
+            Tokens are split into raw brand primitives and semantic aliases. Application components must
+            consume semantic tokens (e.g. <code>--bg-secondary</code>, <code>--border-strong</code>) so contrast
+            modes (<code>prefers-contrast: more</code>, <code>forced-colors: active</code>) and future theme updates
+            work automatically without touching component styles.
+          </p>
+        </header>
+
+        <!-- 1.1 COLOUR -->
+        <div class="ds-group">
+          <div class="ds-group-head">
+            <h3 class="ds-group-title">Colour &amp; Surface Hierarchy</h3>
+            <span class="card-label">Click any value or token to copy</span>
+          </div>
+
+          <div class="ds-rationale is-split">
+            <div>
+              <span class="ds-rationale-label">UI / UX Justification</span>
+              <p>
+                Trava uses <strong>paper-first layering</strong> rather than drop shadows: Archival Paper
+                (<code>#fdfdfc</code>) is the reading canvas, while a subtle 3% shift to Warm Linen
+                (<code>#f5f4ef</code>) recesses checkout summaries and sidebars without visual noise.
+                A single quiet accent (Fjord Slate <code>#315f61</code>) focuses user attention strictly on
+                primary CTAs and active navigation states.
+              </p>
+            </div>
+            <div>
+              <span class="ds-rationale-label">Guardrails for Next.js App</span>
+              <ul>
+                <li>Never flood full-page banners with <code>--accent</code>; reserve it for interactive affordances.</li>
+                <li>Always use <code>--border-strong</code> (<code>#878983</code>) on form inputs and ghost buttons to maintain ≥ 3:1 non-text contrast (WCAG 1.4.11).</li>
+                <li>Never pair colour alone with status; always include a text label or dot signifier.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="swatch-grid">
+            <article class="swatch-card">
+              <div class="swatch-chip" style="background-color: #fdfdfc; color: #1c1e22;">
+                <span class="card-label" style="color: inherit;">Canvas</span>
+                <span class="meta-text" style="color: inherit;">Primary</span>
+              </div>
+              <div class="swatch-body">
+                <div class="swatch-name">Archival Paper</div>
+                <div class="swatch-actions">
+                  <button type="button" class="copy-btn" data-copy="#fdfdfc">#fdfdfc</button>
+                  <button type="button" class="copy-btn" data-copy="var(--bg-primary)">--bg-primary</button>
+                </div>
+              </div>
+            </article>
+
+            <article class="swatch-card">
+              <div class="swatch-chip" style="background-color: #f5f4ef; color: #1c1e22;">
+                <span class="card-label" style="color: inherit;">Recessed</span>
+                <span class="meta-text" style="color: inherit;">Summaries</span>
+              </div>
+              <div class="swatch-body">
+                <div class="swatch-name">Warm Linen</div>
+                <div class="swatch-actions">
+                  <button type="button" class="copy-btn" data-copy="#f5f4ef">#f5f4ef</button>
+                  <button type="button" class="copy-btn" data-copy="var(--bg-secondary)">--bg-secondary</button>
+                </div>
+              </div>
+            </article>
+
+            <article class="swatch-card">
+              <div class="swatch-chip" style="background-color: #1c1e22; color: #fdfdfc;">
+                <span class="card-label" style="color: inherit;">Primary Ink</span>
+                <span class="meta-text" style="color: inherit;">16.4:1</span>
+              </div>
+              <div class="swatch-body">
+                <div class="swatch-name">Letterpress Ink</div>
+                <div class="swatch-actions">
+                  <button type="button" class="copy-btn" data-copy="#1c1e22">#1c1e22</button>
+                  <button type="button" class="copy-btn" data-copy="var(--text-primary)">--text-primary</button>
+                </div>
+              </div>
+            </article>
+
+            <article class="swatch-card">
+              <div class="swatch-chip" style="background-color: #315f61; color: #fdfdfc;">
+                <span class="card-label" style="color: inherit;">Brand Accent</span>
+                <span class="meta-text" style="color: inherit;">7.0:1</span>
+              </div>
+              <div class="swatch-body">
+                <div class="swatch-name">Fjord Slate</div>
+                <div class="swatch-actions">
+                  <button type="button" class="copy-btn" data-copy="#315f61">#315f61</button>
+                  <button type="button" class="copy-btn" data-copy="var(--accent)">--accent</button>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <div class="token-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Semantic Token</th>
+                  <th scope="col">Value</th>
+                  <th scope="col">Role &amp; Contrast Guarantee</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th><span class="token-dot" style="background:#52565d;"></span>--text-secondary</th>
+                  <td class="tabular-val">#52565d</td>
+                  <td>Supporting body copy &amp; labels (7.3:1 on Paper, WCAG AAA)</td>
+                </tr>
+                <tr>
+                  <th><span class="token-dot" style="background:#666a71;"></span>--text-muted</th>
+                  <td class="tabular-val">#666a71</td>
+                  <td>Metadata, captions, timestamps (5.2:1 on Paper, WCAG AA)</td>
+                </tr>
+                <tr>
+                  <th><span class="token-dot" style="background:#eaf0f0;"></span>--bg-accent-tint</th>
+                  <td class="tabular-val">#eaf0f0</td>
+                  <td>Selected radio/checkbox rows, active hovers, 10m hold wash</td>
+                </tr>
+                <tr>
+                  <th><span class="token-dot" style="background:#e4e2da;"></span>--border-subtle</th>
+                  <td class="tabular-val">#e4e2da</td>
+                  <td>1px structural hairlines for cards, tables, and sections</td>
+                </tr>
+                <tr>
+                  <th><span class="token-dot" style="background:#878983;"></span>--border-strong</th>
+                  <td class="tabular-val">#878983</td>
+                  <td>Interactive control boundaries (inputs, secondary/ghost buttons; ≥ 3:1)</td>
+                </tr>
+                <tr>
+                  <th><span class="token-dot" style="background:#315a45;"></span>--status-success / -bg</th>
+                  <td class="tabular-val">#315a45 / #eef4f0</td>
+                  <td>Confirmed bookings, paid receipts, completed saves</td>
+                </tr>
+                <tr>
+                  <th><span class="token-dot" style="background:#875818;"></span>--status-warning / -bg</th>
+                  <td class="tabular-val">#875818 / #f8f2e6</td>
+                  <td>Pending bookings, &lt;2m hold countdown, budget cap warning</td>
+                </tr>
+                <tr>
+                  <th><span class="token-dot" style="background:#8f342e;"></span>--status-error / -bg</th>
+                  <td class="tabular-val">#8f342e / #f8eceb</td>
+                  <td>Validation errors, expired holds, cancellations, destructive CTAs</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 1.2 TYPOGRAPHY -->
+        <div class="ds-group">
+          <div class="ds-group-head">
+            <h3 class="ds-group-title">Typography &amp; Optical Rhythm</h3>
+            <span class="card-label">Three-Voice Pairing · WCAG 1.4.4 Fluid Scale · Tabular Numerals</span>
+          </div>
+
+          <div class="ds-rationale is-split">
+            <div>
+              <span class="ds-rationale-label">UI / UX Justification</span>
+              <p>
+                Three distinct voices prevent monotony while keeping scannability effortless:
+                <strong>Konkhmer Sleokchher</strong> anchors destinations and headings at weight 400;
+                <strong>Betania Patmos</strong> adds warm, handwritten editorial notes;
+                <strong>Inter</strong> handles all UI controls, forms, and prose. Every fluid
+                <code>clamp()</code> obeys <code>max ≤ 2.5 × min</code> so 200% browser zoom never breaks (WCAG 1.4.4).
+              </p>
+            </div>
+            <div>
+              <span class="ds-rationale-label">Guardrails for Next.js App</span>
+              <ul>
+                <li>Apply <code>.tabular-val</code> (<code>font-variant-numeric: tabular-nums</code>) to every price, flight time, date, countdown, and KPI so columns never jitter.</li>
+                <li>Cap long-form prose at <code>--measure-prose</code> (<code>62ch</code>) with <code>1.65</code> line-height.</li>
+                <li>Never mix more than two font families inside a single compact card or button.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="voice-grid">
+            <article class="voice-card">
+              <span class="card-label">Display · --font-display</span>
+              <div class="voice-specimen is-display">Konkhmer Sleokchher</div>
+              <span class="meta-text">Weight 400 · Tight tracking (-0.018em to -0.025em)</span>
+            </article>
+            <article class="voice-card">
+              <span class="card-label">Editorial · --font-editorial</span>
+              <div class="voice-specimen is-editorial">Betania Patmos</div>
+              <span class="meta-text">Weight 400 · Pull-quotes, brand wordmark, curator notes</span>
+            </article>
+            <article class="voice-card">
+              <span class="card-label">UI &amp; Prose · --font-sans</span>
+              <div class="voice-specimen is-sans">Inter</div>
+              <span class="meta-text">Weights 400 / 500 / 600 · Controls, tables, body copy</span>
+            </article>
+          </div>
+
+          <div class="type-scale-list">
+            <div class="type-row">
+              <div class="type-specs">
+                <strong>Display</strong>
+                <span class="meta-text"><span class="type-live-px" data-measure-target="display">—</span> · 36→72px</span>
+                <code>--text-display</code>
+              </div>
+              <div class="sample-display" data-measure-id="display">Kyoto in November</div>
+            </div>
+            <div class="type-row">
+              <div class="type-specs">
+                <strong>Heading 1</strong>
+                <span class="meta-text"><span class="type-live-px" data-measure-target="h1">—</span> · 30→52px</span>
+                <code>--text-h1</code>
+              </div>
+              <div class="sample-h1" data-measure-id="h1">A coastal train through Liguria</div>
+            </div>
+            <div class="type-row">
+              <div class="type-specs">
+                <strong>Heading 2</strong>
+                <span class="meta-text"><span class="type-live-px" data-measure-target="h2">—</span> · 24→38px</span>
+                <code>--text-h2</code>
+              </div>
+              <div class="sample-h2" data-measure-id="h2">Three mornings without an alarm</div>
+            </div>
+            <div class="type-row">
+              <div class="type-specs">
+                <strong>Editorial Quote</strong>
+                <span class="meta-text"><span class="type-live-px" data-measure-target="editorial">—</span> · 22→32px</span>
+                <code>--text-editorial-lg</code>
+              </div>
+              <div class="sample-editorial" data-measure-id="editorial">“Leave half the afternoon unscheduled.”</div>
+            </div>
+            <div class="type-row">
+              <div class="type-specs">
+                <strong>Body</strong>
+                <span class="meta-text"><span class="type-live-px" data-measure-target="body">—</span> · 62ch max</span>
+                <code>--text-body</code>
+              </div>
+              <div class="sample-body" data-measure-id="body">
+                Morning light enters through paper screens before the street wakes, leaving the canal path quiet for an unhurried walk.
+              </div>
+            </div>
+            <div class="type-row">
+              <div class="type-specs">
+                <strong>Small / UI</strong>
+                <span class="meta-text"><span class="type-live-px" data-measure-target="small">—</span> · 14px fixed</span>
+                <code>--text-small</code>
+              </div>
+              <div class="sample-small" data-measure-id="small">Free cancellation up to 48 hours before departure (UTC).</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1.3 SPACING, GEOMETRY & MOTION -->
+        <div class="ds-group">
+          <div class="ds-group-head">
+            <h3 class="ds-group-title">Spacing, Geometry &amp; Motion Contracts</h3>
+            <span class="card-label">4/8px Rhythm · Sharp Corners · Calm Timing Thresholds</span>
+          </div>
+
+          <div class="ds-rationale is-split">
+            <div>
+              <span class="ds-rationale-label">UI / UX Justification</span>
+              <p>
+                <strong>Gestalt Proximity</strong> governs spacing: labels sit <code>6px</code> from their input while
+                fields separate by <code>24px</code> (<code>--space-5</code>); card padding (<code>24px</code>) always
+                exceeds internal text gaps (<code>12px</code>). <strong>Sharp geometry</strong> (<code>--radius: 0</code>)
+                evokes archival stationery, with deliberate <strong>Jakob’s Law exceptions</strong>: round radios,
+                square checkboxes, and pill toggle switches preserve instant mental-model recognition.
+              </p>
+            </div>
+            <div>
+              <span class="ds-rationale-label">Timing Contracts (Do Not Break)</span>
+              <ul>
+                <li><code>50ms</code> click detent (<code>translateY(1px)</code>): tactile confirmation without layout shift.</li>
+                <li><code>90ms</code> hover / <code>160–220ms</code> state ease (<code>--ease-calm</code>): calm, never bouncy.</li>
+                <li><code>350ms</code> tooltip hover delay: prevents accidental popup clutter when moving the cursor.</li>
+                <li><code>400ms</code> Doherty spinner threshold: never flash a spinner on fast (&lt;400ms) actions.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="fluid-space-grid">
+            <div class="fluid-space-card">
+              <span class="card-label">Page Gutter</span>
+              <span class="fluid-live-value" data-space-token="--page-gutter">—</span>
+              <code>--page-gutter</code>
+            </div>
+            <div class="fluid-space-card">
+              <span class="card-label">Section Space</span>
+              <span class="fluid-live-value" data-space-token="--section-space">—</span>
+              <code>--section-space</code>
+            </div>
+            <div class="fluid-space-card">
+              <span class="card-label">Card Padding</span>
+              <span class="fluid-live-value" data-space-token="--card-padding">—</span>
+              <code>--card-padding</code>
+            </div>
+            <div class="fluid-space-card">
+              <span class="card-label">Grid Gap</span>
+              <span class="fluid-live-value" data-space-token="--grid-gap">—</span>
+              <code>--grid-gap</code>
+            </div>
+          </div>
+
+          <div class="spacing-list">
+            <div class="spacing-row"><span>--space-1</span><span>4px</span><span class="spacing-bar" style="width:4px;"></span></div>
+            <div class="spacing-row"><span>--space-2</span><span>8px</span><span class="spacing-bar" style="width:8px;"></span></div>
+            <div class="spacing-row"><span>--space-3</span><span>12px</span><span class="spacing-bar" style="width:12px;"></span></div>
+            <div class="spacing-row"><span>--space-4</span><span>16px</span><span class="spacing-bar" style="width:16px;"></span></div>
+            <div class="spacing-row"><span>--space-5</span><span>24px</span><span class="spacing-bar" style="width:24px;"></span></div>
+            <div class="spacing-row"><span>--space-6</span><span>32px</span><span class="spacing-bar" style="width:32px;"></span></div>
+            <div class="spacing-row"><span>--space-8</span><span>48px</span><span class="spacing-bar" style="width:48px;"></span></div>
+            <div class="spacing-row"><span>--space-10</span><span>64px</span><span class="spacing-bar" style="width:64px;"></span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION 02 · COMPONENTS, STATES & VARIANTS
+         ==================================================================== -->
+    <section id="components" class="ds-section" aria-labelledby="components-heading">
+      <div class="ds-container">
+        <header class="ds-section-head">
+          <span class="eyebrow">Section 02</span>
+          <h2 id="components-heading" class="ds-section-title">Components, States &amp; Variants</h2>
+          <p class="ds-section-intro">
+            Every component below includes a <strong>live interactive playground</strong>, an explicit
+            <strong>state &amp; variant reference</strong>, and the <strong>UX contract</strong> explaining why it
+            behaves the way it does.
+          </p>
+        </header>
+
+        <!-- 2.1 BUTTONS -->
+        <div class="ds-group">
+          <div class="ds-group-head">
+            <h3 class="ds-group-title">Buttons &amp; Actions</h3>
+            <span class="card-label">5 Variants · 2 Sizes · Grid-Locked Zero-CLS States</span>
+          </div>
+
+          <div class="ds-rationale is-split">
+            <div>
+              <span class="ds-rationale-label">UI / UX Justification</span>
+              <p>
+                Buttons use <strong>grid-stacked layers</strong> (<code>grid-area: 1 / 1</code>) so transitioning
+                between <em>Idle → Pending → Done</em> causes <strong>0px width or height shift</strong>.
+                Fast actions (&lt;400ms) skip the spinner entirely (Doherty threshold). Compact <code>.btn-sm</code>
+                buttons expand their clickable hitbox via <code>::after</code> to meet the <strong>44×44px</strong>
+                touch target floor (Fitts’s Law).
+              </p>
+            </div>
+            <div>
+              <span class="ds-rationale-label">Guardrails for Next.js App</span>
+              <ul>
+                <li>Lock duplicate submissions with <code>aria-disabled="true"</code> &amp; <code>aria-busy="true"</code> (keeps keyboard focus intact instead of dropping it like <code>disabled</code>).</li>
+                <li>Use timed Undo toasts for reversible destructive actions (e.g. archive) instead of fatiguing confirmation modals.</li>
+                <li>Only one <code>.btn-primary</code> per focal region.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="ds-stage">
+            <span class="card-label" style="margin-block-end: var(--space-3);">Live Interactive Playground (Click to test Doherty &gt;400ms, &lt;400ms, Undo &amp; Toggle)</span>
+            <div class="ds-row">
+              <button type="button" class="btn btn-primary" data-btn-demo="slow" data-pending-label="Confirming…" data-done-label="Confirmed">Confirm reservation</button>
+              <button type="button" class="btn btn-secondary" data-btn-demo="fast" data-done-label="Saved">Save to itinerary</button>
+              <button type="button" class="btn btn-ghost" data-btn-demo="fast" data-done-label="Copied">View fare rules</button>
+              <button type="button" class="btn btn-destructive" data-btn-demo="undo" data-done-label="Cancelled" data-undo-toast="Reservation TRV-84K2 cancelled.">Cancel booking</button>
+              <button type="button" class="btn btn-icon" data-btn-toggle aria-pressed="false" aria-label="Bookmark item">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M3.5 2.5h9v11l-4.5-3-4.5 3v-11Z"/>
+                </svg>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm">Compact (sm)</button>
+              <button type="button" class="link-btn">Inline link action</button>
+            </div>
+          </div>
+
+          <div class="ds-matrix" style="margin-block-start: var(--space-4);" aria-label="Button state matrix">
+            <div class="ds-matrix-cell">
+              <span class="ds-matrix-label">Default</span>
+              <button type="button" class="btn btn-primary">Primary</button>
+            </div>
+            <div class="ds-matrix-cell">
+              <span class="ds-matrix-label">Hover (8% deeper)</span>
+              <button type="button" class="btn btn-primary is-hover">Primary</button>
+            </div>
+            <div class="ds-matrix-cell">
+              <span class="ds-matrix-label">Focus-Visible</span>
+              <button type="button" class="btn btn-primary is-focus">Primary</button>
+            </div>
+            <div class="ds-matrix-cell">
+              <span class="ds-matrix-label">Active (1px detent)</span>
+              <button type="button" class="btn btn-primary is-active">Primary</button>
+            </div>
+            <div class="ds-matrix-cell">
+              <span class="ds-matrix-label">Pending (&gt;400ms)</span>
+              <button type="button" class="btn btn-primary is-pending" aria-busy="true" aria-disabled="true">
+                <span class="btn-spinner" aria-hidden="true"></span>Holding…
+              </button>
+            </div>
+            <div class="ds-matrix-cell">
+              <span class="ds-matrix-label">Done (Closure)</span>
+              <button type="button" class="btn btn-primary is-done" aria-disabled="true">Confirmed</button>
+            </div>
+            <div class="ds-matrix-cell">
+              <span class="ds-matrix-label">Disabled</span>
+              <button type="button" class="btn btn-primary" disabled>Unavailable</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2.2 FORM CONTROLS -->
+        <div class="ds-group">
+          <div class="ds-group-head">
+            <h3 class="ds-group-title">Form Controls</h3>
+            <span class="card-label">Blur Validation · Postel Normalization · Honest Choice Geometry</span>
+          </div>
+
+          <div class="ds-rationale is-split">
+            <div>
+              <span class="ds-rationale-label">UI / UX Justification</span>
+              <p>
+                Forms validate <strong>on blur</strong> (via <code>:user-invalid</code>) and clear immediately on
+                correction—never scolding users mid-keystroke. Phone and currency inputs follow
+                <strong>Postel’s Law</strong> (accept spaces/dashes, normalize cleanly on blur).
+                Choice controls strictly match mental models: <strong>segmented controls</strong> for 2–4 short options
+                (Hick’s Law), <strong>round radios</strong> for mutually exclusive options with descriptions,
+                <strong>square checkboxes</strong> for independent add-ons, and <strong>toggle switches</strong>
+                exclusively for instant-effect settings outside submit forms.
+              </p>
+            </div>
+            <div>
+              <span class="ds-rationale-label">Guardrails for Next.js App</span>
+              <ul>
+                <li>Always pair <code>aria-invalid</code> and <code>aria-describedby</code> with inline error messages containing a non-colour icon (<code>!</code>).</li>
+                <li>Left-align primary submit buttons directly under the single-column input edge (max <code>34rem</code>).</li>
+                <li>Reserve native <code>&lt;select&gt;</code> for 7+ predictable, alphabetical choices (e.g. countries).</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="ds-two-col">
+            <form class="ds-stage ds-stack" novalidate data-demo-form>
+              <div class="field">
+                <label class="field-label" for="ds-email">Contact email (clear &amp; blur to test validation)</label>
+                <span class="field-hint">Never validates while typing; validates on blur and clears as you fix it.</span>
+                <input class="input" id="ds-email" type="email" required placeholder="elena@trava.travel" data-error="ds-email-err">
+                <div id="ds-email-err" class="field-error">
+                  <span class="error-icon" aria-hidden="true">!</span>
+                  Enter a valid email address (e.g. name@domain.com).
+                </div>
+              </div>
+
+              <div class="field">
+                <div class="field-label-row">
+                  <label class="field-label" for="ds-phone">Mobile phone (Postel normalization)</label>
+                  <span class="field-status" id="ds-phone-status" aria-live="polite"></span>
+                </div>
+                <input class="input" id="ds-phone" type="tel" placeholder="+4531448920 (blur to format)" data-normalize="phone">
+              </div>
+
+              <div class="field">
+                <span class="field-label" id="ds-cabin-lbl">Preferred cabin (2–4 choices → Segmented)</span>
+                <div class="form-segmented" role="radiogroup" aria-labelledby="ds-cabin-lbl">
+                  <label class="form-segment"><input type="radio" name="ds-cabin" value="economy"><span>Economy</span></label>
+                  <label class="form-segment"><input type="radio" name="ds-cabin" value="business" checked><span>Business</span></label>
+                  <label class="form-segment"><input type="radio" name="ds-cabin" value="first"><span>First</span></label>
+                </div>
+              </div>
+
+              <div class="field">
+                <div class="field-label-row">
+                  <label class="field-label" for="ds-notes">Special requests</label>
+                  <span class="char-counter tabular-val" id="ds-notes-count">0 / 160</span>
+                </div>
+                <textarea class="input textarea" id="ds-notes" maxlength="160" rows="2" placeholder="Quiet room away from lift…" data-char-counter="ds-notes-count"></textarea>
+              </div>
+
+              <div>
+                <button type="submit" class="btn btn-primary">Validate form</button>
+              </div>
+            </form>
+
+            <div class="ds-stack">
+              <div class="ds-stage ds-stack-sm">
+                <span class="card-label">Round Radio (Exclusive) vs Square Checkbox (Independent)</span>
+                <div class="choice-stack">
+                  <label class="choice-item">
+                    <input class="choice-radio" type="radio" name="ds-fare" checked>
+                    <span class="choice-copy">
+                      <span class="choice-title">Flexible change</span>
+                      <span class="choice-desc">One free date change up to 48h before departure.</span>
+                    </span>
+                  </label>
+                  <label class="choice-item">
+                    <input class="choice-radio" type="radio" name="ds-fare">
+                    <span class="choice-copy">
+                      <span class="choice-title">Fully refundable</span>
+                      <span class="choice-desc">100% refund to original payment method.</span>
+                    </span>
+                  </label>
+                  <label class="choice-item">
+                    <input class="choice-check" type="checkbox" checked>
+                    <span class="choice-copy">
+                      <span class="choice-title">Include 23 kg checked baggage</span>
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="ds-stage ds-stage-linen ds-stack-sm">
+                <span class="card-label">Instant Toggle Switch (Outside Submit Forms)</span>
+                <label class="switch-row">
+                  <span class="choice-copy">
+                    <span class="choice-title">Public itinerary visibility</span>
+                    <span class="choice-desc">Takes effect immediately—no Save button.</span>
+                  </span>
+                  <input class="toggle-switch" type="checkbox" role="switch" switch checked data-instant-switch="Public itinerary">
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="ds-matrix" style="margin-block-start: var(--space-4);" aria-label="Input state matrix">
+            <div class="ds-matrix-cell">
+              <span class="ds-matrix-label">Default</span>
+              <input class="input" type="text" value="Copenhagen" aria-label="Default input">
+            </div>
+            <div class="ds-matrix-cell">
+              <span class="ds-matrix-label">Hover</span>
+              <input class="input is-hover" type="text" value="Copenhagen" aria-label="Hovered input">
+            </div>
+            <div class="ds-matrix-cell">
+              <span class="ds-matrix-label">Focus-Visible</span>
+              <input class="input is-focus" type="text" value="Copenhagen" aria-label="Focused input">
+            </div>
+            <div class="ds-matrix-cell">
+              <span class="ds-matrix-label">Valid</span>
+              <input class="input is-valid" type="text" value="elena@trava.travel" aria-label="Valid input">
+            </div>
+            <div class="ds-matrix-cell">
+              <span class="ds-matrix-label">Invalid</span>
+              <input class="input is-invalid" type="text" value="not-an-email" aria-label="Invalid input">
+            </div>
+            <div class="ds-matrix-cell">
+              <span class="ds-matrix-label">Disabled</span>
+              <input class="input" type="text" value="USD (Locked)" disabled aria-label="Disabled input">
+            </div>
+          </div>
+        </div>
+
+        <!-- 2.3 BADGES & TAGS -->
+        <div class="ds-group">
+          <div class="ds-group-head">
+            <h3 class="ds-group-title">Badges &amp; Tags</h3>
+            <span class="card-label">Dynamic Status (Badges) vs Static Metadata (Tags)</span>
+          </div>
+
+          <div class="ds-rationale">
+            <span class="ds-rationale-label">UI / UX Justification</span>
+            <p>
+              <strong>Badges</strong> communicate live operational status (Confirmed, Pending, Cancelled, 10m Hold)
+              using a semantic tint and a crisp square dot signifier. <strong>Tags</strong> communicate static
+              attributes (Cabin class, Policies, System Roles) so users never confuse a static label like
+              <em>“Business”</em> with a mutable booking state.
+            </p>
+          </div>
+
+          <div class="ds-stage ds-stack">
+            <div class="ds-stack-sm">
+              <span class="card-label">Operational Status Badges</span>
+              <div class="ds-row">
+                <span class="badge badge-success"><span class="badge-dot" aria-hidden="true"></span>Confirmed</span>
+                <span class="badge badge-warning"><span class="badge-dot" aria-hidden="true"></span>Pending</span>
+                <span class="badge badge-error"><span class="badge-dot" aria-hidden="true"></span>Cancelled</span>
+                <span class="badge badge-accent"><span class="badge-dot" aria-hidden="true"></span>10m Hold</span>
+              </div>
+            </div>
+            <div class="ds-stack-sm">
+              <span class="card-label">Inventory &amp; System Role Tags</span>
+              <div class="ds-row">
+                <span class="tag">Business</span>
+                <span class="tag">Direct Flight</span>
+                <span class="tag">Free Cancellation</span>
+                <span class="tag tag-muted">Guest</span>
+                <span class="tag tag-accent">Registered User</span>
+                <span class="tag tag-ink">Airline Mod</span>
+                <span class="tag tag-ink">Hotel Mod</span>
+                <span class="tag tag-ink">Administrator</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2.4 SURFACE CARDS -->
+        <div class="ds-group">
+          <div class="ds-group-head">
+            <h3 class="ds-group-title">Surface Cards</h3>
+            <span class="card-label">Static Hairline · Recessed Linen · Interactive Stretched-Link</span>
+          </div>
+
+          <div class="ds-rationale is-split">
+            <div>
+              <span class="ds-rationale-label">UI / UX Justification</span>
+              <p>
+                Static cards rely on <strong>1px hairline containment</strong> or a <strong>Warm Linen tonal shift</strong>—never
+                heavy shadows. Interactive editorial cards use the <strong>stretched-link pattern</strong>
+                (<code>.card-stretched-link::after { inset: 0; }</code>) so the entire card is a generous click target
+                while keeping valid semantic HTML (an <code>&lt;a&gt;</code> inside an <code>&lt;h4&gt;</code>, not a
+                whole card wrapped in an anchor).
+              </p>
+            </div>
+            <div>
+              <span class="ds-rationale-label">Guardrails for Next.js App</span>
+              <ul>
+                <li>Lift nested buttons (e.g. Bookmark) to <code>position: relative; z-index: 2;</code> so clicking them never triggers the stretched card link.</li>
+                <li>Use <code>:has(.card-stretched-link:focus-visible)</code> so keyboard focus outlines the full card cleanly.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="ds-two-col">
+            <div class="ds-stack">
+              <article class="ui-card">
+                <div class="ui-card-body">
+                  <span class="card-label">Static · Hairline Containment</span>
+                  <h4 class="ui-card-title">Primary informational container</h4>
+                  <p>Delimited by <code>1px solid var(--border-subtle)</code> on Elevated White. Internal padding (24px) exceeds text gaps (12px).</p>
+                </div>
+              </article>
+
+              <article class="ui-card ui-card-linen is-borderless">
+                <div class="ui-card-body">
+                  <span class="card-label">Static · Recessed Linen (Tonal Offset)</span>
+                  <h4 class="ui-card-title">Supporting summary surface</h4>
+                  <p>Used for checkout totals, policy notes, and secondary sidebars—separates visually without adding another border box.</p>
+                </div>
+              </article>
+            </div>
+
+            <article class="ui-card ui-card-interactive">
+              <div class="card-media-frame" aria-hidden="true">
+                <span class="eyebrow">Kyoto · 35°N</span>
+                <span class="meta-text tabular-val">DISPATCH 01 · 3:2 RATIO</span>
+              </div>
+              <div class="ui-card-body">
+                <div class="ds-row" style="justify-content: space-between;">
+                  <span class="card-label">Interactive · Stretched-Link</span>
+                  <button type="button" class="card-nested-action" data-btn-toggle aria-pressed="false" aria-label="Bookmark dispatch">
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <path d="M3.5 2.5h9v11l-4.5-3-4.5 3v-11Z"/>
+                    </svg>
+                  </button>
+                </div>
+                <h4 class="ui-card-title">
+                  <a href="#composition" class="card-stretched-link">Quiet bookshops and cedar baths in northern Kyoto</a>
+                </h4>
+                <p>Click anywhere on the card to navigate, or click the bookmark icon independently (<code>z-index: 2</code>).</p>
+              </div>
+              <footer class="ui-card-footer">
+                <span class="meta-text">5 min read · 12 Nov</span>
+                <span class="card-arrow" aria-hidden="true">→</span>
+              </footer>
+            </article>
+          </div>
+        </div>
+
+        <!-- 2.5 NAVIGATION & WAYFINDING -->
+        <div class="ds-group">
+          <div class="ds-group-head">
+            <h3 class="ds-group-title">Navigation &amp; Wayfinding</h3>
+            <div class="ds-row">
+              <button type="button" class="btn btn-secondary btn-sm" data-nav-state="guest" aria-pressed="true">Guest</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-nav-state="auth" aria-pressed="false">Registered User</button>
+            </div>
+          </div>
+
+          <div class="ds-rationale">
+            <span class="ds-rationale-label">UI / UX Justification</span>
+            <p>
+              Top-level navigation caps at <strong>4 core pillars</strong> (Flights, Hotels, Itineraries, Journal) to
+              respect Miller’s Law and keep the masthead calm. Active location is reinforced by a <code>1.5–2px</code>
+              Fjord Slate baseline signifier (<code>aria-current="page"</code>). Pagination defaults to
+              <strong>10 items per page</strong> (<code>GEN-05</code>) with an explicit range summary.
+            </p>
+          </div>
+
+          <div class="ds-stack">
+            <div class="app-navbar" id="ds-app-navbar" data-state="guest">
+              <a href="#top" class="app-wordmark">trava</a>
+              <nav class="app-navbar-links" aria-label="Primary app navigation">
+                <a href="#composition" aria-current="page">Flights</a>
+                <a href="#composition">Hotels</a>
+                <a href="#composition">Itineraries</a>
+                <a href="#composition">Journal</a>
+              </nav>
+              <div class="app-navbar-actions is-guest-only">
+                <button type="button" class="btn btn-ghost btn-sm">Sign in</button>
+                <button type="button" class="btn btn-primary btn-sm">Join</button>
+              </div>
+              <div class="app-navbar-actions is-auth-only">
+                <a href="#composition" class="btn btn-ghost btn-sm">My bookings</a>
+                <span class="avatar-chip" aria-label="Signed in as Elena Rostova">ER</span>
+              </div>
+            </div>
+
+            <div class="ds-stage ds-stack">
+              <nav class="section-subnav" aria-label="Trip chapter navigation" data-demo-subnav>
+                <button type="button" class="subnav-link" aria-current="true">Overview</button>
+                <button type="button" class="subnav-link">Schedule</button>
+                <button type="button" class="subnav-link">Budget Ledger</button>
+                <button type="button" class="subnav-link">Booked Segments</button>
+              </nav>
+
+              <nav class="breadcrumbs" aria-label="Breadcrumb">
+                <ol>
+                  <li><a href="#top">Home</a></li>
+                  <li><a href="#composition">Flights</a></li>
+                  <li><a href="#composition">CPH → KIX</a></li>
+                  <li aria-current="page">Checkout</li>
+                </ol>
+              </nav>
+
+              <nav class="pagination" aria-label="Results pagination">
+                <span>Showing <strong class="tabular-val">11–20</strong> of <strong class="tabular-val">84</strong> results (10/page · GEN-05)</span>
+                <div class="pagination-controls">
+                  <button type="button" class="page-btn">Prev</button>
+                  <button type="button" class="page-btn">1</button>
+                  <button type="button" class="page-btn" aria-current="page">2</button>
+                  <button type="button" class="page-btn">3</button>
+                  <button type="button" class="page-btn">Next</button>
+                </div>
+              </nav>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2.6 OVERLAYS & FEEDBACK -->
+        <div class="ds-group">
+          <div class="ds-group-head">
+            <h3 class="ds-group-title">Overlays &amp; Feedback</h3>
+            <span class="card-label">Native Dialogs · Popover · 350ms Tooltip · Zero-CLS Skeleton</span>
+          </div>
+
+          <div class="ds-rationale is-split">
+            <div>
+              <span class="ds-rationale-label">UI / UX Justification</span>
+              <p>
+                Modals and slide-over drawers use native <code>&lt;dialog closedby="any"&gt;</code> for automatic focus
+                trapping, top-layer stacking, and light dismiss without heavy JS libraries. Tooltips wait
+                <strong>350ms</strong> before appearing and remain hoverable &amp; Esc-dismissible (WCAG 1.4.13).
+                Skeletons share the exact <code>grid-area: 1 / 1</code> footprint as loaded cards for
+                <strong>Zero-CLS</strong> transitions.
+              </p>
+            </div>
+            <div>
+              <span class="ds-rationale-label">Guardrails for Next.js App</span>
+              <ul>
+                <li>Use <code>aria-live="polite"</code> on passive and undo toasts so screen readers announce updates without interrupting.</li>
+                <li>Every empty state must offer a calm next action—never a dead-end “No data”.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="ds-stage ds-row">
+            <button type="button" class="btn btn-secondary" data-open-dialog="ds-modal">Open modal</button>
+            <button type="button" class="btn btn-secondary" data-open-dialog="ds-drawer">Open drawer</button>
+
+            <div class="popover-anchor">
+              <button type="button" class="btn btn-ghost" id="ds-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="ds-menu" data-popover-trigger="ds-menu">
+                Trip actions ▾
+              </button>
+              <ul id="ds-menu" class="ui-popover-menu" role="menu" aria-labelledby="ds-menu-btn" hidden>
+                <li role="none"><button type="button" class="popover-menu-item" role="menuitem" data-menu-action="Itinerary duplicated.">Duplicate itinerary</button></li>
+                <li role="none"><button type="button" class="popover-menu-item" role="menuitem" data-menu-action="Share link copied.">Copy share link</button></li>
+                <li role="separator" class="popover-menu-divider"></li>
+                <li role="none"><button type="button" class="popover-menu-item is-danger" role="menuitem" data-menu-action="Itinerary archived." data-menu-undo="true">Archive itinerary</button></li>
+              </ul>
+            </div>
+
+            <div class="tooltip-anchor" data-tooltip-host>
+              <button type="button" class="btn btn-icon" aria-label="Timezone rule" aria-describedby="ds-tip">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>
+                </svg>
+              </button>
+              <div id="ds-tip" role="tooltip" class="ui-tooltip">
+                Flight times display in airport-local time; all timestamps store in UTC (GEN-06).
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-ghost" data-trigger-toast="Draft saved to workspace.">Passive toast</button>
+            <button type="button" class="btn btn-ghost" data-trigger-undo-toast="Booking cancelled.">Undo toast</button>
+          </div>
+
+          <div class="ds-two-col" style="margin-block-start: var(--space-4);">
+            <div class="empty-state">
+              <div class="empty-state-mark" aria-hidden="true">—</div>
+              <h4 class="empty-state-title">No saved itineraries yet</h4>
+              <p class="empty-state-copy">Start a new trip ledger or clone a public itinerary from the community journal.</p>
+              <button type="button" class="btn btn-primary btn-sm">Create itinerary</button>
+            </div>
+
+            <div class="ds-stack-sm" id="ds-skeleton-wrap" data-loaded="false">
+              <div class="ds-row" style="justify-content: space-between;">
+                <span class="card-label">Zero-CLS Skeleton Parity</span>
+                <button type="button" class="link-btn" id="ds-skeleton-toggle" aria-pressed="false">Preview loaded</button>
+              </div>
+              <div class="skeleton-stage">
+                <div class="skeleton-card is-skeleton-layer" aria-busy="true" aria-label="Loading card">
+                  <div class="skeleton-line is-short"></div>
+                  <div class="skeleton-line is-title"></div>
+                  <div class="skeleton-line"></div>
+                  <div class="skeleton-footer">
+                    <div class="skeleton-block"></div>
+                    <div class="skeleton-block"></div>
+                  </div>
+                </div>
+                <div class="skeleton-card is-loaded-layer">
+                  <span class="card-label">Kamo River · Kyoto</span>
+                  <h4 class="ui-card-title">Corner Cedar Suite</h4>
+                  <p class="meta-text">Quiet canal-facing courtyard suite with private soaking tub and breakfast.</p>
+                  <div class="skeleton-footer">
+                    <span class="tabular-val"><strong>$385</strong> / night</span>
+                    <button type="button" class="btn btn-secondary btn-sm">View rooms</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION 03 · COMPOSITION (SIMPLE REPRESENTATIVE EXAMPLES)
+         ==================================================================== -->
+    <section id="composition" class="ds-section" aria-labelledby="composition-heading">
+      <div class="ds-container">
+        <header class="ds-section-head">
+          <span class="eyebrow">Section 03</span>
+          <h2 id="composition-heading" class="ds-section-title">Composition</h2>
+          <p class="ds-section-intro">
+            Three concise compositions showing how tokens and components assemble into Trava’s core domains—booking
+            checkout, editorial reading, and scoped moderator operations—without introducing one-off styles.
+          </p>
+        </header>
+
+        <!-- COMPOSITION A: FLIGHT RESULT + 10M HOLD & CHECKOUT LEDGER -->
+        <div class="ds-group">
+          <div class="ds-group-head">
+            <h3 class="ds-group-title">A · Flight Hold &amp; Checkout Ledger</h3>
+            <div class="ds-row">
+              <button type="button" class="btn btn-ghost btn-sm" data-hold-demo="normal">Hold: Normal</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-hold-demo="warning">Hold: &lt;2m</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-hold-demo="expired">Hold: Expired</button>
+            </div>
+          </div>
+
+          <div class="ds-rationale">
+            <span class="ds-rationale-label">Composition Justification</span>
+            <p>
+              Combines <strong>Paper vs Linen layering</strong> (active flight &amp; hold on Paper/Elevated; financial
+              ledger recessed on Warm Linen), <strong>airport-local times</strong> (<code>GEN-06</code>),
+              <strong>10-minute inventory hold</strong> state transitions (disabling payment automatically when expired),
+              and <strong>sequential financial arithmetic</strong> (Subtotal → Deduction → Taxes → Grand Total) in
+              <code>tabular-nums</code>.
+            </p>
+          </div>
+
+          <div class="ds-comp-layout">
+            <div class="ds-stack">
+              <div class="hold-banner" id="comp-hold-banner" data-hold-state="normal" role="status" aria-live="polite">
+                <div>
+                  <span class="badge badge-accent" id="comp-hold-badge"><span class="badge-dot" aria-hidden="true"></span>10m Hold Active</span>
+                  <p class="meta-text" style="margin-block-start: var(--space-2); color: var(--text-primary);">
+                    Seat <strong>4A (Business)</strong> is reserved while you complete payment.
+                  </p>
+                </div>
+                <div style="text-align: end;">
+                  <div class="meta-text">Expires in</div>
+                  <div class="hold-timer-value" id="comp-hold-timer">09:42</div>
+                </div>
+              </div>
+
+              <article class="ui-card">
+                <header class="ui-card-header">
+                  <div>
+                    <span class="card-label">Nordic Air · NA 412 · Airbus A350</span>
+                    <h4 class="ui-card-title">Copenhagen → Osaka Kansai</h4>
+                  </div>
+                  <span class="tag">Business</span>
+                </header>
+                <div class="ui-card-body">
+                  <div class="flight-route">
+                    <div>
+                      <div class="flight-time">14:20</div>
+                      <div class="meta-text">CPH · Local</div>
+                    </div>
+                    <div class="flight-duration">
+                      <span class="meta-text tabular-val">11h 45m</span>
+                      <div class="route-line" aria-hidden="true"></div>
+                      <span class="meta-text">Direct</span>
+                    </div>
+                    <div style="text-align: end;">
+                      <div class="flight-time">10:05 <sup>+1</sup></div>
+                      <div class="meta-text">KIX · Local</div>
+                    </div>
+                  </div>
+                  <div class="ds-row" style="justify-content: space-between;">
+                    <span class="meta-text">2 × 32 kg checked · Free cancellation up to 48h (UTC)</span>
+                    <span class="tag tag-muted">Single currency USD · PAY-04</span>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <aside class="ui-card ui-card-linen" aria-label="Checkout order summary">
+              <header class="ui-card-header">
+                <div>
+                  <span class="card-label">Receipt #TRV-84K2</span>
+                  <h4 class="ui-card-title">Order summary</h4>
+                </div>
+                <span class="tag tag-muted">Stripe Test</span>
+              </header>
+              <div class="ui-card-body">
+                <dl class="finance-math">
+                  <div class="math-row"><dt>Base fare (1 × Business)</dt><dd>$1,480.00</dd></div>
+                  <div class="math-row"><dt>Checked baggage (2 × 32 kg)</dt><dd>$140.00</dd></div>
+                  <div class="math-row is-deduction"><dt>Business cabin credit</dt><dd>−$140.00</dd></div>
+                  <div class="math-row"><dt>Airport taxes &amp; fees</dt><dd>+$160.00</dd></div>
+                  <div class="math-row is-grand-total"><dt>Grand Total (USD)</dt><dd>$1,640.00</dd></div>
+                </dl>
+              </div>
+              <footer class="ui-card-footer">
+                <button type="button" class="btn btn-primary btn-block" id="comp-pay-btn" data-btn-demo="slow" data-pending-label="Authorizing…" data-done-label="Paid">
+                  Pay $1,640.00 USD
+                </button>
+              </footer>
+            </aside>
+          </div>
+        </div>
+
+        <!-- COMPOSITION B: EDITORIAL SPREAD -->
+        <div class="ds-group">
+          <div class="ds-group-head">
+            <h3 class="ds-group-title">B · Editorial Dispatch &amp; Reading Rhythm</h3>
+            <span class="card-label">Three-Voice Pairing · 62ch Measure · Asymmetric Metadata</span>
+          </div>
+
+          <div class="ds-rationale">
+            <span class="ds-rationale-label">Composition Justification</span>
+            <p>
+              Demonstrates Trava’s magazine ethos: a wide narrative column constrained to <code>62ch</code> paired with
+              a narrow structured ledger sidebar. Display, Editorial, and Sans voices each occupy a single clear role
+              without competing for visual weight.
+            </p>
+          </div>
+
+          <article class="ds-stage ds-comp-layout">
+            <div class="ds-stack">
+              <span class="eyebrow">Journal Dispatch · Slow Travel</span>
+              <h4 class="sample-h2">Quiet bookshops and cedar baths in northern Kyoto</h4>
+              <blockquote class="editorial-pullquote">
+                “A good itinerary is a light pencil sketch, never a timetable.”
+              </blockquote>
+              <p class="sample-body">
+                Morning light enters through paper screens long before the main avenues wake. Pick one neighbourhood
+                for the morning, walk until your appetite catches up, and leave the rest of the day open to weather
+                and curiosity.
+              </p>
+            </div>
+
+            <aside class="ui-card ui-card-linen is-borderless">
+              <div class="ui-card-body">
+                <span class="card-label">Dispatch Ledger</span>
+                <dl class="finance-math">
+                  <div class="math-row"><dt>Author</dt><dd>Maren Lindholm</dd></div>
+                  <div class="math-row"><dt>Reading time</dt><dd>5 min</dd></div>
+                  <div class="math-row"><dt>Published</dt><dd>12 Nov 2026</dd></div>
+                </dl>
+                <div class="ds-row" style="margin-block-start: var(--space-2);">
+                  <button type="button" class="btn btn-secondary btn-sm" data-btn-demo="fast" data-done-label="Cloned">Clone itinerary</button>
+                  <button type="button" class="btn btn-icon" data-btn-toggle aria-pressed="false" aria-label="Bookmark story">
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <path d="M3.5 2.5h9v11l-4.5-3-4.5 3v-11Z"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </aside>
+          </article>
+        </div>
+
+        <!-- COMPOSITION C: SCOPED MODERATOR DASHBOARD SLICE -->
+        <div class="ds-group">
+          <div class="ds-group-head">
+            <h3 class="ds-group-title">C · Scoped Moderator Dashboard Slice</h3>
+            <span class="card-label">Open KPI Deck · Tabular Bookings Table · Inspection Drawer</span>
+          </div>
+
+          <div class="ds-rationale">
+            <span class="ds-rationale-label">Composition Justification</span>
+            <p>
+              Moderators are strictly scoped to their assigned provider (signalled immediately by the dark
+              <code>.tag-ink</code> role badge). KPIs sit in an <strong>open editorial deck</strong> separated by
+              whitespace and hairline rules—no claustrophobic dashboard card cages. Clicking <em>Inspect</em> opens
+              the native slide-over drawer without losing scroll context in the table.
+            </p>
+          </div>
+
+          <div class="ds-stage ds-stack">
+            <div class="ds-row" style="justify-content: space-between;">
+              <div class="ds-row">
+                <span class="tag tag-ink">Airline Mod</span>
+                <strong>Nordic Air · NA</strong>
+                <span class="meta-text">Scoped to assigned airline</span>
+              </div>
+              <span class="meta-text tabular-val">Last 30 days · UTC</span>
+            </div>
+
+            <div class="kpi-deck" aria-label="Key performance indicators">
+              <article class="kpi-module">
+                <span class="kpi-label">Booking Volume</span>
+                <div class="kpi-value">$86,420</div>
+                <span class="kpi-delta is-positive">+8.4% ↑</span>
+              </article>
+              <article class="kpi-module">
+                <span class="kpi-label">Confirmed Bookings</span>
+                <div class="kpi-value">142</div>
+                <span class="kpi-delta is-positive">+12.1% ↑</span>
+              </article>
+              <article class="kpi-module">
+                <span class="kpi-label">Cabin Load Factor</span>
+                <div class="kpi-value">84.6%</div>
+                <span class="kpi-delta is-neutral">Steady</span>
+              </article>
+            </div>
+
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="Recent bookings">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Reference</th>
+                    <th scope="col">Traveller</th>
+                    <th scope="col">Route</th>
+                    <th scope="col">Date (UTC)</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="is-numeric">Total</th>
+                    <th scope="col" class="is-actions">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-ref="TRV-84K2" data-traveller="Elena Rostova" data-route="NA 412 · CPH → KIX" data-date="2026-11-14" data-total="$1,640" data-status="Confirmed">
+                    <th scope="row">TRV-84K2</th>
+                    <td>Elena Rostova</td>
+                    <td>NA 412 · CPH → KIX</td>
+                    <td class="tabular-val">2026-11-14</td>
+                    <td><span class="badge badge-success"><span class="badge-dot" aria-hidden="true"></span>Confirmed</span></td>
+                    <td class="is-numeric">$1,640</td>
+                    <td class="is-actions"><button type="button" class="link-btn" data-inspect-row>Inspect</button></td>
+                  </tr>
+                  <tr data-ref="TRV-79M1" data-traveller="Henrik Solberg" data-route="NA 208 · OSL → FCO" data-date="2026-11-16" data-total="$620" data-status="Pending">
+                    <th scope="row">TRV-79M1</th>
+                    <td>Henrik Solberg</td>
+                    <td>NA 208 · OSL → FCO</td>
+                    <td class="tabular-val">2026-11-16</td>
+                    <td><span class="badge badge-warning"><span class="badge-dot" aria-hidden="true"></span>Pending</span></td>
+                    <td class="is-numeric">$620</td>
+                    <td class="is-actions"><button type="button" class="link-btn" data-inspect-row>Inspect</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="ds-container ds-footer">
+    <span>Trava UI/UX Design System · Formalised from <code>docs/ui-design/</code></span>
+    <span>Tokens (<code>tokens.css</code>) · Components (<code>components.css</code>) · WCAG 2.2 AA</span>
+  </footer>
+
+  <!-- Native Modal Dialog -->
+  <dialog id="ds-modal" class="ui-dialog" closedby="any" aria-labelledby="ds-modal-title">
+    <div class="dialog-header">
+      <div>
+        <span class="card-label">Confirmation</span>
+        <h3 id="ds-modal-title" class="dialog-title">Cancel reservation TRV-84K2?</h3>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="btn btn-icon" value="close" aria-label="Close modal">✕</button>
+      </form>
+    </div>
+    <div class="dialog-body">
+      <p>Seat 4A on Nordic Air NA 412 will be released immediately and a full refund of <strong>$1,640.00 USD</strong> will be issued to your original payment method.</p>
+    </div>
+    <form method="dialog" class="dialog-footer">
+      <button type="submit" class="btn btn-secondary" value="cancel" autofocus>Keep booking</button>
+      <button type="submit" class="btn btn-destructive" value="confirm">Cancel reservation</button>
+    </form>
+  </dialog>
+
+  <!-- Native Slide-Over Drawer -->
+  <dialog id="ds-drawer" class="ui-dialog ui-drawer" closedby="any" aria-labelledby="ds-drawer-title">
+    <div class="dialog-header">
+      <div>
+        <span class="card-label">Booking inspection</span>
+        <h3 id="ds-drawer-title" class="dialog-title">TRV-84K2 · Booking Ledger</h3>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="btn btn-icon" value="close" aria-label="Close drawer" autofocus>✕</button>
+      </form>
+    </div>
+    <div class="dialog-body">
+      <dl class="finance-math">
+        <div class="math-row"><dt>Traveller</dt><dd id="drawer-traveller">Elena Rostova</dd></div>
+        <div class="math-row"><dt>Route</dt><dd id="drawer-route">NA 412 · CPH → KIX</dd></div>
+        <div class="math-row"><dt>Date (UTC)</dt><dd id="drawer-date">2026-11-14</dd></div>
+        <div class="math-row"><dt>Total</dt><dd id="drawer-total">$1,640</dd></div>
+        <div class="math-row"><dt>Status</dt><dd id="drawer-status">Confirmed</dd></div>
+      </dl>
+    </div>
+    <form method="dialog" class="dialog-footer">
+      <button type="submit" class="btn btn-primary btn-block" value="done">Done</button>
+    </form>
+  </dialog>
+
+  <div class="viewport-bar" aria-live="polite" aria-label="Live viewport size">
+    <span class="viewport-dot" aria-hidden="true"></span>
+    <strong id="viewport-width">—</strong>
+    <span id="viewport-tier">—</span>
+  </div>
+
+  <div class="toast" id="ds-toast" role="status" aria-live="polite"></div>
+
+  <script src="system.js"></script>
+</body>
+</html>
