@@ -12,88 +12,20 @@ import {
   MetaText,
   Prose,
   Wordmark,
-  type LedgerRow,
 } from "@/components/ui";
+import {
+  getLandingFlights,
+  getLandingHotels,
+  getLandingItinerary,
+  getLandingJournal,
+  type LandingListingRow,
+} from "@/lib/api/landing";
 
 export const metadata: Metadata = {
   title: "Trava — A Quieter Way to Travel",
   description:
     "Search flights and independent hotels, browse public itineraries with full budgets, and read travel stories in one calm place.",
 };
-
-interface ListingRow {
-  readonly code: string;
-  readonly title: string;
-  readonly meta: string;
-  readonly href: string;
-}
-
-const SAMPLE_FLIGHTS: readonly ListingRow[] = [
-  {
-    code: "CPH → LIS",
-    title: "Copenhagen to Lisbon",
-    meta: "08:40 local · Direct · Cabin and checked bag",
-    href: "/flights",
-  },
-  {
-    code: "NCE → FCO",
-    title: "Nice to Rome Fiumicino",
-    meta: "11:15 local · Direct · Cabin bag included",
-    href: "/flights",
-  },
-  {
-    code: "ATH → JTR",
-    title: "Athens to Santorini",
-    meta: "14:25 local · Direct · Flexible cancellation",
-    href: "/flights",
-  },
-];
-
-const SAMPLE_STAYS: readonly ListingRow[] = [
-  {
-    code: "Santorini",
-    title: "Caldera Limestone Suites",
-    meta: "3 nights · Breakfast included · Free cancellation",
-    href: "/hotels",
-  },
-  {
-    code: "Copenhagen",
-    title: "Bredgade Courtyard Hotel",
-    meta: "2 nights · Check-in 15:00 · 4.9 guest rating",
-    href: "/hotels",
-  },
-  {
-    code: "Lisbon",
-    title: "Casa da Estrela",
-    meta: "4 nights · Quiet garden rooms · Upfront policies",
-    href: "/hotels",
-  },
-];
-
-const BUDGET_ROWS: LedgerRow[] = [
-  { label: "Return flights · CPH to JTR", value: "€420" },
-  { label: "Hotel stay · 4 nights", value: "€780" },
-  { label: "Ferry and dining estimate", value: "€260" },
-  { label: "Total estimate", value: "€1,460 · $1,591", tone: "total" },
-];
-
-const STORIES = [
-  {
-    meta: "Kyoto · 7 min read",
-    title: "Early trains, wet cedar, and six quiet coffee counters before nine",
-    href: "/journal",
-  },
-  {
-    meta: "Lisbon · 5 min read",
-    title: "Packing one linen weekender for four days along the Tagus",
-    href: "/journal",
-  },
-  {
-    meta: "Oaxaca · 8 min read",
-    title: "Keeping a travel budget across markets, small kitchens, and buses",
-    href: "/journal",
-  },
-] as const;
 
 const PRINCIPLES = [
   {
@@ -114,13 +46,13 @@ function ListingRows({
   rows,
   label,
 }: {
-  rows: readonly ListingRow[];
+  rows: readonly LandingListingRow[];
   label: string;
 }) {
   return (
     <div className="route-list" aria-label={label}>
       {rows.map((row) => (
-        <Link key={row.code} href={row.href} className="route-row">
+        <Link key={row.id} href={row.href} className="route-row">
           <span className="route-code">{row.code}</span>
           <span className="route-title">{row.title}</span>
           <MetaText tabular className="route-meta">
@@ -135,7 +67,14 @@ function ListingRows({
   );
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  const [flights, stays, itinerary, journal] = await Promise.all([
+    getLandingFlights(),
+    getLandingHotels(),
+    getLandingItinerary(),
+    getLandingJournal(),
+  ]);
+
   return (
     <div className="landing-shell flex min-h-dvh flex-col">
       <a href="#main-content" className="skip-link">
@@ -226,7 +165,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            <ListingRows rows={SAMPLE_FLIGHTS} label="Sample flights" />
+            <ListingRows rows={flights} label="Featured upcoming flights" />
           </div>
         </section>
 
@@ -270,7 +209,7 @@ export default function HomePage() {
               </figure>
             </div>
 
-            <ListingRows rows={SAMPLE_STAYS} label="Sample stays" />
+            <ListingRows rows={stays} label="Highest-rated independent stays" />
           </div>
         </section>
 
@@ -308,17 +247,20 @@ export default function HomePage() {
                   Browse public day-by-day plans with built-in currency conversion.
                 </Prose>
 
-                <div className="budget-ledger" aria-label="Example trip budget">
+                <div
+                  className="budget-ledger"
+                  aria-label={`Trip budget for ${itinerary.title}`}
+                >
                   <div className="budget-ledger-head">
-                    <span>Santorini · 4 days</span>
-                    <span>EUR to USD</span>
+                    <span>{itinerary.headingMeta}</span>
+                    <span>{itinerary.currencyLabel}</span>
                   </div>
 
-                  <LedgerList rows={BUDGET_ROWS} />
+                  <LedgerList rows={itinerary.rows} />
                 </div>
 
                 <div className="mt-6">
-                  <LinkButton href="/itineraries" className="px-0">
+                  <LinkButton href={itinerary.href} className="px-0">
                     Browse public itineraries
                   </LinkButton>
                 </div>
@@ -363,22 +305,22 @@ export default function HomePage() {
                 />
 
                 <MetaText tabular className="journal-list-meta">
-                  Annecy, France · 6 min read
+                  {journal.featured.meta}
                 </MetaText>
                 <Heading as="h3" scale="h2" className="mt-1 mb-3">
-                  Postcards from the lake: five unhurried mornings in Haute-Savoie
+                  {journal.featured.title}
                 </Heading>
                 <Prose className="mb-4 text-text-secondary">
-                  Real notes and destination guides from fellow travellers.
+                  {journal.featured.excerpt}
                 </Prose>
-                <LinkButton href="/journal" className="px-0">
+                <LinkButton href={journal.featured.href} className="px-0">
                   Read story
                 </LinkButton>
               </article>
 
               <ul className="journal-list">
-                {STORIES.map((story) => (
-                  <li key={story.title} className="journal-list-item">
+                {journal.list.map((story) => (
+                  <li key={story.id} className="journal-list-item">
                     <Link href={story.href} className="journal-list-link">
                       <MetaText tabular className="journal-list-meta">
                         {story.meta}
