@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Betania_Patmos, Inter, Konkhmer_Sleokchher } from "next/font/google";
 import { ToastProvider } from "@/components/ui";
 import "./globals.css";
@@ -28,6 +28,12 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "Trava",
   description: "Travel Planning and Booking Platform",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
