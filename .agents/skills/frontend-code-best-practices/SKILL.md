@@ -101,6 +101,11 @@ src/
 
 Keep shared styles centralised, component styles colocated. Avoid one enormous global stylesheet **and** avoid hundreds of tiny files without organisational value.
 
+**Keep CSS out of JSX and templates:**
+- Do not embed static presentation rules via inline `style={{ ... }}` objects in JSX (gradients, shadows, `env(safe-area-inset-*)`, typography, spacing). Inline styles outrank stylesheets, cannot express media queries or interactive pseudo-classes, and bloat rendered markup.
+- Reserve inline `style` strictly for genuinely dynamic runtime values (e.g. a computed progress width or pointer coordinates).
+- Place component-specific styling in colocated stylesheets or CSS Modules (`Component.module.css`) that consume design tokens, rather than piling complex arbitrary CSS expressions into JSX class strings.
+
 Naming: `PascalCase` components, `camelCase` variables/functions, `SCREAMING_SNAKE` constants, `kebab-case` CSS classes, `is`/`has` boolean prefixes, `handle` event handler prefixes. Be consistent with singular/plural.
 
 **CSS complexity — prefer:**
