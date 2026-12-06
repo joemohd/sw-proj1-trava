@@ -12,19 +12,28 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import { cn } from "@/lib/cn";
+import { normalizePhoneNumber } from "@/lib/phone";
+
+export { normalizePhoneNumber };
+
+export interface FieldErrorProps {
+  id?: string;
+  message?: string;
+}
 
 /**
- * Postel's Law phone number normalizer: accepts arbitrary spaces/dashes and
- * formats cleanly on blur without scolding the user.
+ * Canonical non-colour `!` inline field error signifier.
  */
-export function normalizePhoneNumber(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return "";
-  const hasPlus = trimmed.startsWith("+");
-  const digits = trimmed.replace(/\D/g, "");
-  if (digits.length < 7) return trimmed;
-  const grouped = digits.replace(/(\d{2})(?=\d)/g, "$1 ").trim();
-  return hasPlus ? `+${grouped}` : grouped;
+export function FieldError({ id, message }: FieldErrorProps) {
+  if (!message) return null;
+  return (
+    <div id={id} className="field-error is-visible" role="alert">
+      <span className="error-icon" aria-hidden="true">
+        !
+      </span>
+      <span>{message}</span>
+    </div>
+  );
 }
 
 export interface FormFieldProps {
@@ -99,18 +108,7 @@ export function FormField({
 
       {children}
 
-      {error && (
-        <div
-          id={errorId}
-          className="field-error is-visible"
-          role="alert"
-        >
-          <span className="error-icon" aria-hidden="true">
-            !
-          </span>
-          <span>{error}</span>
-        </div>
-      )}
+      <FieldError id={errorId} message={error} />
     </div>
   );
 }
@@ -132,6 +130,12 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   /** Explicit visual state override (e.g. for server-verified validity). */
   invalid?: boolean;
   valid?: boolean;
+  /** Optional inline adornment rendered inside a wrapper next to the `<input>` (e.g. password toggle). */
+  endAdornment?: ReactNode;
+  /** Optional class applied to the wrapper created when `endAdornment` is provided. */
+  inputWrapperClassName?: string;
+  /** Optional supplemental content rendered below the input inside `FormField` (e.g. password checklist). */
+  afterInput?: ReactNode;
   fieldClassName?: string;
 }
 
@@ -151,6 +155,9 @@ export function Input({
   onNormalized,
   invalid: externalInvalid,
   valid,
+  endAdornment,
+  inputWrapperClassName,
+  afterInput,
   fieldClassName,
   className,
   onBlur,
@@ -241,7 +248,16 @@ export function Input({
     />
   );
 
-  if (!label) return inputEl;
+  const controlEl = endAdornment ? (
+    <div className={inputWrapperClassName}>
+      {inputEl}
+      {endAdornment}
+    </div>
+  ) : (
+    inputEl
+  );
+
+  if (!label) return controlEl;
 
   return (
     <FormField
@@ -254,7 +270,8 @@ export function Input({
       status={statusMsg}
       className={fieldClassName}
     >
-      {inputEl}
+      {controlEl}
+      {afterInput}
     </FormField>
   );
 }
@@ -433,5 +450,51 @@ export function Select({
     >
       {selectEl}
     </FormField>
+  );
+}
+
+export interface CheckboxProps
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
+  ref?: Ref<HTMLInputElement>;
+  label: ReactNode;
+  error?: string;
+  labelClassName?: string;
+  fieldClassName?: string;
+}
+
+/**
+ * Accessible checkbox control with automatic `aria-invalid`, `aria-describedby`,
+ * and canonical `FieldError` wiring.
+ */
+export function Checkbox({
+  ref,
+  id: providedId,
+  label,
+  error,
+  labelClassName,
+  fieldClassName,
+  "aria-describedby": ariaDescribedBy,
+  ...props
+}: CheckboxProps) {
+  const generatedId = useId();
+  const id = providedId ?? generatedId;
+  const errorId = `${id}-error`;
+  const describedBy = cn(ariaDescribedBy, error ? errorId : undefined) || undefined;
+
+  return (
+    <div className={fieldClassName}>
+      <label className={labelClassName} htmlFor={id}>
+        <input
+          ref={ref}
+          id={id}
+          type="checkbox"
+          aria-invalid={error ? "true" : undefined}
+          aria-describedby={describedBy}
+          {...props}
+        />
+        <span>{label}</span>
+      </label>
+      <FieldError id={errorId} message={error} />
+    </div>
   );
 }

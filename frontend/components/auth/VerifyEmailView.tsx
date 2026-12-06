@@ -10,7 +10,9 @@ import {
   Heading,
   LinkButton,
   Prose,
+  Spinner,
 } from "@/components/ui";
+import { ROUTES } from "@/lib/routes";
 import { AuthAlert, ResendVerificationForm } from "./AuthParts";
 
 type VerifyState =
@@ -59,7 +61,7 @@ export function VerifyEmailView() {
       <div className="auth-status-block" role="status" aria-live="polite">
         <CardLabel>Email verification</CardLabel>
         <div className="flex items-center gap-3">
-          <span className="btn-spinner text-accent" aria-hidden="true" />
+          <Spinner className="text-accent" />
           <Heading as="h1" scale="h2">
             Verifying your email…
           </Heading>
@@ -82,7 +84,7 @@ export function VerifyEmailView() {
           You can now book flights and independent hotels with your Trava
           account.
         </Prose>
-        <ButtonLink href="/login" variant="primary" fullWidth>
+        <ButtonLink href={ROUTES.login} variant="primary" fullWidth>
           Sign in
         </ButtonLink>
       </div>
@@ -102,7 +104,7 @@ export function VerifyEmailView() {
         ]}
       />
       <ResendVerificationForm />
-      <LinkButton href="/login" className="px-0">
+      <LinkButton href={ROUTES.login} className="px-0">
         Back to sign in
       </LinkButton>
     </div>

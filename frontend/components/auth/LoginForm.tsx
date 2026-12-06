@@ -18,7 +18,7 @@ import {
   LinkButton,
   useToast,
 } from "@/components/ui";
-import { AuthAlert, PasswordField } from "./AuthParts";
+import { AuthAlert, focusFirstError, PasswordField } from "./AuthParts";
 
 export function LoginForm() {
   const router = useRouter();
@@ -69,19 +69,12 @@ export function LoginForm() {
     setFieldErrors((prev) => ({ ...prev, [field]: errors[field] }));
   };
 
-  const focusFirstError = (errors: FieldErrors<LoginField>) => {
-    const order: Array<[LoginField, HTMLElement | null]> = [
+  const focusFirstLoginError = (errors: FieldErrors<LoginField>) => {
+    focusFirstError(errors, [
       ["emailAddress", emailRef.current],
       ["password", passwordRef.current],
       ["newPassword", newPasswordRef.current],
-    ];
-    for (const [field, el] of order) {
-      if (errors[field] && el) {
-        el.focus();
-        el.scrollIntoView({ block: "center", behavior: "smooth" });
-        break;
-      }
-    }
+    ]);
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -95,7 +88,7 @@ export function LoginForm() {
     const errors = validateLogin(payload, needsNewPassword);
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
-      focusFirstError(errors);
+      focusFirstLoginError(errors);
       return;
     }
 

@@ -319,6 +319,27 @@
     outline-offset: 2px;
   }
 
+  .link-btn-quiet {
+    font-weight: 400;
+    color: var(--text-secondary);
+    text-decoration: none;
+    padding-inline: 0;
+  }
+
+  .link-btn-quiet:hover:not(:disabled) {
+    color: var(--text-primary);
+    text-decoration: underline;
+  }
+
+  .link-btn-quiet:active {
+    transform: none;
+  }
+
+  .link-btn-quiet:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
   /* ========================================================================
      2. FORM CONTROLS
      ======================================================================== */

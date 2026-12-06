@@ -2,8 +2,8 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
-
-const AUTH_ROUTES = new Set(["/login", "/register", "/verify-email"]);
+import { DESIGN_TOKENS } from "@/lib/design-tokens";
+import { AUTH_ROUTES } from "@/lib/routes";
 
 export interface PageTransitionProps {
   /** `"root"` fades full page switches (skipping auth-to-auth); `"panel"` fades inner panel switches. */
@@ -42,8 +42,11 @@ export function PageTransition({
     const animation = el.animate(
       [{ opacity: 0 }, { opacity: 1 }],
       {
-        duration: scope === "panel" ? 280 : 320,
-        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        duration:
+          scope === "panel"
+            ? DESIGN_TOKENS.PANEL_TRANSITION_MS
+            : DESIGN_TOKENS.PAGE_TRANSITION_MS,
+        easing: DESIGN_TOKENS.EASE_CALM,
       },
     );
 

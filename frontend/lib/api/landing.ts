@@ -1,4 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
+import type { LedgerRow } from "@/components/ui/LedgerList";
 import {
   listAirports,
   searchFlights,
@@ -21,11 +22,7 @@ export interface LandingListingRow {
   readonly href: string;
 }
 
-export interface LandingBudgetRow {
-  readonly label: string;
-  readonly value: string;
-  readonly tone?: "default" | "deduction" | "total";
-}
+export type LandingBudgetRow = LedgerRow;
 
 export interface LandingListingShowcase {
   readonly items: readonly LandingListingRow[];

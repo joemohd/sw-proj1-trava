@@ -1,5 +1,9 @@
 import { ApiError } from "@/lib/api";
-import type { FieldErrors, RegisterField } from "./validation";
+import {
+  AUTH_VALIDATION_MESSAGES,
+  type FieldErrors,
+  type RegisterField,
+} from "./validation";
 
 export type AlertTone = "error" | "warning" | "info" | "success";
 
@@ -67,19 +71,19 @@ function humanizeErrorMessage(message: string, status?: number): string {
   }
 
   if (lower.includes("emailaddress") || lower.includes("must be an email")) {
-    return "Enter a valid email address.";
+    return AUTH_VALIDATION_MESSAGES.emailInvalid;
   }
   if (lower.includes("phonenumber") || lower.includes("e.164")) {
-    return "Include your country code with your phone number, e.g. +20 12 3456 7890.";
+    return AUTH_VALIDATION_MESSAGES.phoneInvalid;
   }
   if (lower.includes("countryoforiginid") || lower.includes("mongodb")) {
-    return "Choose a country from the list.";
+    return AUTH_VALIDATION_MESSAGES.countryRequired;
   }
   if (lower.includes("acceptedterms")) {
-    return "You must accept the Terms of Service and Privacy Policy.";
+    return AUTH_VALIDATION_MESSAGES.termsRequired;
   }
   if (lower.includes("fullname")) {
-    return "Enter your full name.";
+    return AUTH_VALIDATION_MESSAGES.fullNameRequired;
   }
 
   return message;
@@ -157,7 +161,7 @@ export function describeRegisterError(error: unknown): RegisterFailure {
     } else if (lower.includes("username is already taken")) {
       fieldErrors.username = "That username is already taken. Try another one.";
     } else if (lower.includes("countryoforiginid")) {
-      fieldErrors.countryOfOriginId = "Choose a country from the list.";
+      fieldErrors.countryOfOriginId = AUTH_VALIDATION_MESSAGES.countryRequired;
     } else {
       const clean = humanizeErrorMessage(message, error.status);
       if (!messages.includes(clean)) {

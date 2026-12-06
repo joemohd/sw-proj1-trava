@@ -1,4 +1,4 @@
-const SERVER_API_URL = process.env.API_URL ?? "http://localhost:3000";
+import { SERVER_API_URL } from "./config";
 
 export class ApiError extends Error {
   readonly status: number;
