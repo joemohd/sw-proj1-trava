@@ -17,20 +17,26 @@
 
   /* Crisp multi-layer directional shadow + tactile hover lift for cutout objects */
   .object-shadow {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
     filter: var(--shadow-object);
     transition: transform 280ms var(--ease-calm), filter 280ms var(--ease-calm);
     will-change: transform;
   }
 
   .object-tray {
+    max-inline-size: clamp(13.5rem, 52vw, 18.5rem);
     transform: rotate(-0.8deg);
   }
 
   .object-ticket {
+    max-inline-size: clamp(11rem, 42vw, 15rem);
     transform: rotate(-2deg);
   }
 
   .object-notebook {
+    max-inline-size: clamp(13rem, 50vw, 19rem);
     transform: rotate(1.25deg);
   }
 
@@ -263,61 +269,6 @@
     justify-content: center;
     gap: 1.75rem;
     margin-block-start: 1.75rem;
-  }
-
-  .hero-btn-signup {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-block-size: 44px;
-    padding: 0.625rem 1.75rem;
-    border: 1.5px solid var(--bg-primary);
-    background-color: transparent;
-    color: var(--bg-primary);
-    font-family: var(--font-sans);
-    font-size: var(--text-body);
-    font-weight: 400;
-    text-decoration: none;
-    transition: background-color var(--duration-hover) ease-out,
-      transform var(--duration-detent) ease-out;
-  }
-
-  .hero-btn-signup:hover {
-    background-color: color-mix(in oklab, var(--bg-primary) 16%, transparent);
-  }
-
-  .hero-btn-signup:active {
-    transform: translateY(1px);
-  }
-
-  .hero-btn-signup:focus-visible,
-  .hero-btn-login:focus-visible {
-    outline-color: var(--bg-primary);
-  }
-
-  .hero-btn-login {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-block-size: 44px;
-    padding-inline: 0.25rem;
-    color: var(--bg-primary);
-    font-family: var(--font-sans);
-    font-size: var(--text-body);
-    font-weight: 400;
-    text-decoration: underline;
-    text-decoration-thickness: 1.5px;
-    text-underline-offset: 0.22em;
-    transition: opacity var(--duration-hover) ease-out,
-      transform var(--duration-detent) ease-out;
-  }
-
-  .hero-btn-login:hover {
-    opacity: 0.8;
-  }
-
-  .hero-btn-login:active {
-    transform: translateY(1px);
   }
 
   .hero-editorial-panel {
@@ -571,9 +522,9 @@
 
   .journal-postcard {
     display: block;
-    width: 100%;
-    max-inline-size: 26rem;
-    height: auto;
+    inline-size: 100%;
+    max-inline-size: clamp(13.5rem, 52vw, 19.5rem);
+    block-size: auto;
     margin-block: 0.5rem 2rem;
     transform: rotate(-1.5deg);
     box-shadow: var(--shadow-elevated);

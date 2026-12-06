@@ -29,6 +29,7 @@ export type {
   ButtonProps,
   ButtonVariant,
   ButtonSize,
+  ButtonTone,
   ButtonStatus,
   ButtonLinkProps,
   IconToggleButtonProps,

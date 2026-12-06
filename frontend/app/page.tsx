@@ -105,12 +105,12 @@ export default async function HomePage() {
               </h1>
 
               <div className="hero-photo-actions">
-                <Link href="/register" className="hero-btn-signup">
+                <ButtonLink href="/register" variant="ghost" tone="on-dark">
                   sign up
-                </Link>
-                <Link href="/login" className="hero-btn-login">
+                </ButtonLink>
+                <LinkButton href="/login" tone="on-dark">
                   log in
-                </Link>
+                </LinkButton>
               </div>
             </div>
           </div>
@@ -139,8 +139,8 @@ export default async function HomePage() {
                   alt="Paper folder holding boarding passes, a day rail travel card, handwritten notes, and a folded European map"
                   width={632}
                   height={616}
-                  sizes="(min-width: 58rem) 19rem, 76vw"
-                  className="object-shadow object-ticket h-auto w-full max-w-[19rem]"
+                  sizes="(min-width: 58rem) 15rem, 42vw"
+                  className="object-shadow object-ticket"
                 />
               </figure>
 
@@ -203,8 +203,8 @@ export default async function HomePage() {
                   alt="Silver hotel breakfast tray with coffee cup, toast rack, creamer, and folded morning newspaper"
                   width={771}
                   height={458}
-                  sizes="(min-width: 58rem) 24rem, 80vw"
-                  className="object-shadow object-tray h-auto w-full max-w-[24rem]"
+                  sizes="(min-width: 58rem) 18.5rem, 52vw"
+                  className="object-shadow object-tray"
                 />
               </figure>
             </div>
@@ -227,8 +227,8 @@ export default async function HomePage() {
                   alt="Open cream ruled travel notebook titled Day 3 Santorini Greece with a taped Polaroid of blue domes and packing notes"
                   width={949}
                   height={710}
-                  sizes="(min-width: 58rem) 25rem, 80vw"
-                  className="object-shadow object-notebook h-auto w-full max-w-[25rem]"
+                  sizes="(min-width: 58rem) 19rem, 50vw"
+                  className="object-shadow object-notebook"
                 />
               </figure>
 
@@ -300,7 +300,7 @@ export default async function HomePage() {
                   alt="Handwritten vintage French postcard from Annecy with blue postage stamp"
                   width={583}
                   height={372}
-                  sizes="(min-width: 58rem) 26rem, 86vw"
+                  sizes="(min-width: 58rem) 19.5rem, 52vw"
                   className="journal-postcard"
                 />
 

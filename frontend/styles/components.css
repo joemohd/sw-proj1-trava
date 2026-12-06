@@ -141,6 +141,41 @@
     fill: currentColor;
   }
 
+  /* Inverted surface tone (over dark photography or ink surfaces) */
+  .btn-on-dark.btn-primary {
+    background-color: var(--bg-primary);
+    border-color: var(--bg-primary);
+    color: var(--text-primary);
+  }
+
+  .btn-on-dark.btn-primary:hover:not(:disabled):not([aria-disabled="true"]),
+  .btn-on-dark.btn-primary.is-hover {
+    background-color: var(--bg-secondary);
+    border-color: var(--bg-secondary);
+  }
+
+  .btn-on-dark.btn-secondary,
+  .btn-on-dark.btn-ghost,
+  .btn-on-dark.btn-icon {
+    background-color: transparent;
+    border-color: var(--bg-primary);
+    color: var(--bg-primary);
+  }
+
+  .btn-on-dark.btn-secondary:hover:not(:disabled):not([aria-disabled="true"]),
+  .btn-on-dark.btn-ghost:hover:not(:disabled):not([aria-disabled="true"]),
+  .btn-on-dark.btn-icon:hover:not(:disabled):not([aria-disabled="true"]) {
+    background-color: color-mix(in oklab, var(--bg-primary) 16%, transparent);
+    border-color: var(--bg-primary);
+    color: var(--bg-primary);
+    box-shadow: none;
+  }
+
+  .btn-on-dark:focus-visible {
+    outline: 2px solid var(--bg-primary);
+    outline-offset: 2px;
+  }
+
   /* Tactile detent & disabled */
   .btn:active:not(:disabled):not([aria-disabled="true"]),
   .btn.is-active {
@@ -269,6 +304,19 @@
 
   .link-btn:active {
     transform: translateY(1px);
+  }
+
+  .link-btn-on-dark {
+    color: var(--bg-primary);
+  }
+
+  .link-btn-on-dark:hover {
+    color: color-mix(in oklab, var(--bg-primary) 80%, transparent);
+  }
+
+  .link-btn-on-dark:focus-visible {
+    outline: 2px solid var(--bg-primary);
+    outline-offset: 2px;
   }
 
   /* ========================================================================

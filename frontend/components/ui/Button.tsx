@@ -16,6 +16,7 @@ import { DESIGN_TOKENS } from "@/lib/design-tokens";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive" | "icon";
 export type ButtonSize = "md" | "sm";
+export type ButtonTone = "default" | "on-dark";
 export type ButtonStatus = "idle" | "pending" | "done";
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
@@ -45,6 +46,8 @@ export interface ButtonProps
   extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  /** Use `on-dark` over photography or dark surfaces for WCAG-safe inverted contrast. */
+  tone?: ButtonTone;
   fullWidth?: boolean;
   /** Controlled status for grid-locked zero-CLS transitions. */
   status?: ButtonStatus;
@@ -68,6 +71,7 @@ export interface ButtonProps
 export function Button({
   variant = "primary",
   size = "md",
+  tone = "default",
   fullWidth = false,
   status: controlledStatus,
   pendingLabel,
@@ -172,6 +176,7 @@ export function Button({
         "btn",
         VARIANT_CLASS[variant],
         size === "sm" && variant !== "icon" && "btn-sm",
+        tone === "on-dark" && "btn-on-dark",
         fullWidth && "btn-block",
         isStateful && "btn-stateful",
         className,
@@ -217,6 +222,8 @@ export interface ButtonLinkProps
     Omit<AnchorHTMLAttributes<HTMLAnchorElement>, keyof LinkProps> {
   variant?: Exclude<ButtonVariant, "icon">;
   size?: ButtonSize;
+  /** Use `on-dark` over photography or dark surfaces for WCAG-safe inverted contrast. */
+  tone?: ButtonTone;
   fullWidth?: boolean;
   children: ReactNode;
 }
@@ -227,6 +234,7 @@ export interface ButtonLinkProps
 export function ButtonLink({
   variant = "primary",
   size = "md",
+  tone = "default",
   fullWidth = false,
   className,
   children,
@@ -238,6 +246,7 @@ export function ButtonLink({
         "btn",
         VARIANT_CLASS[variant],
         size === "sm" && "btn-sm",
+        tone === "on-dark" && "btn-on-dark",
         fullWidth && "btn-block",
         className,
       )}
@@ -306,11 +315,13 @@ export function IconToggleButton({
 export type LinkButtonProps =
   | ({
       href: LinkProps["href"];
+      tone?: ButtonTone;
       className?: string;
       children: ReactNode;
     } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href">)
   | ({
       href?: undefined;
+      tone?: ButtonTone;
     } & ButtonHTMLAttributes<HTMLButtonElement>);
 
 /**
@@ -319,16 +330,24 @@ export type LinkButtonProps =
  */
 export function LinkButton(props: LinkButtonProps) {
   if ("href" in props && props.href !== undefined) {
-    const { href, className, children, ...rest } = props;
+    const { href, tone = "default", className, children, ...rest } = props;
     return (
-      <Link href={href} className={cn("link-btn", className)} {...rest}>
+      <Link
+        href={href}
+        className={cn("link-btn", tone === "on-dark" && "link-btn-on-dark", className)}
+        {...rest}
+      >
         {children}
       </Link>
     );
   }
-  const { type = "button", className, children, ...rest } = props;
+  const { type = "button", tone = "default", className, children, ...rest } = props;
   return (
-    <button type={type} className={cn("link-btn", className)} {...rest}>
+    <button
+      type={type}
+      className={cn("link-btn", tone === "on-dark" && "link-btn-on-dark", className)}
+      {...rest}
+    >
       {children}
     </button>
   );
