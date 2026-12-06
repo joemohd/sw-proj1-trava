@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getCountries, register, type CountryOption } from "@/lib/api";
 import { describeRegisterError } from "@/lib/auth/errors";
 import {
@@ -13,13 +13,20 @@ import {
   Button,
   ButtonLink,
   CardLabel,
+  Checkbox,
   Dialog,
   Heading,
   Input,
   Prose,
   Select,
 } from "@/components/ui";
-import { AuthAlert, PasswordField, ResendVerificationForm } from "./AuthParts";
+import { ROUTES } from "@/lib/routes";
+import {
+  AuthAlert,
+  focusFirstError,
+  PasswordField,
+  ResendVerificationForm,
+} from "./AuthParts";
 
 export function RegisterForm() {
   const [fullName, setFullName] = useState("");
@@ -33,13 +40,13 @@ export function RegisterForm() {
   const [countries, setCountries] = useState<CountryOption[]>([]);
   const [countriesLoading, setCountriesLoading] = useState(true);
   const [countriesError, setCountriesError] = useState<string | null>(null);
+  const [countriesAttempt, setCountriesAttempt] = useState(0);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors<RegisterField>>({});
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
   const [legalDialog, setLegalDialog] = useState<"terms" | "privacy" | null>(null);
 
-  const termsErrorId = useId();
   const fullNameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const usernameRef = useRef<HTMLInputElement>(null);
@@ -48,18 +55,11 @@ export function RegisterForm() {
   const phoneRef = useRef<HTMLInputElement>(null);
   const termsRef = useRef<HTMLInputElement>(null);
 
-  const loadCountries = useCallback(async () => {
+  const retryLoadCountries = () => {
     setCountriesLoading(true);
     setCountriesError(null);
-    try {
-      const list = await getCountries();
-      setCountries(list);
-    } catch {
-      setCountriesError("Unable to load countries right now.");
-    } finally {
-      setCountriesLoading(false);
-    }
-  }, []);
+    setCountriesAttempt((prev) => prev + 1);
+  };
 
   useEffect(() => {
     let active = true;
@@ -78,7 +78,7 @@ export function RegisterForm() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [countriesAttempt]);
 
   const clearFieldError = (field: RegisterField) => {
     if (fieldErrors[field]) {
@@ -99,8 +99,8 @@ export function RegisterForm() {
     setFieldErrors((prev) => ({ ...prev, [field]: errors[field] }));
   };
 
-  const focusFirstError = (errors: FieldErrors<RegisterField>) => {
-    const order: Array<[RegisterField, HTMLElement | null]> = [
+  const focusFirstRegisterError = (errors: FieldErrors<RegisterField>) => {
+    focusFirstError(errors, [
       ["fullName", fullNameRef.current],
       ["emailAddress", emailRef.current],
       ["username", usernameRef.current],
@@ -108,14 +108,7 @@ export function RegisterForm() {
       ["countryOfOriginId", countryRef.current],
       ["phoneNumber", phoneRef.current],
       ["acceptedTerms", termsRef.current],
-    ];
-    for (const [field, el] of order) {
-      if (errors[field] && el) {
-        el.focus();
-        el.scrollIntoView({ block: "center", behavior: "smooth" });
-        break;
-      }
-    }
+    ]);
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -133,7 +126,7 @@ export function RegisterForm() {
     const errors = validateRegister(draft);
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
-      focusFirstError(errors);
+      focusFirstRegisterError(errors);
       return;
     }
 
@@ -149,7 +142,7 @@ export function RegisterForm() {
       setFieldErrors((prev) => ({ ...prev, ...failure.fieldErrors }));
       setFormErrors(failure.messages);
       if (Object.keys(failure.fieldErrors).length > 0) {
-        focusFirstError(failure.fieldErrors);
+        focusFirstRegisterError(failure.fieldErrors);
       }
     } finally {
       setSubmitting(false);
@@ -168,7 +161,7 @@ export function RegisterForm() {
           Verify your address to unlock flight and hotel bookings.
         </Prose>
 
-        <ButtonLink href="/login?registered=1" variant="primary" fullWidth>
+        <ButtonLink href={`${ROUTES.login}?registered=1`} variant="primary" fullWidth>
           Continue to sign in
         </ButtonLink>
 
@@ -199,7 +192,7 @@ export function RegisterForm() {
                 size="sm"
                 status={countriesLoading ? "pending" : "idle"}
                 pendingLabel="Retrying…"
-                onClick={loadCountries}
+                onClick={retryLoadCountries}
               >
                 Retry loading countries
               </Button>
@@ -317,20 +310,17 @@ export function RegisterForm() {
           }}
         />
 
-        <div>
-          <label className="auth-checkbox-label">
-            <input
-              ref={termsRef}
-              type="checkbox"
-              checked={acceptedTerms}
-              aria-invalid={fieldErrors.acceptedTerms ? "true" : undefined}
-              aria-describedby={fieldErrors.acceptedTerms ? termsErrorId : undefined}
-              onChange={(e) => {
-                setAcceptedTerms(e.target.checked);
-                clearFieldError("acceptedTerms");
-              }}
-            />
-            <span>
+        <Checkbox
+          ref={termsRef}
+          labelClassName="auth-checkbox-label"
+          checked={acceptedTerms}
+          error={fieldErrors.acceptedTerms}
+          onChange={(e) => {
+            setAcceptedTerms(e.target.checked);
+            clearFieldError("acceptedTerms");
+          }}
+          label={
+            <>
               I agree to Trava&apos;s{" "}
               <button
                 type="button"
@@ -354,17 +344,9 @@ export function RegisterForm() {
                 Privacy Policy
               </button>
               .
-            </span>
-          </label>
-          {fieldErrors.acceptedTerms && (
-            <div id={termsErrorId} className="field-error is-visible" role="alert">
-              <span className="error-icon" aria-hidden="true">
-                !
-              </span>
-              <span>{fieldErrors.acceptedTerms}</span>
-            </div>
-          )}
-        </div>
+            </>
+          }
+        />
 
         <Button
           type="submit"

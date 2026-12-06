@@ -1,4 +1,16 @@
 import type { LoginPayload, RegisterPayload } from "@/lib/api";
+import { compactPhone } from "@/lib/phone";
+
+export { compactPhone };
+
+export const AUTH_VALIDATION_MESSAGES = {
+  fullNameRequired: "Enter your full name.",
+  emailRequired: "Enter your email address.",
+  emailInvalid: "Enter a valid email address.",
+  countryRequired: "Choose your country of origin.",
+  phoneInvalid: "Include your country code, e.g. +20 12 3456 7890.",
+  termsRequired: "You must accept the Terms of Service and Privacy Policy.",
+} as const;
 
 export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 72; // bcrypt only uses the first 72 bytes
@@ -51,17 +63,11 @@ export function newPasswordError(password: string): string | undefined {
 
 export function validateEmail(email: string): string | undefined {
   const value = email.trim();
-  if (!value) return "Enter your email address.";
+  if (!value) return AUTH_VALIDATION_MESSAGES.emailRequired;
   if (value.length > EMAIL_MAX || !EMAIL_PATTERN.test(value)) {
-    return "Enter a valid email address.";
+    return AUTH_VALIDATION_MESSAGES.emailInvalid;
   }
   return undefined;
-}
-
-/** Normalizes spaces/dashes out of a phone number before E.164 validation (Postel's Law). */
-export function compactPhone(raw: string | undefined): string {
-  if (!raw) return "";
-  return raw.trim().replace(/[\s()-]/g, "");
 }
 
 export function validateLogin(
@@ -97,7 +103,7 @@ export function validateRegister(
 
   const fullName = values.fullName.trim();
   if (!fullName) {
-    errors.fullName = "Enter your full name.";
+    errors.fullName = AUTH_VALIDATION_MESSAGES.fullNameRequired;
   } else if (fullName.length > FULL_NAME_MAX) {
     errors.fullName = `Full name must be at most ${FULL_NAME_MAX} characters.`;
   }
@@ -116,16 +122,16 @@ export function validateRegister(
   if (password) errors.password = password;
 
   if (!values.countryOfOriginId) {
-    errors.countryOfOriginId = "Choose your country of origin.";
+    errors.countryOfOriginId = AUTH_VALIDATION_MESSAGES.countryRequired;
   }
 
   const phone = compactPhone(values.phoneNumber);
   if (phone && !PHONE_PATTERN.test(phone)) {
-    errors.phoneNumber = "Include your country code, e.g. +20 12 3456 7890.";
+    errors.phoneNumber = AUTH_VALIDATION_MESSAGES.phoneInvalid;
   }
 
   if (!values.acceptedTerms) {
-    errors.acceptedTerms = "You must accept the terms and privacy policy.";
+    errors.acceptedTerms = AUTH_VALIDATION_MESSAGES.termsRequired;
   }
 
   return errors;

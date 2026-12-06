@@ -20,6 +20,7 @@ import {
   getLandingJournal,
   type LandingListingRow,
 } from "@/lib/api/landing";
+import { ROUTES } from "@/lib/routes";
 
 export const metadata: Metadata = {
   title: "Trava — A Quieter Way to Travel",
@@ -117,10 +118,10 @@ export default async function HomePage() {
               </h1>
 
               <div className="hero-photo-actions">
-                <ButtonLink href="/register" variant="ghost" tone="on-dark">
+                <ButtonLink href={ROUTES.register} variant="ghost" tone="on-dark">
                   Create account
                 </ButtonLink>
-                <LinkButton href="/login" tone="on-dark">
+                <LinkButton href={ROUTES.login} tone="on-dark">
                   Sign in
                 </LinkButton>
               </div>
@@ -129,10 +130,12 @@ export default async function HomePage() {
 
           <div className="hero-editorial-panel">
             <div className="hero-editorial-inner">
-              <h2 className="hero-editorial-headline">A quieter way to travel</h2>
-              <p className="hero-editorial-deck">
+              <Heading as="h2" className="hero-editorial-headline">
+                A quieter way to travel
+              </Heading>
+              <Prose variant="lead" className="hero-editorial-deck">
                 Plan, book, and remember every journey in one calm place.
-              </p>
+              </Prose>
             </div>
           </div>
         </section>
@@ -171,7 +174,7 @@ export default async function HomePage() {
                   Compare fares, baggage, and local airport times upfront.
                 </Prose>
 
-                <LinkButton href="/flights" className="px-0">
+                <LinkButton href={ROUTES.flights} className="px-0">
                   Search flights
                 </LinkButton>
               </div>
@@ -208,7 +211,7 @@ export default async function HomePage() {
                   Independent rooms, full stay totals, and verified guest reviews.
                 </Prose>
 
-                <LinkButton href="/hotels" className="px-0">
+                <LinkButton href={ROUTES.hotels} className="px-0">
                   Browse hotels
                 </LinkButton>
               </div>
@@ -314,7 +317,7 @@ export default async function HomePage() {
                   Stories from the road
                 </Heading>
               </div>
-              <LinkButton href="/journal" className="px-0">
+              <LinkButton href={ROUTES.journal} className="px-0">
                 Read all stories
               </LinkButton>
             </div>
@@ -351,7 +354,9 @@ export default async function HomePage() {
                       <MetaText tabular className="journal-list-meta">
                         {story.meta}
                       </MetaText>
-                      <h3 className="journal-list-title">{story.title}</h3>
+                      <Heading as="h3" className="journal-list-title">
+                        {story.title}
+                      </Heading>
                     </Link>
                   </li>
                 ))}
@@ -383,8 +388,10 @@ export default async function HomePage() {
               <ul className="principles-list">
                 {PRINCIPLES.map((item) => (
                   <li key={item.title}>
-                    <h3 className="principles-title">{item.title}</h3>
-                    <p className="principles-copy">{item.copy}</p>
+                    <Heading as="h3" className="principles-title">
+                      {item.title}
+                    </Heading>
+                    <Prose className="principles-copy">{item.copy}</Prose>
                   </li>
                 ))}
               </ul>
@@ -405,10 +412,10 @@ export default async function HomePage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <ButtonLink href="/register" variant="primary">
+              <ButtonLink href={ROUTES.register} variant="primary">
                 Create account
               </ButtonLink>
-              <ButtonLink href="/flights" variant="secondary">
+              <ButtonLink href={ROUTES.flights} variant="secondary">
                 Search flights
               </ButtonLink>
             </div>
@@ -420,7 +427,7 @@ export default async function HomePage() {
         <div className="app-container">
           <div className="landing-footer-grid">
             <div>
-              <Link href="/" className="no-underline" aria-label="Trava home">
+              <Link href={ROUTES.home} className="no-underline" aria-label="Trava home">
                 <Wordmark showMark markSize={24} />
               </Link>
               <p className="mt-4 max-w-[30ch] text-sm leading-relaxed text-text-secondary">
@@ -433,13 +440,13 @@ export default async function HomePage() {
               <h3 className="footer-col-title">Search</h3>
               <ul className="footer-links">
                 <li>
-                  <Link href="/flights">Search flights</Link>
+                  <Link href={ROUTES.flights}>Search flights</Link>
                 </li>
                 <li>
-                  <Link href="/hotels">Browse hotels</Link>
+                  <Link href={ROUTES.hotels}>Browse hotels</Link>
                 </li>
                 <li>
-                  <Link href="/itineraries">Public itineraries</Link>
+                  <Link href={ROUTES.itineraries}>Public itineraries</Link>
                 </li>
               </ul>
             </div>
@@ -448,13 +455,13 @@ export default async function HomePage() {
               <h3 className="footer-col-title">Community</h3>
               <ul className="footer-links">
                 <li>
-                  <Link href="/journal">Travel journal</Link>
+                  <Link href={ROUTES.journal}>Travel journal</Link>
                 </li>
                 <li>
-                  <Link href="/login">Sign in</Link>
+                  <Link href={ROUTES.login}>Sign in</Link>
                 </li>
                 <li>
-                  <Link href="/register">Create account</Link>
+                  <Link href={ROUTES.register}>Create account</Link>
                 </li>
               </ul>
             </div>

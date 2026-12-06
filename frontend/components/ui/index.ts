@@ -34,22 +34,30 @@ export type {
   ButtonLinkProps,
   IconToggleButtonProps,
   LinkButtonProps,
+  LinkButtonTone,
 } from "./Button";
+
+export { Spinner } from "./Spinner";
+export type { SpinnerProps } from "./Spinner";
 
 // Form Controls
 export {
   FormField,
+  FieldError,
   Input,
   Textarea,
   Select,
+  Checkbox,
   normalizePhoneNumber,
 } from "./FormField";
 export type {
   FormFieldProps,
+  FieldErrorProps,
   InputProps,
   TextareaProps,
   SelectProps,
   SelectOption,
+  CheckboxProps,
 } from "./FormField";
 
 export { SegmentedControl } from "./SegmentedControl";
@@ -140,3 +148,10 @@ export type { HoldBannerProps, HoldState } from "./HoldBanner";
 
 export { FlightRoute } from "./FlightRoute";
 export type { FlightRouteProps, FlightEndpoint } from "./FlightRoute";
+
+// Page Shells & Motion
+export { PageTransition } from "./PageTransition";
+export type { PageTransitionProps } from "./PageTransition";
+
+export { StatusPageShell } from "./StatusPageShell";
+export type { StatusPageShellProps } from "./StatusPageShell";

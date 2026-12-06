@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useState, type FormEvent, type Ref } from "react";
+import { useEffect, useState, type FormEvent, type Ref } from "react";
 import { resendVerification } from "@/lib/api";
 import { describeAuthError, type AlertTone } from "@/lib/auth/errors";
-import { passwordRules, validateEmail } from "@/lib/auth/validation";
+import {
+  passwordRules,
+  validateEmail,
+  type FieldErrors,
+} from "@/lib/auth/validation";
 import {
   Button,
-  FormField,
   Input,
   LinkButton,
   SkeletonBlock,
@@ -16,8 +19,21 @@ import {
   Wordmark,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { DESIGN_TOKENS } from "@/lib/design-tokens";
+import { ROUTES } from "@/lib/routes";
 
-const RESEND_COOLDOWN_SECONDS = 60;
+export function focusFirstError<K extends string>(
+  errors: FieldErrors<K>,
+  order: ReadonlyArray<readonly [K, HTMLElement | null]>,
+) {
+  for (const [field, el] of order) {
+    if (errors[field] && el) {
+      el.focus();
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      break;
+    }
+  }
+}
 
 const ALERT_SYMBOL: Record<AlertTone, string> = {
   error: "!",
@@ -95,35 +111,24 @@ export function PasswordField({
   showRules = false,
   required,
 }: PasswordFieldProps) {
-  const id = useId();
   const [visible, setVisible] = useState(false);
-  const hintId = hint ? `${id}-hint` : undefined;
-  const errorId = `${id}-error`;
 
   return (
-    <FormField
+    <Input
+      ref={inputRef}
       label={label}
-      htmlFor={id}
+      type={visible ? "text" : "password"}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      onBlur={onBlur}
+      autoComplete={autoComplete}
+      placeholder={placeholder}
+      required={required}
       hint={hint}
-      hintId={hintId}
       error={error}
-      errorId={errorId}
-    >
-      <div className="auth-password-wrap">
-        <input
-          ref={inputRef}
-          id={id}
-          type={visible ? "text" : "password"}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onBlur={onBlur}
-          autoComplete={autoComplete}
-          placeholder={placeholder}
-          required={required}
-          aria-invalid={error ? "true" : undefined}
-          aria-describedby={cn(hintId, error ? errorId : undefined) || undefined}
-          className={cn("input", error && "is-invalid")}
-        />
+      disableNativeValidation
+      inputWrapperClassName="auth-password-wrap"
+      endAdornment={
         <button
           type="button"
           className="auth-password-toggle"
@@ -133,9 +138,9 @@ export function PasswordField({
         >
           {visible ? "Hide" : "Show"}
         </button>
-      </div>
-      {showRules && <PasswordChecklist password={value} />}
-    </FormField>
+      }
+      afterInput={showRules ? <PasswordChecklist password={value} /> : undefined}
+    />
   );
 }
 
@@ -171,7 +176,7 @@ export function ResendVerificationForm({
     setNotice(null);
     try {
       const { message } = await resendVerification(target);
-      setCooldown(RESEND_COOLDOWN_SECONDS);
+      setCooldown(DESIGN_TOKENS.RESEND_COOLDOWN_SECONDS);
       setNotice({
         tone: "info",
         messages: [
@@ -232,25 +237,25 @@ export function ResendVerificationForm({
 
 export function AuthTopbar() {
   const pathname = usePathname();
-  const isLogin = pathname === "/login";
-  const isRegister = pathname === "/register";
+  const isLogin = pathname === ROUTES.login;
+  const isRegister = pathname === ROUTES.register;
 
   return (
     <header className="auth-topbar">
       <div className="app-container auth-topbar-inner">
-        <Link href="/" className="no-underline" aria-label="Trava home">
+        <Link href={ROUTES.home} className="no-underline" aria-label="Trava home">
           <Wordmark showMark markSize={24} />
         </Link>
 
         {(isLogin || isRegister) && (
           <nav aria-label="Account navigation">
             {isLogin && (
-              <LinkButton href="/register" className="px-0">
+              <LinkButton href={ROUTES.register} className="px-0">
                 Create account
               </LinkButton>
             )}
             {isRegister && (
-              <LinkButton href="/login" className="px-0">
+              <LinkButton href={ROUTES.login} className="px-0">
                 Sign in
               </LinkButton>
             )}

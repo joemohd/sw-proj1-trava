@@ -13,6 +13,7 @@ import {
 } from "react";
 import { cn } from "@/lib/cn";
 import { DESIGN_TOKENS } from "@/lib/design-tokens";
+import { Spinner } from "./Spinner";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive" | "icon";
 export type ButtonSize = "md" | "sm";
@@ -196,7 +197,7 @@ export function Button({
               className="btn-layer is-pending"
               aria-hidden={activeStatus !== "pending" ? "true" : undefined}
             >
-              <span className="btn-spinner" aria-hidden="true" />
+              <Spinner />
               {pendingLabel}
             </span>
           )}
@@ -312,16 +313,18 @@ export function IconToggleButton({
   );
 }
 
+export type LinkButtonTone = ButtonTone | "quiet";
+
 export type LinkButtonProps =
   | ({
       href: LinkProps["href"];
-      tone?: ButtonTone;
+      tone?: LinkButtonTone;
       className?: string;
       children: ReactNode;
     } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href">)
   | ({
       href?: undefined;
-      tone?: ButtonTone;
+      tone?: LinkButtonTone;
     } & ButtonHTMLAttributes<HTMLButtonElement>);
 
 /**
@@ -334,7 +337,12 @@ export function LinkButton(props: LinkButtonProps) {
     return (
       <Link
         href={href}
-        className={cn("link-btn", tone === "on-dark" && "link-btn-on-dark", className)}
+        className={cn(
+          "link-btn",
+          tone === "on-dark" && "link-btn-on-dark",
+          tone === "quiet" && "link-btn-quiet",
+          className,
+        )}
         {...rest}
       >
         {children}
@@ -345,7 +353,12 @@ export function LinkButton(props: LinkButtonProps) {
   return (
     <button
       type={type}
-      className={cn("link-btn", tone === "on-dark" && "link-btn-on-dark", className)}
+      className={cn(
+        "link-btn",
+        tone === "on-dark" && "link-btn-on-dark",
+        tone === "quiet" && "link-btn-quiet",
+        className,
+      )}
       {...rest}
     >
       {children}

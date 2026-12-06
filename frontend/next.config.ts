@@ -1,6 +1,5 @@
 import type { NextConfig } from "next";
-
-const apiUrl = process.env.API_URL ?? "http://localhost:3000";
+import { SERVER_API_URL } from "./lib/api/config";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -9,7 +8,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/api/:path*",
-        destination: `${apiUrl}/api/:path*`,
+        destination: `${SERVER_API_URL}/api/:path*`,
       },
     ];
   },

@@ -21,7 +21,8 @@
     inline-size: 100%;
     block-size: auto;
     filter: var(--shadow-object);
-    transition: transform 280ms var(--ease-calm), filter 280ms var(--ease-calm);
+    transition: transform var(--duration-slow) var(--ease-calm),
+      filter var(--duration-slow) var(--ease-calm);
     will-change: transform;
   }
 
@@ -94,9 +95,7 @@
   }
 
   .landing-nav-link,
-  .landing-signin-link,
-  .landing-username-link,
-  .landing-signout-btn {
+  .landing-username-link {
     display: inline-flex;
     align-items: center;
     min-block-size: 44px;
@@ -113,26 +112,12 @@
     color: var(--text-primary);
   }
 
-  .landing-signout-btn {
-    background: transparent;
-    border: 0;
-    padding: 0;
-    cursor: pointer;
-  }
-
-  .landing-signout-btn:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-
   .landing-nav-link {
     padding-inline: 0.75rem;
   }
 
   .landing-nav-link:hover,
-  .landing-signin-link:hover,
-  .landing-username-link:hover,
-  .landing-signout-btn:hover:not(:disabled) {
+  .landing-username-link:hover {
     color: var(--text-primary);
     text-decoration: underline;
   }
@@ -152,8 +137,8 @@
     inline-size: min(82vw, 20rem);
     padding-block-start: env(safe-area-inset-top, 0px);
     background-color: color-mix(in oklab, var(--bg-primary) 86%, transparent);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: var(--blur-frosted-strong);
+    -webkit-backdrop-filter: var(--blur-frosted-strong);
     border-inline-start: 1px solid var(--border-subtle);
   }
 
@@ -571,7 +556,7 @@
     margin-block: 0.5rem 2rem;
     transform: rotate(-1.5deg);
     box-shadow: var(--shadow-elevated);
-    transition: transform 280ms var(--ease-calm);
+    transition: transform var(--duration-slow) var(--ease-calm);
   }
 
   .journal-postcard:hover {

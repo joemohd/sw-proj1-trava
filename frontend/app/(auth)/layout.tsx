@@ -2,7 +2,7 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import "@/styles/auth.css";
 import { AuthTopbar } from "@/components/auth/AuthParts";
-import { PageTransition } from "@/components/ui/PageTransition";
+import { PageTransition } from "@/components/ui";
 import eaglesSky from "@/public/images/login/eagles-sky.jpeg";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {

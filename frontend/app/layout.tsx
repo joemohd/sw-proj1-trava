@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Betania_Patmos, Inter, Konkhmer_Sleokchher } from "next/font/google";
-import { ToastProvider } from "@/components/ui";
-import { PageTransition } from "@/components/ui/PageTransition";
+import { PageTransition, ToastProvider } from "@/components/ui";
 import "./globals.css";
 
 const konkhmer = Konkhmer_Sleokchher({

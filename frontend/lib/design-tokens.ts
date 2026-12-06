@@ -19,4 +19,11 @@ export const DESIGN_TOKENS = {
   HOLD_WARNING_SECONDS: 120,
   /** Default pagination page size (GEN-05). */
   DEFAULT_PAGE_SIZE: 10,
+  /** Cooldown before allowing another verification email resend. */
+  RESEND_COOLDOWN_SECONDS: 60,
+  /** Route-level opacity transition durations matching styles/tokens.css. */
+  PAGE_TRANSITION_MS: 320,
+  PANEL_TRANSITION_MS: 280,
+  /** Calm editorial easing curve matching `--ease-calm` in styles/tokens.css. */
+  EASE_CALM: "cubic-bezier(0.22, 1, 0.36, 1)",
 } as const;
