@@ -3,25 +3,15 @@ import type { ReactNode } from "react";
 import "@/styles/auth.css";
 import { AuthTopbar } from "@/components/auth/AuthParts";
 import { PageTransition } from "@/components/ui";
-import eaglesSky from "@/public/images/login/eagles-sky.jpeg";
+import aeroplane from "@/public/images/login/aeroplane.jpeg";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="auth-shell">
-      <a href="#auth-main" className="skip-link">
-        Skip to main content
-      </a>
+      <a href="#auth-main" className="skip-link">Skip to main content</a>
 
       <div className="auth-sky-backdrop" aria-hidden="true">
-        <Image
-          src={eaglesSky}
-          alt=""
-          fill
-          priority
-          fetchPriority="high"
-          sizes="100vw"
-          className="auth-sky-image"
-        />
+        <Image src={aeroplane} alt="" fill priority fetchPriority="high" sizes="100vw" className="auth-sky-image" />
       </div>
 
       <AuthTopbar />
@@ -33,7 +23,28 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           </PageTransition>
         </main>
 
-        <div className="auth-visual-spacer" aria-hidden="true" />
+        <aside className="auth-visual-spacer" aria-label="About Trava">
+          <div className="auth-visual-folio">
+            <span>Trava</span>
+            <span>Travel &amp; Bookings</span>
+          </div>
+
+          <div className="auth-visual-body">
+            <p className="auth-visual-kicker">the art of</p>
+            <p className="auth-visual-headline">unhurried travel</p>
+            <p className="auth-visual-deck">Search flights, reserve hotel rooms, and keep every trip budget in one calm place.</p>
+
+            <p className="auth-visual-colophon">
+              <span>Flights</span>
+              <span aria-hidden="true">·</span>
+              <span>Independent stays</span>
+              <span aria-hidden="true">·</span>
+              <span>Itineraries</span>
+              <span aria-hidden="true">·</span>
+              <span>Journal</span>
+            </p>
+          </div>
+        </aside>
       </div>
     </div>
   );
