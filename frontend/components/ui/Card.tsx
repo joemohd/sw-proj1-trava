@@ -2,7 +2,7 @@ import Link, { type LinkProps } from "next/link";
 import type { AnchorHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-export type CardSurface = "elevated" | "linen";
+export type CardSurface = "elevated" | "linen" | "frosted";
 export type CardElement = "article" | "section" | "aside" | "div";
 
 export interface CardProps extends HTMLAttributes<HTMLElement> {
@@ -33,6 +33,7 @@ export function Card({
       className={cn(
         "ui-card",
         surface === "linen" && "ui-card-linen",
+        surface === "frosted" && "ui-card-frosted",
         borderless && "is-borderless",
         interactive && "ui-card-interactive",
         className,

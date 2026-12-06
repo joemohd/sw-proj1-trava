@@ -4,13 +4,19 @@ export type { ApiFetchOptions } from "./client";
 export {
   login,
   register,
+  getCountries,
+  verifyEmail,
+  resendVerification,
   refreshSession,
   logout,
+  getAuthMe,
   getMyProfile,
+  getCurrentUser,
 } from "./auth";
 export type {
   UserRole,
   UserProfile,
+  CountryOption,
   LoginPayload,
   RegisterPayload,
   AuthUserResponse,

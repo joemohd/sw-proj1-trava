@@ -1,4 +1,4 @@
-import { apiFetch, type ApiFetchOptions } from "./client";
+import { ApiError, apiFetch, type ApiFetchOptions } from "./client";
 
 export type UserRole =
   | "user"
@@ -15,6 +15,12 @@ export interface UserProfile {
   isVerified: boolean;
 }
 
+export interface CountryOption {
+  id: string;
+  code: string;
+  name: string;
+}
+
 export interface LoginPayload {
   emailAddress: string;
   password: string;
@@ -26,7 +32,7 @@ export interface RegisterPayload {
   emailAddress: string;
   username: string;
   password: string;
-  acceptedTerms: true;
+  acceptedTerms: boolean;
   phoneNumber?: string;
   countryOfOriginId: string;
 }
@@ -57,6 +63,31 @@ export function register(body: RegisterPayload, options?: ApiFetchOptions) {
   });
 }
 
+/** GET /api/auth/countries (ACC-01) */
+export function getCountries(options?: ApiFetchOptions) {
+  return apiFetch<CountryOption[]>("/auth/countries", options);
+}
+
+/** GET /api/auth/verify-email?token=... (ACC-02) */
+export function verifyEmail(token: string, options?: ApiFetchOptions) {
+  return apiFetch<MessageResponse>("/auth/verify-email", {
+    ...options,
+    params: { token },
+  });
+}
+
+/** POST /api/auth/resend-verification (ACC-02) */
+export function resendVerification(
+  emailAddress: string,
+  options?: ApiFetchOptions,
+) {
+  return apiFetch<MessageResponse>("/auth/resend-verification", {
+    ...options,
+    method: "POST",
+    body: { emailAddress: emailAddress.trim() },
+  });
+}
+
 /** POST /api/auth/refresh (ACC-06) */
 export function refreshSession(options?: ApiFetchOptions) {
   return apiFetch<AuthUserResponse>("/auth/refresh", {
@@ -73,7 +104,37 @@ export function logout(options?: ApiFetchOptions) {
   });
 }
 
+/** GET /api/auth/me (ACC-19) */
+export function getAuthMe(options?: ApiFetchOptions) {
+  return apiFetch<UserProfile>("/auth/me", options);
+}
+
 /** GET /api/users/me (ACC-11) */
 export function getMyProfile(options?: ApiFetchOptions) {
   return apiFetch<UserProfile>("/users/me", options);
+}
+
+/**
+ * Returns the signed-in user, or null when no valid session exists.
+ * On a 401 (expired 15m access cookie), retries once through POST /api/auth/refresh.
+ */
+export async function getCurrentUser(): Promise<UserProfile | null> {
+  try {
+    return await getAuthMe();
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) throw error;
+  }
+
+  try {
+    const { user } = await refreshSession();
+    return user;
+  } catch (error) {
+    if (
+      error instanceof ApiError &&
+      (error.status === 401 || error.status === 403)
+    ) {
+      return null;
+    }
+    throw error;
+  }
 }

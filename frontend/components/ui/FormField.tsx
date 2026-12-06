@@ -7,6 +7,7 @@ import {
   type FocusEvent,
   type InputHTMLAttributes,
   type ReactNode,
+  type Ref,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
@@ -115,14 +116,19 @@ export function FormField({
 }
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+  ref?: Ref<HTMLInputElement>;
   label?: string;
   hint?: string;
   /** External validation error message (takes precedence over native blur validation). */
   error?: string;
   /** Custom error message shown when native HTML5 constraint validation fails on blur. */
   validationMessage?: string;
+  /** Disable native HTML5 blur validation when a form manages its own validation messages. */
+  disableNativeValidation?: boolean;
   /** Optional Postel normalization applied on blur. */
   normalize?: "phone" | ((value: string) => string);
+  /** Callback invoked with the normalized value on blur (required to keep controlled inputs in sync). */
+  onNormalized?: (value: string) => void;
   /** Explicit visual state override (e.g. for server-verified validity). */
   invalid?: boolean;
   valid?: boolean;
@@ -134,12 +140,15 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
  * optional Postel normalization, and automatic FormField accessibility wiring.
  */
 export function Input({
+  ref,
   id: providedId,
   label,
   hint,
   error: externalError,
   validationMessage,
+  disableNativeValidation = false,
   normalize,
+  onNormalized,
   invalid: externalInvalid,
   valid,
   fieldClassName,
@@ -158,7 +167,11 @@ export function Input({
   const [nativeMsg, setNativeMsg] = useState<string | undefined>(undefined);
   const [statusMsg, setStatusMsg] = useState<string | undefined>(undefined);
 
-  const activeError = externalError ?? (touchedInvalid ? (validationMessage ?? nativeMsg) : undefined);
+  const activeError =
+    externalError ??
+    (!disableNativeValidation && touchedInvalid
+      ? (validationMessage ?? nativeMsg)
+      : undefined);
   const isInvalid = externalInvalid ?? Boolean(activeError);
 
   const handleBlur = (event: FocusEvent<HTMLInputElement>) => {
@@ -169,19 +182,26 @@ export function Input({
       const normalized =
         normalize === "phone" ? normalizePhoneNumber(raw) : normalize(raw);
       if (normalized !== raw) {
-        el.value = normalized;
-        setStatusMsg("Normalized");
+        if (onNormalized) {
+          onNormalized(normalized);
+          setStatusMsg("Formatted");
+        } else if (props.value === undefined) {
+          el.value = normalized;
+          setStatusMsg("Formatted");
+        }
       } else if (!raw.trim()) {
         setStatusMsg(undefined);
       }
     }
 
-    if (!el.validity.valid) {
-      setTouchedInvalid(true);
-      setNativeMsg(el.validationMessage);
-    } else {
-      setTouchedInvalid(false);
-      setNativeMsg(undefined);
+    if (!disableNativeValidation) {
+      if (!el.validity.valid) {
+        setTouchedInvalid(true);
+        setNativeMsg(el.validationMessage);
+      } else {
+        setTouchedInvalid(false);
+        setNativeMsg(undefined);
+      }
     }
 
     onBlur?.(event);
@@ -189,7 +209,7 @@ export function Input({
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     const el = event.currentTarget;
-    if (touchedInvalid && el.validity.valid) {
+    if (!disableNativeValidation && touchedInvalid && el.validity.valid) {
       setTouchedInvalid(false);
       setNativeMsg(undefined);
     }
@@ -205,6 +225,7 @@ export function Input({
 
   const inputEl = (
     <input
+      ref={ref}
       id={id}
       aria-invalid={isInvalid ? "true" : undefined}
       aria-describedby={describedBy}
@@ -334,6 +355,7 @@ export interface SelectOption {
 }
 
 export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
+  ref?: Ref<HTMLSelectElement>;
   label?: string;
   hint?: string;
   error?: string;
@@ -348,6 +370,7 @@ export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
  * Use `SegmentedControl` for 2–4 short choices.
  */
 export function Select({
+  ref,
   id: providedId,
   label,
   hint,
@@ -374,6 +397,7 @@ export function Select({
 
   const selectEl = (
     <select
+      ref={ref}
       id={id}
       aria-invalid={isInvalid ? "true" : undefined}
       aria-describedby={describedBy}

@@ -67,15 +67,15 @@
     z-index: var(--z-sticky);
     padding-block-start: env(safe-area-inset-top, 0px);
     background-color: color-mix(in oklab, var(--bg-primary) 58%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: var(--blur-frosted);
+    -webkit-backdrop-filter: var(--blur-frosted);
     border-block-end: 1px solid transparent;
     transition: background-color var(--duration-base) var(--ease-calm),
       border-color var(--duration-base) var(--ease-calm);
   }
 
   .landing-header.is-scrolled {
-    background-color: color-mix(in oklab, var(--bg-primary) 76%, transparent);
+    background-color: var(--bg-frosted);
     border-block-end-color: var(--border-subtle);
   }
 
@@ -94,7 +94,9 @@
   }
 
   .landing-nav-link,
-  .landing-signin-link {
+  .landing-signin-link,
+  .landing-username-link,
+  .landing-signout-btn {
     display: inline-flex;
     align-items: center;
     min-block-size: 44px;
@@ -106,14 +108,37 @@
     transition: color var(--duration-hover) ease-out;
   }
 
+  .landing-username-link {
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+
+  .landing-signout-btn {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .landing-signout-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
   .landing-nav-link {
     padding-inline: 0.75rem;
   }
 
   .landing-nav-link:hover,
-  .landing-signin-link:hover {
+  .landing-signin-link:hover,
+  .landing-username-link:hover,
+  .landing-signout-btn:hover:not(:disabled) {
     color: var(--text-primary);
     text-decoration: underline;
+  }
+
+  .landing-username-link:hover {
+    color: var(--accent);
   }
 
   .landing-header-actions {
@@ -158,6 +183,22 @@
     flex-direction: column;
     gap: 0.75rem;
     inline-size: 100%;
+  }
+
+  .landing-drawer-username {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    font-size: var(--text-small);
+    font-weight: 500;
+    color: var(--text-primary);
+    text-decoration: none;
+    text-underline-offset: 0.28em;
+  }
+
+  .landing-drawer-username:hover {
+    color: var(--accent);
+    text-decoration: underline;
   }
 
   @media (min-width: 56rem) {
@@ -412,7 +453,9 @@
 
   /* Curated Route / Stay List */
   .route-list {
-    margin-block-start: clamp(3rem, 6vw, 4.5rem);
+    list-style: none;
+    margin: clamp(3rem, 6vw, 4.5rem) 0 0;
+    padding: 0;
     border-block-start: 1px solid var(--border-subtle);
   }
 

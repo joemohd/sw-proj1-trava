@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Button, ButtonLink, Dialog, Wordmark } from "@/components/ui";
+import { getCurrentUser, logout, type UserProfile } from "@/lib/api";
+import {
+  Button,
+  ButtonLink,
+  Dialog,
+  Wordmark,
+  useToast,
+} from "@/components/ui";
 import { cn } from "@/lib/cn";
 
 const NAV_ITEMS = [
@@ -15,6 +22,10 @@ const NAV_ITEMS = [
 export function LandingHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const { toast } = useToast();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -24,6 +35,38 @@ export function LandingHeader() {
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    getCurrentUser()
+      .then((profile) => {
+        if (active) setUser(profile);
+      })
+      .catch(() => {
+        // Stay in guest state if backend is unreachable
+      })
+      .finally(() => {
+        if (active) setAuthReady(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await logout();
+      setUser(null);
+      setMenuOpen(false);
+      toast("You have been signed out.");
+    } catch {
+      toast("Could not sign out. Please try again.");
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   return (
     <>
@@ -46,12 +89,42 @@ export function LandingHeader() {
           </nav>
 
           <div className="landing-header-actions">
-            <Link href="/login" className="landing-signin-link">
-              Sign in
-            </Link>
-            <ButtonLink href="/register" variant="primary" size="sm">
-              Create account
-            </ButtonLink>
+            {!authReady ? (
+              <div
+                className="flex items-center gap-5 opacity-0 pointer-events-none select-none"
+                aria-hidden="true"
+              >
+                <span className="landing-signin-link">Sign in</span>
+                <span className="btn btn-primary btn-sm">Create account</span>
+              </div>
+            ) : user ? (
+              <>
+                <Link
+                  href="/profile"
+                  className="landing-username-link"
+                  aria-label={`View profile for ${user.username}`}
+                >
+                  {user.username}
+                </Link>
+                <button
+                  type="button"
+                  className="landing-signout-btn"
+                  disabled={signingOut}
+                  onClick={handleSignOut}
+                >
+                  {signingOut ? "Signing out…" : "Sign out"}
+                </button>
+              </>
+            ) : (
+              <>
+                <Link href="/login" className="landing-signin-link">
+                  Sign in
+                </Link>
+                <ButtonLink href="/register" variant="primary" size="sm">
+                  Create account
+                </ButtonLink>
+              </>
+            )}
           </div>
 
           <Button
@@ -95,22 +168,44 @@ export function LandingHeader() {
         className="landing-mobile-drawer"
         footer={
           <div className="landing-drawer-actions">
-            <ButtonLink
-              href="/register"
-              variant="primary"
-              fullWidth
-              onClick={() => setMenuOpen(false)}
-            >
-              Create account
-            </ButtonLink>
-            <ButtonLink
-              href="/login"
-              variant="secondary"
-              fullWidth
-              onClick={() => setMenuOpen(false)}
-            >
-              Sign in
-            </ButtonLink>
+            {user ? (
+              <>
+                <Link
+                  href="/profile"
+                  className="landing-drawer-username"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {user.username}
+                </Link>
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  onClick={handleSignOut}
+                  pendingLabel="Signing out…"
+                >
+                  Sign out
+                </Button>
+              </>
+            ) : (
+              <>
+                <ButtonLink
+                  href="/register"
+                  variant="primary"
+                  fullWidth
+                  onClick={() => setMenuOpen(false)}
+                >
+                  Create account
+                </ButtonLink>
+                <ButtonLink
+                  href="/login"
+                  variant="secondary"
+                  fullWidth
+                  onClick={() => setMenuOpen(false)}
+                >
+                  Sign in
+                </ButtonLink>
+              </>
+            )}
           </div>
         }
       >

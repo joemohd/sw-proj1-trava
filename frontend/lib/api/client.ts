@@ -3,13 +3,27 @@ const SERVER_API_URL = process.env.API_URL ?? "http://localhost:3000";
 export class ApiError extends Error {
   readonly status: number;
   readonly data: unknown;
+  readonly messages: string[];
 
   constructor(status: number, message: string, data?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.data = data;
+    this.messages = extractErrorMessages(data, message);
   }
+}
+
+function extractErrorMessages(data: unknown, fallback: string): string[] {
+  if (typeof data === "object" && data !== null && "message" in data) {
+    const msg = (data as { message: unknown }).message;
+    if (Array.isArray(msg)) {
+      const strings = msg.filter((item): item is string => typeof item === "string" && item.length > 0);
+      if (strings.length > 0) return strings;
+    }
+    if (typeof msg === "string" && msg.length > 0) return [msg];
+  }
+  return [fallback];
 }
 
 export interface ApiFetchOptions extends Omit<RequestInit, "body"> {

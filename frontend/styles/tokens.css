@@ -15,10 +15,10 @@
   --color-linen: #f5f4ef;
   --color-white: #ffffff;
   --color-ink: #1c1e22;
-  --color-fjord: #315f61;
-  --color-fjord-deep: #24484a;
-  --color-fjord-wash: #eaf0f0;
-  --color-fjord-mist: #b7d6d7;
+  --color-fjord: #425159;
+  --color-fjord-deep: #333f46;
+  --color-fjord-wash: #eef1f3;
+  --color-fjord-mist: #c2ccd1;
 
   /* ------------------------------------------------------------------------
      2. SEMANTIC SURFACES (Paper-first layering; tonal shifts over shadows)
@@ -27,6 +27,8 @@
   --bg-secondary: var(--color-linen);         /* Recessed panels, summaries */
   --bg-elevated: var(--color-white);          /* Cards, dialogs, popovers */
   --bg-accent-tint: var(--color-fjord-wash);  /* Selection, active wash */
+  --bg-frosted: color-mix(in oklab, var(--bg-primary) 76%, transparent);
+  --blur-frosted: blur(12px);
 
   /* ------------------------------------------------------------------------
      3. SEMANTIC INK & ACCENT (WCAG AA/AAA verified on Paper & Linen)

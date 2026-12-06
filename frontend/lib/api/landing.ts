@@ -27,6 +27,11 @@ export interface LandingBudgetRow {
   readonly tone?: "default" | "deduction" | "total";
 }
 
+export interface LandingListingShowcase {
+  readonly items: readonly LandingListingRow[];
+  readonly isSample: boolean;
+}
+
 export interface LandingItineraryShowcase {
   readonly id: string;
   readonly headingMeta: string;
@@ -34,6 +39,7 @@ export interface LandingItineraryShowcase {
   readonly title: string;
   readonly rows: LandingBudgetRow[];
   readonly href: string;
+  readonly isSample: boolean;
 }
 
 export interface LandingStoryItem {
@@ -47,6 +53,7 @@ export interface LandingStoryItem {
 export interface LandingJournalShowcase {
   readonly featured: LandingStoryItem;
   readonly list: LandingStoryItem[];
+  readonly isSample: boolean;
 }
 
 const FALLBACK_FLIGHTS: readonly LandingListingRow[] = [
@@ -109,6 +116,7 @@ const FALLBACK_ITINERARY: LandingItineraryShowcase = {
     { label: "Total estimate", value: "€1,460 · $1,591", tone: "total" },
   ],
   href: "/itineraries",
+  isSample: true,
 };
 
 const FALLBACK_JOURNAL: LandingJournalShowcase = {
@@ -142,6 +150,7 @@ const FALLBACK_JOURNAL: LandingJournalShowcase = {
       href: "/journal",
     },
   ],
+  isSample: true,
 };
 
 function formatIsoDateOffset(daysFromNow: number): string {
@@ -276,6 +285,7 @@ function formatItineraryShowcase(
     title: itinerary.title,
     rows,
     href: `/itineraries/${itinerary.id}`,
+    isSample: false,
   };
 }
 
@@ -301,7 +311,7 @@ function formatPostItem(post: PublicPostSummary): LandingStoryItem {
  * Featured upcoming flights across signature corridors, sorted by lowest fare.
  * Cached with Next.js `use cache` (`minutes` profile) so seat availability stays fresh.
  */
-export async function getLandingFlights(): Promise<readonly LandingListingRow[]> {
+export async function getLandingFlights(): Promise<LandingListingShowcase> {
   "use cache";
   cacheTag("landing-flights");
 
@@ -348,15 +358,15 @@ export async function getLandingFlights(): Promise<readonly LandingListingRow[]>
       .map((flight) => formatFlightRow(flight, airportMap));
 
     if (rows.length === 0) {
-      cacheLife({ stale: 0, revalidate: 15, expire: 60 });
-      return FALLBACK_FLIGHTS;
+      cacheLife({ stale: 300, revalidate: 30, expire: 300 });
+      return { items: FALLBACK_FLIGHTS, isSample: true };
     }
 
     cacheLife("minutes");
-    return rows;
+    return { items: rows, isSample: false };
   } catch {
-    cacheLife({ stale: 0, revalidate: 10, expire: 30 });
-    return FALLBACK_FLIGHTS;
+    cacheLife({ stale: 300, revalidate: 30, expire: 300 });
+    return { items: FALLBACK_FLIGHTS, isSample: true };
   }
 }
 
@@ -364,7 +374,7 @@ export async function getLandingFlights(): Promise<readonly LandingListingRow[]>
  * Highest-rated available independent hotels for a 3-night stay next week.
  * Cached with `hours` profile since hotel ratings and catalogues change gradually.
  */
-export async function getLandingHotels(): Promise<readonly LandingListingRow[]> {
+export async function getLandingHotels(): Promise<LandingListingShowcase> {
   "use cache";
   cacheTag("landing-hotels");
 
@@ -381,15 +391,15 @@ export async function getLandingHotels(): Promise<readonly LandingListingRow[]> 
     });
 
     if (response.items.length === 0) {
-      cacheLife({ stale: 0, revalidate: 15, expire: 60 });
-      return FALLBACK_STAYS;
+      cacheLife({ stale: 300, revalidate: 30, expire: 300 });
+      return { items: FALLBACK_STAYS, isSample: true };
     }
 
     cacheLife("hours");
-    return response.items.slice(0, 3).map(formatHotelRow);
+    return { items: response.items.slice(0, 3).map(formatHotelRow), isSample: false };
   } catch {
-    cacheLife({ stale: 0, revalidate: 10, expire: 30 });
-    return FALLBACK_STAYS;
+    cacheLife({ stale: 300, revalidate: 30, expire: 300 });
+    return { items: FALLBACK_STAYS, isSample: true };
   }
 }
 
@@ -405,7 +415,7 @@ export async function getLandingItinerary(): Promise<LandingItineraryShowcase> {
     const page = await searchPublicItineraries({ page: 1 });
     const candidate = page.items.find((item) => item.dayCount > 0) ?? page.items[0];
     if (!candidate) {
-      cacheLife({ stale: 0, revalidate: 15, expire: 60 });
+      cacheLife({ stale: 300, revalidate: 30, expire: 300 });
       return FALLBACK_ITINERARY;
     }
 
@@ -413,7 +423,7 @@ export async function getLandingItinerary(): Promise<LandingItineraryShowcase> {
     cacheLife("hours");
     return formatItineraryShowcase(detail);
   } catch {
-    cacheLife({ stale: 0, revalidate: 10, expire: 30 });
+    cacheLife({ stale: 300, revalidate: 30, expire: 300 });
     return FALLBACK_ITINERARY;
   }
 }
@@ -430,7 +440,7 @@ export async function getLandingJournal(): Promise<LandingJournalShowcase> {
   try {
     const page = await listPosts({ page: 1 });
     if (page.items.length === 0) {
-      cacheLife({ stale: 0, revalidate: 15, expire: 60 });
+      cacheLife({ stale: 300, revalidate: 30, expire: 300 });
       return FALLBACK_JOURNAL;
     }
 
@@ -445,9 +455,10 @@ export async function getLandingJournal(): Promise<LandingJournalShowcase> {
     return {
       featured: formatPostItem(lead),
       list: rest.slice(0, 3).map(formatPostItem),
+      isSample: false,
     };
   } catch {
-    cacheLife({ stale: 0, revalidate: 10, expire: 30 });
+    cacheLife({ stale: 300, revalidate: 30, expire: 300 });
     return FALLBACK_JOURNAL;
   }
 }

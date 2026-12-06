@@ -1,0 +1,301 @@
+/* ==========================================================================
+   TRAVA AUTHENTICATION — EDITORIAL STATIONERY LAYOUT
+   Consumes canonical tokens from styles/tokens.css and primitives from
+   styles/components.css. Zero hardcoded colors.
+   ========================================================================== */
+
+@layer components {
+  .auth-shell {
+    --auth-header-height: 64px;
+    position: relative;
+    block-size: 100dvh;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    overflow: hidden;
+  }
+
+  /* Stationary full-height sky photo flowing behind the form and fading right to left */
+  .auth-sky-backdrop {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(
+      to left,
+      #000 0%,
+      #000 58%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to left,
+      #000 0%,
+      #000 58%,
+      transparent 100%
+    );
+  }
+
+  .auth-sky-image {
+    object-fit: cover;
+    object-position: right center;
+  }
+
+  .auth-topbar {
+    position: fixed;
+    inset-block-start: 0;
+    inset-inline: 0;
+    z-index: var(--z-sticky);
+    padding-block-start: env(safe-area-inset-top, 0px);
+    background-color: color-mix(in oklab, var(--bg-primary) 58%, transparent);
+    backdrop-filter: var(--blur-frosted);
+    -webkit-backdrop-filter: var(--blur-frosted);
+    border-block-end: 1px solid
+      color-mix(in oklab, var(--border-subtle) 65%, transparent);
+  }
+
+  .auth-topbar-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    min-block-size: var(--auth-header-height);
+  }
+
+  .auth-layout {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 1fr;
+    block-size: 100%;
+  }
+
+  .auth-visual-spacer {
+    display: none;
+  }
+
+  .auth-panel {
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scroll-padding-block: calc(
+        var(--auth-header-height) + env(safe-area-inset-top, 0px) + var(--space-5)
+      )
+      var(--space-6);
+    background-color: var(--bg-frosted);
+    backdrop-filter: var(--blur-frosted);
+    -webkit-backdrop-filter: var(--blur-frosted);
+    padding-block-start: calc(
+      var(--auth-header-height) + env(safe-area-inset-top, 0px) + var(--space-6)
+    );
+    padding-block-end: clamp(2.5rem, 6vw, 4rem);
+    padding-inline: clamp(1.25rem, 5vw, 4rem);
+  }
+
+  .auth-panel-inner {
+    inline-size: 100%;
+    max-inline-size: 28rem;
+    margin-inline: auto;
+    margin-block: auto;
+  }
+
+  @media (min-width: 56rem) {
+    .auth-layout {
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    }
+
+    .auth-visual-spacer {
+      display: block;
+    }
+
+    .auth-panel {
+      border-inline-end: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card);
+      padding-inline: clamp(2rem, 5vw, 4.5rem);
+    }
+  }
+
+  .auth-header {
+    margin-block-end: var(--space-6);
+  }
+
+  .auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+  }
+
+  /* Inline banner for auth status / errors / lockout / verification notices */
+  .auth-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--border-default);
+    font-size: var(--text-small);
+    line-height: 1.5;
+  }
+
+  .auth-alert-icon {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 20px;
+    block-size: 20px;
+    flex-shrink: 0;
+    margin-block-start: 1px;
+    font-size: var(--text-micro);
+    font-weight: 600;
+    border: 1px solid currentColor;
+  }
+
+  .auth-alert-error {
+    background-color: var(--status-error-bg);
+    border-color: color-mix(in oklab, var(--status-error) 35%, transparent);
+    color: var(--status-error);
+  }
+
+  .auth-alert-warning {
+    background-color: var(--status-warning-bg);
+    border-color: color-mix(in oklab, var(--status-warning) 35%, transparent);
+    color: var(--status-warning);
+  }
+
+  .auth-alert-info {
+    background-color: var(--bg-accent-tint);
+    border-color: color-mix(in oklab, var(--accent) 35%, transparent);
+    color: var(--accent);
+  }
+
+  .auth-alert-success {
+    background-color: var(--status-success-bg);
+    border-color: color-mix(in oklab, var(--status-success) 35%, transparent);
+    color: var(--status-success);
+  }
+
+  .auth-alert-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  /* Password field with accessible 44px visibility toggle */
+  .auth-password-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .auth-password-wrap .input {
+    padding-inline-end: 4.5rem;
+  }
+
+  .auth-password-toggle {
+    position: absolute;
+    inset-inline-end: 0;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding-inline: var(--space-3);
+    background-color: transparent;
+    border: 0;
+    color: var(--text-secondary);
+    font-size: var(--text-caption);
+    font-weight: 500;
+    transition: color var(--duration-hover) ease-out;
+  }
+
+  .auth-password-toggle:hover {
+    color: var(--accent);
+  }
+
+  /* ACC-01 password rule checklist (non-color ✓ / · signifiers) */
+  .auth-rules {
+    list-style: none;
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+  }
+
+  .auth-rules li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .auth-rules li.is-met {
+    color: var(--status-success);
+  }
+
+  .auth-rule-mark {
+    inline-size: 1rem;
+    text-align: center;
+    font-weight: 600;
+  }
+
+  /* Accessible checkbox row with >= 44px hit height */
+  .auth-checkbox-label {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    min-block-size: 44px;
+    padding-block: var(--space-2);
+    font-size: var(--text-small);
+    line-height: 1.5;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .auth-checkbox-label input[type="checkbox"] {
+    inline-size: 18px;
+    block-size: 18px;
+    margin-block-start: 2px;
+    flex-shrink: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .auth-inline-link {
+    display: inline;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    color: var(--accent);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+    cursor: pointer;
+    transition: color var(--duration-hover) ease-out;
+  }
+
+  .auth-inline-link:hover {
+    color: var(--accent-hover);
+  }
+
+  .auth-footer {
+    margin-block-start: var(--space-6);
+    padding-block-start: var(--space-5);
+    border-block-start: 1px solid var(--border-subtle);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    font-size: var(--text-small);
+    color: var(--text-secondary);
+  }
+
+  .auth-status-block {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+  }
+}

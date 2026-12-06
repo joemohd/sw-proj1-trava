@@ -45,25 +45,37 @@ const PRINCIPLES = [
 function ListingRows({
   rows,
   label,
+  isSample,
 }: {
   rows: readonly LandingListingRow[];
   label: string;
+  isSample?: boolean;
 }) {
   return (
-    <div className="route-list" aria-label={label}>
-      {rows.map((row) => (
-        <Link key={row.id} href={row.href} className="route-row">
-          <span className="route-code">{row.code}</span>
-          <span className="route-title">{row.title}</span>
-          <MetaText tabular className="route-meta">
-            {row.meta}
-          </MetaText>
-          <span className="route-arrow" aria-hidden="true">
-            →
-          </span>
-        </Link>
-      ))}
-    </div>
+    <>
+      <ul className="route-list" aria-label={label}>
+        {rows.map((row) => (
+          <li key={row.id}>
+            <Link href={row.href} className="route-row">
+              <span className="route-code">{row.code}</span>
+              <span className="route-title">{row.title}</span>
+              <MetaText tabular className="route-meta">
+                {row.meta}
+              </MetaText>
+              <span className="route-arrow" aria-hidden="true">
+                →
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {isSample && (
+        <MetaText className="mt-3 block">
+          Illustrative examples shown — live schedules and fares load when
+          connected.
+        </MetaText>
+      )}
+    </>
   );
 }
 
@@ -106,10 +118,10 @@ export default async function HomePage() {
 
               <div className="hero-photo-actions">
                 <ButtonLink href="/register" variant="ghost" tone="on-dark">
-                  sign up
+                  Create account
                 </ButtonLink>
                 <LinkButton href="/login" tone="on-dark">
-                  log in
+                  Sign in
                 </LinkButton>
               </div>
             </div>
@@ -165,7 +177,11 @@ export default async function HomePage() {
               </div>
             </div>
 
-            <ListingRows rows={flights} label="Featured upcoming flights" />
+            <ListingRows
+              rows={flights.items}
+              label="Featured upcoming flights"
+              isSample={flights.isSample}
+            />
           </div>
         </section>
 
@@ -209,7 +225,11 @@ export default async function HomePage() {
               </figure>
             </div>
 
-            <ListingRows rows={stays} label="Highest-rated independent stays" />
+            <ListingRows
+              rows={stays.items}
+              label="Highest-rated independent stays"
+              isSample={stays.isSample}
+            />
           </div>
         </section>
 
@@ -257,6 +277,12 @@ export default async function HomePage() {
                   </div>
 
                   <LedgerList rows={itinerary.rows} />
+                  {itinerary.isSample && (
+                    <MetaText className="mt-3 block">
+                      Illustrative trip budget — live public itineraries load
+                      when connected.
+                    </MetaText>
+                  )}
                 </div>
 
                 <div className="mt-6">
@@ -331,6 +357,12 @@ export default async function HomePage() {
                 ))}
               </ul>
             </div>
+            {journal.isSample && (
+              <MetaText className="mt-4 block">
+                Illustrative stories shown — community posts load when
+                connected.
+              </MetaText>
+            )}
           </div>
         </section>
 
@@ -374,7 +406,7 @@ export default async function HomePage() {
 
             <div className="flex flex-wrap items-center gap-3">
               <ButtonLink href="/register" variant="primary">
-                Create an account
+                Create account
               </ButtonLink>
               <ButtonLink href="/flights" variant="secondary">
                 Search flights
@@ -422,7 +454,7 @@ export default async function HomePage() {
                   <Link href="/login">Sign in</Link>
                 </li>
                 <li>
-                  <Link href="/register">Create an account</Link>
+                  <Link href="/register">Create account</Link>
                 </li>
               </ul>
             </div>
