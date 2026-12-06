@@ -96,14 +96,14 @@ export function PopoverMenu({
   useEffect(() => {
     if (!isOpen) return;
 
-    const handlePointerDown = (event: MouseEvent) => {
+    const handlePointerDown = (event: PointerEvent) => {
       if (anchorRef.current && !anchorRef.current.contains(event.target as Node)) {
         closeMenu(false);
       }
     };
 
-    document.addEventListener("mousedown", handlePointerDown);
-    return () => document.removeEventListener("mousedown", handlePointerDown);
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, [closeMenu, isOpen]);
 
   const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -139,6 +139,8 @@ export function PopoverMenu({
     } else if (event.key === "Escape") {
       event.preventDefault();
       closeMenu(true);
+    } else if (event.key === "Tab") {
+      closeMenu(false);
     }
   };
 

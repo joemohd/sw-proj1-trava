@@ -76,14 +76,24 @@ export function HoldBanner({
         : "normal");
 
   const badge = STATE_CONFIG[resolvedState];
+  const announcement =
+    resolvedState === "expired"
+      ? "Your hold has expired."
+      : resolvedState === "warning"
+        ? "Your hold is expiring soon: less than two minutes left."
+        : "";
 
   return (
     <div
       className={cn("hold-banner", className)}
       data-hold-state={resolvedState}
-      role="status"
-      aria-live="polite"
+      role="region"
+      aria-label="Reservation hold timer"
     >
+      <span className="visually-hidden" role="status" aria-live="polite">
+        {announcement}
+      </span>
+
       <div>
         <Badge tone={badge.tone}>{badge.label}</Badge>
         <p

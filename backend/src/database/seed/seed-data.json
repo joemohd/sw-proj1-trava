@@ -1,0 +1,707 @@
+{
+  "extraCities": [
+    { "name": "Copenhagen", "countryCode": "DK", "timeZone": "Europe/Copenhagen" },
+    { "name": "Lisbon", "countryCode": "PT", "timeZone": "Europe/Lisbon" },
+    { "name": "Nice", "countryCode": "FR", "timeZone": "Europe/Paris" },
+    { "name": "Annecy", "countryCode": "FR", "timeZone": "Europe/Paris" },
+    { "name": "Athens", "countryCode": "GR", "timeZone": "Europe/Athens" },
+    { "name": "Santorini", "countryCode": "GR", "timeZone": "Europe/Athens" },
+    { "name": "Kyoto", "countryCode": "JP", "timeZone": "Asia/Tokyo" },
+    { "name": "Oaxaca", "countryCode": "MX", "timeZone": "America/Mexico_City" }
+  ],
+  "extraAirports": [
+    { "iataCode": "CPH", "name": "Copenhagen Airport", "cityName": "Copenhagen", "countryCode": "DK" },
+    { "iataCode": "LIS", "name": "Humberto Delgado Airport", "cityName": "Lisbon", "countryCode": "PT" },
+    { "iataCode": "NCE", "name": "Nice Côte d'Azur Airport", "cityName": "Nice", "countryCode": "FR" },
+    { "iataCode": "ATH", "name": "Athens International Airport", "cityName": "Athens", "countryCode": "GR" },
+    { "iataCode": "JTR", "name": "Santorini National Airport", "cityName": "Santorini", "countryCode": "GR" }
+  ],
+  "extraAttractions": [
+    { "name": "Nyhavn Canal", "cityName": "Copenhagen", "countryCode": "DK" },
+    { "name": "Alfama District", "cityName": "Lisbon", "countryCode": "PT" },
+    { "name": "Acropolis of Athens", "cityName": "Athens", "countryCode": "GR" },
+    { "name": "Oia Caldera Walk", "cityName": "Santorini", "countryCode": "GR" },
+    { "name": "Philosopher's Path", "cityName": "Kyoto", "countryCode": "JP" },
+    { "name": "Lake Annecy", "cityName": "Annecy", "countryCode": "FR" }
+  ],
+  "travellers": [
+    {
+      "fullName": "Nadia Haddad",
+      "emailAddress": "nadia@trava.local",
+      "username": "nadia.haddad",
+      "countryCode": "EG",
+      "preferredCurrency": "USD"
+    },
+    {
+      "fullName": "Henrik Lind",
+      "emailAddress": "henrik@trava.local",
+      "username": "henrik.lind",
+      "countryCode": "DK",
+      "preferredCurrency": "EUR"
+    },
+    {
+      "fullName": "Clara Monteiro",
+      "emailAddress": "clara@trava.local",
+      "username": "clara.monteiro",
+      "countryCode": "PT",
+      "preferredCurrency": "EUR"
+    },
+    {
+      "fullName": "Kenji Sato",
+      "emailAddress": "kenji@trava.local",
+      "username": "kenji.sato",
+      "countryCode": "JP",
+      "preferredCurrency": "JPY"
+    }
+  ],
+  "airlines": [
+    {
+      "moderator": {
+        "fullName": "Freja Møller",
+        "emailAddress": "mod.nordic@trava.local",
+        "username": "mod.nordic",
+        "countryCode": "DK"
+      },
+      "name": "Nordic Coast Air",
+      "iataCode": "NC",
+      "description": "Quiet regional flights connecting Northern and Southern Europe with transparent baggage rules.",
+      "logoUrl": "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?w=240&q=80",
+      "averageRating": 4.8,
+      "bagPolicy": { "priceExtraBag": 4500, "maxExtraBagCount": 2 },
+      "cancellationPolicies": [
+        { "daysBeforeService": { "startDay": 7, "endDay": null }, "refundPercentage": 100 },
+        { "daysBeforeService": { "startDay": 2, "endDay": 7 }, "refundPercentage": 50 },
+        { "daysBeforeService": { "startDay": 0, "endDay": 2 }, "refundPercentage": 0 }
+      ]
+    },
+    {
+      "moderator": {
+        "fullName": "Nikos Papadopoulos",
+        "emailAddress": "mod.aegean@trava.local",
+        "username": "mod.aegean",
+        "countryCode": "GR"
+      },
+      "name": "Aegean Horizon",
+      "iataCode": "AH",
+      "description": "Mediterranean island and mainland routes timed for daylight arrivals.",
+      "logoUrl": "https://images.unsplash.com/photo-1569154941061-e231b4725ef1?w=240&q=80",
+      "averageRating": 4.7,
+      "bagPolicy": { "priceExtraBag": 3500, "maxExtraBagCount": 2 },
+      "cancellationPolicies": [
+        { "daysBeforeService": { "startDay": 5, "endDay": null }, "refundPercentage": 100 },
+        { "daysBeforeService": { "startDay": 1, "endDay": 5 }, "refundPercentage": 50 },
+        { "daysBeforeService": { "startDay": 0, "endDay": 1 }, "refundPercentage": 0 }
+      ]
+    },
+    {
+      "moderator": {
+        "fullName": "Tariq Mansour",
+        "emailAddress": "mod.meridian@trava.local",
+        "username": "mod.meridian",
+        "countryCode": "EG"
+      },
+      "name": "Nile Meridian",
+      "iataCode": "NM",
+      "description": "Long-haul and Mediterranean connections linking Cairo, Europe, the Gulf, and Asia.",
+      "logoUrl": "https://images.unsplash.com/photo-1529074963764-98f45c47344b?w=240&q=80",
+      "averageRating": 4.6,
+      "bagPolicy": { "priceExtraBag": 6000, "maxExtraBagCount": 3 },
+      "cancellationPolicies": [
+        { "daysBeforeService": { "startDay": 14, "endDay": null }, "refundPercentage": 100 },
+        { "daysBeforeService": { "startDay": 3, "endDay": 14 }, "refundPercentage": 60 },
+        { "daysBeforeService": { "startDay": 0, "endDay": 3 }, "refundPercentage": 0 }
+      ]
+    }
+  ],
+  "flights": [
+    {
+      "airlineIata": "NC",
+      "number": "401",
+      "from": "CPH",
+      "to": "LIS",
+      "daysFromNow": 3,
+      "departureHourUtc": 7,
+      "departureMinuteUtc": 40,
+      "durationMinutes": 230,
+      "maxBagWeight": 32,
+      "economyPrice": 21500,
+      "businessPrice": 52000
+    },
+    {
+      "airlineIata": "NC",
+      "number": "402",
+      "from": "LIS",
+      "to": "CPH",
+      "daysFromNow": 7,
+      "departureHourUtc": 13,
+      "departureMinuteUtc": 15,
+      "durationMinutes": 225,
+      "maxBagWeight": 32,
+      "economyPrice": 22400,
+      "businessPrice": 54000
+    },
+    {
+      "airlineIata": "AH",
+      "number": "214",
+      "from": "NCE",
+      "to": "FCO",
+      "daysFromNow": 4,
+      "departureHourUtc": 10,
+      "departureMinuteUtc": 15,
+      "durationMinutes": 75,
+      "maxBagWeight": 30,
+      "economyPrice": 12800,
+      "businessPrice": 31000
+    },
+    {
+      "airlineIata": "AH",
+      "number": "318",
+      "from": "ATH",
+      "to": "JTR",
+      "daysFromNow": 5,
+      "departureHourUtc": 12,
+      "departureMinuteUtc": 25,
+      "durationMinutes": 55,
+      "maxBagWeight": 30,
+      "economyPrice": 9400,
+      "businessPrice": 24000
+    },
+    {
+      "airlineIata": "AH",
+      "number": "319",
+      "from": "JTR",
+      "to": "ATH",
+      "daysFromNow": 9,
+      "departureHourUtc": 15,
+      "departureMinuteUtc": 10,
+      "durationMinutes": 55,
+      "maxBagWeight": 30,
+      "economyPrice": 9800,
+      "businessPrice": 24500
+    },
+    {
+      "airlineIata": "NC",
+      "number": "512",
+      "from": "LHR",
+      "to": "CPH",
+      "daysFromNow": 6,
+      "departureHourUtc": 9,
+      "departureMinuteUtc": 0,
+      "durationMinutes": 115,
+      "maxBagWeight": 32,
+      "economyPrice": 15200,
+      "businessPrice": 38000
+    },
+    {
+      "airlineIata": "NM",
+      "number": "701",
+      "from": "CAI",
+      "to": "LHR",
+      "daysFromNow": 4,
+      "departureHourUtc": 8,
+      "departureMinuteUtc": 30,
+      "durationMinutes": 315,
+      "maxBagWeight": 32,
+      "economyPrice": 36500,
+      "businessPrice": 92000
+    },
+    {
+      "airlineIata": "NM",
+      "number": "705",
+      "from": "CAI",
+      "to": "CDG",
+      "daysFromNow": 6,
+      "departureHourUtc": 10,
+      "departureMinuteUtc": 0,
+      "durationMinutes": 295,
+      "maxBagWeight": 32,
+      "economyPrice": 34000,
+      "businessPrice": 86000
+    },
+    {
+      "airlineIata": "NM",
+      "number": "812",
+      "from": "CAI",
+      "to": "DXB",
+      "daysFromNow": 5,
+      "departureHourUtc": 14,
+      "departureMinuteUtc": 45,
+      "durationMinutes": 210,
+      "maxBagWeight": 32,
+      "economyPrice": 28000,
+      "businessPrice": 72000
+    },
+    {
+      "airlineIata": "NM",
+      "number": "902",
+      "from": "DXB",
+      "to": "HND",
+      "daysFromNow": 8,
+      "departureHourUtc": 21,
+      "departureMinuteUtc": 30,
+      "durationMinutes": 570,
+      "maxBagWeight": 32,
+      "economyPrice": 64000,
+      "businessPrice": 168000
+    }
+  ],
+  "hotels": [
+    {
+      "moderator": {
+        "fullName": "Eleni Georgiou",
+        "emailAddress": "hotel.santorini@trava.local",
+        "username": "hotel.santorini",
+        "countryCode": "GR"
+      },
+      "name": "Caldera Limestone Suites",
+      "cityName": "Santorini",
+      "countryCode": "GR",
+      "address": "Nomikos Cliff Path 14, Oia",
+      "description": "Whitewashed limestone suites carved into the northern caldera edge with quiet morning terraces and local breakfast.",
+      "starClass": 5,
+      "averageRating": 4.9,
+      "imageUrls": [
+        "https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?w=1200&q=80"
+      ],
+      "amenities": ["Breakfast included", "Caldera terrace", "Plunge pool", "Wi-Fi", "Airport transfer"],
+      "checkInTime": 900,
+      "checkOutTime": 660,
+      "cancellationPolicies": [
+        { "daysBeforeService": { "startDay": 7, "endDay": null }, "refundPercentage": 100 },
+        { "daysBeforeService": { "startDay": 2, "endDay": 7 }, "refundPercentage": 50 },
+        { "daysBeforeService": { "startDay": 0, "endDay": 2 }, "refundPercentage": 0 }
+      ],
+      "rooms": [
+        { "type": "Cave Courtyard Room", "number": 101, "bedCount": 1, "maxOccupancy": 2, "pricePerNight": 21000 },
+        { "type": "Caldera Terrace Suite", "number": 201, "bedCount": 1, "maxOccupancy": 2, "pricePerNight": 28500 },
+        { "type": "Two-Bedroom Limestone Villa", "number": 301, "bedCount": 2, "maxOccupancy": 4, "pricePerNight": 42000 }
+      ]
+    },
+    {
+      "moderator": {
+        "fullName": "Søren Holm",
+        "emailAddress": "hotel.copenhagen@trava.local",
+        "username": "hotel.copenhagen",
+        "countryCode": "DK"
+      },
+      "name": "Bredgade Courtyard Hotel",
+      "cityName": "Copenhagen",
+      "countryCode": "DK",
+      "address": "Bredgade 42, Indre By",
+      "description": "An 18th-century townhouse around a cobbled courtyard with oak floors, morning sourdough, and bicycles on loan.",
+      "starClass": 4,
+      "averageRating": 4.8,
+      "imageUrls": [
+        "https://images.unsplash.com/photo-1513622470522-26c3c8a854bc?w=1200&q=80"
+      ],
+      "amenities": ["Courtyard garden", "Complimentary bicycles", "Bakery breakfast", "Wi-Fi", "Reading room"],
+      "checkInTime": 900,
+      "checkOutTime": 660,
+      "cancellationPolicies": [
+        { "daysBeforeService": { "startDay": 3, "endDay": null }, "refundPercentage": 100 },
+        { "daysBeforeService": { "startDay": 0, "endDay": 3 }, "refundPercentage": 0 }
+      ],
+      "rooms": [
+        { "type": "Courtyard Single", "number": 102, "bedCount": 1, "maxOccupancy": 1, "pricePerNight": 16500 },
+        { "type": "Bredgade Double", "number": 204, "bedCount": 1, "maxOccupancy": 2, "pricePerNight": 22500 },
+        { "type": "Attic Loft", "number": 401, "bedCount": 2, "maxOccupancy": 3, "pricePerNight": 31000 }
+      ]
+    },
+    {
+      "moderator": {
+        "fullName": "Inês Carvalho",
+        "emailAddress": "hotel.lisbon@trava.local",
+        "username": "hotel.lisbon",
+        "countryCode": "PT"
+      },
+      "name": "Casa da Estrela",
+      "cityName": "Lisbon",
+      "countryCode": "PT",
+      "address": "Rua de São Bernardo 68, Estrela",
+      "description": "Sunlit azulejo-tiled rooms overlooking a citrus garden a short walk from Tram 28.",
+      "starClass": 4,
+      "averageRating": 4.9,
+      "imageUrls": [
+        "https://images.unsplash.com/photo-1555881400-74d7acaacd8b?w=1200&q=80"
+      ],
+      "amenities": ["Citrus garden", "Breakfast included", "Library lounge", "Wi-Fi", "Air conditioning"],
+      "checkInTime": 900,
+      "checkOutTime": 720,
+      "cancellationPolicies": [
+        { "daysBeforeService": { "startDay": 5, "endDay": null }, "refundPercentage": 100 },
+        { "daysBeforeService": { "startDay": 1, "endDay": 5 }, "refundPercentage": 50 },
+        { "daysBeforeService": { "startDay": 0, "endDay": 1 }, "refundPercentage": 0 }
+      ],
+      "rooms": [
+        { "type": "Garden Twin", "number": 101, "bedCount": 2, "maxOccupancy": 2, "pricePerNight": 15800 },
+        { "type": "Veranda Double", "number": 202, "bedCount": 1, "maxOccupancy": 2, "pricePerNight": 19500 },
+        { "type": "Estrela Suite", "number": 302, "bedCount": 2, "maxOccupancy": 4, "pricePerNight": 29000 }
+      ]
+    },
+    {
+      "moderator": {
+        "fullName": "Youssef El-Masry",
+        "emailAddress": "hotel.cairo@trava.local",
+        "username": "hotel.cairo",
+        "countryCode": "EG"
+      },
+      "name": "Nile Pavilion Zamalek",
+      "cityName": "Cairo",
+      "countryCode": "EG",
+      "address": "18 Hassan Sabry Street, Zamalek",
+      "description": "Quiet mid-century residence on Gezira Island with shaded river balconies and late-morning Egyptian breakfast.",
+      "starClass": 5,
+      "averageRating": 4.7,
+      "imageUrls": [
+        "https://images.unsplash.com/photo-1572252009286-268acec5ca0a?w=1200&q=80"
+      ],
+      "amenities": ["River view", "Rooftop terrace", "Breakfast included", "Wi-Fi", "Concierge"],
+      "checkInTime": 840,
+      "checkOutTime": 720,
+      "cancellationPolicies": [
+        { "daysBeforeService": { "startDay": 3, "endDay": null }, "refundPercentage": 100 },
+        { "daysBeforeService": { "startDay": 0, "endDay": 3 }, "refundPercentage": 0 }
+      ],
+      "rooms": [
+        { "type": "Garden Room", "number": 104, "bedCount": 1, "maxOccupancy": 2, "pricePerNight": 13500 },
+        { "type": "Nile Balcony Suite", "number": 305, "bedCount": 1, "maxOccupancy": 2, "pricePerNight": 21500 },
+        { "type": "Family Pavilion", "number": 402, "bedCount": 2, "maxOccupancy": 4, "pricePerNight": 32000 }
+      ]
+    },
+    {
+      "moderator": {
+        "fullName": "Camille Laurent",
+        "emailAddress": "hotel.paris@trava.local",
+        "username": "hotel.paris",
+        "countryCode": "FR"
+      },
+      "name": "Hôtel du Marais Calme",
+      "cityName": "Paris",
+      "countryCode": "FR",
+      "address": "24 Rue de Saintonge, 3e",
+      "description": "Linen-draped rooms tucked behind a limestone carriage gate in the Haut-Marais.",
+      "starClass": 4,
+      "averageRating": 4.8,
+      "imageUrls": [
+        "https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=1200&q=80"
+      ],
+      "amenities": ["Courtyard café", "Wi-Fi", "Air conditioning", "24h reception", "Luggage storage"],
+      "checkInTime": 900,
+      "checkOutTime": 660,
+      "cancellationPolicies": [
+        { "daysBeforeService": { "startDay": 4, "endDay": null }, "refundPercentage": 100 },
+        { "daysBeforeService": { "startDay": 0, "endDay": 4 }, "refundPercentage": 0 }
+      ],
+      "rooms": [
+        { "type": "Petite Chambre", "number": 101, "bedCount": 1, "maxOccupancy": 2, "pricePerNight": 19800 },
+        { "type": "Atelier Double", "number": 205, "bedCount": 1, "maxOccupancy": 2, "pricePerNight": 26500 },
+        { "type": "Mansard Suite", "number": 501, "bedCount": 2, "maxOccupancy": 3, "pricePerNight": 36000 }
+      ]
+    },
+    {
+      "moderator": {
+        "fullName": "Aoi Takahashi",
+        "emailAddress": "hotel.kyoto@trava.local",
+        "username": "hotel.kyoto",
+        "countryCode": "JP"
+      },
+      "name": "Kamo River Ryokan",
+      "cityName": "Kyoto",
+      "countryCode": "JP",
+      "address": "312 Kiyamachi-dori, Nakagyo Ward",
+      "description": "Cedar-framed tatami rooms with private cypress baths overlooking the Kamo River.",
+      "starClass": 5,
+      "averageRating": 4.9,
+      "imageUrls": [
+        "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?w=1200&q=80"
+      ],
+      "amenities": ["Cypress bath", "Tea room", "Japanese breakfast", "Garden view", "Wi-Fi"],
+      "checkInTime": 900,
+      "checkOutTime": 660,
+      "cancellationPolicies": [
+        { "daysBeforeService": { "startDay": 7, "endDay": null }, "refundPercentage": 100 },
+        { "daysBeforeService": { "startDay": 2, "endDay": 7 }, "refundPercentage": 50 },
+        { "daysBeforeService": { "startDay": 0, "endDay": 2 }, "refundPercentage": 0 }
+      ],
+      "rooms": [
+        { "type": "Cedar Tatami Room", "number": 101, "bedCount": 2, "maxOccupancy": 2, "pricePerNight": 24000 },
+        { "type": "River View Suite", "number": 201, "bedCount": 2, "maxOccupancy": 3, "pricePerNight": 35000 },
+        { "type": "Garden Pavilion", "number": 301, "bedCount": 3, "maxOccupancy": 4, "pricePerNight": 46000 }
+      ]
+    }
+  ],
+  "itineraries": [
+    {
+      "authorEmail": "henrik@trava.local",
+      "title": "Four slow days across Santorini",
+      "countries": ["GR"],
+      "daysFromNow": 14,
+      "days": [
+        {
+          "cityName": "Santorini",
+          "countryCode": "GR",
+          "notes": "Arrive in the afternoon, walk the quiet back lanes of Oia before sunset.",
+          "activities": [
+            { "name": "Oia cliffside walk", "description": "Follow the marble footpaths north past the maritime museum.", "time": "17:00", "cost": 0, "currency": "EUR" },
+            { "name": "Dinner at Ammoudi Bay", "description": "Grilled sea bream by the water.", "time": "19:30", "cost": 68, "currency": "EUR" }
+          ],
+          "budgets": [
+            { "category": "accommodation", "amount": 210, "currency": "EUR", "note": "Caldera Limestone Suites" },
+            { "category": "inCityTransport", "amount": 35, "currency": "EUR", "note": "Airport transfer" }
+          ]
+        },
+        {
+          "cityName": "Santorini",
+          "countryCode": "GR",
+          "notes": "Morning hike from Fira to Oia along the ridge.",
+          "activities": [
+            { "name": "Fira to Oia coastal trail", "description": "Start at 07:30 before the midday heat.", "time": "07:30", "cost": 0, "currency": "EUR" },
+            { "name": "Late lunch in Imerovigli", "description": "Fava, caper leaves, and chilled Assyrtiko.", "time": "13:00", "cost": 48, "currency": "EUR" }
+          ],
+          "budgets": [
+            { "category": "accommodation", "amount": 210, "currency": "EUR", "note": "Night 2" },
+            { "category": "food", "amount": 42, "currency": "EUR", "note": "Bakery and evening wine" }
+          ]
+        },
+        {
+          "cityName": "Santorini",
+          "countryCode": "GR",
+          "notes": "Small boat across to Thirassia and quiet swimming coves.",
+          "activities": [
+            { "name": "Ferry to Thirassia", "description": "Slow lunch in Manolas overlooking the main island.", "time": "10:00", "cost": 45, "currency": "EUR" }
+          ],
+          "budgets": [
+            { "category": "accommodation", "amount": 210, "currency": "EUR", "note": "Night 3" },
+            { "category": "food", "amount": 55, "currency": "EUR", "note": "Island taverna" }
+          ]
+        },
+        {
+          "cityName": "Santorini",
+          "countryCode": "GR",
+          "notes": "Final swim and afternoon departure.",
+          "activities": [
+            { "name": "Morning coffee in Pyrgos", "description": "Inland hillside village with calm squares.", "time": "09:30", "cost": 18, "currency": "EUR" }
+          ],
+          "budgets": [
+            { "category": "inCityTransport", "amount": 35, "currency": "EUR", "note": "Transfer to airport" }
+          ]
+        }
+      ]
+    },
+    {
+      "authorEmail": "clara@trava.local",
+      "title": "Copenhagen to Lisbon: Architecture and bakeries",
+      "countries": ["DK", "PT"],
+      "daysFromNow": 20,
+      "days": [
+        {
+          "cityName": "Copenhagen",
+          "countryCode": "DK",
+          "notes": "Morning cardamom buns and harbour ferry across to Refshaleøen.",
+          "activities": [
+            { "name": "Harbour bus to Refshaleøen", "description": "Ride the yellow electric ferry along the water.", "time": "09:00", "cost": 12, "currency": "EUR" },
+            { "name": "Louisiana Museum of Modern Art", "description": "Short coastal train north to Humlebæk.", "time": "13:00", "cost": 22, "currency": "EUR" }
+          ],
+          "budgets": [
+            { "category": "accommodation", "amount": 225, "currency": "EUR", "note": "Bredgade Courtyard Hotel" },
+            { "category": "food", "amount": 65, "currency": "EUR", "note": "Bakery and smørrebrød" }
+          ]
+        },
+        {
+          "cityName": "Copenhagen",
+          "countryCode": "DK",
+          "notes": "Cycle through Frederiksberg Gardens and Vesterbro.",
+          "activities": [
+            { "name": "Frederiksberg cycle loop", "description": "Stop at Værnedamsvej for coffee.", "time": "10:00", "cost": 14, "currency": "EUR" }
+          ],
+          "budgets": [
+            { "category": "accommodation", "amount": 225, "currency": "EUR", "note": "Night 2" },
+            { "category": "food", "amount": 72, "currency": "EUR", "note": "Dinner in Indre By" }
+          ]
+        },
+        {
+          "cityName": "Lisbon",
+          "countryCode": "PT",
+          "notes": "Morning flight south; settle into Estrela.",
+          "activities": [
+            { "name": "Jardim da Estrela afternoon", "description": "Read under the fig trees and take Tram 28 at dusk.", "time": "16:30", "cost": 8, "currency": "EUR" }
+          ],
+          "budgets": [
+            { "category": "accommodation", "amount": 195, "currency": "EUR", "note": "Casa da Estrela" },
+            { "category": "food", "amount": 48, "currency": "EUR", "note": "Tasca dinner" }
+          ]
+        },
+        {
+          "cityName": "Lisbon",
+          "countryCode": "PT",
+          "notes": "Walk Alfama early before tour groups arrive, then ferry across the Tagus.",
+          "activities": [
+            { "name": "Cacilhas river ferry", "description": "Seafood lunch facing Lisbon's hills.", "time": "12:30", "cost": 36, "currency": "EUR" }
+          ],
+          "budgets": [
+            { "category": "accommodation", "amount": 195, "currency": "EUR", "note": "Night 2 in Lisbon" }
+          ]
+        }
+      ],
+      "transportCosts": [
+        { "mode": "Flight", "fromCityName": "Copenhagen", "fromCountryCode": "DK", "toCityName": "Lisbon", "toCountryCode": "PT", "amount": 215, "currency": "EUR", "dayIndex": 2 }
+      ]
+    },
+    {
+      "authorEmail": "kenji@trava.local",
+      "title": "Kyoto mornings and backstreet coffee",
+      "countries": ["JP"],
+      "daysFromNow": 28,
+      "days": [
+        {
+          "cityName": "Kyoto",
+          "countryCode": "JP",
+          "notes": "Early walk along the Kamo River and kissaten coffee.",
+          "activities": [
+            { "name": "Philosopher's Path at 07:00", "description": "Quiet canal walk before temple gates get busy.", "time": "07:00", "cost": 0, "currency": "JPY" },
+            { "name": "Nanzen-ji gardens", "description": "Aqueduct and moss courtyards.", "time": "09:00", "cost": 600, "currency": "JPY" }
+          ],
+          "budgets": [
+            { "category": "accommodation", "amount": 36000, "currency": "JPY", "note": "Kamo River Ryokan" },
+            { "category": "food", "amount": 7500, "currency": "JPY", "note": "Coffee, soba, and izakaya" }
+          ]
+        },
+        {
+          "cityName": "Kyoto",
+          "countryCode": "JP",
+          "notes": "Craft shops in Nakagyo and afternoon ceramics in Higashiyama.",
+          "activities": [
+            { "name": "Kawai Kanjiro House", "description": "Quiet wood-and-kiln folk craft museum.", "time": "10:30", "cost": 900, "currency": "JPY" }
+          ],
+          "budgets": [
+            { "category": "accommodation", "amount": 36000, "currency": "JPY", "note": "Night 2" },
+            { "category": "inCityTransport", "amount": 1400, "currency": "JPY", "note": "Subway and bus pass" }
+          ]
+        },
+        {
+          "cityName": "Kyoto",
+          "countryCode": "JP",
+          "notes": "Arashiyama back temples away from the main bamboo street.",
+          "activities": [
+            { "name": "Otagi Nenbutsu-ji", "description": "Mossy stone statues in the northern hills.", "time": "08:30", "cost": 500, "currency": "JPY" }
+          ],
+          "budgets": [
+            { "category": "accommodation", "amount": 36000, "currency": "JPY", "note": "Night 3" },
+            { "category": "food", "amount": 8200, "currency": "JPY", "note": "Tofu lunch and tea" }
+          ]
+        }
+      ]
+    },
+    {
+      "authorEmail": "nadia@trava.local",
+      "title": "Cairo & Alexandria: Limestone, river, and sea",
+      "countries": ["EG"],
+      "daysFromNow": 12,
+      "days": [
+        {
+          "cityName": "Cairo",
+          "countryCode": "EG",
+          "notes": "Dawn at the Giza plateau followed by a quiet afternoon in Zamalek.",
+          "activities": [
+            { "name": "Pyramids of Giza at opening", "description": "Arrive at 08:00 for soft morning light.", "time": "08:00", "cost": 700, "currency": "EGP" },
+            { "name": "Felucca sail at sunset", "description": "One hour on the Nile from Gezira Island.", "time": "17:00", "cost": 450, "currency": "EGP" }
+          ],
+          "budgets": [
+            { "category": "accommodation", "amount": 6500, "currency": "EGP", "note": "Nile Pavilion Zamalek" },
+            { "category": "food", "amount": 1400, "currency": "EGP", "note": "Koshary and river dinner" }
+          ]
+        },
+        {
+          "cityName": "Cairo",
+          "countryCode": "EG",
+          "notes": "Islamic Cairo mosques, brass workshops, and Al-Azhar Park.",
+          "activities": [
+            { "name": "Al-Muizz Street morning walk", "description": "Qalawun complex and Bayt Al-Suhaymi.", "time": "09:30", "cost": 400, "currency": "EGP" }
+          ],
+          "budgets": [
+            { "category": "accommodation", "amount": 6500, "currency": "EGP", "note": "Night 2" },
+            { "category": "food", "amount": 1200, "currency": "EGP", "note": "Tea and dinner" }
+          ]
+        },
+        {
+          "cityName": "Alexandria",
+          "countryCode": "EG",
+          "notes": "Morning train north to the Mediterranean corniche.",
+          "activities": [
+            { "name": "Bibliotheca Alexandrina", "description": "Reading room and manuscript museum.", "time": "11:30", "cost": 300, "currency": "EGP" }
+          ],
+          "budgets": [
+            { "category": "food", "amount": 1300, "currency": "EGP", "note": "Seafood along the harbour" }
+          ]
+        }
+      ],
+      "transportCosts": [
+        { "mode": "Train", "fromCityName": "Cairo", "fromCountryCode": "EG", "toCityName": "Alexandria", "toCountryCode": "EG", "amount": 250, "currency": "EGP", "dayIndex": 2 }
+      ]
+    }
+  ],
+  "posts": [
+    {
+      "authorEmail": "clara@trava.local",
+      "title": "Postcards from the lake: five unhurried mornings in Haute-Savoie",
+      "body": "We arrived in Annecy on a Tuesday evening when the canals were already quiet and the shutters along Rue Sainte-Claire were closing for the night. Over five days we kept a simple rhythm: bakery at seven-thirty, a cold swim off the stone steps near Veyrier-du-Lac, and long afternoons sketching on the grass while the ferry bells echoed across the water. Slowing down meant we spent half as much and remembered twice as much.",
+      "tags": ["slow-travel", "europe", "france"],
+      "itineraryTitle": "Copenhagen to Lisbon: Architecture and bakeries",
+      "comments": [
+        { "authorEmail": "henrik@trava.local", "text": "The early swim at Veyrier-du-Lac is the best part of Annecy—zero crowds before nine." },
+        { "authorEmail": "nadia@trava.local", "text": "Bookmarking this rhythm for autumn. Thank you for sharing the quiet spots." }
+      ],
+      "likedBy": ["henrik@trava.local", "nadia@trava.local", "kenji@trava.local"]
+    },
+    {
+      "authorEmail": "kenji@trava.local",
+      "title": "Early trains, wet cedar, and six quiet coffee counters before nine",
+      "body": "Kyoto rewards anyone willing to set an alarm for six. Before the tour buses reach Higashiyama, the stone lanes smell of rain and cedar, shopkeepers are sweeping thresholds with bamboo brooms, and old kissaten counters are warming flannel-drip kettles. This guide maps six neighbourhoods where you can spend an entire morning on foot with a notebook and a single train pass.",
+      "tags": ["japan", "slow-travel", "coffee"],
+      "itineraryTitle": "Kyoto mornings and backstreet coffee",
+      "comments": [
+        { "authorEmail": "clara@trava.local", "text": "Cloned your Kyoto itinerary straight away—those morning timings are gold." }
+      ],
+      "likedBy": ["clara@trava.local", "henrik@trava.local", "nadia@trava.local"]
+    },
+    {
+      "authorEmail": "clara@trava.local",
+      "title": "Packing one linen weekender for four days along the Tagus",
+      "body": "Lisbon's hills make every extra kilogram feel personal. After three trips with overpacked rollers, I switched to a single soft canvas weekender: two linen shirts, one knit for the Atlantic breeze, comfortable leather walking shoes, and a pocket camera. Skipping baggage claim meant catching the first sunlit tram up to Estrela forty minutes after landing.",
+      "tags": ["packing", "europe", "portugal"],
+      "itineraryTitle": "Copenhagen to Lisbon: Architecture and bakeries",
+      "comments": [
+        { "authorEmail": "kenji@trava.local", "text": "Travelling carry-on only changes the first afternoon of every trip." }
+      ],
+      "likedBy": ["kenji@trava.local", "nadia@trava.local"]
+    },
+    {
+      "authorEmail": "nadia@trava.local",
+      "title": "Keeping a travel budget across markets, small kitchens, and buses",
+      "body": "A travel budget doesn't have to feel like austerity. In Oaxaca, logging each day's market breakfast, clay workshop, and collectivo fare in pesos while viewing the total in my home currency took thirty seconds each evening—and freed me up to say yes to a long mezcal tasting without guessing what was left for the rest of the week.",
+      "tags": ["budgeting", "mexico", "slow-travel"],
+      "comments": [],
+      "likedBy": ["henrik@trava.local", "clara@trava.local"]
+    },
+    {
+      "authorEmail": "nadia@trava.local",
+      "title": "Crossing Cairo at dawn before the bridges wake up",
+      "body": "From Zamalek you can watch the Nile turn from slate to gold before seven in the morning. Walk south across Qasr El Nil Bridge while the city is still cool, stop for ful and warm baladi bread on a side street off Talaat Harb, and reach Al-Muizz Street just as the wooden mashrabiya doors swing open.",
+      "tags": ["egypt", "architecture", "slow-travel"],
+      "itineraryTitle": "Cairo & Alexandria: Limestone, river, and sea",
+      "comments": [
+        { "authorEmail": "henrik@trava.local", "text": "Just added Zamalek to our winter list—this reads like a postcard." }
+      ],
+      "likedBy": ["henrik@trava.local", "clara@trava.local", "kenji@trava.local"]
+    },
+    {
+      "authorEmail": "henrik@trava.local",
+      "title": "A winter weekend in Bredgade: bakeries, ferries, and warm light",
+      "body": "Copenhagen in late autumn is built for short days and warm rooms. Stay near Bredgade so you can walk to the harbour bus in five minutes, cross to Christianshavn for morning rye bread, and spend the afternoon inside quiet brick museums while the low sun reflects off the canals.",
+      "tags": ["europe", "denmark", "architecture"],
+      "itineraryTitle": "Four slow days across Santorini",
+      "comments": [],
+      "likedBy": ["clara@trava.local"]
+    }
+  ]
+}

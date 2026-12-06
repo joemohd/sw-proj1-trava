@@ -8,6 +8,7 @@ import {
   useId,
   useRef,
   useState,
+  type FocusEvent,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -21,9 +22,12 @@ export interface TooltipProps {
   children: ReactElement<Record<string, unknown>>;
 }
 
+type TooltipSide = "top" | "bottom";
+type TooltipAlign = "center" | "start" | "end";
+
 /**
  * WCAG 1.4.13 compliant tooltip: 350ms hover delay (0ms on keyboard focus),
- * hoverable content, and Escape-key dismissible.
+ * hoverable content, Escape-key dismissible, and viewport collision flipping.
  */
 export function Tooltip({
   content,
@@ -32,7 +36,11 @@ export function Tooltip({
   children,
 }: TooltipProps) {
   const tooltipId = useId();
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
+  const [side, setSide] = useState<TooltipSide>("top");
+  const [align, setAlign] = useState<TooltipAlign>("center");
   const showTimerRef = useRef<number | null>(null);
   const hideTimerRef = useRef<number | null>(null);
 
@@ -47,16 +55,43 @@ export function Tooltip({
     }
   }, []);
 
+  const updatePlacement = useCallback(() => {
+    const anchor = anchorRef.current;
+    const tip = tooltipRef.current;
+    if (!anchor || !tip) return;
+
+    const anchorRect = anchor.getBoundingClientRect();
+    const tipRect = tip.getBoundingClientRect();
+    const margin = 12;
+
+    const needsBottom = anchorRect.top < tipRect.height + margin;
+    setSide(needsBottom ? "bottom" : "top");
+
+    const halfWidth = tipRect.width / 2;
+    const centerX = anchorRect.left + anchorRect.width / 2;
+    if (centerX - halfWidth < margin) {
+      setAlign("start");
+    } else if (centerX + halfWidth > window.innerWidth - margin) {
+      setAlign("end");
+    } else {
+      setAlign("center");
+    }
+  }, []);
+
   const show = useCallback(
     (delay: number) => {
       clearTimers();
-      if (delay === 0) {
+      const open = () => {
+        updatePlacement();
         setVisible(true);
+      };
+      if (delay === 0) {
+        open();
       } else {
-        showTimerRef.current = window.setTimeout(() => setVisible(true), delay);
+        showTimerRef.current = window.setTimeout(open, delay);
       }
     },
-    [clearTimers],
+    [clearTimers, updatePlacement],
   );
 
   const hide = useCallback(
@@ -82,6 +117,12 @@ export function Tooltip({
 
   useEffect(() => clearTimers, [clearTimers]);
 
+  const handleBlur = (event: FocusEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      hide(0);
+    }
+  };
+
   const describedBy = isValidElement(children)
     ? cn(children.props["aria-describedby"] as string | undefined, tooltipId)
     : undefined;
@@ -92,17 +133,21 @@ export function Tooltip({
 
   return (
     <div
+      ref={anchorRef}
       className={cn("tooltip-anchor", className)}
       onPointerEnter={() => show(delayMs)}
       onPointerLeave={() => hide()}
       onFocus={() => show(0)}
-      onBlur={() => hide(0)}
+      onBlur={handleBlur}
     >
       {trigger}
       <div
+        ref={tooltipRef}
         id={tooltipId}
         role="tooltip"
         data-visible={visible ? "true" : undefined}
+        data-side={side}
+        data-align={align}
         className="ui-tooltip"
       >
         {content}

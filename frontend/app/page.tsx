@@ -12,88 +12,21 @@ import {
   MetaText,
   Prose,
   Wordmark,
-  type LedgerRow,
 } from "@/components/ui";
+import {
+  getLandingFlights,
+  getLandingHotels,
+  getLandingItinerary,
+  getLandingJournal,
+  type LandingListingRow,
+} from "@/lib/api/landing";
+import { ROUTES } from "@/lib/routes";
 
 export const metadata: Metadata = {
   title: "Trava — A Quieter Way to Travel",
   description:
     "Search flights and independent hotels, browse public itineraries with full budgets, and read travel stories in one calm place.",
 };
-
-interface ListingRow {
-  readonly code: string;
-  readonly title: string;
-  readonly meta: string;
-  readonly href: string;
-}
-
-const SAMPLE_FLIGHTS: readonly ListingRow[] = [
-  {
-    code: "CPH → LIS",
-    title: "Copenhagen to Lisbon",
-    meta: "08:40 local · Direct · Cabin and checked bag",
-    href: "/flights",
-  },
-  {
-    code: "NCE → FCO",
-    title: "Nice to Rome Fiumicino",
-    meta: "11:15 local · Direct · Cabin bag included",
-    href: "/flights",
-  },
-  {
-    code: "ATH → JTR",
-    title: "Athens to Santorini",
-    meta: "14:25 local · Direct · Flexible cancellation",
-    href: "/flights",
-  },
-];
-
-const SAMPLE_STAYS: readonly ListingRow[] = [
-  {
-    code: "Santorini",
-    title: "Caldera Limestone Suites",
-    meta: "3 nights · Breakfast included · Free cancellation",
-    href: "/hotels",
-  },
-  {
-    code: "Copenhagen",
-    title: "Bredgade Courtyard Hotel",
-    meta: "2 nights · Check-in 15:00 · 4.9 guest rating",
-    href: "/hotels",
-  },
-  {
-    code: "Lisbon",
-    title: "Casa da Estrela",
-    meta: "4 nights · Quiet garden rooms · Upfront policies",
-    href: "/hotels",
-  },
-];
-
-const BUDGET_ROWS: LedgerRow[] = [
-  { label: "Return flights · CPH to JTR", value: "€420" },
-  { label: "Hotel stay · 4 nights", value: "€780" },
-  { label: "Ferry and dining estimate", value: "€260" },
-  { label: "Total estimate", value: "€1,460 · $1,591", tone: "total" },
-];
-
-const STORIES = [
-  {
-    meta: "Kyoto · 7 min read",
-    title: "Early trains, wet cedar, and six quiet coffee counters before nine",
-    href: "/journal",
-  },
-  {
-    meta: "Lisbon · 5 min read",
-    title: "Packing one linen weekender for four days along the Tagus",
-    href: "/journal",
-  },
-  {
-    meta: "Oaxaca · 8 min read",
-    title: "Keeping a travel budget across markets, small kitchens, and buses",
-    href: "/journal",
-  },
-] as const;
 
 const PRINCIPLES = [
   {
@@ -113,29 +46,48 @@ const PRINCIPLES = [
 function ListingRows({
   rows,
   label,
+  isSample,
 }: {
-  rows: readonly ListingRow[];
+  rows: readonly LandingListingRow[];
   label: string;
+  isSample?: boolean;
 }) {
   return (
-    <div className="route-list" aria-label={label}>
-      {rows.map((row) => (
-        <Link key={row.code} href={row.href} className="route-row">
-          <span className="route-code">{row.code}</span>
-          <span className="route-title">{row.title}</span>
-          <MetaText tabular className="route-meta">
-            {row.meta}
-          </MetaText>
-          <span className="route-arrow" aria-hidden="true">
-            →
-          </span>
-        </Link>
-      ))}
-    </div>
+    <>
+      <ul className="route-list" aria-label={label}>
+        {rows.map((row) => (
+          <li key={row.id}>
+            <Link href={row.href} className="route-row">
+              <span className="route-code">{row.code}</span>
+              <span className="route-title">{row.title}</span>
+              <MetaText tabular className="route-meta">
+                {row.meta}
+              </MetaText>
+              <span className="route-arrow" aria-hidden="true">
+                →
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {isSample && (
+        <MetaText className="mt-3 block">
+          Illustrative examples shown — live schedules and fares load when
+          connected.
+        </MetaText>
+      )}
+    </>
   );
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  const [flights, stays, itinerary, journal] = await Promise.all([
+    getLandingFlights(),
+    getLandingHotels(),
+    getLandingItinerary(),
+    getLandingJournal(),
+  ]);
+
   return (
     <div className="landing-shell flex min-h-dvh flex-col">
       <a href="#main-content" className="skip-link">
@@ -166,22 +118,24 @@ export default function HomePage() {
               </h1>
 
               <div className="hero-photo-actions">
-                <Link href="/register" className="hero-btn-signup">
-                  sign up
-                </Link>
-                <Link href="/login" className="hero-btn-login">
-                  log in
-                </Link>
+                <ButtonLink href={ROUTES.register} variant="ghost" tone="on-dark">
+                  Create account
+                </ButtonLink>
+                <LinkButton href={ROUTES.login} tone="on-dark">
+                  Sign in
+                </LinkButton>
               </div>
             </div>
           </div>
 
           <div className="hero-editorial-panel">
             <div className="hero-editorial-inner">
-              <h2 className="hero-editorial-headline">A quieter way to travel</h2>
-              <p className="hero-editorial-deck">
+              <Heading as="h2" className="hero-editorial-headline">
+                A quieter way to travel
+              </Heading>
+              <Prose variant="lead" className="hero-editorial-deck">
                 Plan, book, and remember every journey in one calm place.
-              </p>
+              </Prose>
             </div>
           </div>
         </section>
@@ -200,8 +154,8 @@ export default function HomePage() {
                   alt="Paper folder holding boarding passes, a day rail travel card, handwritten notes, and a folded European map"
                   width={632}
                   height={616}
-                  sizes="(min-width: 58rem) 19rem, 76vw"
-                  className="object-shadow object-ticket h-auto w-full max-w-[19rem]"
+                  sizes="(min-width: 58rem) 15rem, 42vw"
+                  className="object-shadow object-ticket"
                 />
               </figure>
 
@@ -220,13 +174,17 @@ export default function HomePage() {
                   Compare fares, baggage, and local airport times upfront.
                 </Prose>
 
-                <LinkButton href="/flights" className="px-0">
+                <LinkButton href={ROUTES.flights} className="px-0">
                   Search flights
                 </LinkButton>
               </div>
             </div>
 
-            <ListingRows rows={SAMPLE_FLIGHTS} label="Sample flights" />
+            <ListingRows
+              rows={flights.items}
+              label="Featured upcoming flights"
+              isSample={flights.isSample}
+            />
           </div>
         </section>
 
@@ -253,7 +211,7 @@ export default function HomePage() {
                   Independent rooms, full stay totals, and verified guest reviews.
                 </Prose>
 
-                <LinkButton href="/hotels" className="px-0">
+                <LinkButton href={ROUTES.hotels} className="px-0">
                   Browse hotels
                 </LinkButton>
               </div>
@@ -264,13 +222,17 @@ export default function HomePage() {
                   alt="Silver hotel breakfast tray with coffee cup, toast rack, creamer, and folded morning newspaper"
                   width={771}
                   height={458}
-                  sizes="(min-width: 58rem) 24rem, 80vw"
-                  className="object-shadow object-tray h-auto w-full max-w-[24rem]"
+                  sizes="(min-width: 58rem) 18.5rem, 52vw"
+                  className="object-shadow object-tray"
                 />
               </figure>
             </div>
 
-            <ListingRows rows={SAMPLE_STAYS} label="Sample stays" />
+            <ListingRows
+              rows={stays.items}
+              label="Highest-rated independent stays"
+              isSample={stays.isSample}
+            />
           </div>
         </section>
 
@@ -288,8 +250,8 @@ export default function HomePage() {
                   alt="Open cream ruled travel notebook titled Day 3 Santorini Greece with a taped Polaroid of blue domes and packing notes"
                   width={949}
                   height={710}
-                  sizes="(min-width: 58rem) 25rem, 80vw"
-                  className="object-shadow object-notebook h-auto w-full max-w-[25rem]"
+                  sizes="(min-width: 58rem) 19rem, 50vw"
+                  className="object-shadow object-notebook"
                 />
               </figure>
 
@@ -308,17 +270,26 @@ export default function HomePage() {
                   Browse public day-by-day plans with built-in currency conversion.
                 </Prose>
 
-                <div className="budget-ledger" aria-label="Example trip budget">
+                <div
+                  className="budget-ledger"
+                  aria-label={`Trip budget for ${itinerary.title}`}
+                >
                   <div className="budget-ledger-head">
-                    <span>Santorini · 4 days</span>
-                    <span>EUR to USD</span>
+                    <span>{itinerary.headingMeta}</span>
+                    <span>{itinerary.currencyLabel}</span>
                   </div>
 
-                  <LedgerList rows={BUDGET_ROWS} />
+                  <LedgerList rows={itinerary.rows} />
+                  {itinerary.isSample && (
+                    <MetaText className="mt-3 block">
+                      Illustrative trip budget — live public itineraries load
+                      when connected.
+                    </MetaText>
+                  )}
                 </div>
 
                 <div className="mt-6">
-                  <LinkButton href="/itineraries" className="px-0">
+                  <LinkButton href={itinerary.href} className="px-0">
                     Browse public itineraries
                   </LinkButton>
                 </div>
@@ -346,7 +317,7 @@ export default function HomePage() {
                   Stories from the road
                 </Heading>
               </div>
-              <LinkButton href="/journal" className="px-0">
+              <LinkButton href={ROUTES.journal} className="px-0">
                 Read all stories
               </LinkButton>
             </div>
@@ -358,37 +329,45 @@ export default function HomePage() {
                   alt="Handwritten vintage French postcard from Annecy with blue postage stamp"
                   width={583}
                   height={372}
-                  sizes="(min-width: 58rem) 26rem, 86vw"
+                  sizes="(min-width: 58rem) 19.5rem, 52vw"
                   className="journal-postcard"
                 />
 
                 <MetaText tabular className="journal-list-meta">
-                  Annecy, France · 6 min read
+                  {journal.featured.meta}
                 </MetaText>
                 <Heading as="h3" scale="h2" className="mt-1 mb-3">
-                  Postcards from the lake: five unhurried mornings in Haute-Savoie
+                  {journal.featured.title}
                 </Heading>
                 <Prose className="mb-4 text-text-secondary">
-                  Real notes and destination guides from fellow travellers.
+                  {journal.featured.excerpt}
                 </Prose>
-                <LinkButton href="/journal" className="px-0">
+                <LinkButton href={journal.featured.href} className="px-0">
                   Read story
                 </LinkButton>
               </article>
 
               <ul className="journal-list">
-                {STORIES.map((story) => (
-                  <li key={story.title} className="journal-list-item">
+                {journal.list.map((story) => (
+                  <li key={story.id} className="journal-list-item">
                     <Link href={story.href} className="journal-list-link">
                       <MetaText tabular className="journal-list-meta">
                         {story.meta}
                       </MetaText>
-                      <h3 className="journal-list-title">{story.title}</h3>
+                      <Heading as="h3" className="journal-list-title">
+                        {story.title}
+                      </Heading>
                     </Link>
                   </li>
                 ))}
               </ul>
             </div>
+            {journal.isSample && (
+              <MetaText className="mt-4 block">
+                Illustrative stories shown — community posts load when
+                connected.
+              </MetaText>
+            )}
           </div>
         </section>
 
@@ -409,8 +388,10 @@ export default function HomePage() {
               <ul className="principles-list">
                 {PRINCIPLES.map((item) => (
                   <li key={item.title}>
-                    <h3 className="principles-title">{item.title}</h3>
-                    <p className="principles-copy">{item.copy}</p>
+                    <Heading as="h3" className="principles-title">
+                      {item.title}
+                    </Heading>
+                    <Prose className="principles-copy">{item.copy}</Prose>
                   </li>
                 ))}
               </ul>
@@ -431,10 +412,10 @@ export default function HomePage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <ButtonLink href="/register" variant="primary">
-                Create an account
+              <ButtonLink href={ROUTES.register} variant="primary">
+                Create account
               </ButtonLink>
-              <ButtonLink href="/flights" variant="secondary">
+              <ButtonLink href={ROUTES.flights} variant="secondary">
                 Search flights
               </ButtonLink>
             </div>
@@ -446,7 +427,7 @@ export default function HomePage() {
         <div className="app-container">
           <div className="landing-footer-grid">
             <div>
-              <Link href="/" className="no-underline" aria-label="Trava home">
+              <Link href={ROUTES.home} className="no-underline" aria-label="Trava home">
                 <Wordmark showMark markSize={24} />
               </Link>
               <p className="mt-4 max-w-[30ch] text-sm leading-relaxed text-text-secondary">
@@ -459,13 +440,13 @@ export default function HomePage() {
               <h3 className="footer-col-title">Search</h3>
               <ul className="footer-links">
                 <li>
-                  <Link href="/flights">Search flights</Link>
+                  <Link href={ROUTES.flights}>Search flights</Link>
                 </li>
                 <li>
-                  <Link href="/hotels">Browse hotels</Link>
+                  <Link href={ROUTES.hotels}>Browse hotels</Link>
                 </li>
                 <li>
-                  <Link href="/itineraries">Public itineraries</Link>
+                  <Link href={ROUTES.itineraries}>Public itineraries</Link>
                 </li>
               </ul>
             </div>
@@ -474,13 +455,13 @@ export default function HomePage() {
               <h3 className="footer-col-title">Community</h3>
               <ul className="footer-links">
                 <li>
-                  <Link href="/journal">Travel journal</Link>
+                  <Link href={ROUTES.journal}>Travel journal</Link>
                 </li>
                 <li>
-                  <Link href="/login">Sign in</Link>
+                  <Link href={ROUTES.login}>Sign in</Link>
                 </li>
                 <li>
-                  <Link href="/register">Create an account</Link>
+                  <Link href={ROUTES.register}>Create account</Link>
                 </li>
               </ul>
             </div>

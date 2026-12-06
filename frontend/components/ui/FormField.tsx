@@ -7,23 +7,33 @@ import {
   type FocusEvent,
   type InputHTMLAttributes,
   type ReactNode,
+  type Ref,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
 import { cn } from "@/lib/cn";
+import { normalizePhoneNumber } from "@/lib/phone";
+
+export { normalizePhoneNumber };
+
+export interface FieldErrorProps {
+  id?: string;
+  message?: string;
+}
 
 /**
- * Postel's Law phone number normalizer: accepts arbitrary spaces/dashes and
- * formats cleanly on blur without scolding the user.
+ * Canonical non-colour `!` inline field error signifier.
  */
-export function normalizePhoneNumber(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return "";
-  const hasPlus = trimmed.startsWith("+");
-  const digits = trimmed.replace(/\D/g, "");
-  if (digits.length < 7) return trimmed;
-  const grouped = digits.replace(/(\d{2})(?=\d)/g, "$1 ").trim();
-  return hasPlus ? `+${grouped}` : grouped;
+export function FieldError({ id, message }: FieldErrorProps) {
+  if (!message) return null;
+  return (
+    <div id={id} className="field-error is-visible" role="alert">
+      <span className="error-icon" aria-hidden="true">
+        !
+      </span>
+      <span>{message}</span>
+    </div>
+  );
 }
 
 export interface FormFieldProps {
@@ -98,34 +108,34 @@ export function FormField({
 
       {children}
 
-      {error && (
-        <div
-          id={errorId}
-          className="field-error is-visible"
-          role="alert"
-        >
-          <span className="error-icon" aria-hidden="true">
-            !
-          </span>
-          <span>{error}</span>
-        </div>
-      )}
+      <FieldError id={errorId} message={error} />
     </div>
   );
 }
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+  ref?: Ref<HTMLInputElement>;
   label?: string;
   hint?: string;
   /** External validation error message (takes precedence over native blur validation). */
   error?: string;
   /** Custom error message shown when native HTML5 constraint validation fails on blur. */
   validationMessage?: string;
+  /** Disable native HTML5 blur validation when a form manages its own validation messages. */
+  disableNativeValidation?: boolean;
   /** Optional Postel normalization applied on blur. */
   normalize?: "phone" | ((value: string) => string);
+  /** Callback invoked with the normalized value on blur (required to keep controlled inputs in sync). */
+  onNormalized?: (value: string) => void;
   /** Explicit visual state override (e.g. for server-verified validity). */
   invalid?: boolean;
   valid?: boolean;
+  /** Optional inline adornment rendered inside a wrapper next to the `<input>` (e.g. password toggle). */
+  endAdornment?: ReactNode;
+  /** Optional class applied to the wrapper created when `endAdornment` is provided. */
+  inputWrapperClassName?: string;
+  /** Optional supplemental content rendered below the input inside `FormField` (e.g. password checklist). */
+  afterInput?: ReactNode;
   fieldClassName?: string;
 }
 
@@ -134,14 +144,20 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
  * optional Postel normalization, and automatic FormField accessibility wiring.
  */
 export function Input({
+  ref,
   id: providedId,
   label,
   hint,
   error: externalError,
   validationMessage,
+  disableNativeValidation = false,
   normalize,
+  onNormalized,
   invalid: externalInvalid,
   valid,
+  endAdornment,
+  inputWrapperClassName,
+  afterInput,
   fieldClassName,
   className,
   onBlur,
@@ -158,7 +174,11 @@ export function Input({
   const [nativeMsg, setNativeMsg] = useState<string | undefined>(undefined);
   const [statusMsg, setStatusMsg] = useState<string | undefined>(undefined);
 
-  const activeError = externalError ?? (touchedInvalid ? (validationMessage ?? nativeMsg) : undefined);
+  const activeError =
+    externalError ??
+    (!disableNativeValidation && touchedInvalid
+      ? (validationMessage ?? nativeMsg)
+      : undefined);
   const isInvalid = externalInvalid ?? Boolean(activeError);
 
   const handleBlur = (event: FocusEvent<HTMLInputElement>) => {
@@ -169,19 +189,26 @@ export function Input({
       const normalized =
         normalize === "phone" ? normalizePhoneNumber(raw) : normalize(raw);
       if (normalized !== raw) {
-        el.value = normalized;
-        setStatusMsg("Normalized");
+        if (onNormalized) {
+          onNormalized(normalized);
+          setStatusMsg("Formatted");
+        } else if (props.value === undefined) {
+          el.value = normalized;
+          setStatusMsg("Formatted");
+        }
       } else if (!raw.trim()) {
         setStatusMsg(undefined);
       }
     }
 
-    if (!el.validity.valid) {
-      setTouchedInvalid(true);
-      setNativeMsg(el.validationMessage);
-    } else {
-      setTouchedInvalid(false);
-      setNativeMsg(undefined);
+    if (!disableNativeValidation) {
+      if (!el.validity.valid) {
+        setTouchedInvalid(true);
+        setNativeMsg(el.validationMessage);
+      } else {
+        setTouchedInvalid(false);
+        setNativeMsg(undefined);
+      }
     }
 
     onBlur?.(event);
@@ -189,7 +216,7 @@ export function Input({
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     const el = event.currentTarget;
-    if (touchedInvalid && el.validity.valid) {
+    if (!disableNativeValidation && touchedInvalid && el.validity.valid) {
       setTouchedInvalid(false);
       setNativeMsg(undefined);
     }
@@ -205,6 +232,7 @@ export function Input({
 
   const inputEl = (
     <input
+      ref={ref}
       id={id}
       aria-invalid={isInvalid ? "true" : undefined}
       aria-describedby={describedBy}
@@ -220,7 +248,16 @@ export function Input({
     />
   );
 
-  if (!label) return inputEl;
+  const controlEl = endAdornment ? (
+    <div className={inputWrapperClassName}>
+      {inputEl}
+      {endAdornment}
+    </div>
+  ) : (
+    inputEl
+  );
+
+  if (!label) return controlEl;
 
   return (
     <FormField
@@ -233,7 +270,8 @@ export function Input({
       status={statusMsg}
       className={fieldClassName}
     >
-      {inputEl}
+      {controlEl}
+      {afterInput}
     </FormField>
   );
 }
@@ -334,6 +372,7 @@ export interface SelectOption {
 }
 
 export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
+  ref?: Ref<HTMLSelectElement>;
   label?: string;
   hint?: string;
   error?: string;
@@ -348,6 +387,7 @@ export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
  * Use `SegmentedControl` for 2–4 short choices.
  */
 export function Select({
+  ref,
   id: providedId,
   label,
   hint,
@@ -374,6 +414,7 @@ export function Select({
 
   const selectEl = (
     <select
+      ref={ref}
       id={id}
       aria-invalid={isInvalid ? "true" : undefined}
       aria-describedby={describedBy}
@@ -409,5 +450,51 @@ export function Select({
     >
       {selectEl}
     </FormField>
+  );
+}
+
+export interface CheckboxProps
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
+  ref?: Ref<HTMLInputElement>;
+  label: ReactNode;
+  error?: string;
+  labelClassName?: string;
+  fieldClassName?: string;
+}
+
+/**
+ * Accessible checkbox control with automatic `aria-invalid`, `aria-describedby`,
+ * and canonical `FieldError` wiring.
+ */
+export function Checkbox({
+  ref,
+  id: providedId,
+  label,
+  error,
+  labelClassName,
+  fieldClassName,
+  "aria-describedby": ariaDescribedBy,
+  ...props
+}: CheckboxProps) {
+  const generatedId = useId();
+  const id = providedId ?? generatedId;
+  const errorId = `${id}-error`;
+  const describedBy = cn(ariaDescribedBy, error ? errorId : undefined) || undefined;
+
+  return (
+    <div className={fieldClassName}>
+      <label className={labelClassName} htmlFor={id}>
+        <input
+          ref={ref}
+          id={id}
+          type="checkbox"
+          aria-invalid={error ? "true" : undefined}
+          aria-describedby={describedBy}
+          {...props}
+        />
+        <span>{label}</span>
+      </label>
+      <FieldError id={errorId} message={error} />
+    </div>
   );
 }

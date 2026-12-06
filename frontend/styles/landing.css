@@ -17,20 +17,27 @@
 
   /* Crisp multi-layer directional shadow + tactile hover lift for cutout objects */
   .object-shadow {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
     filter: var(--shadow-object);
-    transition: transform 280ms var(--ease-calm), filter 280ms var(--ease-calm);
+    transition: transform var(--duration-slow) var(--ease-calm),
+      filter var(--duration-slow) var(--ease-calm);
     will-change: transform;
   }
 
   .object-tray {
+    max-inline-size: clamp(13.5rem, 52vw, 18.5rem);
     transform: rotate(-0.8deg);
   }
 
   .object-ticket {
+    max-inline-size: clamp(11rem, 42vw, 15rem);
     transform: rotate(-2deg);
   }
 
   .object-notebook {
+    max-inline-size: clamp(13rem, 50vw, 19rem);
     transform: rotate(1.25deg);
   }
 
@@ -61,15 +68,15 @@
     z-index: var(--z-sticky);
     padding-block-start: env(safe-area-inset-top, 0px);
     background-color: color-mix(in oklab, var(--bg-primary) 58%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: var(--blur-frosted);
+    -webkit-backdrop-filter: var(--blur-frosted);
     border-block-end: 1px solid transparent;
     transition: background-color var(--duration-base) var(--ease-calm),
       border-color var(--duration-base) var(--ease-calm);
   }
 
   .landing-header.is-scrolled {
-    background-color: color-mix(in oklab, var(--bg-primary) 76%, transparent);
+    background-color: var(--bg-frosted);
     border-block-end-color: var(--border-subtle);
   }
 
@@ -88,7 +95,7 @@
   }
 
   .landing-nav-link,
-  .landing-signin-link {
+  .landing-username-link {
     display: inline-flex;
     align-items: center;
     min-block-size: 44px;
@@ -100,14 +107,23 @@
     transition: color var(--duration-hover) ease-out;
   }
 
+  .landing-username-link {
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+
   .landing-nav-link {
     padding-inline: 0.75rem;
   }
 
   .landing-nav-link:hover,
-  .landing-signin-link:hover {
+  .landing-username-link:hover {
     color: var(--text-primary);
     text-decoration: underline;
+  }
+
+  .landing-username-link:hover {
+    color: var(--accent);
   }
 
   .landing-header-actions {
@@ -121,8 +137,8 @@
     inline-size: min(82vw, 20rem);
     padding-block-start: env(safe-area-inset-top, 0px);
     background-color: color-mix(in oklab, var(--bg-primary) 86%, transparent);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: var(--blur-frosted-strong);
+    -webkit-backdrop-filter: var(--blur-frosted-strong);
     border-inline-start: 1px solid var(--border-subtle);
   }
 
@@ -152,6 +168,22 @@
     flex-direction: column;
     gap: 0.75rem;
     inline-size: 100%;
+  }
+
+  .landing-drawer-username {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    font-size: var(--text-small);
+    font-weight: 500;
+    color: var(--text-primary);
+    text-decoration: none;
+    text-underline-offset: 0.28em;
+  }
+
+  .landing-drawer-username:hover {
+    color: var(--accent);
+    text-decoration: underline;
   }
 
   @media (min-width: 56rem) {
@@ -263,61 +295,6 @@
     justify-content: center;
     gap: 1.75rem;
     margin-block-start: 1.75rem;
-  }
-
-  .hero-btn-signup {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-block-size: 44px;
-    padding: 0.625rem 1.75rem;
-    border: 1.5px solid var(--bg-primary);
-    background-color: transparent;
-    color: var(--bg-primary);
-    font-family: var(--font-sans);
-    font-size: var(--text-body);
-    font-weight: 400;
-    text-decoration: none;
-    transition: background-color var(--duration-hover) ease-out,
-      transform var(--duration-detent) ease-out;
-  }
-
-  .hero-btn-signup:hover {
-    background-color: color-mix(in oklab, var(--bg-primary) 16%, transparent);
-  }
-
-  .hero-btn-signup:active {
-    transform: translateY(1px);
-  }
-
-  .hero-btn-signup:focus-visible,
-  .hero-btn-login:focus-visible {
-    outline-color: var(--bg-primary);
-  }
-
-  .hero-btn-login {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-block-size: 44px;
-    padding-inline: 0.25rem;
-    color: var(--bg-primary);
-    font-family: var(--font-sans);
-    font-size: var(--text-body);
-    font-weight: 400;
-    text-decoration: underline;
-    text-decoration-thickness: 1.5px;
-    text-underline-offset: 0.22em;
-    transition: opacity var(--duration-hover) ease-out,
-      transform var(--duration-detent) ease-out;
-  }
-
-  .hero-btn-login:hover {
-    opacity: 0.8;
-  }
-
-  .hero-btn-login:active {
-    transform: translateY(1px);
   }
 
   .hero-editorial-panel {
@@ -461,7 +438,9 @@
 
   /* Curated Route / Stay List */
   .route-list {
-    margin-block-start: clamp(3rem, 6vw, 4.5rem);
+    list-style: none;
+    margin: clamp(3rem, 6vw, 4.5rem) 0 0;
+    padding: 0;
     border-block-start: 1px solid var(--border-subtle);
   }
 
@@ -571,13 +550,13 @@
 
   .journal-postcard {
     display: block;
-    width: 100%;
-    max-inline-size: 26rem;
-    height: auto;
+    inline-size: 100%;
+    max-inline-size: clamp(13.5rem, 52vw, 19.5rem);
+    block-size: auto;
     margin-block: 0.5rem 2rem;
     transform: rotate(-1.5deg);
     box-shadow: var(--shadow-elevated);
-    transition: transform 280ms var(--ease-calm);
+    transition: transform var(--duration-slow) var(--ease-calm);
   }
 
   .journal-postcard:hover {

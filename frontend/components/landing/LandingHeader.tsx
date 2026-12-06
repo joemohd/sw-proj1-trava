@@ -2,19 +2,25 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Button, ButtonLink, Dialog, Wordmark } from "@/components/ui";
+import { getCurrentUser, logout, type UserProfile } from "@/lib/api";
+import {
+  Button,
+  ButtonLink,
+  Dialog,
+  LinkButton,
+  Wordmark,
+  useToast,
+} from "@/components/ui";
 import { cn } from "@/lib/cn";
-
-const NAV_ITEMS = [
-  { label: "Flights", href: "/flights" },
-  { label: "Hotels", href: "/hotels" },
-  { label: "Itineraries", href: "/itineraries" },
-  { label: "Journal", href: "/journal" },
-] as const;
+import { PRIMARY_NAV_ITEMS, ROUTES } from "@/lib/routes";
 
 export function LandingHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const { toast } = useToast();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -25,16 +31,48 @@ export function LandingHeader() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    getCurrentUser()
+      .then((profile) => {
+        if (active) setUser(profile);
+      })
+      .catch(() => {
+        // Stay in guest state if backend is unreachable
+      })
+      .finally(() => {
+        if (active) setAuthReady(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await logout();
+      setUser(null);
+      setMenuOpen(false);
+      toast("You have been signed out.");
+    } catch {
+      toast("Could not sign out. Please try again.");
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
   return (
     <>
       <header className={cn("landing-header", scrolled && "is-scrolled")}>
         <div className="app-container landing-header-inner">
-          <Link href="/" className="no-underline" aria-label="Trava home">
+          <Link href={ROUTES.home} className="no-underline" aria-label="Trava home">
             <Wordmark showMark markSize={24} />
           </Link>
 
           <nav className="landing-nav-desktop" aria-label="Primary navigation">
-            {NAV_ITEMS.map((item) => (
+            {PRIMARY_NAV_ITEMS.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
@@ -46,12 +84,41 @@ export function LandingHeader() {
           </nav>
 
           <div className="landing-header-actions">
-            <Link href="/login" className="landing-signin-link">
-              Sign in
-            </Link>
-            <ButtonLink href="/register" variant="primary" size="sm">
-              Create account
-            </ButtonLink>
+            {!authReady ? (
+              <div
+                className="flex items-center gap-5 opacity-0 pointer-events-none select-none"
+                aria-hidden="true"
+              >
+                <span className="link-btn link-btn-quiet">Sign in</span>
+                <span className="btn btn-primary btn-sm">Create account</span>
+              </div>
+            ) : user ? (
+              <>
+                <Link
+                  href={ROUTES.profile}
+                  className="landing-username-link"
+                  aria-label={`View profile for ${user.username}`}
+                >
+                  {user.username}
+                </Link>
+                <LinkButton
+                  tone="quiet"
+                  disabled={signingOut}
+                  onClick={handleSignOut}
+                >
+                  {signingOut ? "Signing out…" : "Sign out"}
+                </LinkButton>
+              </>
+            ) : (
+              <>
+                <LinkButton href={ROUTES.login} tone="quiet">
+                  Sign in
+                </LinkButton>
+                <ButtonLink href={ROUTES.register} variant="primary" size="sm">
+                  Create account
+                </ButtonLink>
+              </>
+            )}
           </div>
 
           <Button
@@ -83,7 +150,7 @@ export function LandingHeader() {
         variant="drawer"
         title={
           <Link
-            href="/"
+            href={ROUTES.home}
             className="no-underline"
             aria-label="Trava home"
             onClick={() => setMenuOpen(false)}
@@ -95,27 +162,50 @@ export function LandingHeader() {
         className="landing-mobile-drawer"
         footer={
           <div className="landing-drawer-actions">
-            <ButtonLink
-              href="/register"
-              variant="primary"
-              fullWidth
-              onClick={() => setMenuOpen(false)}
-            >
-              Create account
-            </ButtonLink>
-            <ButtonLink
-              href="/login"
-              variant="secondary"
-              fullWidth
-              onClick={() => setMenuOpen(false)}
-            >
-              Sign in
-            </ButtonLink>
+            {user ? (
+              <>
+                <Link
+                  href={ROUTES.profile}
+                  className="landing-drawer-username"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {user.username}
+                </Link>
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  status={signingOut ? "pending" : "idle"}
+                  onClick={handleSignOut}
+                  pendingLabel="Signing out…"
+                >
+                  Sign out
+                </Button>
+              </>
+            ) : (
+              <>
+                <ButtonLink
+                  href={ROUTES.register}
+                  variant="primary"
+                  fullWidth
+                  onClick={() => setMenuOpen(false)}
+                >
+                  Create account
+                </ButtonLink>
+                <ButtonLink
+                  href={ROUTES.login}
+                  variant="secondary"
+                  fullWidth
+                  onClick={() => setMenuOpen(false)}
+                >
+                  Sign in
+                </ButtonLink>
+              </>
+            )}
           </div>
         }
       >
         <nav className="landing-mobile-nav" aria-label="Mobile navigation">
-          {NAV_ITEMS.map((item) => (
+          {PRIMARY_NAV_ITEMS.map((item) => (
             <Link
               key={item.href}
               href={item.href}
