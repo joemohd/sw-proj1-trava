@@ -16,12 +16,38 @@ export {
 export type {
   UserRole,
   UserProfile,
+  MyProfile,
   CountryOption,
   LoginPayload,
   RegisterPayload,
   AuthUserResponse,
   MessageResponse,
 } from "./auth";
+
+export {
+  listMyFlightBookings,
+  listMyHotelBookings,
+  getFlightETicketUrl,
+} from "./bookings";
+export type {
+  BookingStatus,
+  BookingAirport,
+  BookingSegment,
+  BookingPassenger,
+  PendingFlightChange,
+  FlightBookingItem,
+  FlightBookingGroupPage,
+  FlightBookingListResponse,
+  HotelReservationSummary,
+  HotelReservationGroupsResponse,
+} from "./bookings";
+
+export {
+  listNotifications,
+  markNotificationRead,
+  markAllNotificationsRead,
+} from "./notifications";
+export type { NotificationItem, NotificationsPage } from "./notifications";
 
 export { listAirports, searchFlights, getFlightDetails } from "./flights";
 export type {
@@ -48,7 +74,13 @@ export type {
   HotelReviewsPage,
 } from "./hotels";
 
-export { searchPublicItineraries, getPublicItinerary } from "./itineraries";
+export {
+  searchPublicItineraries,
+  getPublicItinerary,
+  listMyItineraries,
+  getItineraryBudgetSummary,
+  cloneItinerary,
+} from "./itineraries";
 export type {
   PublicItinerarySummary,
   PublicItinerariesPage,
@@ -57,11 +89,13 @@ export type {
   PublicItineraryDetail,
 } from "./itineraries";
 
-export { listPosts, getPost } from "./journal";
+export { listPosts, getPost, listMyPosts } from "./journal";
 export type {
   AuthorSummary,
   PublicPostSummary,
   PublicPostsPage,
   ListPostsParams,
   PublicPostDetail,
+  MyPostSummary,
+  MyPostsPage,
 } from "./journal";

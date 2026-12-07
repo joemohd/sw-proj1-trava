@@ -80,3 +80,40 @@ export function getPublicItinerary(
     },
   );
 }
+
+/** GET /api/itineraries (ITN-03) */
+export function listMyItineraries(page?: number, options?: ApiFetchOptions) {
+  return apiFetch<PublicItinerariesPage>("/itineraries", {
+    ...options,
+    params: page ? { page } : undefined,
+  });
+}
+
+/** GET /api/itineraries/:id/budget-summary (ITN-14, ITN-18) */
+export function getItineraryBudgetSummary(
+  itineraryId: string,
+  currency?: string,
+  options?: ApiFetchOptions,
+) {
+  return apiFetch<BudgetSummary>(
+    `/itineraries/${encodeURIComponent(itineraryId)}/budget-summary`,
+    {
+      ...options,
+      params: currency ? { currency } : undefined,
+    },
+  );
+}
+
+/** POST /api/itineraries/:id/clone (ITN-21) */
+export function cloneItinerary(
+  itineraryId: string,
+  options?: ApiFetchOptions,
+) {
+  return apiFetch<PublicItinerarySummary>(
+    `/itineraries/${encodeURIComponent(itineraryId)}/clone`,
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+}

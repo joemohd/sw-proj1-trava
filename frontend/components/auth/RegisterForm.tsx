@@ -1,7 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { getCountries, register, type CountryOption } from "@/lib/api";
+import { getCountries, getCurrentUser, register, type CountryOption } from "@/lib/api";
 import { describeRegisterError } from "@/lib/auth/errors";
 import {
   toRegisterPayload,
@@ -29,6 +30,7 @@ import {
 } from "./AuthParts";
 
 export function RegisterForm() {
+  const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [emailAddress, setEmailAddress] = useState("");
   const [username, setUsername] = useState("");
@@ -54,6 +56,22 @@ export function RegisterForm() {
   const countryRef = useRef<HTMLSelectElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
   const termsRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    getCurrentUser()
+      .then((user) => {
+        if (active && user) {
+          router.replace(ROUTES.dashboard);
+        }
+      })
+      .catch(() => {
+        // Stay on register page when session check fails
+      });
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   const retryLoadCountries = () => {
     setCountriesLoading(true);

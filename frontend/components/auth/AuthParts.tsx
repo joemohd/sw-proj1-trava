@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type FormEvent, type Ref } from "react";
 import eyeClosedIcon from "@/public/login/eye-closed.svg";
@@ -17,9 +16,9 @@ import {
   Button,
   Input,
   LinkButton,
+  Navbar,
   SkeletonBlock,
   SkeletonLine,
-  Wordmark,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { DESIGN_TOKENS } from "@/lib/design-tokens";
@@ -263,24 +262,20 @@ export function AuthTopbar() {
   const isRegister = pathname === ROUTES.register;
 
   return (
-    <header className="auth-topbar">
-      <div className="app-container auth-topbar-inner">
-        <Link href={ROUTES.home} className="no-underline" aria-label="Trava home">
-          <Wordmark showMark markSize={24} />
-        </Link>
-
-        {(isLogin || isRegister) && (
-          <nav aria-label="Account navigation">
-            {isLogin && (
-              <LinkButton href={ROUTES.register} className="px-0">Create account</LinkButton>
-            )}
-            {isRegister && (
-              <LinkButton href={ROUTES.login} className="px-0">Sign in</LinkButton>
-            )}
-          </nav>
-        )}
-      </div>
-    </header>
+    <Navbar
+      links={[]}
+      actions={
+        isLogin ? (
+          <LinkButton href={ROUTES.register} className="px-0">
+            Create account
+          </LinkButton>
+        ) : isRegister ? (
+          <LinkButton href={ROUTES.login} className="px-0">
+            Sign in
+          </LinkButton>
+        ) : undefined
+      }
+    />
   );
 }
 

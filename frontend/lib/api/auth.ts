@@ -15,6 +15,14 @@ export interface UserProfile {
   isVerified: boolean;
 }
 
+export interface MyProfile extends UserProfile {
+  phoneNumber: string | null;
+  preferredCurrency: string | null;
+  countryOfOriginId: string;
+  profileImageUrl: string;
+  status: string;
+}
+
 export interface CountryOption {
   id: string;
   code: string;
@@ -111,7 +119,7 @@ export function getAuthMe(options?: ApiFetchOptions) {
 
 /** GET /api/users/me (ACC-11) */
 export function getMyProfile(options?: ApiFetchOptions) {
-  return apiFetch<UserProfile>("/users/me", options);
+  return apiFetch<MyProfile>("/users/me", options);
 }
 
 /**
