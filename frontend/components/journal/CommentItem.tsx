@@ -1,15 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { ApiError } from "@/lib/api";
 import {
+  ApiError,
   COMMENT_MAX_LENGTH,
   deleteComment,
   updateComment,
   type PostComment,
-} from "@/lib/api/journal";
+} from "@/lib/api";
 import {
   Button,
   Dialog,
@@ -17,8 +16,9 @@ import {
   Textarea,
   useToast,
 } from "@/components/ui";
-import { loginWithNext, ROUTES } from "@/lib/routes";
-import { formatEditorialDate } from "./journal-helpers";
+import { loginWithNext } from "@/lib/routes";
+import { AuthorByline } from "./AuthorByline";
+import { formatEditorialDate, hasMeaningfulUpdate } from "./journal-helpers";
 import { expirePostCache } from "./expire-cache";
 
 export interface CommentItemProps {
@@ -28,13 +28,6 @@ export interface CommentItemProps {
   onUpdated: (updated: PostComment) => void;
   onDeleted: (commentId: string) => Promise<void> | void;
   onReport: (commentId: string) => void;
-}
-
-function isCommentEdited(createdAt: string, updatedAt: string): boolean {
-  const created = Date.parse(createdAt);
-  const updated = Date.parse(updatedAt);
-  if (Number.isNaN(created) || Number.isNaN(updated)) return false;
-  return updated - created > 1000;
 }
 
 /**
@@ -63,7 +56,11 @@ export function CommentItem({
   const isOwn = Boolean(currentUserId && comment.author.id === currentUserId);
   const canReport = Boolean(currentUserId && !isOwn);
   const formattedDate = formatEditorialDate(comment.createdAt);
-  const edited = isCommentEdited(comment.createdAt, comment.updatedAt);
+  const edited = hasMeaningfulUpdate(
+    comment.createdAt,
+    comment.updatedAt,
+    1_000,
+  );
 
   const handleStartEdit = () => {
     setDraftText(comment.text);
@@ -146,21 +143,11 @@ export function CommentItem({
     <li className="journal-comment-item">
       <div className="journal-comment-head">
         <div className="journal-comment-meta">
-          {/* ACC-12: deactivated authors render as plain text */}
-          {comment.author.id ? (
-            <Link
-              href={ROUTES.author(comment.author.id)}
-              className="journal-author-link"
-            >
-              {comment.author.name}
-            </Link>
-          ) : (
-            <span className="journal-author-deleted">Deleted user</span>
-          )}
+          <AuthorByline author={comment.author} />
 
           {formattedDate && (
             <>
-              <span className="journal-meta-sep" aria-hidden="true">
+              <span className="meta-sep" aria-hidden="true">
                 /
               </span>
               <time dateTime={comment.createdAt} className="tabular-val">
@@ -171,7 +158,7 @@ export function CommentItem({
 
           {edited && (
             <>
-              <span className="journal-meta-sep" aria-hidden="true">
+              <span className="meta-sep" aria-hidden="true">
                 ·
               </span>
               <span>edited</span>
@@ -254,9 +241,13 @@ export function CommentItem({
       {/* GEN-03: confirmation dialog for destructive comment deletion */}
       <Dialog
         open={confirmDeleteOpen}
-        onOpenChange={setConfirmDeleteOpen}
+        onOpenChange={(nextOpen) => {
+          if (deleting && !nextOpen) return;
+          setConfirmDeleteOpen(nextOpen);
+        }}
         label="Confirm deletion"
         title="Delete comment"
+        lightDismiss={!deleting}
         footer={
           <>
             <Button

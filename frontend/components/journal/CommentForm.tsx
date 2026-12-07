@@ -2,8 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { ApiError } from "@/lib/api";
-import { addComment, COMMENT_MAX_LENGTH } from "@/lib/api/journal";
+import { addComment, ApiError, COMMENT_MAX_LENGTH } from "@/lib/api";
 import { Button, ButtonLink, Textarea, useToast } from "@/components/ui";
 import { useCachedAuthUser } from "@/lib/auth/session-store";
 import { loginWithNext, ROUTES } from "@/lib/routes";

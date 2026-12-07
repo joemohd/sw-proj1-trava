@@ -18,21 +18,16 @@ import {
 import {
   ApiError,
   deletePost,
+  JOURNAL_PAGE_SIZE,
   listMyPosts,
   type MyPostsPage,
   type MyPostSummary,
 } from "@/lib/api";
-import { JOURNAL_PAGE_SIZE } from "@/lib/api/journal";
 import { ROUTES } from "@/lib/routes";
 import { DeletePostDialog } from "./DeletePostDialog";
 import { MyPostRow } from "./MyPostRow";
 import { expirePostCache } from "../expire-cache";
-
-function parsePageParam(raw: string | null): number {
-  if (!raw) return 1;
-  const parsed = Number.parseInt(raw, 10);
-  return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
-}
+import { buildQueryHref, parsePositivePage } from "../journal-helpers";
 
 function MyPostsSkeleton() {
   return (
@@ -59,7 +54,7 @@ function MyPostsContent() {
   const searchParams = useSearchParams();
   const { toast } = useToast();
 
-  const page = parsePageParam(searchParams.get("page"));
+  const page = parsePositivePage(searchParams.get("page"));
   const [reloadKey, setReloadKey] = useState(0);
   const requestKey = `${page}:${reloadKey}`;
 
@@ -78,8 +73,9 @@ function MyPostsContent() {
 
   const navigateToPage = useCallback(
     (nextPage: number, replace = false) => {
-      const target =
-        nextPage <= 1 ? ROUTES.myJournal : `${ROUTES.myJournal}?page=${nextPage}`;
+      const target = buildQueryHref(ROUTES.myJournal, {
+        page: nextPage > 1 ? nextPage : undefined,
+      });
       if (replace) {
         router.replace(target);
       } else {

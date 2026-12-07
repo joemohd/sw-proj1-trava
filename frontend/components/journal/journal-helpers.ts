@@ -1,6 +1,27 @@
 /**
- * Pure formatting and URL helpers for public Journal pages.
+ * Pure formatting, URL, status, and cache-tag helpers for Journal pages.
  */
+
+import type { BadgeTone } from "@/components/ui";
+import type { PostStatus } from "@/lib/api";
+
+/** Single source of truth for Next.js `'use cache'` / `updateTag` keys. */
+export const JOURNAL_CACHE_TAGS = {
+  postAll: "journal-post",
+  post: (postId: string) => `journal-post:${postId}`,
+  authorAll: "journal-author",
+  author: (authorId: string) => `journal-author:${authorId}`,
+} as const;
+
+/** Single source of truth for PostStatus badge labels and semantic tones. */
+export const POST_STATUS_BADGE: Record<
+  PostStatus,
+  { label: string; tone: BadgeTone }
+> = {
+  published: { label: "Published", tone: "success" },
+  draft: { label: "Draft", tone: "warning" },
+  archived: { label: "Archived", tone: "error" },
+};
 
 const LONG_DATE_UTC = new Intl.DateTimeFormat("en-US", {
   month: "long",
@@ -44,20 +65,21 @@ export function formatJoinedMonthYear(iso: string): string {
   return MONTH_YEAR_UTC.format(date);
 }
 
-/** Returns true when `updatedAt` is meaningfully later than `createdAt` (> 60s). */
+/** Returns true when `updatedAt` is meaningfully later than `createdAt`. */
 export function hasMeaningfulUpdate(
   createdAt: string,
   updatedAt: string,
+  thresholdMs = 60_000,
 ): boolean {
   const createdMs = Date.parse(createdAt);
   const updatedMs = Date.parse(updatedAt);
   if (Number.isNaN(createdMs) || Number.isNaN(updatedMs)) return false;
-  return updatedMs - createdMs > 60_000;
+  return updatedMs - createdMs > thresholdMs;
 }
 
 /** Parses a query parameter into a positive 1-indexed page number. */
 export function parsePositivePage(
-  raw: string | string[] | undefined,
+  raw: string | string[] | null | undefined,
 ): number {
   const value = Array.isArray(raw) ? raw[0] : raw;
   if (!value) return 1;
@@ -93,6 +115,15 @@ export function buildMetaDescription(body: string, maxLength = 160): string {
   const lastSpace = slice.lastIndexOf(" ");
   const clipped = lastSpace > maxLength * 0.6 ? slice.slice(0, lastSpace) : slice;
   return `${clipped.trimEnd()}…`;
+}
+
+const WORDS_PER_MINUTE = 220;
+
+/** Estimates human-friendly reading time for long-form stories (e.g. "4 min read"). */
+export function estimateReadingTime(body: string): string {
+  const words = body.trim().split(/\s+/).filter(Boolean).length;
+  const minutes = Math.max(1, Math.round(words / WORDS_PER_MINUTE));
+  return `${minutes} min read`;
 }
 
 /** Builds a URL with non-empty query parameters. */

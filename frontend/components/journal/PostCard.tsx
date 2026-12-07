@@ -1,6 +1,7 @@
 import Link from "next/link";
-import type { PublicPostSummary } from "@/lib/api/journal";
+import type { PublicPostSummary } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
+import { AuthorByline } from "./AuthorByline";
 import { formatEditorialDate } from "./journal-helpers";
 
 export interface PostCardProps {
@@ -22,21 +23,11 @@ export function PostCard({ post, headingLevel = "h2" }: PostCardProps) {
   return (
     <article className="journal-post-card">
       <div className="journal-post-meta">
-        {/* ACC-12: deactivated authors return id: null and must never render as links */}
-        {post.author.id ? (
-          <Link
-            href={ROUTES.author(post.author.id)}
-            className="journal-author-link"
-          >
-            {post.author.name}
-          </Link>
-        ) : (
-          <span className="journal-author-deleted">Deleted user</span>
-        )}
+        <AuthorByline author={post.author} />
 
         {formattedDate && (
           <>
-            <span className="journal-meta-sep" aria-hidden="true">
+            <span className="meta-sep" aria-hidden="true">
               /
             </span>
             <time dateTime={post.createdAt} className="tabular-val">
@@ -82,7 +73,7 @@ export function PostCard({ post, headingLevel = "h2" }: PostCardProps) {
           <span>
             {post.likeCount} {likeLabel}
           </span>
-          <span className="journal-meta-sep" aria-hidden="true">
+          <span className="meta-sep" aria-hidden="true">
             ·
           </span>
           <span>

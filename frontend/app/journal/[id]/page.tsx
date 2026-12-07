@@ -4,16 +4,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment, Suspense } from "react";
 import "@/styles/journal.css";
+import { AuthorByline } from "@/components/journal/AuthorByline";
 import { CommentsSection } from "@/components/journal/CommentsSection";
 import { ItineraryCallout } from "@/components/journal/ItineraryCallout";
 import { LikeButton } from "@/components/journal/LikeButton";
 import { PostAuthorControls } from "@/components/journal/PostAuthorControls";
 import { PostGallery } from "@/components/journal/PostGallery";
 import { ReportPostButton } from "@/components/journal/ReportDialog";
+import { ShareLinkButton } from "@/components/journal/ShareLinkButton";
 import {
   buildMetaDescription,
+  estimateReadingTime,
   formatEditorialDate,
   hasMeaningfulUpdate,
+  JOURNAL_CACHE_TAGS,
 } from "@/components/journal/journal-helpers";
 import { PublicShell } from "@/components/layout/PublicShell";
 import {
@@ -22,8 +26,7 @@ import {
   SkeletonBlock,
   SkeletonLine,
 } from "@/components/ui";
-import { ApiError } from "@/lib/api";
-import { getPost, type PublicPostDetail } from "@/lib/api/journal";
+import { ApiError, getPost, type PublicPostDetail } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
 
 interface JournalPostPageProps {
@@ -37,7 +40,7 @@ interface JournalPostPageProps {
 async function getCachedPost(postId: string): Promise<PublicPostDetail | null> {
   "use cache";
   cacheLife("minutes"); // short: likes/comments change often; mutations also call updateTag
-  cacheTag("journal-post", `journal-post:${postId}`);
+  cacheTag(JOURNAL_CACHE_TAGS.postAll, JOURNAL_CACHE_TAGS.post(postId));
 
   try {
     return await getPost(postId);
@@ -104,7 +107,7 @@ function PostDetailSkeleton() {
         <SkeletonLine variant="short" />
         <SkeletonLine variant="title" />
         <SkeletonLine variant="short" />
-        <SkeletonBlock style={{ height: "16rem" }} />
+        <SkeletonBlock className="journal-skeleton-hero" />
         <div className="grid gap-3">
           <SkeletonLine />
           <SkeletonLine />
@@ -127,6 +130,7 @@ async function PostDetailContent({ params }: JournalPostPageProps) {
   const updatedDate = hasMeaningfulUpdate(post.createdAt, post.updatedAt)
     ? formatEditorialDate(post.updatedAt)
     : null;
+  const readingTime = estimateReadingTime(post.body);
   const postPath = ROUTES.journalPost(post.id);
 
   return (
@@ -146,21 +150,11 @@ async function PostDetailContent({ params }: JournalPostPageProps) {
 
             <div className="journal-article-byline-row">
               <div className="journal-post-meta">
-                {/* ACC-12: deactivated authors render as plain text */}
-                {post.author.id ? (
-                  <Link
-                    href={ROUTES.author(post.author.id)}
-                    className="journal-author-link"
-                  >
-                    {post.author.name}
-                  </Link>
-                ) : (
-                  <span className="journal-author-deleted">Deleted user</span>
-                )}
+                <AuthorByline author={post.author} />
 
                 {publishedDate && (
                   <>
-                    <span className="journal-meta-sep" aria-hidden="true">
+                    <span className="meta-sep" aria-hidden="true">
                       /
                     </span>
                     <time dateTime={post.createdAt} className="tabular-val">
@@ -171,12 +165,17 @@ async function PostDetailContent({ params }: JournalPostPageProps) {
 
                 {updatedDate && (
                   <>
-                    <span className="journal-meta-sep" aria-hidden="true">
+                    <span className="meta-sep" aria-hidden="true">
                       ·
                     </span>
                     <span className="tabular-val">Updated {updatedDate}</span>
                   </>
                 )}
+
+                <span className="meta-sep" aria-hidden="true">
+                  ·
+                </span>
+                <span className="tabular-val">{readingTime}</span>
               </div>
 
               <PostAuthorControls postId={post.id} authorId={post.author.id} />
@@ -216,7 +215,10 @@ async function PostDetailContent({ params }: JournalPostPageProps) {
           aria-label="Story actions"
         >
           <LikeButton postId={post.id} initialLikeCount={post.likeCount} />
-          <ReportPostButton postId={post.id} currentPath={postPath} />
+          <div className="journal-engagement-actions">
+            <ShareLinkButton path={postPath} />
+            <ReportPostButton postId={post.id} currentPath={postPath} />
+          </div>
         </div>
 
         {/* BLG-05, BLG-07, GEN-03, GEN-05, GEN-09: interactive comments */}

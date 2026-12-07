@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/ui";
-import type { PublicPostsPage } from "@/lib/api/journal";
+import type { PublicPostsPage } from "@/lib/api";
 import { PostCard } from "./PostCard";
 import { UrlPagination } from "./UrlPagination";
 

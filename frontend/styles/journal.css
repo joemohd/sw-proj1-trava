@@ -98,6 +98,7 @@
   }
 
   .journal-chip-clear {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -107,6 +108,15 @@
     text-decoration: none;
     font-size: var(--text-caption);
     transition: color var(--duration-hover) ease-out;
+  }
+
+  .journal-chip-clear::after {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    inline-size: 44px;
+    block-size: 44px;
+    transform: translate(-50%, -50%);
   }
 
   .journal-chip-clear:hover {
@@ -137,7 +147,6 @@
     display: grid;
     gap: var(--space-3);
     padding-block: clamp(1.5rem, 3vw, 2.25rem);
-    transition: background-color var(--duration-hover) ease-out;
   }
 
   .journal-post-meta {
@@ -147,11 +156,6 @@
     gap: var(--space-2) var(--space-3);
     font-size: var(--text-caption);
     color: var(--text-muted);
-  }
-
-  .journal-meta-sep {
-    color: var(--border-default);
-    user-select: none;
   }
 
   .journal-author-link {
@@ -178,6 +182,7 @@
     line-height: 1.22;
     letter-spacing: var(--tracking-heading);
     color: var(--text-primary);
+    overflow-wrap: anywhere;
   }
 
   .journal-post-title-link {
@@ -289,6 +294,10 @@
     gap: var(--space-3);
   }
 
+  .journal-skeleton-hero {
+    block-size: 16rem;
+  }
+
   /* ------------------------------------------------------------------------
      5. ARTICLE DETAIL PAGE (/journal/[id])
      ------------------------------------------------------------------------ */
@@ -326,13 +335,15 @@
   .journal-article-paragraph {
     margin: 0;
     font-size: var(--text-body);
-    line-height: 1.72;
+    line-height: var(--leading-body);
     color: var(--text-primary);
     max-inline-size: var(--measure-prose);
+    overflow-wrap: anywhere;
   }
 
   /* Photo Gallery (BLG-10, up to 5 images) */
   .journal-gallery {
+    container-type: inline-size;
     display: grid;
     gap: var(--space-3);
     margin-block-end: var(--space-8);
@@ -344,11 +355,8 @@
     gap: var(--space-3);
   }
 
-  @media (min-width: 40rem) {
-    .journal-gallery-grid[data-count="2"] {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
+  @container (min-width: 36rem) {
+    .journal-gallery-grid[data-count="2"],
     .journal-gallery-grid[data-count="3"],
     .journal-gallery-grid[data-count="4"],
     .journal-gallery-grid[data-count="5"] {
@@ -358,21 +366,26 @@
     .journal-gallery-grid[data-count="3"] .journal-gallery-figure:first-child,
     .journal-gallery-grid[data-count="5"] .journal-gallery-figure:first-child {
       grid-column: 1 / -1;
+      aspect-ratio: 16 / 10;
     }
   }
 
   .journal-gallery-figure {
     margin: 0;
+    aspect-ratio: 4 / 3;
     border: 1px solid var(--border-subtle);
     background-color: var(--bg-secondary);
     overflow: hidden;
   }
 
+  .journal-gallery-grid[data-count="1"] .journal-gallery-figure {
+    aspect-ratio: 16 / 10;
+  }
+
   .journal-gallery-img {
     display: block;
     inline-size: 100%;
-    block-size: auto;
-    max-block-size: 30rem;
+    block-size: 100%;
     object-fit: cover;
   }
 
@@ -414,6 +427,13 @@
     margin-block-end: var(--space-8);
   }
 
+  .journal-engagement-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
   .journal-like-group {
     display: inline-flex;
     align-items: center;
@@ -438,6 +458,7 @@
   .journal-comments {
     display: grid;
     gap: var(--space-6);
+    scroll-margin-block-start: 5.5rem;
   }
 
   .journal-comments-header {
@@ -577,13 +598,15 @@
     justify-content: space-between;
     gap: var(--space-2) var(--space-5);
     padding-block: var(--space-5);
+    padding-inline: var(--space-3);
+    margin-inline: calc(var(--space-3) * -1);
     text-decoration: none;
     color: inherit;
     transition: background-color var(--duration-hover) ease-out;
   }
 
   .author-itinerary-link:hover {
-    background-color: var(--bg-secondary);
+    background-color: color-mix(in oklab, var(--bg-secondary) 60%, transparent);
   }
 
   .author-itinerary-title {
@@ -591,6 +614,7 @@
     font-size: clamp(1.2rem, 1rem + 0.5vw, 1.45rem);
     font-weight: 400;
     color: var(--text-primary);
+    overflow-wrap: anywhere;
     transition: color var(--duration-hover) ease-out;
   }
 

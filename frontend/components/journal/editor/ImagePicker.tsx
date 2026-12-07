@@ -3,16 +3,15 @@
 import { useId, useState, type ChangeEvent } from "react";
 import { FieldError, FormField, Spinner, useToast } from "@/components/ui";
 import {
+  ALLOWED_IMAGE_MIME_TYPES,
   ApiError,
   deletePostImage,
+  MAX_IMAGE_BYTES,
+  POST_MAX_IMAGES,
   uploadPostImage,
+  validateImageFile,
   type PostImage,
 } from "@/lib/api";
-import {
-  POST_IMAGE_MAX_BYTES,
-  POST_IMAGE_TYPES,
-  POST_MAX_IMAGES,
-} from "@/lib/api/journal";
 import { cn } from "@/lib/cn";
 import { expirePostCache } from "../expire-cache";
 
@@ -48,7 +47,8 @@ export type ImagePickerProps = BaseImagePickerProps &
       }
   );
 
-const ALLOWED_TYPES: ReadonlySet<string> = new Set(POST_IMAGE_TYPES);
+const ACCEPT_IMAGE_TYPES = Array.from(ALLOWED_IMAGE_MIME_TYPES).join(",");
+const MAX_IMAGE_MB = Math.round(MAX_IMAGE_BYTES / (1024 * 1024));
 
 /**
  * Photo picker for journal posts (BLG-10, GEN-08).
@@ -89,12 +89,9 @@ export function ImagePicker(props: ImagePickerProps) {
     let remainingSlots = POST_MAX_IMAGES - currentCount;
 
     for (const file of selected) {
-      if (!ALLOWED_TYPES.has(file.type)) {
-        errors.push(`${file.name}: Only JPG and PNG images are allowed.`);
-        continue;
-      }
-      if (file.size > POST_IMAGE_MAX_BYTES) {
-        errors.push(`${file.name}: Exceeds the 5 MB file size limit.`);
+      const validationError = validateImageFile(file);
+      if (validationError) {
+        errors.push(`${file.name}: ${validationError}`);
         continue;
       }
       if (remainingSlots <= 0) {
@@ -174,7 +171,7 @@ export function ImagePicker(props: ImagePickerProps) {
 
   const hint = atCap
     ? `Maximum of ${POST_MAX_IMAGES} images reached.`
-    : `JPG or PNG, up to 5 MB each. Up to ${POST_MAX_IMAGES} photos.`;
+    : `JPG or PNG, up to ${MAX_IMAGE_MB} MB each. Up to ${POST_MAX_IMAGES} photos.`;
 
   return (
     <FormField
@@ -195,8 +192,8 @@ export function ImagePicker(props: ImagePickerProps) {
           <input
             id={inputId}
             type="file"
-            className="je-file-input"
-            accept="image/jpeg,image/png"
+            className="visually-hidden"
+            accept={ACCEPT_IMAGE_TYPES}
             multiple
             disabled={pickerDisabled}
             aria-describedby={

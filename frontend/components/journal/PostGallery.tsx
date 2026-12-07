@@ -1,4 +1,4 @@
-import type { PostImage } from "@/lib/api/journal";
+import type { PostImage } from "@/lib/api";
 
 export interface PostGalleryProps {
   images: PostImage[];

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Button, LinkButton } from "@/components/ui";
-import { SEARCH_MAX_LENGTH } from "@/lib/api/journal";
+import { SEARCH_MAX_LENGTH } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
 import { buildQueryHref } from "./journal-helpers";
 

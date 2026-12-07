@@ -12,13 +12,12 @@ import { PublicShell } from "@/components/layout/PublicShell";
 import {
   Breadcrumbs,
   ButtonLink,
-  CardLabel,
+  Eyebrow,
   Heading,
   MetaText,
   SkeletonLine,
 } from "@/components/ui";
-import { ApiError } from "@/lib/api";
-import { listPostsByTag, type PublicPostsPage } from "@/lib/api/journal";
+import { ApiError, listPostsByTag, type PublicPostsPage } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
 
 interface TagArchivePageProps {
@@ -106,7 +105,7 @@ async function TagArchiveContent({
           />
 
           <div className="journal-header-copy">
-            <CardLabel>Tag archive</CardLabel>
+            <Eyebrow>Tag archive</Eyebrow>
             <Heading as="h1" id="tag-archive-heading">
               #{decodedTag}
             </Heading>

@@ -13,7 +13,7 @@ import {
   setAuthCacheSnapshot,
   useCachedAuthUser,
 } from "@/lib/auth/session-store";
-import { getNavLinksForRole, ROUTES } from "@/lib/routes";
+import { getNavLinksForRole, loginWithNext, ROUTES } from "@/lib/routes";
 import { AppFooter } from "./AppFooter";
 
 export interface AuthenticatedShellProps {
@@ -50,7 +50,7 @@ export function AuthenticatedShell({
   useEffect(() => {
     let active = true;
     const nextPath = pathname || ROUTES.dashboard;
-    const loginTarget = `${ROUTES.login}?next=${encodeURIComponent(nextPath)}`;
+    const loginTarget = loginWithNext(nextPath);
     const allowedSet = allowedRolesKey
       ? new Set(allowedRolesKey.split("\0"))
       : null;

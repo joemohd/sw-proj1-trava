@@ -1,27 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Badge, Button, ButtonLink, Tag, type BadgeTone } from "@/components/ui";
-import type { MyPostSummary, PostStatus } from "@/lib/api";
+import { Badge, Button, ButtonLink, Tag } from "@/components/ui";
+import type { MyPostSummary } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
-
-const POST_DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-});
-
-function formatPostDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return POST_DATE_FORMAT.format(date);
-}
-
-const STATUS_BADGE: Record<PostStatus, { label: string; tone: BadgeTone }> = {
-  published: { label: "Published", tone: "success" },
-  draft: { label: "Draft", tone: "warning" },
-  archived: { label: "Archived", tone: "error" },
-};
+import { formatCompactDateUtc, POST_STATUS_BADGE } from "../journal-helpers";
 
 export interface MyPostRowProps {
   post: MyPostSummary;
@@ -33,14 +16,14 @@ export interface MyPostRowProps {
  * and View/Edit/Delete actions (BLG-03, BLG-04).
  */
 export function MyPostRow({ post, onRequestDelete }: MyPostRowProps) {
-  const statusMeta = STATUS_BADGE[post.status] ?? STATUS_BADGE.draft;
+  const statusMeta = POST_STATUS_BADGE[post.status] ?? POST_STATUS_BADGE.draft;
   const isPublished = post.status === "published";
   const primaryHref = isPublished
     ? ROUTES.journalPost(post.id)
     : ROUTES.journalEdit(post.id);
 
-  const createdLabel = formatPostDate(post.createdAt);
-  const updatedLabel = formatPostDate(post.updatedAt);
+  const createdLabel = formatCompactDateUtc(post.createdAt);
+  const updatedLabel = formatCompactDateUtc(post.updatedAt);
 
   return (
     <li className="jm-row">
@@ -59,19 +42,19 @@ export function MyPostRow({ post, onRequestDelete }: MyPostRowProps) {
           {createdLabel && <span>Created {createdLabel}</span>}
           {updatedLabel && (
             <>
-              <span className="jm-meta-sep" aria-hidden="true">
+              <span className="meta-sep" aria-hidden="true">
                 ·
               </span>
               <span>Updated {updatedLabel}</span>
             </>
           )}
-          <span className="jm-meta-sep" aria-hidden="true">
+          <span className="meta-sep" aria-hidden="true">
             ·
           </span>
           <span>
             {post.likeCount} {post.likeCount === 1 ? "like" : "likes"}
           </span>
-          <span className="jm-meta-sep" aria-hidden="true">
+          <span className="meta-sep" aria-hidden="true">
             ·
           </span>
           <span>

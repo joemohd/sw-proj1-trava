@@ -98,6 +98,14 @@ export type {
 } from "./itineraries";
 
 export {
+  POST_TITLE_MAX_LENGTH,
+  POST_MAX_TAGS,
+  TAG_MAX_LENGTH,
+  COMMENT_MAX_LENGTH,
+  POST_MAX_IMAGES,
+  SEARCH_MAX_LENGTH,
+  REPORT_REASON_MAX_LENGTH,
+  JOURNAL_PAGE_SIZE,
   listPosts,
   getPost,
   listPostsByTag,

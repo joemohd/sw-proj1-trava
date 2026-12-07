@@ -10,19 +10,19 @@ import { UrlPagination } from "@/components/journal/UrlPagination";
 import {
   formatCompactDateUtc,
   formatJoinedMonthYear,
+  JOURNAL_CACHE_TAGS,
   parsePositivePage,
 } from "@/components/journal/journal-helpers";
 import { PublicShell } from "@/components/layout/PublicShell";
 import {
   Breadcrumbs,
-  CardLabel,
   EmptyState,
+  Eyebrow,
   Heading,
   MetaText,
   SkeletonLine,
 } from "@/components/ui";
-import { ApiError } from "@/lib/api";
-import { getAuthor, type AuthorPage } from "@/lib/api/journal";
+import { ApiError, getAuthor, type AuthorPage } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
 
 interface AuthorProfilePageProps {
@@ -44,7 +44,7 @@ async function getCachedAuthor(
 ): Promise<AuthorPage | null> {
   "use cache";
   cacheLife("hours");
-  cacheTag("journal-author", `journal-author:${authorId}`);
+  cacheTag(JOURNAL_CACHE_TAGS.authorAll, JOURNAL_CACHE_TAGS.author(authorId));
 
   try {
     return await getAuthor(authorId, { postsPage, itinerariesPage });
@@ -135,7 +135,7 @@ async function AuthorProfileContent({
           />
 
           <div className="journal-header-copy">
-            <CardLabel>Author</CardLabel>
+            <Eyebrow>Author</Eyebrow>
             <Heading as="h1" id="author-heading">
               {author.name}
             </Heading>
@@ -143,7 +143,7 @@ async function AuthorProfileContent({
               <span className="author-username">@{author.username}</span>
               {joinedLabel && (
                 <>
-                  <span className="journal-meta-sep" aria-hidden="true">
+                  <span className="meta-sep" aria-hidden="true">
                     /
                   </span>
                   <span className="tabular-val">Joined {joinedLabel}</span>
@@ -222,13 +222,15 @@ async function AuthorProfileContent({
                         </span>
                         <span className="author-itinerary-meta">
                           {startDateLabel && (
-                            <time dateTime={itinerary.startDate}>
-                              {startDateLabel}
-                            </time>
+                            <>
+                              <time dateTime={itinerary.startDate}>
+                                {startDateLabel}
+                              </time>
+                              <span className="meta-sep" aria-hidden="true">
+                                ·
+                              </span>
+                            </>
                           )}
-                          <span className="journal-meta-sep" aria-hidden="true">
-                            ·
-                          </span>
                           <span>{daysLabel}</span>
                         </span>
                       </Link>

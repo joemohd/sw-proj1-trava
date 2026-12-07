@@ -13,12 +13,12 @@ import {
   ApiError,
   attachPostItinerary,
   createPost,
+  POST_TITLE_MAX_LENGTH,
   updatePost,
   uploadPostImage,
   type EditablePostStatus,
   type PostResponse,
 } from "@/lib/api";
-import { POST_TITLE_MAX_LENGTH } from "@/lib/api/journal";
 import { cn } from "@/lib/cn";
 import { ROUTES } from "@/lib/routes";
 import { ImagePicker, type StagedImage } from "./ImagePicker";
@@ -95,6 +95,33 @@ export function PostEditorForm(props: PostEditorFormProps) {
   const isSubmitting = submittingTarget !== null;
   const isPublished =
     props.mode === "edit" && props.post.status === "published";
+
+  const isDirty =
+    props.mode === "create"
+      ? Boolean(
+          title.trim() ||
+            body.trim() ||
+            tags.length > 0 ||
+            itineraryId ||
+            stagedImages.length > 0,
+        )
+      : title !== props.post.title ||
+        body !== props.post.body ||
+        itineraryId !== (props.post.itineraryId ?? "") ||
+        tags.length !== props.post.tags.length ||
+        tags.some((t, idx) => t !== props.post.tags[idx]);
+
+  // Warn before accidental tab close or reload with unsaved edits
+  useEffect(() => {
+    if (!isDirty || isSubmitting) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [isDirty, isSubmitting]);
 
   const handleStageFiles = (files: File[]) => {
     const next: StagedImage[] = files.map((file, idx) => {
@@ -413,11 +440,12 @@ export function PostEditorForm(props: PostEditorFormProps) {
                 Save as draft
               </Button>
               <Button
-                type="submit"
+                type="button"
                 variant="primary"
                 status={submittingTarget === "published" ? "pending" : "idle"}
                 pendingLabel="Publishing…"
                 disabled={isSubmitting}
+                onClick={() => void submitWithStatus("published")}
               >
                 Publish
               </Button>
@@ -455,11 +483,12 @@ export function PostEditorForm(props: PostEditorFormProps) {
                 Save draft
               </Button>
               <Button
-                type="submit"
+                type="button"
                 variant="primary"
                 status={submittingTarget === "published" ? "pending" : "idle"}
                 pendingLabel="Publishing…"
                 disabled={isSubmitting}
+                onClick={() => void submitWithStatus("published")}
               >
                 Publish
               </Button>

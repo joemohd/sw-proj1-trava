@@ -123,6 +123,11 @@
     line-height: var(--leading-ui);
   }
 
+  .meta-sep {
+    color: var(--border-default);
+    user-select: none;
+  }
+
   .eyebrow {
     display: inline-block;
     font-family: var(--font-sans);

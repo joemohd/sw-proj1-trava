@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import { ApiError } from "@/lib/api";
+import { useCallback, useRef, useState } from "react";
 import {
+  ApiError,
   getPost,
   type CommentsPage,
   type PostComment,
-} from "@/lib/api/journal";
+} from "@/lib/api";
 import {
   Button,
   EmptyState,
@@ -36,6 +36,7 @@ export function CommentsSection({
 }: CommentsSectionProps) {
   const user = useCachedAuthUser();
 
+  const sectionRef = useRef<HTMLElement>(null);
   const [commentsPage, setCommentsPage] =
     useState<CommentsPage>(initialComments);
   const [loadingPage, setLoadingPage] = useState(false);
@@ -108,6 +109,7 @@ export function CommentsSection({
 
   return (
     <section
+      ref={sectionRef}
       id="comments"
       className="journal-comments"
       aria-labelledby="comments-heading"
@@ -180,7 +182,16 @@ export function CommentsSection({
                 page={commentsPage.page}
                 totalItems={commentsPage.total}
                 pageSize={commentsPage.pageSize}
-                onPageChange={(nextPage) => void fetchCommentsPage(nextPage)}
+                onPageChange={(nextPage) => {
+                  const reduceMotion = window.matchMedia(
+                    "(prefers-reduced-motion: reduce)",
+                  ).matches;
+                  sectionRef.current?.scrollIntoView({
+                    behavior: reduceMotion ? "auto" : "smooth",
+                    block: "start",
+                  });
+                  void fetchCommentsPage(nextPage);
+                }}
                 ariaLabel="Comments pagination"
               />
             </div>
