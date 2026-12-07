@@ -1,0 +1,627 @@
+/* ==========================================================================
+   TRAVA JOURNAL — AUTHENTICATED PAGES & EDITOR (frontend/styles/journal-editor.css)
+   Quiet-luxury, paper-first styling for /journal/mine, /journal/new, and
+   /journal/[id]/edit. Strictly consumes semantic tokens from styles/tokens.css.
+   ========================================================================== */
+
+@layer components {
+  /* ------------------------------------------------------------------------
+     1. SHARED PAGE SHELL & EDITORIAL HEADER
+     ------------------------------------------------------------------------ */
+  .je-page {
+    padding-block: clamp(2rem, 4vw, 3.5rem) clamp(3.5rem, 6vw, 5.5rem);
+  }
+
+  .je-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-4) var(--space-6);
+    padding-block-end: var(--space-5);
+    border-block-end: 1px solid var(--border-subtle);
+    margin-block-end: var(--space-6);
+  }
+
+  .je-header-copy {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .je-header-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .je-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  /* ------------------------------------------------------------------------
+     2. MY POSTS LIST (/journal/mine)
+     ------------------------------------------------------------------------ */
+  .jm-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .jm-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-4) var(--space-6);
+    padding-block: var(--space-5);
+    border-block-end: 1px solid var(--border-subtle);
+    transition: background-color var(--duration-hover) ease-out;
+  }
+
+  .jm-row:hover {
+    background-color: color-mix(in oklab, var(--bg-secondary) 48%, transparent);
+  }
+
+  .jm-row-main {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .jm-row-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .jm-row-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-h3);
+    font-weight: 400;
+    line-height: 1.24;
+    letter-spacing: var(--tracking-heading);
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+  }
+
+  .jm-row-title-link {
+    color: inherit;
+    text-decoration: none;
+    transition: color var(--duration-hover) ease-out;
+  }
+
+  .jm-row-title-link:hover {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .jm-row-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .jm-meta-sep {
+    color: var(--border-default);
+    user-select: none;
+  }
+
+  .jm-row-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin-block-start: var(--space-1);
+  }
+
+  .jm-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+
+  .jm-delete-btn {
+    color: var(--status-error);
+    border-color: color-mix(in oklab, var(--status-error) 35%, transparent);
+  }
+
+  .jm-delete-btn:hover:not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--status-error-bg);
+    border-color: var(--status-error);
+    color: var(--status-error);
+    box-shadow: inset 0 0 0 0.5px var(--status-error);
+  }
+
+  .jm-delete-btn:focus-visible {
+    outline-color: var(--status-error);
+  }
+
+  .jm-pagination {
+    margin-block-start: var(--space-6);
+  }
+
+  /* Skeleton rows matching .jm-row geometry */
+  .jm-skeleton-list {
+    display: grid;
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .jm-skeleton-row {
+    display: grid;
+    gap: var(--space-3);
+    padding-block: var(--space-5);
+    border-block-end: 1px solid var(--border-subtle);
+  }
+
+  .jm-skeleton-meta {
+    display: flex;
+    gap: var(--space-3);
+  }
+
+  .jm-skeleton-pill {
+    inline-size: 5rem;
+    block-size: 1.5rem;
+  }
+
+  .jm-skeleton-title {
+    max-inline-size: 30rem;
+  }
+
+  .jm-skeleton-sub {
+    max-inline-size: 20rem;
+  }
+
+  /* ------------------------------------------------------------------------
+     3. STATUS / ERROR PANELS
+     ------------------------------------------------------------------------ */
+  .je-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid color-mix(in oklab, var(--status-error) 40%, transparent);
+    background-color: var(--status-error-bg);
+    color: var(--status-error);
+    margin-block-end: var(--space-5);
+  }
+
+  .je-alert-body {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  .je-alert-title {
+    margin: 0;
+    font-size: var(--text-small);
+    font-weight: 600;
+    line-height: var(--leading-ui);
+  }
+
+  .je-alert-list {
+    margin: 0;
+    padding-inline-start: var(--space-4);
+    font-size: var(--text-caption);
+    line-height: 1.45;
+  }
+
+  .je-alert-single {
+    margin: 0;
+    font-size: var(--text-caption);
+    line-height: 1.45;
+  }
+
+  .je-state-panel {
+    padding: clamp(2rem, 5vw, 3.5rem) var(--card-padding);
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-secondary);
+  }
+
+  /* ------------------------------------------------------------------------
+     4. POST EDITOR LAYOUT (/journal/new & /journal/[id]/edit)
+     ------------------------------------------------------------------------ */
+  .je-form {
+    display: grid;
+    gap: var(--space-6);
+  }
+
+  .je-editor-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(17.5rem, 21.5rem);
+    align-items: start;
+    gap: var(--space-6) clamp(1.5rem, 3.5vw, 3rem);
+  }
+
+  .je-writing-col {
+    display: grid;
+    gap: var(--space-5);
+    min-inline-size: 0;
+  }
+
+  .je-meta-col {
+    display: grid;
+    gap: var(--space-5);
+    padding: var(--card-padding);
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+    min-inline-size: 0;
+  }
+
+  .je-title-input {
+    font-family: var(--font-display);
+    font-size: var(--text-h3);
+    line-height: 1.25;
+    padding-block: var(--space-3);
+    min-block-size: 3.25rem;
+  }
+
+  .je-body-textarea {
+    font-family: Georgia, Cambria, "Times New Roman", serif;
+    font-size: 1.0625rem;
+    line-height: 1.75;
+    min-block-size: 22rem;
+    padding: var(--space-4);
+    max-inline-size: 100%;
+  }
+
+  /* ------------------------------------------------------------------------
+     5. TAG CHIP INPUT
+     ------------------------------------------------------------------------ */
+  .je-tag-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: 44px;
+    padding: var(--space-2);
+    background-color: color-mix(in oklab, var(--bg-primary) 97%, var(--bg-secondary));
+    border: 1px solid var(--border-strong);
+    transition: border-color var(--duration-hover) ease-out,
+      background-color var(--duration-hover) ease-out;
+  }
+
+  .je-tag-box:focus-within {
+    background-color: var(--bg-elevated);
+    border-color: var(--accent);
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .je-tag-box.is-invalid {
+    border-color: var(--status-error);
+    background-color: var(--status-error-bg);
+  }
+
+  .je-tag-box.is-invalid:focus-within {
+    outline-color: var(--status-error);
+  }
+
+  .je-tag-box.is-disabled {
+    background-color: var(--bg-secondary);
+  }
+
+  .je-tag-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0.2rem 0.25rem 0.2rem 0.55rem;
+    font-size: var(--text-micro);
+    font-weight: 500;
+    line-height: 1.3;
+    border: 1px solid var(--border-default);
+    background-color: var(--bg-elevated);
+    color: var(--text-primary);
+    max-inline-size: 100%;
+  }
+
+  .je-tag-chip-text {
+    overflow-wrap: anywhere;
+  }
+
+  .je-tag-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: color var(--duration-hover) ease-out,
+      background-color var(--duration-hover) ease-out;
+  }
+
+  .je-tag-remove:hover:not(:disabled) {
+    color: var(--status-error);
+    background-color: var(--status-error-bg);
+  }
+
+  .je-tag-remove:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .je-tag-input {
+    flex: 1 1 8rem;
+    min-inline-size: 6rem;
+    min-block-size: 1.75rem;
+    padding: 0.125rem var(--space-1);
+    border: 0;
+    background: transparent;
+    font-family: var(--font-sans);
+    font-size: var(--text-small);
+    color: var(--text-primary);
+  }
+
+  .je-tag-input:focus {
+    outline: none;
+  }
+
+  .je-tag-input::placeholder {
+    color: var(--text-muted);
+    opacity: 0.75;
+  }
+
+  .je-tag-input:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  /* ------------------------------------------------------------------------
+     6. IMAGE PICKER & THUMBNAILS
+     ------------------------------------------------------------------------ */
+  .je-image-section {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .je-file-input {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .je-upload-trigger {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    min-block-size: 5rem;
+    padding: var(--space-4);
+    border: 1px dashed var(--border-strong);
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    text-align: center;
+    cursor: pointer;
+    transition: border-color var(--duration-hover) ease-out,
+      background-color var(--duration-hover) ease-out,
+      color var(--duration-hover) ease-out;
+  }
+
+  .je-upload-trigger:hover:not(.is-disabled) {
+    border-color: var(--accent);
+    background-color: var(--bg-elevated);
+    color: var(--accent);
+  }
+
+  .je-upload-trigger:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .je-upload-trigger.is-disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .je-upload-label {
+    font-size: var(--text-small);
+    font-weight: 500;
+    line-height: var(--leading-ui);
+  }
+
+  .je-upload-sub {
+    font-size: var(--text-micro);
+    color: var(--text-muted);
+  }
+
+  .je-thumb-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+    gap: var(--space-2);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .je-thumb-item {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    border: 1px solid var(--border-default);
+    background-color: var(--bg-primary);
+    overflow: hidden;
+  }
+
+  .je-thumb-img {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  .je-thumb-item.is-pending .je-thumb-img {
+    opacity: 0.45;
+  }
+
+  .je-thumb-overlay {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background-color: color-mix(in oklab, var(--bg-primary) 72%, transparent);
+    color: var(--text-primary);
+    font-size: var(--text-micro);
+    font-weight: 500;
+  }
+
+  .je-thumb-remove {
+    position: absolute;
+    inset-block-start: var(--space-1);
+    inset-inline-end: var(--space-1);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+    padding: 0;
+    border: 1px solid var(--border-default);
+    background-color: var(--bg-elevated);
+    color: var(--text-primary);
+    font-size: 0.75rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color var(--duration-hover) ease-out,
+      color var(--duration-hover) ease-out,
+      border-color var(--duration-hover) ease-out;
+  }
+
+  .je-thumb-remove:hover:not(:disabled) {
+    background-color: var(--status-error);
+    border-color: var(--status-error);
+    color: var(--text-on-accent);
+  }
+
+  .je-thumb-remove:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* ------------------------------------------------------------------------
+     7. ITINERARY SELECTOR HELPER ROW
+     ------------------------------------------------------------------------ */
+  .je-itinerary-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-block-start: var(--space-2);
+    font-size: var(--text-caption);
+    color: var(--status-error);
+  }
+
+  /* ------------------------------------------------------------------------
+     8. FORM ACTION BAR & DANGER ZONE
+     ------------------------------------------------------------------------ */
+  .je-actions-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-block-start: var(--space-5);
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .je-actions-primary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .je-danger-zone {
+    margin-block-start: var(--space-10);
+    padding: var(--card-padding);
+    border: 1px solid color-mix(in oklab, var(--status-error) 28%, var(--border-subtle));
+    background-color: var(--bg-secondary);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+
+  .je-danger-copy {
+    display: grid;
+    gap: var(--space-1);
+    max-inline-size: 46ch;
+  }
+
+  .je-danger-desc {
+    margin: 0;
+    font-size: var(--text-small);
+    color: var(--text-secondary);
+  }
+
+  /* Editor skeleton */
+  .je-editor-skeleton {
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  .je-skeleton-body {
+    block-size: 18rem;
+  }
+
+  .je-skeleton-side {
+    block-size: 14rem;
+  }
+
+  /* ------------------------------------------------------------------------
+     9. RESPONSIVE ADAPTATIONS
+     ------------------------------------------------------------------------ */
+  @media (max-width: 60rem) {
+    .je-editor-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 44rem) {
+    .jm-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .jm-row-actions {
+      justify-content: flex-start;
+    }
+
+    .je-actions-bar {
+      flex-direction: column-reverse;
+      align-items: stretch;
+    }
+
+    .je-actions-primary {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .je-actions-bar .btn {
+      inline-size: 100%;
+    }
+  }
+}
