@@ -164,11 +164,20 @@ export type { FlightRouteProps, FlightEndpoint } from "./FlightRoute";
 export { PageTransition } from "./PageTransition";
 export type { PageTransitionProps } from "./PageTransition";
 
+export {
+  NavigationHistoryProvider,
+  useNavigationHistory,
+} from "./NavigationHistory";
+
+export { BackButton } from "./BackButton";
+export type { BackButtonProps } from "./BackButton";
+
 export { StatusPageShell } from "./StatusPageShell";
 export type { StatusPageShellProps } from "./StatusPageShell";
 
 // Icons
 export {
+  SvgIcon,
   PlaneIcon,
   HotelIcon,
   MapIcon,
@@ -182,5 +191,7 @@ export {
   DownloadIcon,
   ArrowRightIcon,
   SwapIcon,
+  CheckIcon,
+  MenuIcon,
 } from "./Icons";
-export type { IconProps } from "./Icons";
+export type { IconName, IconProps, SvgIconProps } from "./Icons";

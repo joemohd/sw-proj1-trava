@@ -2048,8 +2048,8 @@
   .combobox-popover {
     position: absolute;
     inset-inline: 0;
-    inset-block-start: calc(100% + 4px);
-    z-index: 40;
+    inset-block-start: calc(100% + var(--space-1));
+    z-index: var(--z-popover);
     max-block-size: 18rem;
     overflow-y: auto;
     border: 1px solid var(--border-default);
@@ -2358,6 +2358,22 @@
   .datepicker-foot-btn:disabled {
     opacity: 0.4;
     cursor: not-allowed;
+  }
+
+  /* ========================================================================
+     MASKED SVG ICONS (Standalone public/icons/*.svg inheriting currentColor)
+     ======================================================================== */
+  .ui-icon {
+    display: inline-block;
+    flex-shrink: 0;
+    background-color: currentColor;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    vertical-align: middle;
   }
 }
 

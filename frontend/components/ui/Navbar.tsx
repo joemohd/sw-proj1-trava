@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { ROUTES } from "@/lib/routes";
 import { Button, ButtonLink, LinkButton } from "./Button";
 import { Dialog } from "./Dialog";
+import { MenuIcon } from "./Icons";
 import { Wordmark } from "./Logo";
 
 export interface AvatarChipProps extends HTMLAttributes<HTMLSpanElement> {
@@ -201,17 +202,7 @@ export function Navbar({
               aria-label="Open menu"
               onClick={() => setMenuOpen(true)}
             >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 18 18"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                aria-hidden="true"
-              >
-                <path d="M2.5 5.5h13M2.5 9h13M2.5 12.5h13" />
-              </svg>
+              <MenuIcon size={18} />
             </Button>
           )}
         </div>

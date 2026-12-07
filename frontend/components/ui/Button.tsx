@@ -13,6 +13,7 @@ import {
 } from "react";
 import { cn } from "@/lib/cn";
 import { DESIGN_TOKENS } from "@/lib/design-tokens";
+import { CheckIcon } from "./Icons";
 import { Spinner } from "./Spinner";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive" | "icon";
@@ -27,21 +28,6 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
   destructive: "btn-destructive",
   icon: "btn-icon",
 };
-
-function CheckIcon() {
-  return (
-    <svg
-      className="btn-check"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      aria-hidden="true"
-    >
-      <path d="M3.25 8.5 6.5 11.75 13 4.75" />
-    </svg>
-  );
-}
 
 export interface ButtonProps
   extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> {
@@ -206,7 +192,7 @@ export function Button({
               className="btn-layer is-done"
               aria-hidden={activeStatus !== "done" ? "true" : undefined}
             >
-              {showDoneCheck && <CheckIcon />}
+              {showDoneCheck && <CheckIcon className="btn-check" />}
               {doneLabel}
             </span>
           )}

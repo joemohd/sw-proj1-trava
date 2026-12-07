@@ -1,3 +1,4 @@
+import { clearAllSessionState } from "@/lib/session-cache";
 import { ApiError, apiFetch, type ApiFetchOptions } from "./client";
 
 export type UserRole =
@@ -54,12 +55,14 @@ export interface MessageResponse {
 }
 
 /** POST /api/auth/login (ACC-04, ACC-05) */
-export function login(body: LoginPayload, options?: ApiFetchOptions) {
-  return apiFetch<AuthUserResponse>("/auth/login", {
+export async function login(body: LoginPayload, options?: ApiFetchOptions) {
+  const res = await apiFetch<AuthUserResponse>("/auth/login", {
     ...options,
     method: "POST",
     body,
   });
+  clearAllSessionState();
+  return res;
 }
 
 /** POST /api/auth/register (ACC-01) */
@@ -105,11 +108,13 @@ export function refreshSession(options?: ApiFetchOptions) {
 }
 
 /** POST /api/auth/logout (ACC-06) */
-export function logout(options?: ApiFetchOptions) {
-  return apiFetch<MessageResponse>("/auth/logout", {
+export async function logout(options?: ApiFetchOptions) {
+  const res = await apiFetch<MessageResponse>("/auth/logout", {
     ...options,
     method: "POST",
   });
+  clearAllSessionState();
+  return res;
 }
 
 /** GET /api/auth/me (ACC-19) */
