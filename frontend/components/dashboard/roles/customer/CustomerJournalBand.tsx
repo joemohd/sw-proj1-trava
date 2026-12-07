@@ -32,11 +32,15 @@ export function CustomerJournalBand({
   const footer = latestPost ? (
     <>
       <Link
-        href={`${ROUTES.journal}/${latestPost.id}`}
+        href={
+                latestPost.status === "published"
+                  ? ROUTES.journalPost(latestPost.id)
+                  : ROUTES.journalEdit(latestPost.id)
+              }
         className="dash-card-link"
       >
         <PenLineIcon size={14} />
-        {latestPost.status === "Published" ? "Open post" : "Continue draft"}
+        {latestPost.status === "published" ? "Open post" : "Continue draft"}
       </Link>
       <Link href={ROUTES.journal} className="dash-card-link-quiet">
         Active posts
@@ -68,10 +72,10 @@ export function CustomerJournalBand({
       {latestPost ? (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            {latestPost.status === "Published" ? (
+            {latestPost.status === "published" ? (
               <Badge tone="success">Published</Badge>
             ) : (
-              <Tag>{latestPost.status}</Tag>
+              <Tag>Draft</Tag>
             )}
             {myPosts.length > 1 && (
               <MetaText tabular>+{myPosts.length - 1} more</MetaText>
@@ -80,7 +84,11 @@ export function CustomerJournalBand({
 
           <h2 className="dash-card-title">
             <Link
-              href={`${ROUTES.journal}/${latestPost.id}`}
+              href={
+                latestPost.status === "published"
+                  ? ROUTES.journalPost(latestPost.id)
+                  : ROUTES.journalEdit(latestPost.id)
+              }
               className="dash-card-title-link"
             >
               {latestPost.title}

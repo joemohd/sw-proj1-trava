@@ -1,0 +1,626 @@
+/* ==========================================================================
+   TRAVA JOURNAL — PUBLIC EDITORIAL STYLES (frontend/styles/journal.css)
+   Consumes canonical tokens from styles/tokens.css.
+   Paper-first layering, hairline separators, quiet chrome, tabular figures.
+   ========================================================================== */
+
+@layer components {
+  /* ------------------------------------------------------------------------
+     1. PAGE HEADER & EDITORIAL BANDS
+     ------------------------------------------------------------------------ */
+  .journal-page-header {
+    padding-block: clamp(2.5rem, 5vw, 4rem) clamp(1.75rem, 3.5vw, 2.5rem);
+    border-block-end: 1px solid var(--border-subtle);
+    background-color: var(--bg-primary);
+  }
+
+  .journal-page-header-linen {
+    background-color: var(--bg-secondary);
+  }
+
+  .journal-header-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-5);
+  }
+
+  .journal-header-copy {
+    display: grid;
+    gap: var(--space-2);
+    max-inline-size: 40rem;
+  }
+
+  .journal-quick-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .journal-section {
+    padding-block: clamp(2rem, 4vw, 3.5rem);
+  }
+
+  .journal-section-bordered {
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  /* ------------------------------------------------------------------------
+     2. SEARCH BAR & ACTIVE FILTER CHIPS (BLG-09)
+     ------------------------------------------------------------------------ */
+  .journal-search-bar {
+    display: grid;
+    gap: var(--space-3);
+    padding-block-end: var(--space-6);
+    border-block-end: 1px solid var(--border-subtle);
+    margin-block-end: var(--space-6);
+  }
+
+  .journal-search-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+  }
+
+  .journal-search-input-wrap {
+    flex: 1 1 16rem;
+    min-inline-size: 0;
+  }
+
+  .journal-search-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .journal-filter-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .journal-active-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0.25rem 0.625rem;
+    font-size: var(--text-caption);
+    font-weight: 500;
+    background-color: var(--bg-accent-tint);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+  }
+
+  .journal-chip-clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 24px;
+    min-block-size: 24px;
+    color: var(--accent);
+    text-decoration: none;
+    font-size: var(--text-caption);
+    transition: color var(--duration-hover) ease-out;
+  }
+
+  .journal-chip-clear:hover {
+    color: var(--accent-hover);
+  }
+
+  .journal-ranking-note {
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    margin: 0;
+  }
+
+  /* ------------------------------------------------------------------------
+     3. POST LIST & EDITORIAL POST CARD (BLG-02, BLG-08, BLG-12)
+     ------------------------------------------------------------------------ */
+  .journal-post-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .journal-post-item {
+    border-block-end: 1px solid var(--border-subtle);
+  }
+
+  .journal-post-card {
+    display: grid;
+    gap: var(--space-3);
+    padding-block: clamp(1.5rem, 3vw, 2.25rem);
+    transition: background-color var(--duration-hover) ease-out;
+  }
+
+  .journal-post-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+  }
+
+  .journal-meta-sep {
+    color: var(--border-default);
+    user-select: none;
+  }
+
+  .journal-author-link {
+    color: var(--text-primary);
+    font-weight: 500;
+    text-decoration: none;
+    transition: color var(--duration-hover) ease-out;
+  }
+
+  .journal-author-link:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+
+  .journal-author-deleted {
+    color: var(--text-muted);
+  }
+
+  .journal-post-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.375rem, 1.1rem + 0.9vw, 1.875rem);
+    font-weight: 400;
+    line-height: 1.22;
+    letter-spacing: var(--tracking-heading);
+    color: var(--text-primary);
+  }
+
+  .journal-post-title-link {
+    color: inherit;
+    text-decoration: none;
+    transition: color var(--duration-hover) ease-out;
+  }
+
+  .journal-post-title-link:hover {
+    color: var(--accent);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+
+  .journal-post-excerpt {
+    margin: 0;
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    color: var(--text-secondary);
+    max-inline-size: var(--measure-prose);
+  }
+
+  .journal-post-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-5);
+    margin-block-start: var(--space-1);
+  }
+
+  .journal-tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .journal-tag-link {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.55rem;
+    font-size: var(--text-micro);
+    font-weight: 500;
+    line-height: 1.3;
+    border: 1px solid var(--border-default);
+    background-color: var(--bg-primary);
+    color: var(--text-secondary);
+    text-decoration: none;
+    transition: border-color var(--duration-hover) ease-out,
+      background-color var(--duration-hover) ease-out,
+      color var(--duration-hover) ease-out;
+  }
+
+  .journal-tag-link:hover {
+    border-color: var(--accent);
+    background-color: var(--bg-accent-tint);
+    color: var(--accent);
+  }
+
+  .journal-post-stats {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .journal-pagination-wrap {
+    margin-block-start: var(--space-6);
+  }
+
+  /* ------------------------------------------------------------------------
+     4. ERROR PANEL & SKELETONS (GEN-04)
+     ------------------------------------------------------------------------ */
+  .journal-error-panel {
+    padding: var(--card-padding);
+    border: 1px solid var(--border-default);
+    background-color: var(--bg-secondary);
+    display: grid;
+    gap: var(--space-3);
+    justify-items: start;
+  }
+
+  .journal-error-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-h3);
+    font-weight: 400;
+    color: var(--text-primary);
+  }
+
+  .journal-error-copy {
+    margin: 0;
+    font-size: var(--text-small);
+    color: var(--text-secondary);
+    max-inline-size: 52ch;
+  }
+
+  .journal-skeleton-item {
+    padding-block: clamp(1.5rem, 3vw, 2.25rem);
+    border-block-end: 1px solid var(--border-subtle);
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  /* ------------------------------------------------------------------------
+     5. ARTICLE DETAIL PAGE (/journal/[id])
+     ------------------------------------------------------------------------ */
+  .journal-article-shell {
+    padding-block: clamp(2rem, 4vw, 3.25rem) clamp(3.5rem, 6vw, 5.5rem);
+  }
+
+  .journal-article-container {
+    inline-size: min(100%, 48rem);
+    margin-inline: auto;
+  }
+
+  .journal-article-header {
+    display: grid;
+    gap: var(--space-4);
+    padding-block-end: var(--space-6);
+    border-block-end: 1px solid var(--border-subtle);
+    margin-block-end: var(--space-6);
+  }
+
+  .journal-article-byline-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .journal-article-body {
+    display: grid;
+    gap: var(--space-5);
+    margin-block-end: var(--space-8);
+  }
+
+  .journal-article-paragraph {
+    margin: 0;
+    font-size: var(--text-body);
+    line-height: 1.72;
+    color: var(--text-primary);
+    max-inline-size: var(--measure-prose);
+  }
+
+  /* Photo Gallery (BLG-10, up to 5 images) */
+  .journal-gallery {
+    display: grid;
+    gap: var(--space-3);
+    margin-block-end: var(--space-8);
+  }
+
+  .journal-gallery-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+
+  @media (min-width: 40rem) {
+    .journal-gallery-grid[data-count="2"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .journal-gallery-grid[data-count="3"],
+    .journal-gallery-grid[data-count="4"],
+    .journal-gallery-grid[data-count="5"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .journal-gallery-grid[data-count="3"] .journal-gallery-figure:first-child,
+    .journal-gallery-grid[data-count="5"] .journal-gallery-figure:first-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .journal-gallery-figure {
+    margin: 0;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-secondary);
+    overflow: hidden;
+  }
+
+  .journal-gallery-img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    max-block-size: 30rem;
+    object-fit: cover;
+  }
+
+  /* Attached Itinerary Callout (BLG-13) */
+  .journal-itinerary-callout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--card-padding);
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+    margin-block-end: var(--space-8);
+  }
+
+  .journal-itinerary-copy {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .journal-itinerary-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-h3);
+    font-weight: 400;
+    color: var(--text-primary);
+  }
+
+  /* Engagement Bar (Like + Report) */
+  .journal-engagement-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding-block: var(--space-4);
+    border-block: 1px solid var(--border-subtle);
+    margin-block-end: var(--space-8);
+  }
+
+  .journal-like-group {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .journal-like-btn[aria-pressed="true"] {
+    background-color: var(--bg-accent-tint);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .journal-like-count {
+    font-size: var(--text-small);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ------------------------------------------------------------------------
+     6. COMMENTS SECTION (BLG-05, BLG-07, GEN-09)
+     ------------------------------------------------------------------------ */
+  .journal-comments {
+    display: grid;
+    gap: var(--space-6);
+  }
+
+  .journal-comments-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .journal-comment-form {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--card-padding);
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .journal-comment-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3);
+  }
+
+  .journal-comment-guest {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--card-padding);
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .journal-comment-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .journal-comment-item {
+    padding-block: var(--space-5);
+    border-block-end: 1px solid var(--border-subtle);
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .journal-comment-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .journal-comment-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+  }
+
+  .journal-comment-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .journal-comment-text {
+    margin: 0;
+    font-size: var(--text-small);
+    line-height: var(--leading-body);
+    color: var(--text-primary);
+    max-inline-size: var(--measure-prose);
+    white-space: pre-line;
+  }
+
+  .journal-comment-edit-form {
+    display: grid;
+    gap: var(--space-3);
+    margin-block-start: var(--space-2);
+  }
+
+  /* ------------------------------------------------------------------------
+     7. AUTHOR PROFILE PAGE (/authors/[id], BLG-12, ITN-20)
+     ------------------------------------------------------------------------ */
+  .author-header-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    font-size: var(--text-small);
+    color: var(--text-secondary);
+  }
+
+  .author-username {
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    color: var(--accent);
+  }
+
+  .author-sections {
+    display: grid;
+    gap: clamp(2.5rem, 5vw, 4rem);
+  }
+
+  .author-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-block-end: var(--space-5);
+  }
+
+  .author-itinerary-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .author-itinerary-item {
+    border-block-end: 1px solid var(--border-subtle);
+  }
+
+  .author-itinerary-link {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-5);
+    padding-block: var(--space-5);
+    text-decoration: none;
+    color: inherit;
+    transition: background-color var(--duration-hover) ease-out;
+  }
+
+  .author-itinerary-link:hover {
+    background-color: var(--bg-secondary);
+  }
+
+  .author-itinerary-title {
+    font-family: var(--font-display);
+    font-size: clamp(1.2rem, 1rem + 0.5vw, 1.45rem);
+    font-weight: 400;
+    color: var(--text-primary);
+    transition: color var(--duration-hover) ease-out;
+  }
+
+  .author-itinerary-link:hover .author-itinerary-title {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .author-itinerary-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ------------------------------------------------------------------------
+     8. DIALOG FORM SPACING
+     ------------------------------------------------------------------------ */
+  .journal-dialog-form {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .journal-dialog-copy {
+    margin: 0;
+    font-size: var(--text-small);
+    line-height: var(--leading-body);
+    color: var(--text-secondary);
+  }
+}

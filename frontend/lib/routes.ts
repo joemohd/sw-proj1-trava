@@ -11,6 +11,13 @@ export const ROUTES = {
   myItineraries: "/itineraries/mine",
   journal: "/journal",
   myJournal: "/journal/mine",
+  newJournal: "/journal/new",
+  // Dynamic Journal (blog) routes — BLG-02, BLG-04, BLG-08, BLG-12, BLG-13
+  journalPost: (id: string) => `/journal/${encodeURIComponent(id)}`,
+  journalEdit: (id: string) => `/journal/${encodeURIComponent(id)}/edit`,
+  journalTag: (tag: string) => `/journal/tags/${encodeURIComponent(tag)}`,
+  author: (id: string) => "/authors/" + encodeURIComponent(id),
+  itinerary: (id: string) => `/itineraries/${encodeURIComponent(id)}`,
   login: "/login",
   register: "/register",
   verifyEmail: "/verify-email",
@@ -37,6 +44,10 @@ export const ROUTES = {
   hotelProfile: "/hotel/profile",
   hotelPolicies: "/hotel/policies",
 } as const;
+
+/** ACC-10: send guests to login and bring them back to `path` afterwards. */
+export const loginWithNext = (path: string) =>
+  `${ROUTES.login}?next=${encodeURIComponent(path)}`;
 
 export const PRIMARY_NAV_ITEMS = [
   { label: "Flights", href: ROUTES.flights },
