@@ -29,8 +29,36 @@ export {
   BOOKING_STATUS_OPTIONS,
   listMyFlightBookings,
   listMyHotelBookings,
+  getMyFlightBooking,
   getFlightETicketUrl,
 } from "./bookings";
+
+export {
+  PAYMENT_BOOKING_TYPES,
+  PLATFORM_CURRENCY,
+  RETRYABLE_INTENT_STATUSES,
+  isPaymentBookingType,
+  isPaymentIntentId,
+  isObjectId,
+  normalizeBookingStatus,
+  getBookingPolicies,
+  acceptBookingPolicies,
+  createPayment,
+  retryPayment,
+  getPayment,
+  getRefund,
+} from "./payments";
+export type {
+  PaymentBookingType,
+  PaymentIntentStatus,
+  RefundTier,
+  BaggagePolicy,
+  ProviderPolicies,
+  BookingPolicies,
+  Payment,
+  RefundStatus,
+  Refund,
+} from "./payments";
 export type {
   BookingStatus,
   BookingAirport,

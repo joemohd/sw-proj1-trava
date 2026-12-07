@@ -18,6 +18,13 @@ export const ROUTES = {
   journalTag: (tag: string) => `/journal/tags/${encodeURIComponent(tag)}`,
   author: (id: string) => "/authors/" + encodeURIComponent(id),
   itinerary: (id: string) => `/itineraries/${encodeURIComponent(id)}`,
+  // Payments & refunds — PAY-01, PAY-02, PAY-03
+  paymentCheckout: (type: "flight" | "hotel", bookingId: string) =>
+    `/payments/${type}/${encodeURIComponent(bookingId)}`,
+  paymentConfirmation: (paymentId: string) =>
+    `/payments/confirmation/${encodeURIComponent(paymentId)}`,
+  refundDetail: (refundId: string) =>
+    `/payments/refunds/${encodeURIComponent(refundId)}`,
   login: "/login",
   register: "/register",
   verifyEmail: "/verify-email",
