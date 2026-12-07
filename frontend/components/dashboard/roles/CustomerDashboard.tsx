@@ -40,6 +40,7 @@ import {
   getTimeOfDayGreeting,
 } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
+import { readSessionCache, writeSessionCache } from "@/lib/session-cache";
 import type { RoleDashboardProps } from "./types";
 import { CustomerItinerariesBand } from "./customer/CustomerItinerariesBand";
 import { CustomerJournalBand } from "./customer/CustomerJournalBand";
@@ -246,14 +247,40 @@ async function fetchDashboardSnapshot(signal: AbortSignal): Promise<{
   };
 }
 
+function computeActiveHold(
+  upcomingFlights: FlightBookingItem[],
+  nowMs: number,
+): { booking: FlightBookingItem; remainingSeconds: number } | null {
+  const pendingBooking = upcomingFlights.find(
+    (b) =>
+      b.status === "Pending Payment" &&
+      b.holdExpiresAt &&
+      Date.parse(b.holdExpiresAt) > nowMs,
+  );
+  if (!pendingBooking?.holdExpiresAt) return null;
+  return {
+    booking: pendingBooking,
+    remainingSeconds: Math.max(
+      0,
+      Math.floor((Date.parse(pendingBooking.holdExpiresAt) - nowMs) / 1000),
+    ),
+  };
+}
+
 export function CustomerDashboard({ user }: RoleDashboardProps) {
+  const cacheKey = `dashboard:customer:${user.id}`;
   const { toast } = useToast();
   const abortControllerRef = useRef<AbortController | null>(null);
   const notificationsAnchorRef = useRef<HTMLDivElement>(null);
 
-  const [loading, setLoading] = useState(true);
+  const [initialCache] = useState(() =>
+    readSessionCache<CustomerDashboardData>(cacheKey),
+  );
+  const [loading, setLoading] = useState(() => initialCache === null);
   const [now, setNow] = useState(() => new Date());
-  const [data, setData] = useState<CustomerDashboardData>(INITIAL_DATA);
+  const [data, setData] = useState<CustomerDashboardData>(
+    () => initialCache ?? INITIAL_DATA,
+  );
   const [resendingVerification, setResendingVerification] = useState(false);
   const [verificationCooldown, setVerificationCooldown] = useState(0);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -261,20 +288,25 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
   const [activeHold, setActiveHold] = useState<{
     booking: FlightBookingItem;
     remainingSeconds: number;
-  } | null>(null);
+  } | null>(() =>
+    initialCache
+      ? computeActiveHold(initialCache.upcomingFlights, Date.now())
+      : null,
+  );
   const [holdExpiredFlight, setHoldExpiredFlight] = useState<string | null>(
     null,
   );
 
   const applySnapshot = useCallback(
     (snapshot: Awaited<ReturnType<typeof fetchDashboardSnapshot>>) => {
+      writeSessionCache(cacheKey, snapshot.data);
       setNow(snapshot.fetchedAt);
       setActiveHold(snapshot.activeHold);
       if (snapshot.activeHold) setHoldExpiredFlight(null);
       setData(snapshot.data);
       setLoading(false);
     },
-    [],
+    [cacheKey],
   );
 
   const runFetch = useCallback(async () => {

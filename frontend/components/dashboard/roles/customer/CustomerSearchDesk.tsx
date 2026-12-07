@@ -10,10 +10,13 @@ import {
   type KeyboardEvent,
 } from "react";
 import {
+  ArrowRightIcon,
   Button,
+  ButtonLink,
   DatePicker,
   HotelIcon,
   MapIcon,
+  PenLineIcon,
   PlaneIcon,
   SearchCombobox,
   SearchIcon,
@@ -21,10 +24,10 @@ import {
 } from "@/components/ui";
 import type { CabinType } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
+import { usePersistedState } from "@/lib/use-persisted-state";
 import {
   fetchAirportSuggestions,
   fetchHotelDestinationSuggestions,
-  fetchItinerarySuggestions,
   getCachedAirportMatches,
   getRecentSearches,
   saveRecentSearch,
@@ -130,42 +133,70 @@ export function CustomerSearchDesk() {
   const popoverRef = useRef<HTMLDivElement>(null);
 
   const [todayIso] = useState(getTodayIsoDate);
-  const [mode, setMode] = useState<SearchMode>("flights");
+  const [mode, setMode] = usePersistedState<SearchMode>(
+    "dashboard:search:mode",
+    "flights",
+  );
   const [popoverOpen, setPopoverOpen] = useState(false);
 
-  // Flights state
-  const [origin, setOrigin] = useState("");
-  const [originId, setOriginId] = useState<string | undefined>(undefined);
-  const [destination, setDestination] = useState("");
-  const [destinationId, setDestinationId] = useState<string | undefined>(
+  // Flights state (persisted across Back/Forward navigation)
+  const [origin, setOrigin] = usePersistedState("dashboard:search:origin", "");
+  const [originId, setOriginId] = usePersistedState<string | undefined>(
+    "dashboard:search:originId",
     undefined,
   );
-  const [destinationCity, setDestinationCity] = useState("");
-  const [flightDate, setFlightDate] = useState("");
-  const [returnDate, setReturnDate] = useState("");
-  const [adults, setAdults] = useState(1);
-  const [children, setChildren] = useState(0);
-  const [cabin, setCabin] = useState<CabinType>("Economy");
+  const [destination, setDestination] = usePersistedState(
+    "dashboard:search:destination",
+    "",
+  );
+  const [destinationId, setDestinationId] = usePersistedState<
+    string | undefined
+  >("dashboard:search:destinationId", undefined);
+  const [destinationCity, setDestinationCity] = usePersistedState(
+    "dashboard:search:destinationCity",
+    "",
+  );
+  const [flightDate, setFlightDate] = usePersistedState(
+    "dashboard:search:flightDate",
+    "",
+  );
+  const [returnDate, setReturnDate] = usePersistedState(
+    "dashboard:search:returnDate",
+    "",
+  );
+  const [adults, setAdults] = usePersistedState("dashboard:search:adults", 1);
+  const [children, setChildren] = usePersistedState(
+    "dashboard:search:children",
+    0,
+  );
+  const [cabin, setCabin] = usePersistedState<CabinType>(
+    "dashboard:search:cabin",
+    "Economy",
+  );
 
-  // Hotels state
-  const [hotelPlace, setHotelPlace] = useState("");
-  const [checkIn, setCheckIn] = useState("");
-  const [checkOut, setCheckOut] = useState("");
-  const [guests, setGuests] = useState(2);
-  const [rooms, setRooms] = useState(1);
-
-  // Itineraries state
-  const [itineraryQuery, setItineraryQuery] = useState("");
+  // Hotels state (persisted across Back/Forward navigation)
+  const [hotelPlace, setHotelPlace] = usePersistedState(
+    "dashboard:search:hotelPlace",
+    "",
+  );
+  const [checkIn, setCheckIn] = usePersistedState(
+    "dashboard:search:checkIn",
+    "",
+  );
+  const [checkOut, setCheckOut] = usePersistedState(
+    "dashboard:search:checkOut",
+    "",
+  );
+  const [guests, setGuests] = usePersistedState("dashboard:search:guests", 2);
+  const [rooms, setRooms] = usePersistedState("dashboard:search:rooms", 1);
 
   // Recent searches loaded lazily from localStorage on client
   const [recentByMode, setRecentByMode] = useState<{
     flights: SearchSuggestion[];
     hotels: SearchSuggestion[];
-    itineraries: SearchSuggestion[];
   }>(() => ({
     flights: getRecentSearches("flights"),
     hotels: getRecentSearches("hotels"),
-    itineraries: getRecentSearches("itineraries"),
   }));
 
   // Warm airport & country reference caches quietly after mount
@@ -209,11 +240,6 @@ export function CustomerSearchDesk() {
       }
       if (!checkIn && flightDate) setCheckIn(flightDate);
       if (!checkOut && returnDate) setCheckOut(returnDate);
-    } else if (nextMode === "itineraries") {
-      const carry = hotelPlace.trim() || destinationCity || destination.trim();
-      if (!itineraryQuery.trim() && carry) {
-        setItineraryQuery(carry);
-      }
     }
     setPopoverOpen(false);
     setMode(nextMode);
@@ -267,7 +293,7 @@ export function CustomerSearchDesk() {
   };
 
   const recordRecent = (
-    scope: SearchMode,
+    scope: "flights" | "hotels",
     entry: Omit<SearchSuggestion, "group">,
   ) => {
     saveRecentSearch(scope, entry);
@@ -326,20 +352,7 @@ export function CustomerSearchDesk() {
       if (rooms > 1) params.set("rooms", String(rooms));
       const query = params.toString();
       router.push(query ? `${ROUTES.hotels}?${query}` : ROUTES.hotels);
-      return;
     }
-
-    const params = new URLSearchParams();
-    if (itineraryQuery.trim()) {
-      params.set("q", itineraryQuery.trim());
-      recordRecent("itineraries", {
-        id: itineraryQuery.trim().toLowerCase(),
-        label: itineraryQuery.trim(),
-        value: itineraryQuery.trim(),
-      });
-    }
-    const query = params.toString();
-    router.push(query ? `${ROUTES.itineraries}?${query}` : ROUTES.itineraries);
   };
 
   const totalTravelers = adults + children;
@@ -388,6 +401,27 @@ export function CustomerSearchDesk() {
         aria-labelledby={`${idPrefix}-tab-${mode}`}
         className="dash-search-body"
       >
+        {mode === "itineraries" ? (
+          <div className="dash-itinerary-desk">
+            <div className="dash-itinerary-copy">
+              <p className="dash-itinerary-lead">
+                Plan a trip day by day with automatic currency conversion, or
+                explore public itineraries ready to clone.
+              </p>
+            </div>
+
+            <div className="dash-itinerary-actions">
+              <ButtonLink href={ROUTES.myItineraries} variant="primary">
+                <PenLineIcon size={15} />
+                Create new itinerary
+              </ButtonLink>
+              <ButtonLink href={ROUTES.itineraries} variant="secondary">
+                Browse public itineraries
+                <ArrowRightIcon size={15} />
+              </ButtonLink>
+            </div>
+          </div>
+        ) : (
         <form
           role="search"
           aria-label={`Search ${mode}`}
@@ -603,34 +637,9 @@ export function CustomerSearchDesk() {
               </>
             )}
 
-            {mode === "itineraries" && (
-              <>
-                <SearchCombobox
-                  label="Destination or keyword"
-                  placeholder="Country, city, or theme (e.g. Kyoto, Santorini, rail)"
-                  value={itineraryQuery}
-                  onValueChange={setItineraryQuery}
-                  onSelectSuggestion={(item) => {
-                    if (item.href) {
-                      router.push(item.href);
-                    }
-                  }}
-                  loadSuggestions={fetchItinerarySuggestions}
-                  recentSuggestions={recentByMode.itineraries}
-                />
-
-                <Button
-                  type="submit"
-                  variant="primary"
-                  className="dash-search-cta"
-                >
-                  <SearchIcon size={15} />
-                  Explore plans
-                </Button>
-              </>
-            )}
           </div>
         </form>
+        )}
       </div>
     </div>
   );

@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Betania_Patmos, Inter, Konkhmer_Sleokchher } from "next/font/google";
-import { PageTransition, ToastProvider } from "@/components/ui";
+import {
+  NavigationHistoryProvider,
+  PageTransition,
+  ToastProvider,
+} from "@/components/ui";
 import "./globals.css";
 
 const konkhmer = Konkhmer_Sleokchher({
@@ -44,9 +48,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <ToastProvider>
-          <PageTransition scope="root" className="flex flex-1 flex-col">
-            {children}
-          </PageTransition>
+          <NavigationHistoryProvider>
+            <PageTransition scope="root" className="flex flex-1 flex-col">
+              {children}
+            </PageTransition>
+          </NavigationHistoryProvider>
         </ToastProvider>
       </body>
     </html>

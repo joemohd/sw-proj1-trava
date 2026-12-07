@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, ButtonLink, StatusPageShell } from "@/components/ui";
+import { BackButton, Button, StatusPageShell } from "@/components/ui";
 import { ROUTES } from "@/lib/routes";
 
 export default function GlobalError({
@@ -19,9 +19,9 @@ export default function GlobalError({
           <Button variant="primary" onClick={reset}>
             Try again
           </Button>
-          <ButtonLink href={ROUTES.home} variant="secondary">
-            Back to Trava
-          </ButtonLink>
+          <BackButton fallbackHref={ROUTES.home} variant="secondary">
+            Go back
+          </BackButton>
         </>
       }
     />

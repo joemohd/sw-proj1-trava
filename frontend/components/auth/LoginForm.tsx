@@ -115,7 +115,7 @@ export function LoginForm() {
     try {
       const { user } = await login(payload);
       toast(`Welcome back, ${user.fullName.split(" ")[0]}.`);
-      router.push(nextPath);
+      router.replace(nextPath);
       router.refresh();
     } catch (caught) {
       const failure = describeLoginError(caught);
