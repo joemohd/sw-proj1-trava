@@ -1,12 +1,20 @@
 import { apiFetch, type ApiFetchOptions } from "./client";
 import type { CabinType } from "./flights";
 
-export type BookingStatus =
-  | "Pending Payment"
-  | "Confirmed"
-  | "Completed"
-  | "Cancelled"
-  | "Expired";
+export const BOOKING_STATUSES = [
+  "Pending Payment",
+  "Confirmed",
+  "Completed",
+  "Cancelled",
+  "Expired",
+] as const;
+
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+
+export const BOOKING_STATUS_OPTIONS = [
+  { value: "", label: "All statuses" },
+  ...BOOKING_STATUSES.map((status) => ({ value: status, label: status })),
+];
 
 export interface BookingAirport {
   airportId: string;

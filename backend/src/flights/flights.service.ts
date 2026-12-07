@@ -30,6 +30,11 @@ import {
 } from './cabin-seats.js';
 import { CreateCabinDto, CreateFlightDto } from './dto/create-flight.dto.js';
 import { FlightResponseDto } from './dto/flight-response.dto.js';
+import {
+  ListMyFlightsQueryDto,
+  ModeratorFlightItemDto,
+  ModeratorFlightsPageDto,
+} from './dto/list-my-flights.dto.js';
 import { UpdateCabinDto } from './dto/update-cabin.dto.js';
 import { UpdateFlightDto } from './dto/update-flight.dto.js';
 import { localDayBoundsUtc, localToUtc, utcToLocal } from './flight-time.js';
@@ -62,6 +67,142 @@ export class FlightsService {
     @Optional() private readonly refundsService?: RefundsService,
     @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
+
+  // FLT-03, FLT-30, GEN-05: paginated list of the signed-in airline moderator's flights (10 per page)
+  async listMine(moderatorId: string, query: ListMyFlightsQueryDto): Promise<ModeratorFlightsPageDto> {
+    const airline = await this.airlinesService.findAirlineForModerator(moderatorId);
+    const page = query.page ?? 1;
+    const pageSize = 10;
+    const now = new Date();
+
+    const filter: Record<string, unknown> = { airlineId: airline._id };
+    if (query.status === FlightStatus.SCHEDULED) {
+      filter.status = FlightStatus.SCHEDULED;
+      filter['departure.timestamp'] = { $gt: now };
+    } else if (query.status === FlightStatus.DEPARTED) {
+      filter.$or = [
+        { status: FlightStatus.DEPARTED },
+        { status: FlightStatus.SCHEDULED, 'departure.timestamp': { $lte: now } },
+      ];
+    } else if (query.status === FlightStatus.CANCELLED) {
+      filter.status = FlightStatus.CANCELLED;
+    }
+
+    const [flights, total] = await Promise.all([
+      this.flightModel
+        .find(filter)
+        .sort({ 'departure.timestamp': -1 })
+        .skip((page - 1) * pageSize)
+        .limit(pageSize)
+        .lean<FlightRecord[]>()
+        .exec(),
+      this.flightModel.countDocuments(filter).exec(),
+    ]);
+
+    const items = await this.toModeratorFlightItems(flights, now);
+    return {
+      items,
+      page,
+      pageSize,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    };
+  }
+
+  // FLT-05, FLT-29, FLT-30: single flight detail for the owning airline moderator (including cancelled/departed flights)
+  async getMineById(flightId: string, moderatorId: string): Promise<ModeratorFlightItemDto> {
+    if (!isValidObjectId(flightId)) throw new NotFoundException(FLIGHT_NOT_FOUND);
+    const flight = await this.flightModel.findById(flightId).lean<FlightRecord>().exec();
+    if (!flight) throw new NotFoundException(FLIGHT_NOT_FOUND);
+    await this.airlinesService.findOwnedAirline(flight.airlineId.toString(), moderatorId);
+    const [item] = await this.toModeratorFlightItems([flight], new Date());
+    return item;
+  }
+
+  private async toModeratorFlightItems(flights: FlightRecord[], now: Date): Promise<ModeratorFlightItemDto[]> {
+    if (!flights.length) return [];
+
+    const airportIds = [
+      ...new Set(
+        flights.flatMap((f) => [f.departure.airportId.toString(), f.arrival.airportId.toString()]),
+      ),
+    ].map((id) => new Types.ObjectId(id));
+
+    const airports = await this.airportModel
+      .find({ _id: { $in: airportIds } })
+      .select('name iataCode cityId')
+      .lean<Array<{ _id: Types.ObjectId; name: string; iataCode: string; cityId: Types.ObjectId }>>()
+      .exec();
+    const airportMap = new Map(airports.map((a) => [a._id.toString(), a]));
+
+    const cityIds = [...new Set(airports.map((a) => a.cityId.toString()))].map((id) => new Types.ObjectId(id));
+    const cities = await this.cityModel
+      .find({ _id: { $in: cityIds } })
+      .select('timeZone')
+      .lean<CityZoneRecord[]>()
+      .exec();
+    const zoneByCityId = new Map(cities.map((c) => [c._id.toString(), c.timeZone || 'UTC']));
+
+    return flights.map((flight) => {
+      const depAirport = airportMap.get(flight.departure.airportId.toString());
+      const arrAirport = airportMap.get(flight.arrival.airportId.toString());
+      const depZone = depAirport ? (zoneByCityId.get(depAirport.cityId.toString()) ?? 'UTC') : 'UTC';
+      const arrZone = arrAirport ? (zoneByCityId.get(arrAirport.cityId.toString()) ?? 'UTC') : 'UTC';
+      const effectiveStatus =
+        flight.status === FlightStatus.SCHEDULED && flight.departure.timestamp <= now
+          ? FlightStatus.DEPARTED
+          : flight.status;
+
+      return {
+        id: flight._id.toString(),
+        airlineId: flight.airlineId.toString(),
+        number: flight.number,
+        status: effectiveStatus,
+        departure: {
+          airportId: flight.departure.airportId.toString(),
+          iataCode: depAirport?.iataCode ?? '---',
+          airportName: depAirport?.name ?? 'Unknown airport',
+          timestamp: flight.departure.timestamp.toISOString(),
+          localTime: utcToLocal(flight.departure.timestamp, depZone),
+          timeZone: depZone,
+        },
+        arrival: {
+          airportId: flight.arrival.airportId.toString(),
+          iataCode: arrAirport?.iataCode ?? '---',
+          airportName: arrAirport?.name ?? 'Unknown airport',
+          timestamp: flight.arrival.timestamp.toISOString(),
+          localTime: utcToLocal(flight.arrival.timestamp, arrZone),
+          timeZone: arrZone,
+        },
+        maxBagWeight: flight.maxBagWeight,
+        cabins: flight.cabins.map((cabin) => {
+          const range = rowRangeOf(cabin);
+          let layout: string | null = null;
+          if (cabin.seats.length > 0) {
+            const cols = layoutOf(cabin);
+            layout = cols
+              .map((col, idx) =>
+                idx > 0 && col.type === 'aisle' && cols[idx - 1].type === 'aisle'
+                  ? `-${col.column}`
+                  : col.column,
+              )
+              .join('');
+          }
+          return {
+            name: cabin.name,
+            seatPrice: cabin.seatPrice,
+            ...(cabin.freeBagCount !== undefined ? { freeBagCount: cabin.freeBagCount } : {}),
+            freeBagWeight: cabin.freeBagWeight,
+            seatCount: cabin.seats.length,
+            availableSeats: cabin.seats.filter((seat) => seat.availability === SeatAvailability.AVAILABLE).length,
+            firstRow: range?.firstRow ?? null,
+            lastRow: range?.lastRow ?? null,
+            layout,
+          };
+        }),
+      };
+    });
+  }
 
   // FLT-03 (with its FLT-04 cabins): a moderator creates a Scheduled flight for their own active airline
   async create(moderatorId: string, dto: CreateFlightDto): Promise<FlightResponseDto> {

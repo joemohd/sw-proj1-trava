@@ -15,6 +15,27 @@ export const ROUTES = {
   register: "/register",
   verifyEmail: "/verify-email",
   profile: "/profile",
+
+  // Administrator routes
+  adminAccounts: "/admin/accounts",
+  adminProviders: "/admin/providers",
+  adminBookings: "/admin/bookings",
+  adminModeration: "/admin/moderation",
+  adminAuditLogs: "/admin/audit-logs",
+  adminAnalytics: "/admin/analytics",
+
+  // Airline Moderator routes
+  airlineFlights: "/airline/flights",
+  airlineProfile: "/airline/profile",
+  airlinePolicies: "/airline/policies",
+
+  // Hotel Moderator routes
+  hotelRooms: "/hotel/rooms",
+  hotelAvailability: "/hotel/availability",
+  hotelReservations: "/hotel/reservations",
+  hotelReviews: "/hotel/reviews",
+  hotelProfile: "/hotel/profile",
+  hotelPolicies: "/hotel/policies",
 } as const;
 
 export const PRIMARY_NAV_ITEMS = [
@@ -24,18 +45,41 @@ export const PRIMARY_NAV_ITEMS = [
   { label: "Journal", href: ROUTES.journal },
 ] as const;
 
+export const ADMIN_NAV_ITEMS = [
+  { label: "Accounts", href: ROUTES.adminAccounts },
+  { label: "Providers", href: ROUTES.adminProviders },
+  { label: "Bookings", href: ROUTES.adminBookings },
+  { label: "Moderation", href: ROUTES.adminModeration },
+  { label: "Audit Logs", href: ROUTES.adminAuditLogs },
+  { label: "Analytics", href: ROUTES.adminAnalytics },
+] as const;
+
+export const AIRLINE_MODERATOR_NAV_ITEMS = [
+  { label: "Flights", href: ROUTES.airlineFlights },
+  { label: "Profile", href: ROUTES.airlineProfile },
+  { label: "Policies", href: ROUTES.airlinePolicies },
+] as const;
+
+export const HOTEL_MODERATOR_NAV_ITEMS = [
+  { label: "Rooms", href: ROUTES.hotelRooms },
+  { label: "Availability", href: ROUTES.hotelAvailability },
+  { label: "Reservations", href: ROUTES.hotelReservations },
+  { label: "Reviews", href: ROUTES.hotelReviews },
+  { label: "Profile", href: ROUTES.hotelProfile },
+  { label: "Policies", href: ROUTES.hotelPolicies },
+] as const;
+
 /**
  * Top-level navigation links per role.
- * Add role-specific sub-routes here as those pages are created.
  */
 export const ROLE_NAV_ITEMS: Record<
   UserRole,
   readonly Omit<NavLinkItem, "current">[]
 > = {
   user: PRIMARY_NAV_ITEMS,
-  "airline moderator": [],
-  "hotel moderator": [],
-  admin: [],
+  "airline moderator": AIRLINE_MODERATOR_NAV_ITEMS,
+  "hotel moderator": HOTEL_MODERATOR_NAV_ITEMS,
+  admin: ADMIN_NAV_ITEMS,
 };
 
 export function getNavLinksForRole(
@@ -46,7 +90,8 @@ export function getNavLinksForRole(
     ...item,
     current:
       pathname === item.href ||
-      (pathname ? pathname.startsWith(`${item.href}/`) : false),
+      (item.href !== ROUTES.dashboard &&
+        (pathname ? pathname.startsWith(`${item.href}/`) : false)),
   }));
 }
 

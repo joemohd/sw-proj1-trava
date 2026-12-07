@@ -1,14 +1,46 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/ui";
 import type { UserRole } from "@/lib/api";
-import { ROUTES } from "@/lib/routes";
+import { ROLE_NAV_ITEMS, ROUTES } from "@/lib/routes";
 
 export interface AppFooterProps {
   role: UserRole;
 }
 
+const ROLE_FOOTER_HEADING: Record<UserRole, string> = {
+  user: "Explore",
+  admin: "Administration",
+  "airline moderator": "Airline Operations",
+  "hotel moderator": "Hotel Operations",
+};
+
+const ROLE_STANDARDS: Record<UserRole, readonly string[]> = {
+  user: [
+    "All flight schedules shown in airport-local time",
+    "Seats and rooms held for 10 minutes at checkout",
+    "Daily FX conversion for itinerary budgets",
+  ],
+  admin: [
+    "All administrative actions recorded in the audit log",
+    "Existing confirmed bookings preserved on deactivation",
+    "Role-scoped access enforced by the API",
+  ],
+  "airline moderator": [
+    "Flight times stored in UTC and shown in airport-local time",
+    "Schedule changes notify confirmed passengers automatically",
+    "Cancelled flights issue full Stripe refunds",
+  ],
+  "hotel moderator": [
+    "Room availability and holds enforced atomically",
+    "Price updates apply only to new reservations",
+    "Guest reviews sorted newest first with official replies",
+  ],
+};
+
 export function AppFooter({ role }: AppFooterProps) {
-  const isCustomer = role === "user";
+  const navLinks = ROLE_NAV_ITEMS[role];
+  const navHeading = ROLE_FOOTER_HEADING[role];
+  const standards = ROLE_STANDARDS[role];
 
   return (
     <footer className="app-footer" aria-label="Site footer">
@@ -28,22 +60,15 @@ export function AppFooter({ role }: AppFooterProps) {
             </p>
           </div>
 
-          {isCustomer && (
+          {navLinks.length > 0 && (
             <div>
-              <h2 className="app-footer-heading">Explore</h2>
+              <h2 className="app-footer-heading">{navHeading}</h2>
               <ul className="app-footer-links">
-                <li>
-                  <Link href={ROUTES.flights}>Flights</Link>
-                </li>
-                <li>
-                  <Link href={ROUTES.hotels}>Hotels</Link>
-                </li>
-                <li>
-                  <Link href={ROUTES.itineraries}>Itineraries</Link>
-                </li>
-                <li>
-                  <Link href={ROUTES.journal}>Journal</Link>
-                </li>
+                {navLinks.map((item) => (
+                  <li key={item.href}>
+                    <Link href={item.href}>{item.label}</Link>
+                  </li>
+                ))}
               </ul>
             </div>
           )}
@@ -63,9 +88,9 @@ export function AppFooter({ role }: AppFooterProps) {
           <div>
             <h2 className="app-footer-heading">Standards</h2>
             <ul className="app-footer-notes">
-              <li>All flight schedules shown in airport-local time</li>
-              <li>Seats and rooms held for 10 minutes at checkout</li>
-              <li>Daily FX conversion for itinerary budgets</li>
+              {standards.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
             </ul>
           </div>
         </div>

@@ -29,6 +29,8 @@ import {
   ProviderParamDto,
 } from './dto/admin-accounts.dto.js';
 import { AdminBookingsPageDto, ListAdminBookingsQueryDto } from './dto/admin-bookings.dto.js';
+import { AdminProvidersPageDto, ListAdminProvidersQueryDto } from './dto/admin-providers.dto.js';
+import { AdminAnalyticsQueryDto, AdminAnalyticsResponseDto } from './dto/admin-analytics.dto.js';
 import { ResetUserPasswordDto } from './dto/reset-user-password.dto.js';
 import { UserIdParamDto } from './dto/user-id-param.dto.js';
 
@@ -178,6 +180,34 @@ export class AdminUsersController {
     @Body() dto: AdminReasonDto,
   ): Promise<AdminProviderStatusResponseDto> {
     return this.adminService.reactivateProvider(admin, params.type, params.id, dto);
+  }
+
+  // GET /api/admin/providers (ACC-13, ACC-15, FLT-01, HTL-01)
+  @Get('providers')
+  @ApiOperation({
+    summary: 'List airlines and hotels with optional type, status and search filters, 10 per page (ACC-15)',
+  })
+  @ApiOkResponse({ type: AdminProvidersPageDto })
+  @ApiBadRequestResponse({ description: 'Invalid filter parameters' })
+  listProviders(
+    @CurrentUser() admin: AuthenticatedUser,
+    @Query() query: ListAdminProvidersQueryDto,
+  ): Promise<AdminProvidersPageDto> {
+    return this.adminService.listProviders(admin, query);
+  }
+
+  // GET /api/admin/analytics (BON-01)
+  @Get('analytics')
+  @ApiOperation({
+    summary: 'Bookings and revenue analytics per airline and hotel provider (BON-01)',
+  })
+  @ApiOkResponse({ type: AdminAnalyticsResponseDto })
+  @ApiBadRequestResponse({ description: 'Invalid date range (e.g. from > to)' })
+  getAnalytics(
+    @CurrentUser() admin: AuthenticatedUser,
+    @Query() query: AdminAnalyticsQueryDto,
+  ): Promise<AdminAnalyticsResponseDto> {
+    return this.adminService.getAnalytics(admin, query);
   }
 
   // GET /api/admin/bookings (ACC-17)

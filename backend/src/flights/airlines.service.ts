@@ -34,6 +34,18 @@ export class AirlinesService {
     return airline;
   }
 
+  /** Lookup the single airline assigned to a moderator (ACC-11). */
+  async findAirlineForModerator(moderatorId: string): Promise<OwnedAirline> {
+    if (!isValidObjectId(moderatorId)) throw new NotFoundException('No airline is assigned to your account.');
+    const airline = await this.airlineModel
+      .findOne({ moderatorId: new Types.ObjectId(moderatorId) })
+      .select('moderatorId status')
+      .lean<OwnedAirline>()
+      .exec();
+    if (!airline) throw new NotFoundException('No airline is assigned to your account.');
+    return airline;
+  }
+
   // FLT-08: price per extra bag (> 0, cents) and max extra bags per passenger (>= 0)
   async updateBaggagePolicy(
     airlineId: string,

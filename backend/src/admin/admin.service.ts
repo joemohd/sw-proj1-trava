@@ -24,7 +24,7 @@ import { MailService } from '../auth/mail.service.js';
 import { RefreshToken } from '../auth/schemas/refresh-token.schema.js';
 import { AdminAction, AuditLog, AuditTargetType } from '../database/schemas/audit-log.schema.js';
 import { Country } from '../database/schemas/country.schema.js';
-import { FlightBooking, HotelBooking } from '../database/schemas/expense.schema.js';
+import { BookingStatus, FlightBooking, HotelBooking } from '../database/schemas/expense.schema.js';
 import { Flight } from '../database/schemas/flight.schema.js';
 import { PasswordResetToken } from '../database/schemas/password-reset-token.schema.js';
 import { Airline, Hotel, Provider, ProviderStatus, Room } from '../database/schemas/provider.schema.js';
@@ -47,6 +47,16 @@ import {
   ListAdminBookingsQueryDto,
 } from './dto/admin-bookings.dto.js';
 import { ResetUserPasswordDto } from './dto/reset-user-password.dto.js';
+import {
+  AdminProviderItemDto,
+  AdminProvidersPageDto,
+  ListAdminProvidersQueryDto,
+} from './dto/admin-providers.dto.js';
+import {
+  AdminAnalyticsQueryDto,
+  AdminAnalyticsResponseDto,
+  ProviderAnalyticsRowDto,
+} from './dto/admin-analytics.dto.js';
 
 type AccountRecord = UserRecord & {
   mustChangePassword?: boolean;
@@ -781,6 +791,211 @@ export class AdminService {
       providerId,
       createdAt: record.createdAt ?? record._id.getTimestamp(),
       ...(message ? { message } : {}),
+    };
+  }
+
+  // ACC-13, ACC-15, FLT-01, HTL-01, GEN-05: paginated directory of airlines & hotels (10 per page)
+  async listProviders(admin: AuthenticatedUser, query: ListAdminProvidersQueryDto): Promise<AdminProvidersPageDto> {
+    this.assertAdmin(admin);
+    const page = query.page ?? 1;
+    const pageSize = ADMIN_PAGE_SIZE;
+    const searchRegex = query.search ? new RegExp(escapeRegex(query.search), 'i') : null;
+
+    const statusFilter = query.status ? { status: query.status } : {};
+    const items: AdminProviderItemDto[] = [];
+
+    const wantAirlines = !query.type || query.type === AdminProviderType.AIRLINE;
+    const wantHotels = !query.type || query.type === AdminProviderType.HOTEL;
+
+    const [airlines, hotels] = await Promise.all([
+      wantAirlines && this.airlineModel
+        ? this.airlineModel
+            .find({
+              ...statusFilter,
+              ...(searchRegex ? { $or: [{ name: searchRegex }, { iataCode: searchRegex }] } : {}),
+            })
+            .lean<Array<Airline & { _id: Types.ObjectId; createdAt?: Date }>>()
+            .exec()
+        : Promise.resolve([]),
+      wantHotels && this.hotelModel
+        ? this.hotelModel
+            .find({
+              ...statusFilter,
+              ...(searchRegex ? { $or: [{ name: searchRegex }, { address: searchRegex }] } : {}),
+            })
+            .lean<Array<Hotel & { _id: Types.ObjectId; createdAt?: Date }>>()
+            .exec()
+        : Promise.resolve([]),
+    ]);
+
+    const moderatorIds = [
+      ...new Set([
+        ...airlines.map((a) => a.moderatorId?.toString()).filter((id): id is string => Boolean(id)),
+        ...hotels.map((h) => h.moderatorId?.toString()).filter((id): id is string => Boolean(id)),
+      ]),
+    ].map((id) => new Types.ObjectId(id));
+
+    const moderators = moderatorIds.length
+      ? await this.userModel
+          .find({ _id: { $in: moderatorIds } })
+          .select('fullName emailAddress')
+          .lean<Array<{ _id: Types.ObjectId; fullName: string; emailAddress: string }>>()
+          .exec()
+      : [];
+    const modMap = new Map(
+      moderators.map((m) => [
+        m._id.toString(),
+        { id: m._id.toString(), fullName: m.fullName, emailAddress: m.emailAddress },
+      ]),
+    );
+
+    for (const airline of airlines) {
+      const modId = airline.moderatorId?.toString() ?? '';
+      items.push({
+        id: airline._id.toString(),
+        type: AdminProviderType.AIRLINE,
+        name: airline.name,
+        status: airline.status,
+        moderatorId: modId,
+        moderator: modMap.get(modId) ?? null,
+        iataCode: airline.iataCode,
+        logoUrl: airline.logoUrl,
+        createdAt: airline.createdAt ?? airline._id.getTimestamp(),
+      });
+    }
+
+    for (const hotel of hotels) {
+      const modId = hotel.moderatorId?.toString() ?? '';
+      items.push({
+        id: hotel._id.toString(),
+        type: AdminProviderType.HOTEL,
+        name: hotel.name,
+        status: hotel.status,
+        moderatorId: modId,
+        moderator: modMap.get(modId) ?? null,
+        address: hotel.address,
+        starClass: hotel.starClass,
+        cityId: hotel.cityId?.toString(),
+        averageRating: hotel.averageRating,
+        createdAt: hotel.createdAt ?? hotel._id.getTimestamp(),
+      });
+    }
+
+    items.sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
+    const total = items.length;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const paged = items.slice((page - 1) * pageSize, page * pageSize);
+
+    return { items: paged, page, pageSize, total, totalPages };
+  }
+
+  // BON-01: bookings & revenue analytics per airline and hotel provider
+  async getAnalytics(admin: AuthenticatedUser, query: AdminAnalyticsQueryDto): Promise<AdminAnalyticsResponseDto> {
+    this.assertAdmin(admin);
+    const fromDate = query.from ? parseDateBound(query.from, 'from', false) : undefined;
+    const toDate = query.to ? parseDateBound(query.to, 'to', true) : undefined;
+    if (fromDate && toDate && fromDate > toDate) {
+      throw new BadRequestException('from must not be later than to.');
+    }
+
+    const paidStatuses = [BookingStatus.CONFIRMED, BookingStatus.COMPLETED];
+    const dateFilter: Record<string, unknown> = {};
+    if (fromDate || toDate) {
+      dateFilter.createdAt = {
+        ...(fromDate ? { $gte: fromDate } : {}),
+        ...(toDate ? { $lte: toDate } : {}),
+      };
+    }
+
+    const [airlines, hotels, flightBookings, hotelBookings] = await Promise.all([
+      this.airlineModel
+        ? this.airlineModel.find().select('name iataCode').lean<Array<{ _id: Types.ObjectId; name: string; iataCode: string }>>().exec()
+        : Promise.resolve([]),
+      this.hotelModel
+        ? this.hotelModel.find().select('name').lean<Array<{ _id: Types.ObjectId; name: string }>>().exec()
+        : Promise.resolve([]),
+      this.flightBookingModel
+        ? this.flightBookingModel.find({ status: { $in: paidStatuses }, ...dateFilter }).lean<FlightBookingRecord[]>().exec()
+        : Promise.resolve([]),
+      this.hotelBookingModel
+        ? this.hotelBookingModel.find({ status: { $in: paidStatuses }, ...dateFilter }).lean<HotelBookingRecord[]>().exec()
+        : Promise.resolve([]),
+    ]);
+
+    const flightIds = [
+      ...new Set(flightBookings.flatMap((b) => (b.segments ?? []).map((seg) => seg.flightId.toString()))),
+    ].map((id) => new Types.ObjectId(id));
+    const flights =
+      flightIds.length && this.flightModel
+        ? await this.flightModel.find({ _id: { $in: flightIds } }).select('airlineId').lean<Array<{ _id: Types.ObjectId; airlineId: Types.ObjectId }>>().exec()
+        : [];
+    const airlineIdByFlightId = new Map(flights.map((f) => [f._id.toString(), f.airlineId.toString()]));
+
+    const roomIds = [...new Set(hotelBookings.flatMap((b) => (b.rooms ?? []).map((r) => r.roomId.toString())))].map(
+      (id) => new Types.ObjectId(id),
+    );
+    const rooms =
+      roomIds.length && this.roomModel
+        ? await this.roomModel.find({ _id: { $in: roomIds } }).select('hotelId').lean<Array<{ _id: Types.ObjectId; hotelId: Types.ObjectId }>>().exec()
+        : [];
+    const hotelIdByRoomId = new Map(rooms.map((r) => [r._id.toString(), r.hotelId.toString()]));
+
+    const airlineStats = new Map<string, ProviderAnalyticsRowDto>(
+      airlines.map((a) => [
+        a._id.toString(),
+        { providerId: a._id.toString(), name: a.name, iataCode: a.iataCode, bookingsCount: 0, revenue: 0 },
+      ]),
+    );
+    const hotelStats = new Map<string, ProviderAnalyticsRowDto>(
+      hotels.map((h) => [
+        h._id.toString(),
+        { providerId: h._id.toString(), name: h.name, bookingsCount: 0, revenue: 0 },
+      ]),
+    );
+
+    let flightBookingsCount = 0;
+    let flightRevenue = 0;
+    for (const booking of flightBookings) {
+      const amount = booking.cost ?? 0;
+      flightBookingsCount += 1;
+      flightRevenue += amount;
+      const firstFlightId = booking.segments?.[0]?.flightId?.toString();
+      const airlineId = firstFlightId ? airlineIdByFlightId.get(firstFlightId) : undefined;
+      if (airlineId && airlineStats.has(airlineId)) {
+        const row = airlineStats.get(airlineId)!;
+        row.bookingsCount += 1;
+        row.revenue += amount;
+      }
+    }
+
+    let hotelBookingsCount = 0;
+    let hotelRevenue = 0;
+    for (const booking of hotelBookings) {
+      const amount = booking.cost ?? 0;
+      hotelBookingsCount += 1;
+      hotelRevenue += amount;
+      const firstRoomId = booking.rooms?.[0]?.roomId?.toString();
+      const hotelId = firstRoomId ? hotelIdByRoomId.get(firstRoomId) : undefined;
+      if (hotelId && hotelStats.has(hotelId)) {
+        const row = hotelStats.get(hotelId)!;
+        row.bookingsCount += 1;
+        row.revenue += amount;
+      }
+    }
+
+    return {
+      from: query.from ?? null,
+      to: query.to ?? null,
+      summary: {
+        totalBookings: flightBookingsCount + hotelBookingsCount,
+        totalRevenue: flightRevenue + hotelRevenue,
+        flightBookings: flightBookingsCount,
+        flightRevenue,
+        hotelBookings: hotelBookingsCount,
+        hotelRevenue,
+      },
+      airlines: [...airlineStats.values()].sort((a, b) => b.revenue - a.revenue || b.bookingsCount - a.bookingsCount),
+      hotels: [...hotelStats.values()].sort((a, b) => b.revenue - a.revenue || b.bookingsCount - a.bookingsCount),
     };
   }
 
