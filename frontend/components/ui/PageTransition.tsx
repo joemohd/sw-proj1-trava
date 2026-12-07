@@ -1,7 +1,13 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, type ReactNode } from "react";
+import {
+  Suspense,
+  useEffect,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { DESIGN_TOKENS } from "@/lib/design-tokens";
 import { AUTH_ROUTES } from "@/lib/routes";
 
@@ -22,9 +28,30 @@ export function PageTransition({
   className,
   children,
 }: PageTransitionProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  return (
+    <div ref={containerRef} className={className}>
+      {/* usePathname() is request data under cacheComponents; reading it inside
+          Suspense keeps dynamic routes (e.g. /journal/[id]) prerenderable. */}
+      <Suspense fallback={null}>
+        <RouteFade scope={scope} containerRef={containerRef} />
+      </Suspense>
+      {children}
+    </div>
+  );
+}
+
+/** Renders nothing; fades `containerRef` in whenever the pathname changes. */
+function RouteFade({
+  scope,
+  containerRef,
+}: {
+  scope: "root" | "panel";
+  containerRef: RefObject<HTMLDivElement | null>;
+}) {
   const pathname = usePathname();
   const prevPathRef = useRef(pathname);
-  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const prev = prevPathRef.current;
@@ -51,11 +78,7 @@ export function PageTransition({
     );
 
     return () => animation.cancel();
-  }, [pathname, scope]);
+  }, [pathname, scope, containerRef]);
 
-  return (
-    <div ref={containerRef} className={className}>
-      {children}
-    </div>
-  );
+  return null;
 }

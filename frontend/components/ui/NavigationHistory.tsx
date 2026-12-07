@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -10,6 +11,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { ROUTES } from "@/lib/routes";
 
@@ -102,87 +104,31 @@ function readScrollPosition(routeKey: string): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-/**
- * App-wide navigation history & scroll restoration provider.
- *
- * - Tracks visited in-app routes in `sessionStorage` so `<BackButton>` knows
- *   whether to call `router.back()` or fall back to a safe internal route.
- * - Saves and restores `window.scrollY` per route on both browser Back/Forward
- *   (`popstate`) and in-app `goBack()`, retrying briefly while async pages
- *   (like `AuthenticatedShell` + dashboard data) finish expanding height.
- */
-function isHardBackForwardNavigation(): boolean {
-  if (typeof window === "undefined" || typeof performance === "undefined") {
-    return false;
-  }
-  const entries = performance.getEntriesByType("navigation");
-  const nav = entries[0] as PerformanceNavigationTiming | undefined;
-  return nav?.type === "back_forward";
+interface NavState {
+  canGoBack: boolean;
+  previousRoute: string | null;
 }
 
-export function NavigationHistoryProvider({
-  children,
+/**
+ * Renders nothing; tracks route transitions (history stack + scroll restore)
+ * for NavigationHistoryProvider. Isolated so the pathname read can sit in Suspense.
+ */
+function RouteTransitionTracker({
+  stackRef,
+  currentKeyRef,
+  isPopNavRef,
+  initialMountRef,
+  isRestoringScrollRef,
+  setNavState,
 }: {
-  children: ReactNode;
+  stackRef: RefObject<string[]>;
+  currentKeyRef: RefObject<string>;
+  isPopNavRef: RefObject<boolean>;
+  initialMountRef: RefObject<boolean>;
+  isRestoringScrollRef: RefObject<boolean>;
+  setNavState: (state: NavState) => void;
 }) {
-  const router = useRouter();
   const pathname = usePathname();
-
-  const stackRef = useRef<string[]>([]);
-  const currentKeyRef = useRef<string>(pathname);
-  const isPopNavRef = useRef(false);
-  const initialMountRef = useRef(true);
-  const isRestoringScrollRef = useRef(false);
-
-  const [navState, setNavState] = useState<{
-    canGoBack: boolean;
-    previousRoute: string | null;
-  }>({ canGoBack: false, previousRoute: null });
-
-  // Detect browser Back/Forward navigations (soft popstate + bfcache pageshow)
-  useEffect(() => {
-    const handlePopState = () => {
-      isPopNavRef.current = true;
-    };
-    const handlePageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) {
-        isPopNavRef.current = true;
-      }
-    };
-    window.addEventListener("popstate", handlePopState);
-    window.addEventListener("pageshow", handlePageShow);
-    return () => {
-      window.removeEventListener("popstate", handlePopState);
-      window.removeEventListener("pageshow", handlePageShow);
-    };
-  }, []);
-
-  // Continuously persist scroll position for the active route (throttled)
-  useEffect(() => {
-    let timer: number | null = null;
-
-    const persistNow = () => {
-      if (isRestoringScrollRef.current) return;
-      writeScrollPosition(currentKeyRef.current, window.scrollY);
-    };
-
-    const handleScroll = () => {
-      if (isRestoringScrollRef.current) return;
-      if (timer !== null) return;
-      timer = window.setTimeout(() => {
-        timer = null;
-        persistNow();
-      }, 120);
-    };
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    window.addEventListener("pagehide", persistNow);
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-      window.removeEventListener("pagehide", persistNow);
-      if (timer !== null) window.clearTimeout(timer);
-    };
-  }, []);
 
   // Update history stack and restore scroll on route transitions
   useEffect(() => {
@@ -274,7 +220,101 @@ export function NavigationHistoryProvider({
       window.removeEventListener("touchstart", finishRestore);
       window.removeEventListener("keydown", finishRestore);
     };
-  }, [pathname]);
+  }, [
+    pathname,
+    stackRef,
+    currentKeyRef,
+    isPopNavRef,
+    initialMountRef,
+    isRestoringScrollRef,
+    setNavState,
+  ]);
+
+  return null;
+}
+
+/**
+ * App-wide navigation history & scroll restoration provider.
+ *
+ * - Tracks visited in-app routes in `sessionStorage` so `<BackButton>` knows
+ *   whether to call `router.back()` or fall back to a safe internal route.
+ * - Saves and restores `window.scrollY` per route on both browser Back/Forward
+ *   (`popstate`) and in-app `goBack()`, retrying briefly while async pages
+ *   (like `AuthenticatedShell` + dashboard data) finish expanding height.
+ */
+function isHardBackForwardNavigation(): boolean {
+  if (typeof window === "undefined" || typeof performance === "undefined") {
+    return false;
+  }
+  const entries = performance.getEntriesByType("navigation");
+  const nav = entries[0] as PerformanceNavigationTiming | undefined;
+  return nav?.type === "back_forward";
+}
+
+export function NavigationHistoryProvider({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const router = useRouter();
+
+  const stackRef = useRef<string[]>([]);
+  // Set by RouteTransitionTracker on mount and on every route change
+  const currentKeyRef = useRef<string>("");
+  const isPopNavRef = useRef(false);
+  const initialMountRef = useRef(true);
+  const isRestoringScrollRef = useRef(false);
+
+  const [navState, setNavState] = useState<NavState>({
+    canGoBack: false,
+    previousRoute: null,
+  });
+
+  // Detect browser Back/Forward navigations (soft popstate + bfcache pageshow)
+  useEffect(() => {
+    const handlePopState = () => {
+      isPopNavRef.current = true;
+    };
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        isPopNavRef.current = true;
+      }
+    };
+    window.addEventListener("popstate", handlePopState);
+    window.addEventListener("pageshow", handlePageShow);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+      window.removeEventListener("pageshow", handlePageShow);
+    };
+  }, []);
+
+  // Continuously persist scroll position for the active route (throttled)
+  useEffect(() => {
+    let timer: number | null = null;
+
+    const persistNow = () => {
+      if (isRestoringScrollRef.current) return;
+      writeScrollPosition(currentKeyRef.current, window.scrollY);
+    };
+
+    const handleScroll = () => {
+      if (isRestoringScrollRef.current) return;
+      if (timer !== null) return;
+      timer = window.setTimeout(() => {
+        timer = null;
+        persistNow();
+      }, 120);
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    window.addEventListener("pagehide", persistNow);
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("pagehide", persistNow);
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, []);
+
 
   const goBack = useCallback(
     (fallbackHref: string = ROUTES.home) => {
@@ -304,6 +344,18 @@ export function NavigationHistoryProvider({
 
   return (
     <NavigationHistoryContext.Provider value={value}>
+      {/* usePathname() is request data under cacheComponents; reading it inside
+          Suspense keeps dynamic routes (e.g. /journal/[id]) prerenderable. */}
+      <Suspense fallback={null}>
+        <RouteTransitionTracker
+          stackRef={stackRef}
+          currentKeyRef={currentKeyRef}
+          isPopNavRef={isPopNavRef}
+          initialMountRef={initialMountRef}
+          isRestoringScrollRef={isRestoringScrollRef}
+          setNavState={setNavState}
+        />
+      </Suspense>
       {children}
     </NavigationHistoryContext.Provider>
   );
