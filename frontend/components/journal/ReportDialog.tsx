@@ -2,11 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { ApiError } from "@/lib/api";
 import {
+  ApiError,
   createReport,
   REPORT_REASON_MAX_LENGTH,
-} from "@/lib/api/journal";
+} from "@/lib/api";
 import {
   Button,
   Dialog,
@@ -46,6 +46,7 @@ export function ReportDialog({
   const formId = `report-form-${targetType}-${targetId}`;
 
   const handleOpenChange = (nextOpen: boolean) => {
+    if (submitting && !nextOpen) return;
     if (!nextOpen) {
       setReason("");
       setError(undefined);
@@ -108,6 +109,7 @@ export function ReportDialog({
       onOpenChange={handleOpenChange}
       label="Moderation"
       title={`Report ${entityLabel}`}
+      lightDismiss={!submitting}
       footer={
         <>
           <Button
@@ -146,7 +148,7 @@ export function ReportDialog({
 
         <Textarea
           label="Reason"
-          hint="Required — between 1 and 1,000 characters."
+          hint={`Required — between 1 and ${REPORT_REASON_MAX_LENGTH.toLocaleString()} characters.`}
           placeholder="Explain why this content violates community guidelines"
           rows={4}
           maxLength={REPORT_REASON_MAX_LENGTH}

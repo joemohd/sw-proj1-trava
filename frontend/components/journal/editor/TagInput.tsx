@@ -8,7 +8,7 @@ import {
   type Ref,
 } from "react";
 import { FormField } from "@/components/ui";
-import { POST_MAX_TAGS, TAG_MAX_LENGTH } from "@/lib/api/journal";
+import { POST_MAX_TAGS, TAG_MAX_LENGTH } from "@/lib/api";
 import { cn } from "@/lib/cn";
 
 export interface TagInputProps {

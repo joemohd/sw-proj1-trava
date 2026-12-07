@@ -11,13 +11,13 @@ import {
   readQueryString,
 } from "@/components/journal/journal-helpers";
 import { PublicShell } from "@/components/layout/PublicShell";
-import { ButtonLink, CardLabel, Heading, Prose } from "@/components/ui";
-import { ApiError } from "@/lib/api";
+import { ButtonLink, Eyebrow, Heading, Prose } from "@/components/ui";
 import {
+  ApiError,
   listPosts,
   SEARCH_MAX_LENGTH,
   type PublicPostsPage,
-} from "@/lib/api/journal";
+} from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
 
 export const metadata: Metadata = {
@@ -119,7 +119,7 @@ export default function JournalPage({ searchParams }: JournalPageProps) {
         <div className="app-container">
           <div className="journal-header-row">
             <div className="journal-header-copy">
-              <CardLabel>Journal</CardLabel>
+              <Eyebrow>Journal</Eyebrow>
               <Heading as="h1" id="journal-heading">
                 Stories from the road
               </Heading>

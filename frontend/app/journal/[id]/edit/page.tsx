@@ -5,7 +5,7 @@ import { EditPostView } from "@/components/journal/editor/EditPostView";
 import { SkeletonBlock, SkeletonLine } from "@/components/ui";
 
 export const metadata: Metadata = {
-  title: "Edit post — Trava Journal",
+  title: "Edit post — Journal — Trava",
   description: "Edit your Trava Journal draft or published story.",
   robots: { index: false },
 };

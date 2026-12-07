@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Pagination } from "@/components/ui";
-import { JOURNAL_PAGE_SIZE } from "@/lib/api/journal";
+import { JOURNAL_PAGE_SIZE } from "@/lib/api";
 import { buildQueryHref } from "./journal-helpers";
 
 export interface UrlPaginationProps {

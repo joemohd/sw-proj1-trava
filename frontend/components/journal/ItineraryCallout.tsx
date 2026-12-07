@@ -1,5 +1,5 @@
 import { ButtonLink, CardLabel, MetaText } from "@/components/ui";
-import type { AttachedItinerary } from "@/lib/api/journal";
+import type { AttachedItinerary } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
 import { formatCompactDateUtc } from "./journal-helpers";
 

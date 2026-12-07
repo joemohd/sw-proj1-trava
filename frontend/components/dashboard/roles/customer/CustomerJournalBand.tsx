@@ -7,8 +7,8 @@ import {
   ButtonLink,
   MetaText,
   PenLineIcon,
-  Tag,
 } from "@/components/ui";
+import { POST_STATUS_BADGE } from "@/components/journal/journal-helpers";
 import type { MyPostSummary } from "@/lib/api";
 import { formatShortDate } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
@@ -48,7 +48,7 @@ export function CustomerJournalBand({
     </>
   ) : (
     <>
-      <ButtonLink href={ROUTES.myJournal} variant="secondary" size="sm">
+      <ButtonLink href={ROUTES.newJournal} variant="secondary" size="sm">
         <PenLineIcon size={14} />
         Write a post
       </ButtonLink>
@@ -72,11 +72,11 @@ export function CustomerJournalBand({
       {latestPost ? (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            {latestPost.status === "published" ? (
-              <Badge tone="success">Published</Badge>
-            ) : (
-              <Tag>Draft</Tag>
-            )}
+            {(() => {
+              const statusMeta =
+                POST_STATUS_BADGE[latestPost.status] ?? POST_STATUS_BADGE.draft;
+              return <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>;
+            })()}
             {myPosts.length > 1 && (
               <MetaText tabular>+{myPosts.length - 1} more</MetaText>
             )}

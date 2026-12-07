@@ -7,7 +7,7 @@ import {
   setAuthCacheSnapshot,
   useCachedAuthUser,
 } from "@/lib/auth/session-store";
-import { PRIMARY_NAV_ITEMS, ROUTES } from "@/lib/routes";
+import { getNavLinksForRole, ROUTES } from "@/lib/routes";
 import { AppFooter } from "./AppFooter";
 
 export interface PublicShellProps {
@@ -69,10 +69,10 @@ export function PublicShell({
     }
   };
 
-  const navLinks: NavLinkItem[] = PRIMARY_NAV_ITEMS.map((item) => ({
-    ...item,
-    current: item.href === activeHref,
-  }));
+  const navLinks: NavLinkItem[] = getNavLinksForRole(
+    user?.role ?? "user",
+    activeHref,
+  );
 
   return (
     <div className="flex min-h-dvh flex-col bg-bg-primary text-text-primary">

@@ -2,11 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ApiError } from "@/lib/api";
-import { likePost, unlikePost } from "@/lib/api/journal";
-import { Button, useToast } from "@/components/ui";
+import { ApiError, likePost, unlikePost } from "@/lib/api";
+import { Button, CheckIcon, useToast } from "@/components/ui";
 import { useCachedAuthUser } from "@/lib/auth/session-store";
 import { loginWithNext, ROUTES } from "@/lib/routes";
+import { expirePostCache } from "./expire-cache";
 
 export interface LikeButtonProps {
   postId: string;
@@ -38,35 +38,49 @@ export function LikeButton({ postId, initialLikeCount }: LikeButtonProps) {
       return;
     }
 
+    const prevLiked = liked;
+    const prevCount = likeCount;
+    const nextLiked = !prevLiked;
+    const optimisticCount = Math.max(0, prevCount + (nextLiked ? 1 : -1));
+
+    // Optimistic update (<50ms feedback per Doherty Threshold); revert on failure
+    setLiked(nextLiked);
+    setLikeCount(optimisticCount);
     setPending(true);
+
     try {
-      if (!liked) {
-        const result = await likePost(postId);
-        setLiked(result.liked);
-        setLikeCount(result.likeCount);
-      } else {
-        const result = await unlikePost(postId);
-        setLiked(result.liked);
-        setLikeCount(result.likeCount);
-      }
+      const result = nextLiked
+        ? await likePost(postId)
+        : await unlikePost(postId);
+      expirePostCache(postId);
+      setLiked(result.liked);
+      setLikeCount(result.likeCount);
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 401) {
+          setLiked(prevLiked);
+          setLikeCount(prevCount);
           router.push(loginWithNext(postPath));
           return;
         }
-        if (!liked && err.status === 409) {
-          // BLG-06: already liked — sync UI state without unliking
+        if (nextLiked && err.status === 409) {
+          // BLG-06: already liked — keep liked without double-incrementing count
           setLiked(true);
+          setLikeCount(prevCount);
           toast("You already liked this post");
           return;
         }
-        if (liked && err.status === 404) {
+        if (!nextLiked && err.status === 404) {
           setLiked(false);
+          setLikeCount(prevCount);
           return;
         }
+        setLiked(prevLiked);
+        setLikeCount(prevCount);
         toast(err.messages[0] ?? "Could not update like. Please try again.");
       } else {
+        setLiked(prevLiked);
+        setLikeCount(prevCount);
         toast("Could not update like. Please try again.");
       }
     } finally {
@@ -84,11 +98,10 @@ export function LikeButton({ postId, initialLikeCount }: LikeButtonProps) {
         size="sm"
         aria-pressed={liked}
         disabled={pending}
-        status={pending ? "pending" : "idle"}
-        pendingLabel={liked ? "Removing…" : "Saving…"}
         onClick={handleToggle}
         className="journal-like-btn"
       >
+        {liked && <CheckIcon size={14} />}
         {liked ? "Liked" : "Like"}
       </Button>
       <span className="journal-like-count" aria-live="polite" aria-atomic="true">

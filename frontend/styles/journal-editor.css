@@ -113,11 +113,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .jm-meta-sep {
-    color: var(--border-default);
-    user-select: none;
-  }
-
   .jm-row-tags {
     display: flex;
     flex-wrap: wrap;
@@ -269,8 +264,8 @@
   }
 
   .je-body-textarea {
-    font-family: Georgia, Cambria, "Times New Roman", serif;
-    font-size: 1.0625rem;
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
     line-height: 1.75;
     min-block-size: 22rem;
     padding: var(--space-4);
@@ -332,6 +327,7 @@
   }
 
   .je-tag-remove {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -346,6 +342,15 @@
     cursor: pointer;
     transition: color var(--duration-hover) ease-out,
       background-color var(--duration-hover) ease-out;
+  }
+
+  .je-tag-remove::after {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    inline-size: 44px;
+    block-size: 44px;
+    transform: translate(-50%, -50%);
   }
 
   .je-tag-remove:hover:not(:disabled) {
@@ -390,18 +395,6 @@
   .je-image-section {
     display: grid;
     gap: var(--space-3);
-  }
-
-  .je-file-input {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border: 0;
   }
 
   .je-upload-trigger {
@@ -463,7 +456,6 @@
     aspect-ratio: 4 / 3;
     border: 1px solid var(--border-default);
     background-color: var(--bg-primary);
-    overflow: hidden;
   }
 
   .je-thumb-img {
@@ -507,6 +499,15 @@
     transition: background-color var(--duration-hover) ease-out,
       color var(--duration-hover) ease-out,
       border-color var(--duration-hover) ease-out;
+  }
+
+  .je-thumb-remove::after {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    inline-size: 44px;
+    block-size: 44px;
+    transform: translate(-50%, -50%);
   }
 
   .je-thumb-remove:hover:not(:disabled) {
@@ -595,6 +596,13 @@
   /* ------------------------------------------------------------------------
      9. RESPONSIVE ADAPTATIONS
      ------------------------------------------------------------------------ */
+  @media (min-width: 60.0625rem) {
+    .je-meta-col {
+      position: sticky;
+      inset-block-start: calc(var(--nav-height, 4.5rem) + var(--space-5));
+    }
+  }
+
   @media (max-width: 60rem) {
     .je-editor-grid {
       grid-template-columns: minmax(0, 1fr);
