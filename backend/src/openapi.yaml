@@ -76,6 +76,22 @@ paths:
       summary: Register a new account (ACC-01)
       tags:
         - Auth
+  /api/auth/countries:
+    get:
+      operationId: AuthController_countries
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CountryOptionDto'
+      summary: List the countries a new account can choose as country of origin (ACC-01)
+      tags:
+        - Auth
   /api/auth/verify-email:
     get:
       operationId: AuthController_verifyEmail
@@ -96,6 +112,29 @@ paths:
         '400':
           description: Link invalid or expired
       summary: Verify an email address from the emailed link (ACC-02)
+      tags:
+        - Auth
+  /api/auth/resend-verification:
+    post:
+      description: >-
+        Always returns the same message. Sends at most one link per account per minute, and only to unverified, active
+        accounts.
+      operationId: AuthController_resendVerification
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResendVerificationDto'
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponseDto'
+      summary: Email a new verification link (ACC-02)
       tags:
         - Auth
   /api/auth/login:
@@ -641,6 +680,97 @@ paths:
       security:
         - cookie: []
       summary: Reactivate a deactivated hotel or airline (ACC-15)
+      tags:
+        - Admin
+  /api/admin/providers:
+    get:
+      operationId: AdminUsersController_listProviders
+      parameters:
+        - name: page
+          required: false
+          in: query
+          description: Page number (10 items per page)
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: type
+          required: false
+          in: query
+          description: Filter by provider type (airline or hotel)
+          schema:
+            type: string
+            enum:
+              - airline
+              - hotel
+        - name: status
+          required: false
+          in: query
+          description: Filter by provider status (active or deactivated)
+          schema:
+            type: string
+            enum:
+              - active
+              - deactivated
+        - name: search
+          required: false
+          in: query
+          description: Case-insensitive search by provider name or IATA code
+          schema:
+            maxLength: 100
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminProvidersPageDto'
+        '400':
+          description: Invalid filter parameters
+        '401':
+          description: Not logged in
+        '403':
+          description: Administrator access required
+      security:
+        - cookie: []
+      summary: List airlines and hotels with optional type, status and search filters, 10 per page (ACC-15)
+      tags:
+        - Admin
+  /api/admin/analytics:
+    get:
+      operationId: AdminUsersController_getAnalytics
+      parameters:
+        - name: from
+          required: false
+          in: query
+          description: Inclusive start date (YYYY-MM-DD or ISO-8601)
+          schema:
+            example: '2026-01-01'
+            type: string
+        - name: to
+          required: false
+          in: query
+          description: Inclusive end date (YYYY-MM-DD or ISO-8601)
+          schema:
+            example: '2026-12-31'
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminAnalyticsResponseDto'
+        '400':
+          description: Invalid date range (e.g. from > to)
+        '401':
+          description: Not logged in
+        '403':
+          description: Administrator access required
+      security:
+        - cookie: []
+      summary: Bookings and revenue analytics per airline and hotel provider (BON-01)
       tags:
         - Admin
   /api/admin/bookings:
@@ -1743,6 +1873,28 @@ paths:
       summary: Create an airline profile (FLT-01)
       tags:
         - Airlines
+  /api/airlines/mine:
+    get:
+      operationId: AirlinesController_findMine
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyAirlineProfileDto'
+        '401':
+          description: Not logged in
+        '403':
+          description: Airline moderator access required
+        '404':
+          description: No airline assigned to this moderator
+      security:
+        - cookie: []
+      summary: Get the airline profile assigned to the signed-in airline moderator (FLT-01, ACC-11)
+      tags:
+        - Airlines
   /api/airlines/{id}:
     get:
       operationId: AirlinesController_findOne
@@ -2124,6 +2276,76 @@ paths:
       security:
         - cookie: []
       summary: Change departure/arrival times (and airports, until a seat is held or booked) (FLT-05)
+      tags:
+        - Flights
+  /api/flights/mine:
+    get:
+      operationId: FlightsController_listMine
+      parameters:
+        - name: page
+          required: false
+          in: query
+          description: Page number (10 items per page)
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: status
+          required: false
+          in: query
+          description: Filter by flight status
+          schema:
+            type: string
+            enum:
+              - scheduled
+              - cancelled
+              - departed
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModeratorFlightsPageDto'
+        '400':
+          description: Invalid page or status filter
+        '401':
+          description: Not logged in
+        '403':
+          description: Airline moderator access required
+        '404':
+          description: No airline assigned to this moderator
+      security:
+        - cookie: []
+      summary: List your assigned airline's flights, 10 per page, filterable by status (FLT-03, FLT-30)
+      tags:
+        - Flights
+  /api/flights/mine/{id}:
+    get:
+      operationId: FlightsController_getMineById
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Flight id
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModeratorFlightItemDto'
+        '401':
+          description: Not logged in
+        '403':
+          description: Not a moderator, or not your airline's flight
+        '404':
+          description: Flight not found
+      security:
+        - cookie: []
+      summary: Get details of one of your airline's flights (including cancelled or departed flights)
       tags:
         - Flights
   /api/flights/{id}/bookings:
@@ -2807,6 +3029,50 @@ paths:
       summary: 'HTL-02: Get a hotel profile and rooms available for optional stay dates.'
       tags:
         - Hotels
+  /api/hotels/mine:
+    get:
+      operationId: HotelsController_findMine
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyHotelResponseDto'
+        '401':
+          description: Not logged in
+        '403':
+          description: Hotel moderator access required
+        '404':
+          description: No hotel assigned to this moderator
+      security:
+        - cookie: []
+      summary: Get the hotel assigned to the signed-in hotel moderator (HTL-01, ACC-11)
+      tags:
+        - Hotels
+  /api/hotels/cities:
+    get:
+      operationId: HotelsController_listCities
+      parameters:
+        - name: countryId
+          required: false
+          in: query
+          description: Filter cities by country ObjectId
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CityOptionDto'
+      summary: List predefined cities, optionally filtered by countryId (HTL-01)
+      tags:
+        - Hotels
   /api/hotels/search:
     get:
       operationId: HotelsController_searchHotels
@@ -2919,6 +3185,81 @@ paths:
         '400':
           description: Invalid search dates (checkOut not after checkIn, or checkIn in the past) or invalid filter parameters
       summary: 'HTL-11 / HTL-12: search, filter and sort hotels for a stay.'
+      tags:
+        - Hotels
+  /api/hotels/{id}/rooms:
+    get:
+      operationId: HotelsController_listRooms
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Hotel ID
+          schema:
+            type: string
+        - name: page
+          required: false
+          in: query
+          description: Page number (10 rooms per page)
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HotelRoomsPageDto'
+        '400':
+          description: Invalid page number
+        '401':
+          description: Not logged in
+        '403':
+          description: Hotel moderator access required, or not your hotel
+        '404':
+          description: Hotel not found
+      security:
+        - cookie: []
+      summary: 'HTL-03..HTL-06: list all rooms of the moderator''s hotel (active & deactivated), 10 per page.'
+      tags:
+        - Hotels
+    post:
+      operationId: HotelsController_createRoom
+      parameters:
+        - name: id
+          required: true
+          in: path
+          description: Hotel ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRoomDto'
+      responses:
+        '201':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomResponseDto'
+        '400':
+          description: Invalid room fields (number, type, bedCount, maxOccupancy, or pricePerNight)
+        '401':
+          description: Not logged in
+        '403':
+          description: Hotel moderator access required, or not your hotel
+        '404':
+          description: Hotel not found
+        '409':
+          description: A room with this number already exists in this hotel
+      security:
+        - cookie: []
+      summary: 'HTL-03: Add a uniquely numbered room to the moderator''s hotel.'
       tags:
         - Hotels
   /api/hotels/{id}/rooms/available:
@@ -3061,44 +3402,6 @@ paths:
       security:
         - cookie: []
       summary: 'HTL-22: hotel moderator views their hotel''s reservations.'
-      tags:
-        - Hotels
-  /api/hotels/{id}/rooms:
-    post:
-      operationId: HotelsController_createRoom
-      parameters:
-        - name: id
-          required: true
-          in: path
-          description: Hotel ID
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateRoomDto'
-      responses:
-        '201':
-          description: ''
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RoomResponseDto'
-        '400':
-          description: Invalid room fields (number, type, bedCount, maxOccupancy, or pricePerNight)
-        '401':
-          description: Not logged in
-        '403':
-          description: Hotel moderator access required, or not your hotel
-        '404':
-          description: Hotel not found
-        '409':
-          description: A room with this number already exists in this hotel
-      security:
-        - cookie: []
-      summary: 'HTL-03: Add a uniquely numbered room to the moderator''s hotel.'
       tags:
         - Hotels
   /api/hotels/{id}/rooms/{roomId}/availability:
@@ -5013,6 +5316,23 @@ components:
           $ref: '#/components/schemas/UserProfileDto'
       required:
         - user
+    CountryOptionDto:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Send this as countryOfOriginId when registering
+        code:
+          type: string
+          example: EG
+          description: ISO 3166-1 alpha-2 code
+        name:
+          type: string
+          example: Egypt
+      required:
+        - id
+        - code
+        - name
     MessageResponseDto:
       type: object
       properties:
@@ -5020,6 +5340,13 @@ components:
           type: string
       required:
         - message
+    ResendVerificationDto:
+      type: object
+      properties:
+        emailAddress:
+          type: string
+      required:
+        - emailAddress
     LoginDto:
       type: object
       properties:
@@ -5331,6 +5658,184 @@ components:
         - status
         - moderatorId
         - message
+    AdminProviderModeratorDto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 665f1c2e9b1e8a0012345671
+        fullName:
+          type: string
+          example: Karim Nabil
+        emailAddress:
+          type: string
+          example: moderator@example.com
+      required:
+        - id
+        - fullName
+        - emailAddress
+    AdminProviderItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 665f1c2e9b1e8a0012345678
+        type:
+          type: string
+          enum:
+            - airline
+            - hotel
+        name:
+          type: string
+          example: EgyptAir
+        status:
+          type: string
+          enum:
+            - active
+            - deactivated
+        moderatorId:
+          type: string
+          example: 665f1c2e9b1e8a0012345671
+        moderator:
+          nullable: true
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/AdminProviderModeratorDto'
+        iataCode:
+          type: string
+          example: MS
+        logoUrl:
+          type: string
+          example: https://res.cloudinary.com/...
+        address:
+          type: string
+          example: 12 Corniche El Nil
+        starClass:
+          type: number
+          example: 5
+        cityId:
+          type: string
+          example: 665f1c2e9b1e8a0012345670
+        averageRating:
+          type: number
+          example: 4.5
+        createdAt:
+          format: date-time
+          type: string
+          nullable: true
+      required:
+        - id
+        - type
+        - name
+        - status
+        - moderatorId
+        - moderator
+        - createdAt
+    AdminProvidersPageDto:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminProviderItemDto'
+        page:
+          type: number
+          example: 1
+        pageSize:
+          type: number
+          example: 10
+        total:
+          type: number
+          example: 1
+        totalPages:
+          type: number
+          example: 1
+      required:
+        - items
+        - page
+        - pageSize
+        - total
+        - totalPages
+    AnalyticsSummaryDto:
+      type: object
+      properties:
+        totalBookings:
+          type: number
+          example: 42
+        totalRevenue:
+          type: number
+          description: Total revenue in cents
+          example: 1920000
+        flightBookings:
+          type: number
+          example: 24
+        flightRevenue:
+          type: number
+          description: Flight revenue in cents
+          example: 1120000
+        hotelBookings:
+          type: number
+          example: 18
+        hotelRevenue:
+          type: number
+          description: Hotel revenue in cents
+          example: 800000
+      required:
+        - totalBookings
+        - totalRevenue
+        - flightBookings
+        - flightRevenue
+        - hotelBookings
+        - hotelRevenue
+    ProviderAnalyticsRowDto:
+      type: object
+      properties:
+        providerId:
+          type: string
+          example: 665f1c2e9b1e8a0012345678
+        name:
+          type: string
+          example: EgyptAir
+        iataCode:
+          type: string
+          example: MS
+        bookingsCount:
+          type: number
+          example: 18
+        revenue:
+          type: number
+          description: Revenue in cents
+          example: 842000
+      required:
+        - providerId
+        - name
+        - bookingsCount
+        - revenue
+    AdminAnalyticsResponseDto:
+      type: object
+      properties:
+        from:
+          type: string
+          nullable: true
+        to:
+          type: string
+          nullable: true
+        summary:
+          $ref: '#/components/schemas/AnalyticsSummaryDto'
+        airlines:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProviderAnalyticsRowDto'
+        hotels:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProviderAnalyticsRowDto'
+      required:
+        - from
+        - to
+        - summary
+        - airlines
+        - hotels
     AdminBookingUserDto:
       type: object
       properties:
@@ -6416,6 +6921,29 @@ components:
         - name
         - iataCode
         - logoUrl
+    MyAirlineProfileDto:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        iataCode:
+          type: string
+        logoUrl:
+          type: string
+        status:
+          type: string
+          enum:
+            - active
+            - deactivated
+          example: active
+      required:
+        - id
+        - name
+        - iataCode
+        - logoUrl
+        - status
     UpdateAirlineDto:
       type: object
       properties:
@@ -6864,6 +7392,144 @@ components:
         - cabins
         - baggagePolicy
         - cancellationPolicy
+    ModeratorFlightStopDto:
+      type: object
+      properties:
+        airportId:
+          type: string
+          example: 665f1c2e9b1e8a001234567a
+        timestamp:
+          type: string
+          description: Stored UTC instant
+          example: '2026-12-01T08:00:00.000Z'
+        localTime:
+          type: string
+          description: Local time at the airport
+          example: 2026-12-01T10:00
+        timeZone:
+          type: string
+          example: Africa/Cairo
+        iataCode:
+          type: string
+          example: CAI
+        airportName:
+          type: string
+          example: Cairo International Airport
+      required:
+        - airportId
+        - timestamp
+        - localTime
+        - timeZone
+        - iataCode
+        - airportName
+    ModeratorCabinSummaryDto:
+      type: object
+      properties:
+        name:
+          type: string
+          enum:
+            - Economy
+            - Premium Economy
+            - Business
+            - First
+        seatPrice:
+          type: number
+          description: Cents
+          example: 45000
+        freeBagCount:
+          type: number
+          example: 1
+        freeBagWeight:
+          type: number
+          example: 23
+        seatCount:
+          type: number
+          example: 156
+        availableSeats:
+          type: number
+          example: 120
+        firstRow:
+          type: number
+          nullable: true
+          example: 10
+        lastRow:
+          type: number
+          nullable: true
+          example: 35
+        layout:
+          type: string
+          nullable: true
+          example: ABC-DEF
+      required:
+        - name
+        - seatPrice
+        - freeBagWeight
+        - seatCount
+        - availableSeats
+        - firstRow
+        - lastRow
+        - layout
+    ModeratorFlightItemDto:
+      type: object
+      properties:
+        id:
+          type: string
+        airlineId:
+          type: string
+        number:
+          type: string
+          example: '123'
+        status:
+          type: string
+          enum:
+            - scheduled
+            - cancelled
+            - departed
+        departure:
+          $ref: '#/components/schemas/ModeratorFlightStopDto'
+        arrival:
+          $ref: '#/components/schemas/ModeratorFlightStopDto'
+        maxBagWeight:
+          type: number
+          example: 32
+        cabins:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModeratorCabinSummaryDto'
+      required:
+        - id
+        - airlineId
+        - number
+        - status
+        - departure
+        - arrival
+        - maxBagWeight
+        - cabins
+    ModeratorFlightsPageDto:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModeratorFlightItemDto'
+        page:
+          type: number
+          example: 1
+        pageSize:
+          type: number
+          example: 10
+        total:
+          type: number
+          example: 1
+        totalPages:
+          type: number
+          example: 1
+      required:
+        - items
+        - page
+        - pageSize
+        - total
+        - totalPages
     CabinSeatsDto:
       type: object
       properties:
@@ -7912,6 +8578,196 @@ components:
           type: array
           items:
             type: string
+    CancellationTierDto:
+      type: object
+      properties:
+        daysBeforeCheckIn:
+          type: number
+          example: 7
+          minimum: 0
+        refundPercentage:
+          type: number
+          example: 75
+          minimum: 0
+          maximum: 100
+      required:
+        - daysBeforeCheckIn
+        - refundPercentage
+    DateRangeDto:
+      type: object
+      properties:
+        startDate:
+          type: string
+          example: '2026-12-20'
+          format: date
+        endDate:
+          type: string
+          example: '2026-12-24'
+          format: date
+      required:
+        - startDate
+        - endDate
+    RoomResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 665f1c2e9b1e8a0012345680
+        number:
+          type: number
+          example: 101
+        type:
+          type: string
+          nullable: true
+          example: Deluxe Double
+        bedCount:
+          type: number
+          example: 2
+        maxOccupancy:
+          type: number
+          example: 2
+        pricePerNight:
+          type: number
+          example: 14550
+          description: Price per night in cents.
+        status:
+          type: string
+          enum:
+            - active
+            - deactivated
+          example: active
+        availability:
+          type: array
+          items:
+            $ref: '#/components/schemas/DateRangeDto'
+        blockedDates:
+          type: array
+          items:
+            $ref: '#/components/schemas/DateRangeDto'
+      required:
+        - id
+        - number
+        - type
+        - bedCount
+        - maxOccupancy
+        - pricePerNight
+        - status
+        - availability
+        - blockedDates
+    MyHotelResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 665f1c2e9b1e8a0012345678
+        name:
+          type: string
+          example: Nile View Hotel
+        description:
+          type: string
+          nullable: true
+          example: Overlooking the Nile in central Cairo.
+        address:
+          type: string
+          example: 12 Corniche El Nil
+        cityId:
+          type: string
+          example: 665f1c2e9b1e8a0012345670
+        imageUrls:
+          type: array
+          items:
+            type: string
+        starClass:
+          type: number
+          example: 5
+          minimum: 1
+          maximum: 5
+        amenities:
+          example:
+            - Pool
+            - Wi-Fi
+          type: array
+          items:
+            type: string
+        checkInTime:
+          type: string
+          nullable: true
+          example: '14:00'
+        checkOutTime:
+          type: string
+          nullable: true
+          example: '11:00'
+        cancellationTiers:
+          type: array
+          items:
+            $ref: '#/components/schemas/CancellationTierDto'
+        averageRating:
+          type: number
+          example: 4.5
+        checkIn:
+          format: date-time
+          type: string
+        checkOut:
+          format: date-time
+          type: string
+        availableRooms:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoomResponseDto'
+        countryId:
+          type: string
+          example: 665f1c2e9b1e8a0012345671
+        city:
+          type: string
+          nullable: true
+          example: Cairo
+        country:
+          type: string
+          nullable: true
+          example: Egypt
+        status:
+          type: string
+          enum:
+            - active
+            - deactivated
+          example: active
+      required:
+        - id
+        - name
+        - description
+        - address
+        - cityId
+        - imageUrls
+        - starClass
+        - amenities
+        - checkInTime
+        - checkOutTime
+        - cancellationTiers
+        - averageRating
+        - countryId
+        - city
+        - country
+        - status
+    CityOptionDto:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 665f1c2e9b1e8a0012345670
+        name:
+          type: string
+          example: Cairo
+        countryId:
+          type: string
+          example: 665f1c2e9b1e8a0012345671
+        countryName:
+          type: string
+          example: Egypt
+      required:
+        - id
+        - name
+        - countryId
+        - countryName
     HotelSearchResultItemDto:
       type: object
       properties:
@@ -7994,20 +8850,31 @@ components:
         - total
         - totalPages
         - items
-    DateRangeDto:
+    HotelRoomsPageDto:
       type: object
       properties:
-        startDate:
-          type: string
-          example: '2026-12-20'
-          format: date
-        endDate:
-          type: string
-          example: '2026-12-24'
-          format: date
+        page:
+          type: number
+          example: 1
+        pageSize:
+          type: number
+          example: 10
+        total:
+          type: number
+          example: 12
+        totalPages:
+          type: number
+          example: 2
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoomResponseDto'
       required:
-        - startDate
-        - endDate
+        - page
+        - pageSize
+        - total
+        - totalPages
+        - items
     AvailableRoomItemDto:
       type: object
       properties:
@@ -8245,68 +9112,6 @@ components:
         - total
         - totalPages
         - items
-    CancellationTierDto:
-      type: object
-      properties:
-        daysBeforeCheckIn:
-          type: number
-          example: 7
-          minimum: 0
-        refundPercentage:
-          type: number
-          example: 75
-          minimum: 0
-          maximum: 100
-      required:
-        - daysBeforeCheckIn
-        - refundPercentage
-    RoomResponseDto:
-      type: object
-      properties:
-        id:
-          type: string
-          example: 665f1c2e9b1e8a0012345680
-        number:
-          type: number
-          example: 101
-        type:
-          type: string
-          nullable: true
-          example: Deluxe Double
-        bedCount:
-          type: number
-          example: 2
-        maxOccupancy:
-          type: number
-          example: 2
-        pricePerNight:
-          type: number
-          example: 14550
-          description: Price per night in cents.
-        status:
-          type: string
-          enum:
-            - active
-            - deactivated
-          example: active
-        availability:
-          type: array
-          items:
-            $ref: '#/components/schemas/DateRangeDto'
-        blockedDates:
-          type: array
-          items:
-            $ref: '#/components/schemas/DateRangeDto'
-      required:
-        - id
-        - number
-        - type
-        - bedCount
-        - maxOccupancy
-        - pricePerNight
-        - status
-        - availability
-        - blockedDates
     HotelDetailsResponseDto:
       type: object
       properties:

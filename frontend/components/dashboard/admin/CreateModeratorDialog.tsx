@@ -1,0 +1,230 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { Button, Dialog, Input, useToast } from "@/components/ui";
+import { DropdownSelect } from "../shared";
+import {
+  ApiError,
+  createModerator,
+  listAdminProviders,
+  type AdminProviderItem,
+} from "@/lib/api";
+import {
+  newPasswordError,
+  USERNAME_MAX,
+  USERNAME_MIN,
+  validateEmail,
+} from "@/lib/auth/validation";
+
+const USERNAME_PATTERN = /^[a-zA-Z0-9._]+$/;
+
+export interface CreateModeratorDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onCreated: () => void;
+}
+
+/**
+ * Create Airline / Hotel Moderator Dialog (ACC-13).
+ * Consumes canonical password & email rules from `@/lib/auth/validation`.
+ */
+export function CreateModeratorDialog({
+  open,
+  onOpenChange,
+  onCreated,
+}: CreateModeratorDialogProps) {
+  const { toast } = useToast();
+  const [providers, setProviders] = useState<AdminProviderItem[]>([]);
+  const [fullName, setFullName] = useState("");
+  const [username, setUsername] = useState("");
+  const [emailAddress, setEmailAddress] = useState("");
+  const [role, setRole] = useState<"hotel moderator" | "airline moderator">(
+    "hotel moderator",
+  );
+  const [providerId, setProviderId] = useState("");
+  const [temporaryPassword, setTemporaryPassword] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting] = useState(false);
+
+  // Fetch providers only when the dialog opens
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    listAdminProviders({ page: 1 }, { signal: controller.signal })
+      .then((res) => {
+        if (!controller.signal.aborted) setProviders(res.items);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [open]);
+
+  const resetForm = () => {
+    setFullName("");
+    setUsername("");
+    setEmailAddress("");
+    setRole("hotel moderator");
+    setProviderId("");
+    setTemporaryPassword("");
+    setErrors({});
+  };
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) resetForm();
+    onOpenChange(nextOpen);
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const errs: Record<string, string> = {};
+    if (!fullName.trim()) errs.fullName = "Full name is required.";
+    const emailErr = validateEmail(emailAddress);
+    if (emailErr) errs.emailAddress = emailErr;
+
+    const trimmedUsername = username.trim();
+    if (trimmedUsername) {
+      if (
+        trimmedUsername.length < USERNAME_MIN ||
+        trimmedUsername.length > USERNAME_MAX ||
+        !USERNAME_PATTERN.test(trimmedUsername)
+      ) {
+        errs.username = `Username must be ${USERNAME_MIN}–${USERNAME_MAX} characters (letters, numbers, dots, underscores).`;
+      }
+    }
+
+    const pwdErr = newPasswordError(temporaryPassword);
+    if (pwdErr) errs.temporaryPassword = pwdErr;
+
+    if (Object.keys(errs).length > 0) {
+      setErrors(errs);
+      return;
+    }
+
+    setErrors({});
+    setSubmitting(true);
+    try {
+      await createModerator({
+        fullName: fullName.trim(),
+        emailAddress: emailAddress.trim(),
+        role,
+        temporaryPassword,
+        ...(trimmedUsername ? { username: trimmedUsername } : {}),
+        ...(providerId ? { providerId } : {}),
+      });
+      toast(
+        "Moderator account created. They must change their password at first login.",
+      );
+      handleOpenChange(false);
+      onCreated();
+    } catch (err) {
+      toast(
+        err instanceof ApiError
+          ? err.message
+          : "Could not create moderator account.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const filteredProviders = providers.filter((p) =>
+    role === "airline moderator" ? p.type === "airline" : p.type === "hotel",
+  );
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={handleOpenChange}
+      label="New Moderator"
+      title="Create Moderator Account"
+      lightDismiss={!submitting}
+    >
+      <form
+        className="role-form-stack"
+        noValidate
+        onSubmit={(e) => void handleSubmit(e)}
+      >
+        <div className="role-form-grid-2">
+          <Input
+            label="Full name"
+            required
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            error={errors.fullName}
+            disableNativeValidation
+          />
+          <Input
+            label="Username (optional)"
+            placeholder="Derived from email if blank"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            error={errors.username}
+            disableNativeValidation
+          />
+        </div>
+        <Input
+          label="Email address"
+          type="email"
+          required
+          value={emailAddress}
+          onChange={(e) => setEmailAddress(e.target.value)}
+          error={errors.emailAddress}
+          disableNativeValidation
+        />
+        <div className="role-form-grid-2">
+          <DropdownSelect
+            label="Moderator role"
+            value={role}
+            options={[
+              { value: "hotel moderator", label: "Hotel Moderator" },
+              { value: "airline moderator", label: "Airline Moderator" },
+            ]}
+            onChange={(val) => {
+              setRole(val as "hotel moderator" | "airline moderator");
+              setProviderId("");
+            }}
+          />
+          <DropdownSelect
+            label="Assigned provider (optional)"
+            value={providerId}
+            options={[
+              { value: "", label: "Assign later" },
+              ...filteredProviders.map((p) => ({
+                value: p.id,
+                label: p.iataCode ? `${p.name} (${p.iataCode})` : p.name,
+              })),
+            ]}
+            onChange={setProviderId}
+          />
+        </div>
+        <Input
+          label="Temporary password"
+          type="password"
+          required
+          hint="Min 8 characters, at least 1 letter and 1 digit. Required to change on first login."
+          value={temporaryPassword}
+          onChange={(e) => setTemporaryPassword(e.target.value)}
+          error={errors.temporaryPassword}
+          disableNativeValidation
+        />
+        <div className="role-actions-row pt-2">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={submitting}
+            onClick={() => handleOpenChange(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            status={submitting ? "pending" : "idle"}
+            pendingLabel="Creating…"
+          >
+            Create moderator
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

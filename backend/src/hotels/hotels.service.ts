@@ -22,6 +22,8 @@ import { SearchHotelsDto } from './dto/search-hotels.dto.js';
 import { AvailableRoomsQueryDto } from './dto/available-rooms-query.dto.js';
 import { ListReservationsDto } from './dto/list-reservations.dto.js';
 import { ListHotelReviewsDto } from './dto/list-hotel-reviews.dto.js';
+import { ListCitiesQueryDto, ListRoomsQueryDto } from './dto/list-rooms.dto.js';
+import { CityOptionDto, HotelRoomsPageDto, MyHotelResponseDto } from './dto/hotel-responses.dto.js';
 
 type DateRange = { startDate: Date; endDate: Date };
 type RoomRecord = Room & { _id: Types.ObjectId };
@@ -77,6 +79,67 @@ export class HotelsService {
     const hotel = await this.hotelModel.findOneAndUpdate(ownerFilter, { $set: fields }, { returnDocument: 'after', runValidators: true }).lean<HotelRecord>().exec();
     if (!hotel) throw new NotFoundException('Hotel not found or not assigned to you.');
     return this.toProfile(hotel, countryId);
+  }
+
+  // HTL-01, ACC-11: lookup the assigned hotel for the authenticated hotel moderator (even if deactivated).
+  async findMine(user: AuthenticatedUser): Promise<MyHotelResponseDto> {
+    if (user.role !== UserRole.HOTEL_MODERATOR) throw new ForbiddenException('Hotel moderator access is required.');
+    const hotel = await this.hotelModel.findOne({ moderatorId: new Types.ObjectId(user.id) }).exec();
+    if (!hotel) throw new NotFoundException('No hotel is assigned to your account.');
+    const city = await this.cityModel.findById(hotel.cityId).lean<{ _id: Types.ObjectId; name: string; countryId: Types.ObjectId }>().exec();
+    const country = city
+      ? await this.countryModel.findById(city.countryId).lean<{ _id: Types.ObjectId; name: string }>().exec()
+      : null;
+    return {
+      ...this.hotelDetails(hotel),
+      countryId: city?.countryId.toString() ?? '',
+      city: city?.name ?? null,
+      country: country?.name ?? null,
+      status: hotel.status,
+    };
+  }
+
+  // HTL-03..HTL-06, GEN-05: paginated list of all rooms (active & deactivated) for the moderator's hotel.
+  async listRooms(hotelId: string, user: AuthenticatedUser, query: ListRoomsQueryDto): Promise<HotelRoomsPageDto> {
+    const hotel = await this.findOwnedHotelOrThrow(hotelId, user);
+    const page = query.page ?? 1;
+    const pageSize = 10;
+    const filter = { hotelId: hotel._id };
+    const [rooms, total, roomTypes] = await Promise.all([
+      this.roomModel.find(filter).sort({ number: 1 }).skip((page - 1) * pageSize).limit(pageSize).exec(),
+      this.roomModel.countDocuments(filter).exec(),
+      this.roomTypesForHotel(hotel._id),
+    ]);
+    return {
+      page,
+      pageSize,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      items: rooms.map((room) => this.roomResponse(room, roomTypes.get(room.roomTypeId.toString()) ?? null)),
+    };
+  }
+
+  // HTL-01: predefined cities list for hotel creation and profile editing.
+  async listCities(query: ListCitiesQueryDto): Promise<CityOptionDto[]> {
+    const filter = query.countryId ? { countryId: new Types.ObjectId(query.countryId) } : {};
+    const cities = await this.cityModel
+      .find(filter)
+      .sort({ name: 1 })
+      .lean<Array<{ _id: Types.ObjectId; name: string; countryId: Types.ObjectId }>>()
+      .exec();
+    if (!cities.length) return [];
+    const countryIds = [...new Set(cities.map((c) => c.countryId.toString()))].map((id) => new Types.ObjectId(id));
+    const countries = await this.countryModel
+      .find({ _id: { $in: countryIds } })
+      .lean<Array<{ _id: Types.ObjectId; name: string }>>()
+      .exec();
+    const countryMap = new Map(countries.map((c) => [c._id.toString(), c.name]));
+    return cities.map((city) => ({
+      id: city._id.toString(),
+      name: city.name,
+      countryId: city.countryId.toString(),
+      countryName: countryMap.get(city.countryId.toString()) ?? '',
+    }));
   }
 
   async getHotelDetails(hotelId: string, query: HotelDetailsQueryDto) {

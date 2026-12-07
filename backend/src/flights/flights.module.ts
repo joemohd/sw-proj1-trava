@@ -17,7 +17,7 @@ import { FlightsService } from './flights.service.js';
 // Flight bookings are imported here so app.module.ts doesn't need to change.
 @Module({
   imports: [DatabaseModule, FlightBookingsModule, PaymentsModule, NotificationsModule],
-  controllers: [AirportsController, AirlinesController, FlightSearchController, FlightsController],
+  controllers: [AirportsController, AirlinesController, FlightsController, FlightSearchController],
   providers: [AirportsService, AirlinesService, FlightsService, FlightManifestService, FlightSearchService],
   exports: [FlightSearchService, FlightsService],
 })

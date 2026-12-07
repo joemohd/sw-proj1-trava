@@ -7,7 +7,7 @@ import { Roles } from '../auth/decorators/roles.decorator.js';
 import { ProviderIdParamDto } from '../common/providers/provider-id-param.dto.js';
 import { UserRole } from '../database/schemas/user.schema.js';
 import { AirlinesService } from './airlines.service.js';
-import { AirlineProfileDto } from './dto/airline-profile.dto.js';
+import { AirlineProfileDto, MyAirlineProfileDto } from './dto/airline-profile.dto.js';
 import { CreateAirlineDto } from './dto/create-airline.dto.js';
 import { UpdateAirlineDto } from './dto/update-airline.dto.js';
 
@@ -27,6 +27,18 @@ export class AirlinesController {
   @ApiForbiddenResponse({ description: 'Administrator access required' })
   create(@CurrentUser() admin: AuthenticatedUser, @Body() dto: CreateAirlineDto): Promise<AirlineProfileDto> {
     return this.airlinesService.create(admin, dto);
+  }
+
+  @Get('mine')
+  @Roles(UserRole.AIRLINE_MODERATOR)
+  @ApiCookieAuth()
+  @ApiOperation({ summary: 'Get the airline profile assigned to the signed-in airline moderator (FLT-01, ACC-11)' })
+  @ApiOkResponse({ type: MyAirlineProfileDto })
+  @ApiUnauthorizedResponse({ description: 'Not logged in' })
+  @ApiForbiddenResponse({ description: 'Airline moderator access required' })
+  @ApiNotFoundResponse({ description: 'No airline assigned to this moderator' })
+  findMine(@CurrentUser() user: AuthenticatedUser): Promise<MyAirlineProfileDto> {
+    return this.airlinesService.findMine(user);
   }
 
   @Get(':id')

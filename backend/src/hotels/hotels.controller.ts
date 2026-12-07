@@ -26,12 +26,15 @@ import { HotelDetailsQueryDto } from './dto/hotel-details-query.dto.js';
 import { HotelProfileDto } from './dto/hotel-profile.dto.js';
 import {
   AvailableRoomsResponseDto,
+  CityOptionDto,
   DeleteRoomResponseDto,
   HotelAvailabilityResponseDto,
   HotelDetailsResponseDto,
   HotelPoliciesResponseDto,
   HotelReviewsPageDto,
+  HotelRoomsPageDto,
   ModeratorReservationsPageDto,
+  MyHotelResponseDto,
   RoomResponseDto,
   SearchHotelsResponseDto,
 } from './dto/hotel-responses.dto.js';
@@ -43,6 +46,7 @@ import { SearchHotelsDto } from './dto/search-hotels.dto.js';
 import { AvailableRoomsQueryDto } from './dto/available-rooms-query.dto.js';
 import { ListReservationsDto } from './dto/list-reservations.dto.js';
 import { ListHotelReviewsDto } from './dto/list-hotel-reviews.dto.js';
+import { ListCitiesQueryDto, ListRoomsQueryDto } from './dto/list-rooms.dto.js';
 import { HotelsService } from './hotels.service.js';
 
 @ApiTags('Hotels')
@@ -77,7 +81,27 @@ export class HotelsController {
     return this.hotelsService.update(user, params.id, dto);
   }
 
-  // NOTE: `search` must be declared before `:id` so it is not captured by the :id route.
+  // NOTE: `mine`, `cities`, and `search` must be declared before `:id` so they are not captured by `:id`.
+  @Get('mine')
+  @Roles(UserRole.HOTEL_MODERATOR)
+  @ApiCookieAuth()
+  @ApiOperation({ summary: 'Get the hotel assigned to the signed-in hotel moderator (HTL-01, ACC-11)' })
+  @ApiOkResponse({ type: MyHotelResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Not logged in' })
+  @ApiForbiddenResponse({ description: 'Hotel moderator access required' })
+  @ApiNotFoundResponse({ description: 'No hotel assigned to this moderator' })
+  findMine(@CurrentUser() user: AuthenticatedUser): Promise<MyHotelResponseDto> {
+    return this.hotelsService.findMine(user);
+  }
+
+  @Public()
+  @Get('cities')
+  @ApiOperation({ summary: 'List predefined cities, optionally filtered by countryId (HTL-01)' })
+  @ApiOkResponse({ type: CityOptionDto, isArray: true })
+  listCities(@Query() query: ListCitiesQueryDto): Promise<CityOptionDto[]> {
+    return this.hotelsService.listCities(query);
+  }
+
   @Public()
   @Get('search')
   @ApiOperation({ summary: 'HTL-11 / HTL-12: search, filter and sort hotels for a stay.' })
@@ -85,6 +109,24 @@ export class HotelsController {
   @ApiBadRequestResponse({ description: 'Invalid search dates (checkOut not after checkIn, or checkIn in the past) or invalid filter parameters' })
   searchHotels(@Query() query: SearchHotelsDto): Promise<SearchHotelsResponseDto> {
     return this.hotelsService.searchHotels(query);
+  }
+
+  @Get(':id/rooms')
+  @Roles(UserRole.HOTEL_MODERATOR)
+  @ApiCookieAuth()
+  @ApiOperation({ summary: "HTL-03..HTL-06: list all rooms of the moderator's hotel (active & deactivated), 10 per page." })
+  @ApiParam({ name: 'id', description: 'Hotel ID' })
+  @ApiOkResponse({ type: HotelRoomsPageDto })
+  @ApiBadRequestResponse({ description: 'Invalid page number' })
+  @ApiUnauthorizedResponse({ description: 'Not logged in' })
+  @ApiForbiddenResponse({ description: 'Hotel moderator access required, or not your hotel' })
+  @ApiNotFoundResponse({ description: 'Hotel not found' })
+  listRooms(
+    @Param('id') hotelId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: ListRoomsQueryDto,
+  ): Promise<HotelRoomsPageDto> {
+    return this.hotelsService.listRooms(hotelId, user, query);
   }
 
   @Public()

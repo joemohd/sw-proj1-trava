@@ -1,0 +1,235 @@
+"use client";
+
+import { useMemo, useState, type FormEvent } from "react";
+import {
+  Button,
+  Dialog,
+  Input,
+  Textarea,
+  useToast,
+} from "@/components/ui";
+import {
+  ApiError,
+  createHotel,
+  type AdminAccount,
+  type CityOption,
+  type CountryOption,
+} from "@/lib/api";
+import { parseAmenitiesInput, STAR_CLASS_OPTIONS } from "@/lib/providers";
+import { DropdownSelect, ImageUploader } from "../shared";
+
+export interface CreateHotelDrawerProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  countries: CountryOption[];
+  cities: CityOption[];
+  moderators: AdminAccount[];
+  onCreated: () => void;
+}
+
+/**
+ * Create Hotel Profile Drawer (HTL-01, GEN-08).
+ */
+export function CreateHotelDrawer({
+  open,
+  onOpenChange,
+  countries,
+  cities,
+  moderators,
+  onCreated,
+}: CreateHotelDrawerProps) {
+  const { toast } = useToast();
+  const [name, setName] = useState("");
+  const [address, setAddress] = useState("");
+  const [countryId, setCountryId] = useState("");
+  const [cityId, setCityId] = useState("");
+  const [description, setDescription] = useState("");
+  const [starClass, setStarClass] = useState("4");
+  const [amenities, setAmenities] = useState("");
+  const [imageUrls, setImageUrls] = useState<string[]>([]);
+  const [moderatorId, setModeratorId] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting] = useState(false);
+
+  const filteredCities = useMemo(() => {
+    if (!countryId) return cities;
+    return cities.filter((c) => c.countryId === countryId);
+  }, [cities, countryId]);
+
+  const resetForm = () => {
+    setName("");
+    setAddress("");
+    setCountryId("");
+    setCityId("");
+    setDescription("");
+    setStarClass("4");
+    setAmenities("");
+    setImageUrls([]);
+    setModeratorId("");
+    setErrors({});
+  };
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) resetForm();
+    onOpenChange(nextOpen);
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const errs: Record<string, string> = {};
+    const stars = Number(starClass);
+    if (!name.trim()) errs.name = "Hotel name is required.";
+    if (!address.trim()) errs.address = "Street address is required.";
+    if (!countryId) errs.countryId = "Select a country.";
+    if (!cityId) errs.cityId = "Select a city.";
+    if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
+      errs.starClass = "Star class must be between 1 and 5.";
+    }
+    if (!moderatorId) errs.moderatorId = "Select an unassigned hotel moderator.";
+
+    if (Object.keys(errs).length > 0) {
+      setErrors(errs);
+      return;
+    }
+
+    const amenitiesList = parseAmenitiesInput(amenities);
+
+    setErrors({});
+    setSubmitting(true);
+    try {
+      await createHotel({
+        name: name.trim(),
+        address: address.trim(),
+        countryId,
+        cityId,
+        moderatorId,
+        starClass: stars,
+        ...(description.trim() ? { description: description.trim() } : {}),
+        ...(imageUrls.length > 0 ? { imageUrls } : {}),
+        ...(amenitiesList.length > 0 ? { amenities: amenitiesList } : {}),
+      });
+      toast(`Hotel ${name.trim()} created.`);
+      handleOpenChange(false);
+      onCreated();
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : "Could not create hotel.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={handleOpenChange}
+      variant="drawer"
+      label="New Hotel"
+      title="Create Hotel Profile"
+      lightDismiss={!submitting}
+    >
+      <form
+        className="role-form-stack"
+        noValidate
+        onSubmit={(e) => void handleSubmit(e)}
+      >
+        <Input
+          label="Hotel name"
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          error={errors.name}
+          disableNativeValidation
+        />
+        <Input
+          label="Street address"
+          required
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+          error={errors.address}
+          disableNativeValidation
+        />
+        <div className="role-form-grid-2">
+          <DropdownSelect
+            label="Country"
+            placeholder="Select country"
+            value={countryId}
+            options={countries.map((c) => ({ value: c.id, label: c.name }))}
+            onChange={(val) => {
+              setCountryId(val);
+              setCityId("");
+            }}
+            error={errors.countryId}
+          />
+          <DropdownSelect
+            label="City"
+            placeholder="Select city"
+            value={cityId}
+            options={filteredCities.map((c) => ({ value: c.id, label: c.name }))}
+            onChange={setCityId}
+            error={errors.cityId}
+          />
+        </div>
+        <div className="role-form-grid-2">
+          <DropdownSelect
+            label="Star class"
+            value={starClass}
+            options={STAR_CLASS_OPTIONS}
+            onChange={setStarClass}
+            error={errors.starClass}
+          />
+          <DropdownSelect
+            label="Assigned hotel moderator"
+            placeholder="Select unassigned moderator"
+            value={moderatorId}
+            options={moderators.map((m) => ({
+              value: m.id,
+              label: `${m.fullName} (${m.emailAddress})`,
+            }))}
+            onChange={setModeratorId}
+            error={errors.moderatorId}
+          />
+        </div>
+        <Textarea
+          label="Description"
+          rows={3}
+          maxLength={2000}
+          showCounter
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
+        <Input
+          label="Amenities (comma-separated)"
+          placeholder="Pool, Wi-Fi, Spa, Airport Shuttle"
+          value={amenities}
+          onChange={(e) => setAmenities(e.target.value)}
+        />
+        <ImageUploader
+          label="Hotel photos"
+          hint="Up to 5 photos · JPG or PNG up to 5 MB each."
+          urls={imageUrls}
+          onChange={setImageUrls}
+          maxImages={5}
+          disabled={submitting}
+        />
+        <div className="role-actions-row pt-2">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={submitting}
+            onClick={() => handleOpenChange(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            status={submitting ? "pending" : "idle"}
+            pendingLabel="Creating…"
+          >
+            Create hotel
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

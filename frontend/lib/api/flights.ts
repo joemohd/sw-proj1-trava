@@ -1,6 +1,13 @@
 import { apiFetch, type ApiFetchOptions } from "./client";
 
-export type CabinType = "Economy" | "Premium Economy" | "Business" | "First";
+export const CABIN_TYPES = [
+  "Economy",
+  "Premium Economy",
+  "Business",
+  "First",
+] as const;
+
+export type CabinType = (typeof CABIN_TYPES)[number];
 export type FlightSortBy = "price" | "duration" | "departureTime";
 export type SortOrder = "asc" | "desc";
 
@@ -109,6 +116,25 @@ export function listAirports(
     ...options,
     params: params ? { ...params } : undefined,
   });
+}
+
+/** Fetches all predefined airports across paginated responses (FLT-02). */
+export async function listAllAirports(
+  options?: ApiFetchOptions,
+): Promise<AirportItem[]> {
+  const first = await listAirports({ page: 1 }, options);
+  const totalPages = Math.min(
+    Math.max(1, Math.ceil(first.total / Math.max(1, first.pageSize))),
+    20,
+  );
+  if (totalPages <= 1) return first.items;
+
+  const rest = await Promise.all(
+    Array.from({ length: totalPages - 1 }, (_, i) =>
+      listAirports({ page: i + 2 }, options),
+    ),
+  );
+  return first.items.concat(...rest.map((r) => r.items));
 }
 
 /** GET /api/flights/search (FLT-11, FLT-12, FLT-15) */

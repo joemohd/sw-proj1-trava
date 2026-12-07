@@ -1052,6 +1052,7 @@
 
   .app-navbar-links a {
     padding-inline: 0.75rem;
+    white-space: nowrap;
   }
 
   .app-navbar-links a:hover,
@@ -1135,7 +1136,7 @@
     text-decoration: underline;
   }
 
-  @media (min-width: 56rem) {
+  @media (min-width: 64rem) {
     .app-navbar-links,
     .app-navbar-actions {
       display: flex;

@@ -5,7 +5,7 @@ import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { rethrowProviderError } from '../common/providers/profile.rules.js';
 import { Airline, ProviderStatus } from '../database/schemas/provider.schema.js';
 import { User, UserRole } from '../database/schemas/user.schema.js';
-import { AirlineProfileDto } from './dto/airline-profile.dto.js';
+import { AirlineProfileDto, MyAirlineProfileDto } from './dto/airline-profile.dto.js';
 import { CreateAirlineDto } from './dto/create-airline.dto.js';
 import { UpdateAirlineDto } from './dto/update-airline.dto.js';
 
@@ -35,6 +35,23 @@ export class AirlinesService {
     } catch (error) {
       rethrowProviderError(error);
     }
+  }
+
+  // FLT-01, ACC-11: lookup the airline assigned to the authenticated airline moderator.
+  async findMine(user: AuthenticatedUser): Promise<MyAirlineProfileDto> {
+    if (user.role !== UserRole.AIRLINE_MODERATOR) throw new ForbiddenException('Airline moderator access is required.');
+    const airline = await this.airlineModel
+      .findOne({ moderatorId: new Types.ObjectId(user.id) })
+      .lean<AirlineRecord>()
+      .exec();
+    if (!airline) throw new NotFoundException('No airline is assigned to your account.');
+    return {
+      id: airline._id.toString(),
+      name: airline.name,
+      iataCode: airline.iataCode,
+      logoUrl: airline.logoUrl,
+      status: airline.status,
+    };
   }
 
   // FLT-01: only active airlines have a public profile.

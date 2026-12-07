@@ -21,6 +21,11 @@ import { UserRole } from '../database/schemas/user.schema.js';
 import { CreateCabinDto, CreateFlightDto } from './dto/create-flight.dto.js';
 import { FlightBookingsQueryDto, FlightBookingsReportDto } from './dto/flight-bookings-report.dto.js';
 import { FlightResponseDto } from './dto/flight-response.dto.js';
+import {
+  ListMyFlightsQueryDto,
+  ModeratorFlightItemDto,
+  ModeratorFlightsPageDto,
+} from './dto/list-my-flights.dto.js';
 import { UpdateCabinDto } from './dto/update-cabin.dto.js';
 import { UpdateFlightDto } from './dto/update-flight.dto.js';
 import { FlightManifestService } from './flight-manifest.service.js';
@@ -36,6 +41,38 @@ export class FlightsController {
     private readonly flightsService: FlightsService,
     private readonly flightManifestService: FlightManifestService,
   ) {}
+
+  // GET /api/flights/mine (FLT-03, FLT-30, GEN-05)
+  @Get('mine')
+  @ApiOperation({
+    summary: "List your assigned airline's flights, 10 per page, filterable by status (FLT-03, FLT-30)",
+  })
+  @ApiOkResponse({ type: ModeratorFlightsPageDto })
+  @ApiBadRequestResponse({ description: 'Invalid page or status filter' })
+  @ApiForbiddenResponse({ description: 'Airline moderator access required' })
+  @ApiNotFoundResponse({ description: 'No airline assigned to this moderator' })
+  listMine(
+    @CurrentUser('id') moderatorId: string,
+    @Query() query: ListMyFlightsQueryDto,
+  ): Promise<ModeratorFlightsPageDto> {
+    return this.flightsService.listMine(moderatorId, query);
+  }
+
+  // GET /api/flights/mine/:id (FLT-05, FLT-29, FLT-30)
+  @Get('mine/:id')
+  @ApiOperation({
+    summary: "Get details of one of your airline's flights (including cancelled or departed flights)",
+  })
+  @ApiParam({ name: 'id', description: 'Flight id' })
+  @ApiOkResponse({ type: ModeratorFlightItemDto })
+  @ApiForbiddenResponse({ description: "Not a moderator, or not your airline's flight" })
+  @ApiNotFoundResponse({ description: 'Flight not found' })
+  getMineById(
+    @Param('id') flightId: string,
+    @CurrentUser('id') moderatorId: string,
+  ): Promise<ModeratorFlightItemDto> {
+    return this.flightsService.getMineById(flightId, moderatorId);
+  }
 
   // GET /api/flights/:id/bookings (FLT-29)
   @Get(':id/bookings')

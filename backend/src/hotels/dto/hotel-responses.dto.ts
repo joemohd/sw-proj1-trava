@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BookingStatus } from '../../database/schemas/expense.schema.js';
-import { RoomStatus } from '../../database/schemas/provider.schema.js';
+import { ProviderStatus, RoomStatus } from '../../database/schemas/provider.schema.js';
 import { DateRangeDto } from './date-range.dto.js';
 import { CancellationTierDto } from './update-hotel-policies.dto.js';
 
@@ -301,4 +301,49 @@ export class HotelPoliciesResponseDto {
 export class DeleteRoomResponseDto {
   @ApiProperty({ example: 'Room deleted.' })
   message: string;
+}
+
+export class MyHotelResponseDto extends HotelDetailsResponseDto {
+  @ApiProperty({ example: '665f1c2e9b1e8a0012345671' })
+  countryId: string;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Cairo' })
+  city: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Egypt' })
+  country: string | null;
+
+  @ApiProperty({ enum: ProviderStatus, example: ProviderStatus.ACTIVE })
+  status: ProviderStatus;
+}
+
+export class HotelRoomsPageDto {
+  @ApiProperty({ example: 1 })
+  page: number;
+
+  @ApiProperty({ example: 10 })
+  pageSize: number;
+
+  @ApiProperty({ example: 12 })
+  total: number;
+
+  @ApiProperty({ example: 2 })
+  totalPages: number;
+
+  @ApiProperty({ type: [RoomResponseDto] })
+  items: RoomResponseDto[];
+}
+
+export class CityOptionDto {
+  @ApiProperty({ example: '665f1c2e9b1e8a0012345670' })
+  id: string;
+
+  @ApiProperty({ example: 'Cairo' })
+  name: string;
+
+  @ApiProperty({ example: '665f1c2e9b1e8a0012345671' })
+  countryId: string;
+
+  @ApiProperty({ example: 'Egypt' })
+  countryName: string;
 }

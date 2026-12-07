@@ -133,3 +133,32 @@ export function formatMoney(amount: number, currency: string): string {
     return `${Math.round(amount).toLocaleString()} ${currency}`;
   }
 }
+
+/**
+ * Formats a snake_case admin audit action into Title Case (e.g. "suspend_user" -> "Suspend User").
+ */
+export function formatAuditAction(action: string): string {
+  return action.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/**
+ * Resolves a human-readable display name from a guest/reviewer user record,
+ * falling back to "Deleted user" per ACC-12 when anonymized or missing.
+ */
+export function formatPersonName(
+  person: unknown,
+  fallback = "Deleted user",
+): string {
+  if (!person || typeof person !== "object") return fallback;
+  const record = person as Record<string, unknown>;
+  if (typeof record.fullName === "string" && record.fullName.trim()) {
+    return record.fullName.trim();
+  }
+  if (typeof record.name === "string" && record.name.trim()) {
+    return record.name.trim();
+  }
+  const combined = [record.firstName, record.lastName]
+    .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+    .join(" ");
+  return combined || fallback;
+}

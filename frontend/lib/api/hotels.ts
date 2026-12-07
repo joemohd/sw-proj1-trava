@@ -44,7 +44,8 @@ export interface HotelReviewItem {
   rating: number;
   comment: string;
   reply: { text: string; repliedAt: string } | null;
-  createdAt?: string;
+  createdAt?: string | null;
+  user?: unknown;
 }
 
 export interface HotelReviewsPage {
@@ -54,6 +55,7 @@ export interface HotelReviewsPage {
   total: number;
   totalPages: number;
   averageRating?: number;
+  ratingsCount?: number;
 }
 
 /** GET /api/hotels/search (HTL-11, HTL-12) */

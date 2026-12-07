@@ -190,14 +190,22 @@
   }
 
   .dash-notification-dismiss {
+    position: relative;
     border: 0;
     background: transparent;
-    padding: 0.125rem 0;
+    padding: 0.25rem 0;
     font-size: var(--text-micro);
     font-weight: 500;
     color: var(--text-muted);
     cursor: pointer;
     transition: color var(--duration-hover) ease-out;
+  }
+
+  /* Invisible 44px hit-target expansion (Fitts's Law & WCAG 2.2) */
+  .dash-notification-dismiss::after {
+    content: "";
+    position: absolute;
+    inset: -10px -8px;
   }
 
   .dash-notification-dismiss:hover {
@@ -377,10 +385,11 @@
   }
 
   .dash-stepper-btn {
+    position: relative;
     display: inline-grid;
     place-items: center;
-    inline-size: 32px;
-    block-size: 32px;
+    inline-size: 40px;
+    block-size: 40px;
     border: 1px solid var(--border-default);
     background-color: var(--bg-secondary);
     color: var(--text-primary);
@@ -389,6 +398,12 @@
     cursor: pointer;
     transition: border-color var(--duration-hover) ease-out,
       color var(--duration-hover) ease-out;
+  }
+
+  .dash-stepper-btn::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
   }
 
   .dash-stepper-btn:hover:not(:disabled) {

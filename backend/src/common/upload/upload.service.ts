@@ -1,17 +1,17 @@
-import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
+import { BadRequestException, Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import { v2 as cloudinary, type UploadApiResponse } from 'cloudinary';
 import { randomUUID } from 'node:crypto';
 
 @Injectable()
 export class UploadService {
+  private readonly logger = new Logger(UploadService.name);
+
   async uploadImage(file: Express.Multer.File): Promise<{ url: string }> {
     if (!this.hasAllowedImageContent(file)) {
       throw new BadRequestException('Only valid JPG and PNG image files are allowed');
     }
 
-    if (!process.env.CLOUDINARY_URL) {
-      throw new InternalServerErrorException('Cloudinary is not configured');
-    }
+    this.ensureConfigured();
 
     const result = await new Promise<UploadApiResponse>((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(
@@ -33,11 +33,50 @@ export class UploadService {
       );
 
       stream.end(file.buffer);
-    }).catch(() => {
+    }).catch((error: unknown) => {
+      const message =
+        error instanceof Error
+          ? error.message
+          : typeof error === 'object' && error !== null && 'message' in error
+            ? String((error as { message: unknown }).message)
+            : String(error);
+      const details = error instanceof Error ? error.stack : JSON.stringify(error);
+      this.logger.error(`Image upload to Cloudinary failed: ${message}`, details);
       throw new InternalServerErrorException('Image upload to Cloudinary failed');
     });
 
     return { url: result.secure_url };
+  }
+
+  private ensureConfigured(): void {
+    if (!process.env.CLOUDINARY_URL) {
+      this.logger.error('CLOUDINARY_URL environment variable is not set');
+      throw new InternalServerErrorException('Cloudinary is not configured');
+    }
+
+    const current = cloudinary.config();
+    if (current.cloud_name && current.api_key && current.api_secret) {
+      return;
+    }
+
+    let refreshed: ReturnType<typeof cloudinary.config>;
+    try {
+      // Re-read CLOUDINARY_URL because the Cloudinary SDK caches an empty config at import time
+      // before NestJS ConfigModule loads .env.
+      refreshed = cloudinary.config(true);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(
+        `Invalid Cloudinary configuration: ${message}`,
+        error instanceof Error ? error.stack : undefined,
+      );
+      throw new InternalServerErrorException('Cloudinary is not configured');
+    }
+
+    if (!refreshed.cloud_name || !refreshed.api_key || !refreshed.api_secret) {
+      this.logger.error('CLOUDINARY_URL is missing required credentials (cloud_name, api_key, or api_secret)');
+      throw new InternalServerErrorException('Cloudinary is not configured');
+    }
   }
 
   private hasAllowedImageContent(file: Express.Multer.File): boolean {
