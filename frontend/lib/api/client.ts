@@ -59,12 +59,49 @@ function buildUrl(
 }
 
 function extractErrorMessage(data: unknown, fallback: string): string {
-  if (typeof data === "object" && data !== null && "message" in data) {
-    const msg = (data as { message: unknown }).message;
-    if (Array.isArray(msg)) return msg.join(", ");
-    if (typeof msg === "string" && msg.length > 0) return msg;
+  return extractErrorMessages(data, fallback).join(", ");
+}
+
+const AUTH_ENDPOINTS_WITHOUT_REFRESH = [
+  "/api/auth/login",
+  "/api/auth/register",
+  "/api/auth/refresh",
+  "/api/auth/logout",
+  "/api/auth/forgot-password",
+  "/api/auth/reset-password",
+  "/api/auth/verify-email",
+];
+
+let refreshPromise: Promise<boolean> | null = null;
+
+function shouldAttemptRefresh(path: string): boolean {
+  if (typeof window === "undefined") return false;
+  const normalized = path.startsWith("/api")
+    ? path
+    : `/api${path.startsWith("/") ? path : `/${path}`}`;
+  const pathname = normalized.split("?")[0];
+  return !AUTH_ENDPOINTS_WITHOUT_REFRESH.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
+/**
+ * Deduplicates concurrent 401 refresh attempts so refresh-token rotation
+ * does not revoke a newly issued session when parallel requests fail together.
+ */
+async function ensureSessionRefreshed(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = fetch(buildUrl("/auth/refresh"), {
+      method: "POST",
+      credentials: "include",
+    })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshPromise = null;
+      });
   }
-  return fallback;
+  return refreshPromise;
 }
 
 /**
@@ -83,7 +120,8 @@ export async function apiFetch<T>(
     resolvedHeaders.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(buildUrl(path, params), {
+  const url = buildUrl(path, params);
+  const requestInit: RequestInit = {
     ...init,
     credentials: "include",
     headers: resolvedHeaders,
@@ -93,7 +131,16 @@ export async function apiFetch<T>(
         : isFormData
           ? body
           : JSON.stringify(body),
-  });
+  };
+
+  let response = await fetch(url, requestInit);
+
+  if (response.status === 401 && shouldAttemptRefresh(path)) {
+    const refreshed = await ensureSessionRefreshed();
+    if (refreshed) {
+      response = await fetch(url, requestInit);
+    }
+  }
 
   const contentType = response.headers.get("content-type") ?? "";
   const isJson = contentType.includes("application/json");

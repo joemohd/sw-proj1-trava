@@ -2,13 +2,17 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { getCurrentUser, logout, type UserProfile } from "@/lib/api";
+import { getCurrentUser, logout } from "@/lib/api";
 import { Navbar, useToast } from "@/components/ui";
+import {
+  setAuthCacheSnapshot,
+  useCachedAuthUser,
+} from "@/lib/auth/session-store";
 import { PRIMARY_NAV_ITEMS, ROUTES } from "@/lib/routes";
 
 export function LandingHeader() {
   const router = useRouter();
-  const [user, setUser] = useState<UserProfile | null>(null);
+  const user = useCachedAuthUser();
   const [authReady, setAuthReady] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const { toast } = useToast();
@@ -19,10 +23,11 @@ export function LandingHeader() {
       .then((profile) => {
         if (!active) return;
         if (profile) {
+          setAuthCacheSnapshot(profile);
           router.replace(ROUTES.dashboard);
           return;
         }
-        setUser(null);
+        setAuthCacheSnapshot(null);
       })
       .catch(() => {
         // Stay in guest state if backend is unreachable
@@ -40,7 +45,7 @@ export function LandingHeader() {
     setSigningOut(true);
     try {
       await logout();
-      setUser(null);
+      setAuthCacheSnapshot(null);
       toast("You have been signed out.");
     } catch {
       toast("Could not sign out. Please try again.");

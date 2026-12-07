@@ -63,11 +63,17 @@ export const hashPassword = (password: string): Promise<string> => bcrypt.hash(p
 
 export const passwordMatches = (password: string, hash: string): Promise<boolean> => bcrypt.compare(password, hash);
 
-export const accessTokenPayload = (userId: Types.ObjectId | string, role: UserRole, sessionVersion = 0): JwtPayload => ({
+export const accessTokenPayload = (
+  userId: Types.ObjectId | string,
+  role: UserRole,
+  sessionVersion = 0,
+  sessionId?: Types.ObjectId | string,
+): JwtPayload => ({
   sub: String(userId),
   role,
   type: 'access',
   ...(sessionVersion > 0 && { sessionVersion }),
+  ...(sessionId && { sessionId: String(sessionId) }),
 });
 
 export const emailVerificationPayload = (userId: Types.ObjectId | string): EmailVerificationPayload => ({

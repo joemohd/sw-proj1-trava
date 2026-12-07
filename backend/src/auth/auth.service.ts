@@ -321,10 +321,12 @@ export class AuthService {
 
   /** Issues an access token and a new server-side refresh token (only its hash is stored). */
   private async createSession(user: UserRecord): Promise<AuthSession> {
+    const sessionId = new Types.ObjectId();
     const refreshToken = generateToken();
     const [accessToken] = await Promise.all([
-      this.jwtService.signAsync(accessTokenPayload(user._id, user.role, user.sessionVersion)),
+      this.jwtService.signAsync(accessTokenPayload(user._id, user.role, user.sessionVersion, sessionId)),
       this.refreshTokenModel.create({
+        _id: sessionId,
         userId: user._id,
         tokenHash: hashToken(refreshToken),
         expiresAt: expiryDate(this.config.refreshTokenIdleSeconds * 1000),
@@ -337,7 +339,8 @@ export class AuthService {
         accessToken,
         accessTokenMaxAgeSeconds: this.config.jwtExpiresInSeconds,
         refreshToken,
-        refreshTokenMaxAgeSeconds: this.config.refreshTokenIdleSeconds,
+        // Keep the browser cookie alive across active sessions; the server enforces the exact idle expiry.
+        refreshTokenMaxAgeSeconds: Math.max(this.config.refreshTokenIdleSeconds, 7 * 24 * 60 * 60),
       },
     };
   }

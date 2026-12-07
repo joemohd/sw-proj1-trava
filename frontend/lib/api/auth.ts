@@ -129,18 +129,11 @@ export function getMyProfile(options?: ApiFetchOptions) {
 
 /**
  * Returns the signed-in user, or null when no valid session exists.
- * On a 401 (expired 15m access cookie), retries once through POST /api/auth/refresh.
+ * `apiFetch` automatically refreshes an expired access cookie via POST /api/auth/refresh once.
  */
 export async function getCurrentUser(): Promise<UserProfile | null> {
   try {
     return await getAuthMe();
-  } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 401) throw error;
-  }
-
-  try {
-    const { user } = await refreshSession();
-    return user;
   } catch (error) {
     if (
       error instanceof ApiError &&
