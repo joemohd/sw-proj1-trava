@@ -1,12 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import {
-  useEffect,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   getCurrentUser,
   logout,
@@ -14,49 +9,12 @@ import {
   type UserRole,
 } from "@/lib/api";
 import { Navbar, SkeletonBlock, SkeletonLine, useToast } from "@/components/ui";
-import { getNavLinksForRole, ROUTES } from "@/lib/routes";
 import {
-  invalidateSessionCache,
-  readSessionCache,
-  writeSessionCache,
-} from "@/lib/session-cache";
+  setAuthCacheSnapshot,
+  useCachedAuthUser,
+} from "@/lib/auth/session-store";
+import { getNavLinksForRole, ROUTES } from "@/lib/routes";
 import { AppFooter } from "./AppFooter";
-
-const AUTH_USER_CACHE_KEY = "auth:user";
-
-const authListeners = new Set<() => void>();
-let cachedUserSnapshot: UserProfile | null = null;
-let cachedUserLoaded = false;
-
-function subscribeAuthCache(listener: () => void): () => void {
-  authListeners.add(listener);
-  return () => authListeners.delete(listener);
-}
-
-function getAuthClientSnapshot(): UserProfile | null {
-  if (!cachedUserLoaded) {
-    cachedUserLoaded = true;
-    cachedUserSnapshot = readSessionCache<UserProfile>(AUTH_USER_CACHE_KEY);
-  }
-  return cachedUserSnapshot;
-}
-
-function getAuthServerSnapshot(): UserProfile | null {
-  return null;
-}
-
-function setAuthCacheSnapshot(user: UserProfile | null): void {
-  cachedUserLoaded = true;
-  cachedUserSnapshot = user;
-  if (user) {
-    writeSessionCache(AUTH_USER_CACHE_KEY, user);
-  } else {
-    invalidateSessionCache(AUTH_USER_CACHE_KEY);
-  }
-  for (const listener of authListeners) {
-    listener();
-  }
-}
 
 export interface AuthenticatedShellProps {
   /** Optional role allow-list for role-restricted pages. */
@@ -84,11 +42,7 @@ export function AuthenticatedShell({
   const router = useRouter();
   const pathname = usePathname();
   const { toast } = useToast();
-  const user = useSyncExternalStore(
-    subscribeAuthCache,
-    getAuthClientSnapshot,
-    getAuthServerSnapshot,
-  );
+  const user = useCachedAuthUser();
   const [signingOut, setSigningOut] = useState(false);
 
   const allowedRolesKey = allowedRoles?.join("\0") ?? "";

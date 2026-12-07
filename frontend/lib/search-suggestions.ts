@@ -6,6 +6,12 @@ import {
   type CountryOption,
   type PublicItinerarySummary,
 } from "@/lib/api";
+import { ROUTES } from "@/lib/routes";
+import {
+  RECENT_SEARCHES_STORAGE_KEY,
+  readSessionCache,
+  writeSessionCache,
+} from "@/lib/session-cache";
 
 export type SearchSuggestionGroup =
   | "Recent"
@@ -34,64 +40,24 @@ export interface SearchSuggestion {
 
 export type RecentSearchScope = "flights" | "hotels" | "itineraries";
 
-const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
-const MAX_QUERY_CACHE_ENTRIES = 60;
-const RECENT_STORAGE_KEY = "trava:recent-searches:v1";
-const SESSION_CACHE_PREFIX = "trava:suggest-cache:v1:";
+const SUGGEST_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const SUGGEST_KEY_PREFIX = "suggest:";
 
-interface TimedCache<T> {
-  expiresAt: number;
-  value: T;
+function readSuggestCache<T>(key: string): T | null {
+  return readSessionCache<T>(`${SUGGEST_KEY_PREFIX}${key}`);
 }
 
-const memoryCache = new Map<string, TimedCache<unknown>>();
-
-function readCache<T>(key: string): T | null {
-  const now = Date.now();
-  const mem = memoryCache.get(key) as TimedCache<T> | undefined;
-  if (mem) {
-    if (mem.expiresAt > now) return mem.value;
-    memoryCache.delete(key);
-  }
-
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.sessionStorage.getItem(`${SESSION_CACHE_PREFIX}${key}`);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as TimedCache<T>;
-    if (parsed.expiresAt > now) {
-      memoryCache.set(key, parsed);
-      return parsed.value;
-    }
-    window.sessionStorage.removeItem(`${SESSION_CACHE_PREFIX}${key}`);
-  } catch {
-    // Ignore storage quota / private-mode errors
-  }
-  return null;
-}
-
-function writeCache<T>(key: string, value: T, persistSession = true): void {
-  const entry: TimedCache<T> = {
-    expiresAt: Date.now() + CACHE_TTL_MS,
+function writeSuggestCache<T>(
+  key: string,
+  value: T,
+  persistSession = true,
+): void {
+  writeSessionCache(
+    `${SUGGEST_KEY_PREFIX}${key}`,
     value,
-  };
-
-  if (memoryCache.size >= MAX_QUERY_CACHE_ENTRIES) {
-    const oldestKey = memoryCache.keys().next().value;
-    if (oldestKey) memoryCache.delete(oldestKey);
-  }
-  memoryCache.set(key, entry);
-
-  if (persistSession && typeof window !== "undefined") {
-    try {
-      window.sessionStorage.setItem(
-        `${SESSION_CACHE_PREFIX}${key}`,
-        JSON.stringify(entry),
-      );
-    } catch {
-      // Ignore storage quota errors
-    }
-  }
+    SUGGEST_CACHE_TTL_MS,
+    persistSession,
+  );
 }
 
 function normalizeQuery(query: string): string {
@@ -129,12 +95,12 @@ function matchesAirport(airport: AirportItem, q: string): boolean {
 }
 
 async function getCachedCountries(signal?: AbortSignal): Promise<CountryOption[]> {
-  const cached = readCache<CountryOption[]>("countries");
+  const cached = readSuggestCache<CountryOption[]>("countries");
   if (cached) return cached;
 
   try {
     const countries = await getCountries({ signal });
-    writeCache("countries", countries, true);
+    writeSuggestCache("countries", countries, true);
     return countries;
   } catch {
     return [];
@@ -142,12 +108,12 @@ async function getCachedCountries(signal?: AbortSignal): Promise<CountryOption[]
 }
 
 async function getCachedBaseAirports(signal?: AbortSignal): Promise<AirportItem[]> {
-  const cached = readCache<AirportItem[]>("airports:base");
+  const cached = readSuggestCache<AirportItem[]>("airports:base");
   if (cached) return cached;
 
   try {
     const res = await listAirports({ page: 1 }, { signal });
-    writeCache("airports:base", res.items, true);
+    writeSuggestCache("airports:base", res.items, true);
     return res.items;
   } catch {
     return [];
@@ -159,12 +125,12 @@ async function getCachedBaseAirports(signal?: AbortSignal): Promise<AirportItem[
  */
 export function getCachedAirportMatches(query: string): SearchSuggestion[] {
   const q = normalizeQuery(query);
-  const queryCached = q ? readCache<AirportItem[]>(`airports:q:${q}`) : null;
+  const queryCached = q ? readSuggestCache<AirportItem[]>(`airports:q:${q}`) : null;
   if (queryCached) {
     return queryCached.slice(0, 6).map(airportToSuggestion);
   }
 
-  const base = readCache<AirportItem[]>("airports:base");
+  const base = readSuggestCache<AirportItem[]>("airports:base");
   if (!base) return [];
   return base
     .filter((item) => matchesAirport(item, q))
@@ -187,14 +153,14 @@ export async function fetchAirportSuggestions(
   }
 
   const cacheKey = `airports:q:${q}`;
-  const cached = readCache<AirportItem[]>(cacheKey);
+  const cached = readSuggestCache<AirportItem[]>(cacheKey);
   if (cached) {
     return cached.slice(0, 6).map(airportToSuggestion);
   }
 
   try {
     const res = await listAirports({ search: q, page: 1 }, { signal });
-    writeCache(cacheKey, res.items, false);
+    writeSuggestCache(cacheKey, res.items, false);
     return res.items.slice(0, 6).map(airportToSuggestion);
   } catch {
     return getCachedAirportMatches(q);
@@ -274,13 +240,13 @@ export async function fetchHotelDestinationSuggestions(
   let airports = baseAirports;
   if (q.length >= 2) {
     const cacheKey = `airports:q:${q}`;
-    const cached = readCache<AirportItem[]>(cacheKey);
+    const cached = readSuggestCache<AirportItem[]>(cacheKey);
     if (cached) {
       airports = [...cached, ...baseAirports];
     } else {
       try {
         const res = await listAirports({ search: q, page: 1 }, { signal });
-        writeCache(cacheKey, res.items, false);
+        writeSuggestCache(cacheKey, res.items, false);
         airports = [...res.items, ...baseAirports];
       } catch {
         // Fall back to baseAirports
@@ -300,7 +266,7 @@ export async function fetchItinerarySuggestions(
 ): Promise<SearchSuggestion[]> {
   const q = normalizeQuery(query);
   const cacheKey = `itineraries:q:${q}`;
-  const cachedItineraries = readCache<PublicItinerarySummary[]>(cacheKey);
+  const cachedItineraries = readSuggestCache<PublicItinerarySummary[]>(cacheKey);
 
   let itineraries: PublicItinerarySummary[] = cachedItineraries ?? [];
   if (!cachedItineraries) {
@@ -310,7 +276,7 @@ export async function fetchItinerarySuggestions(
         { signal },
       );
       itineraries = page.items;
-      writeCache(cacheKey, itineraries, false);
+      writeSuggestCache(cacheKey, itineraries, false);
     } catch {
       itineraries = [];
     }
@@ -324,7 +290,7 @@ export async function fetchItinerarySuggestions(
       sublabel: `${item.countries.join(", ")} · ${item.dayCount} ${item.dayCount === 1 ? "day" : "days"}`,
       value: item.title,
       entityId: item.id,
-      href: `/itineraries/${item.id}`,
+      href: `${ROUTES.itineraries}/${item.id}`,
       group: "Public itineraries",
     }));
 
@@ -350,7 +316,7 @@ export function warmSearchCaches(): void {
 export function getRecentSearches(scope: RecentSearchScope): SearchSuggestion[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = window.localStorage.getItem(RECENT_STORAGE_KEY);
+    const raw = window.localStorage.getItem(RECENT_SEARCHES_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as Partial<
       Record<RecentSearchScope, SearchSuggestion[]>
@@ -371,7 +337,7 @@ export function saveRecentSearch(
 ): void {
   if (typeof window === "undefined" || !entry.value.trim()) return;
   try {
-    const raw = window.localStorage.getItem(RECENT_STORAGE_KEY);
+    const raw = window.localStorage.getItem(RECENT_SEARCHES_STORAGE_KEY);
     const parsed: Partial<Record<RecentSearchScope, SearchSuggestion[]>> = raw
       ? (JSON.parse(raw) as Partial<
           Record<RecentSearchScope, SearchSuggestion[]>
@@ -392,7 +358,7 @@ export function saveRecentSearch(
     ].slice(0, 4);
 
     parsed[scope] = next;
-    window.localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(parsed));
+    window.localStorage.setItem(RECENT_SEARCHES_STORAGE_KEY, JSON.stringify(parsed));
   } catch {
     // Ignore storage quota / private-mode errors
   }

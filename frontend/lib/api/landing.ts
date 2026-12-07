@@ -1,5 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
 import type { LedgerRow } from "@/components/ui/LedgerList";
+import { ROUTES } from "@/lib/routes";
 import {
   listAirports,
   searchFlights,
@@ -59,21 +60,21 @@ const FALLBACK_FLIGHTS: readonly LandingListingRow[] = [
     code: "CPH → LIS",
     title: "Copenhagen to Lisbon",
     meta: "08:40 local · Direct · Cabin and checked bag",
-    href: "/flights",
+    href: ROUTES.flights,
   },
   {
     id: "fallback-nce-fco",
     code: "NCE → FCO",
     title: "Nice to Rome Fiumicino",
     meta: "11:15 local · Direct · Cabin bag included",
-    href: "/flights",
+    href: ROUTES.flights,
   },
   {
     id: "fallback-ath-jtr",
     code: "ATH → JTR",
     title: "Athens to Santorini",
     meta: "14:25 local · Direct · Flexible cancellation",
-    href: "/flights",
+    href: ROUTES.flights,
   },
 ];
 
@@ -83,21 +84,21 @@ const FALLBACK_STAYS: readonly LandingListingRow[] = [
     code: "Santorini",
     title: "Caldera Limestone Suites",
     meta: "3 nights · Breakfast included · Free cancellation",
-    href: "/hotels",
+    href: ROUTES.hotels,
   },
   {
     id: "fallback-copenhagen",
     code: "Copenhagen",
     title: "Bredgade Courtyard Hotel",
     meta: "2 nights · Check-in 15:00 · 4.9 guest rating",
-    href: "/hotels",
+    href: ROUTES.hotels,
   },
   {
     id: "fallback-lisbon",
     code: "Lisbon",
     title: "Casa da Estrela",
     meta: "4 nights · Quiet garden rooms · Upfront policies",
-    href: "/hotels",
+    href: ROUTES.hotels,
   },
 ];
 
@@ -112,7 +113,7 @@ const FALLBACK_ITINERARY: LandingItineraryShowcase = {
     { label: "Ferry and dining estimate", value: "€260" },
     { label: "Total estimate", value: "€1,460 · $1,591", tone: "total" },
   ],
-  href: "/itineraries",
+  href: ROUTES.itineraries,
   isSample: true,
 };
 
@@ -122,7 +123,7 @@ const FALLBACK_JOURNAL: LandingJournalShowcase = {
     meta: "Annecy, France · 6 min read",
     title: "Postcards from the lake: five unhurried mornings in Haute-Savoie",
     excerpt: "Real notes and destination guides from fellow travellers.",
-    href: "/journal",
+    href: ROUTES.journal,
   },
   list: [
     {
@@ -130,21 +131,21 @@ const FALLBACK_JOURNAL: LandingJournalShowcase = {
       meta: "Kyoto · 7 min read",
       title: "Early trains, wet cedar, and six quiet coffee counters before nine",
       excerpt: "",
-      href: "/journal",
+      href: ROUTES.journal,
     },
     {
       id: "fallback-lisbon",
       meta: "Lisbon · 5 min read",
       title: "Packing one linen weekender for four days along the Tagus",
       excerpt: "",
-      href: "/journal",
+      href: ROUTES.journal,
     },
     {
       id: "fallback-oaxaca",
       meta: "Oaxaca · 8 min read",
       title: "Keeping a travel budget across markets, small kitchens, and buses",
       excerpt: "",
-      href: "/journal",
+      href: ROUTES.journal,
     },
   ],
   isSample: true,

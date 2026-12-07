@@ -39,6 +39,7 @@ import {
   getDaysUntil,
   getTimeOfDayGreeting,
 } from "@/lib/format";
+import { DESIGN_TOKENS } from "@/lib/design-tokens";
 import { ROUTES } from "@/lib/routes";
 import { readSessionCache, writeSessionCache } from "@/lib/session-cache";
 import type { RoleDashboardProps } from "./types";
@@ -204,26 +205,7 @@ async function fetchDashboardSnapshot(signal: AbortSignal): Promise<{
     budgetRes.status === "fulfilled" ? budgetRes.value : null;
 
   const fetchedAt = new Date();
-  const nowMs = fetchedAt.getTime();
-  const pendingBooking = upcomingFlights.find(
-    (b) =>
-      b.status === "Pending Payment" &&
-      b.holdExpiresAt &&
-      Date.parse(b.holdExpiresAt) > nowMs,
-  );
-
-  const activeHold =
-    pendingBooking && pendingBooking.holdExpiresAt
-      ? {
-          booking: pendingBooking,
-          remainingSeconds: Math.max(
-            0,
-            Math.floor(
-              (Date.parse(pendingBooking.holdExpiresAt) - nowMs) / 1000,
-            ),
-          ),
-        }
-      : null;
+  const activeHold = computeActiveHold(upcomingFlights, fetchedAt.getTime());
 
   return {
     fetchedAt,
@@ -381,7 +363,7 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
     setResendingVerification(true);
     try {
       await resendVerification(user.emailAddress);
-      setVerificationCooldown(60);
+      setVerificationCooldown(DESIGN_TOKENS.RESEND_COOLDOWN_SECONDS);
       toast(`Verification link sent to ${user.emailAddress}.`);
     } catch {
       toast("Could not resend verification email. Please try again shortly.");

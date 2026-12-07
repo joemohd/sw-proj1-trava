@@ -18,6 +18,7 @@ export interface JwtPayload {
   role: UserRole;
   type: 'access';
   sessionVersion?: number;
+  sessionId?: string;
 }
 
 /** Claims carried inside an email-verification token (ACC-02). */

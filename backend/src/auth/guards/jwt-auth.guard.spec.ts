@@ -128,4 +128,32 @@ describe('JwtAuthGuard', () => {
       status: 403, response: { mustChangePassword: true },
     });
   });
+
+  it('slides the refresh session idle expiry forward on authenticated requests (ACC-06)', async () => {
+    const sessionId = new Types.ObjectId();
+    const userModel = userModelReturning({
+      _id: userId, role: UserRole.USER, status: UserActivityStatus.ACTIVE, isVerified: true,
+    });
+    const exec = vi.fn().mockResolvedValue({ matchedCount: 1 });
+    const refreshTokenModel = { updateOne: vi.fn().mockReturnValue({ exec }) };
+    const guard = new JwtAuthGuard(
+      reflector,
+      jwtService,
+      userModel as never,
+      refreshTokenModel as never,
+      { refreshTokenIdleSeconds: 1800 } as never,
+    );
+    const token = await jwtService.signAsync({
+      sub: userId.toString(),
+      role: UserRole.USER,
+      type: 'access',
+      sessionId: sessionId.toString(),
+    });
+
+    await expect(guard.canActivate(contextFor(requestWithCookie(token)))).resolves.toBe(true);
+    expect(refreshTokenModel.updateOne).toHaveBeenCalledWith(
+      { _id: sessionId, userId, expiresAt: { $gt: expect.any(Date) } },
+      { $set: { expiresAt: expect.any(Date) } },
+    );
+  });
 });

@@ -2,17 +2,22 @@ import {
   CanActivate,
   ExecutionContext,
   ForbiddenException,
+  Inject,
   Injectable,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
+import type { ConfigType } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model, Types } from 'mongoose';
 import { User, UserActivityStatus, UserRole } from '../../database/schemas/user.schema.js';
-import { ACCESS_TOKEN_COOKIE, blockedStatusMessage, isBlocked, MESSAGES } from '../auth.helper.js';
+import authConfig from '../auth.config.js';
+import { ACCESS_TOKEN_COOKIE, blockedStatusMessage, expiryDate, isBlocked, MESSAGES } from '../auth.helper.js';
 import type { AuthenticatedRequest, JwtPayload } from '../auth.types.js';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
+import { RefreshToken } from '../schemas/refresh-token.schema.js';
 
 type UserAuthFields = {
   _id: Types.ObjectId;
@@ -35,6 +40,8 @@ export class JwtAuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly jwtService: JwtService,
     @InjectModel(User.name) private readonly userModel: Model<User>,
+    @Optional() @InjectModel(RefreshToken.name) private readonly refreshTokenModel?: Model<RefreshToken>,
+    @Optional() @Inject(authConfig.KEY) private readonly config?: ConfigType<typeof authConfig>,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -73,6 +80,17 @@ export class JwtAuthGuard implements CanActivate {
     }
     if (user.mustChangePassword) {
       throw new ForbiddenException({ message: MESSAGES.passwordChangeRequired, mustChangePassword: true });
+    }
+
+    // ACC-06: slide the session's idle expiry forward on every authenticated request.
+    if (payload.sessionId && isValidObjectId(payload.sessionId) && this.refreshTokenModel) {
+      const idleSeconds = this.config?.refreshTokenIdleSeconds ?? 1800;
+      await this.refreshTokenModel
+        .updateOne(
+          { _id: new Types.ObjectId(payload.sessionId), userId: user._id, expiresAt: { $gt: new Date() } },
+          { $set: { expiresAt: expiryDate(idleSeconds * 1000) } },
+        )
+        .exec();
     }
 
     request.user = {
