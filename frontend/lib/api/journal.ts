@@ -55,10 +55,37 @@ export function listPosts(
   });
 }
 
+export interface MyPostSummary {
+  id: string;
+  title: string;
+  status: string;
+  tags: string[];
+  likeCount: number;
+  commentCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MyPostsPage {
+  items: MyPostSummary[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
 /** GET /api/posts/:id (BLG-02) */
 export function getPost(postId: string, options?: ApiFetchOptions) {
   return apiFetch<PublicPostDetail>(
     `/posts/${encodeURIComponent(postId)}`,
     options,
   );
+}
+
+/** GET /api/posts/mine (BLG-03) */
+export function listMyPosts(page?: number, options?: ApiFetchOptions) {
+  return apiFetch<MyPostsPage>("/posts/mine", {
+    ...options,
+    params: page ? { page } : undefined,
+  });
 }

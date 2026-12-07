@@ -63,6 +63,12 @@ export type {
 export { SegmentedControl } from "./SegmentedControl";
 export type { SegmentedControlProps, SegmentedOption } from "./SegmentedControl";
 
+export { SearchCombobox } from "./SearchCombobox";
+export type { SearchComboboxProps } from "./SearchCombobox";
+
+export { DatePicker } from "./DatePicker";
+export type { DatePickerProps } from "./DatePicker";
+
 export { ChoiceStack, ChoiceCard } from "./ChoiceCard";
 export type { ChoiceCardProps } from "./ChoiceCard";
 
@@ -98,7 +104,12 @@ export type {
 
 // Navigation & Wayfinding
 export { Navbar, AvatarChip } from "./Navbar";
-export type { NavbarProps, NavLinkItem, AvatarChipProps } from "./Navbar";
+export type {
+  NavbarProps,
+  NavLinkItem,
+  NavbarUser,
+  AvatarChipProps,
+} from "./Navbar";
 
 export { Subnav } from "./Subnav";
 export type { SubnavProps, SubnavItem } from "./Subnav";
@@ -155,3 +166,21 @@ export type { PageTransitionProps } from "./PageTransition";
 
 export { StatusPageShell } from "./StatusPageShell";
 export type { StatusPageShellProps } from "./StatusPageShell";
+
+// Icons
+export {
+  PlaneIcon,
+  HotelIcon,
+  MapIcon,
+  BookOpenIcon,
+  PenLineIcon,
+  SearchIcon,
+  CalendarIcon,
+  WalletIcon,
+  BellIcon,
+  MailIcon,
+  DownloadIcon,
+  ArrowRightIcon,
+  SwapIcon,
+} from "./Icons";
+export type { IconProps } from "./Icons";

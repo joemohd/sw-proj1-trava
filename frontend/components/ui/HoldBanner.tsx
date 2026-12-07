@@ -16,6 +16,8 @@ export interface HoldBannerProps {
   state?: HoldState;
   /** Description shown beneath the status badge (e.g. seat/room reserved notice). */
   description: ReactNode;
+  /** Optional direct action (e.g. "Complete payment" or "Re-check availability"). */
+  action?: ReactNode;
   /** Called once when a live countdown reaches 0. */
   onExpire?: () => void;
   className?: string;
@@ -43,6 +45,7 @@ export function HoldBanner({
   live = false,
   state: explicitState,
   description,
+  action,
   onExpire,
   className,
 }: HoldBannerProps) {
@@ -104,9 +107,12 @@ export function HoldBanner({
         </p>
       </div>
 
-      <div style={{ textAlign: "end" }}>
-        <div className="meta-text">Expires in</div>
-        <div className="hold-timer-value">{formatCountdown(seconds)}</div>
+      <div className="flex flex-wrap items-center gap-4" style={{ textAlign: "end" }}>
+        <div>
+          <div className="meta-text">Expires in</div>
+          <div className="hold-timer-value">{formatCountdown(seconds)}</div>
+        </div>
+        {action}
       </div>
     </div>
   );

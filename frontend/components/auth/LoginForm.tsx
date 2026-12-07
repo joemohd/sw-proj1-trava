@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
-import { login } from "@/lib/api";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { getCurrentUser, login } from "@/lib/api";
 import { describeLoginError, type AlertTone } from "@/lib/auth/errors";
 import {
   safeRedirectPath,
@@ -18,6 +18,7 @@ import {
   LinkButton,
   useToast,
 } from "@/components/ui";
+import { ROUTES } from "@/lib/routes";
 import { AuthAlert, focusFirstError, PasswordField } from "./AuthParts";
 
 export function LoginForm() {
@@ -25,7 +26,7 @@ export function LoginForm() {
   const searchParams = useSearchParams();
   const { toast } = useToast();
 
-  const nextPath = safeRedirectPath(searchParams.get("next"));
+  const nextPath = safeRedirectPath(searchParams.get("next"), ROUTES.dashboard);
   const justRegistered = searchParams.get("registered") === "1";
 
   const [emailAddress, setEmailAddress] = useState("");
@@ -50,6 +51,22 @@ export function LoginForm() {
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const newPasswordRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    getCurrentUser()
+      .then((user) => {
+        if (active && user) {
+          router.replace(nextPath);
+        }
+      })
+      .catch(() => {
+        // Stay on login page when session check fails
+      });
+    return () => {
+      active = false;
+    };
+  }, [nextPath, router]);
 
   const clearFieldError = (field: LoginField) => {
     if (fieldErrors[field]) {

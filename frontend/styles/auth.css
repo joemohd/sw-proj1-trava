@@ -6,7 +6,7 @@
 
 @layer components {
   .auth-shell {
-    --auth-header-height: 64px;
+    --auth-header-height: 68px;
     position: relative;
     block-size: 100dvh;
     background-color: var(--bg-primary);
@@ -37,27 +37,6 @@
   .auth-sky-image {
     object-fit: cover;
     object-position: right center;
-  }
-
-  .auth-topbar {
-    position: fixed;
-    inset-block-start: 0;
-    inset-inline: 0;
-    z-index: var(--z-sticky);
-    padding-block-start: env(safe-area-inset-top, 0px);
-    background-color: color-mix(in oklab, var(--bg-primary) 58%, transparent);
-    backdrop-filter: var(--blur-frosted);
-    -webkit-backdrop-filter: var(--blur-frosted);
-    border-block-end: 1px solid
-      color-mix(in oklab, var(--border-subtle) 65%, transparent);
-  }
-
-  .auth-topbar-inner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    min-block-size: var(--auth-header-height);
   }
 
   .auth-layout {
