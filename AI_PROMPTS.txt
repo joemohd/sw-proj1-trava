@@ -667,3 +667,17 @@ PROMPT: Make lib/api/server.ts server-only, confirm index.ts has no duplicate ex
 RESPONSE: Added import "server-only" (resolved internally by Next.js 16, no install) and verified 261 unique exports. Built /hotels as a dynamic SSR page under cacheComponents: lib/hotels/search-params.ts maps the URL (q or city/country, dates, guests, rooms, prices in cents, rating, sort, page) to criteria and back so every action preserves the search; HotelSearchForm (destination combobox, date pickers, guests/rooms with inline validation), HotelFilters (dollar price range converted to cents, minimum rating with unrated-hotel note, price/rating sort), HotelResultCard, URL pagination, skeleton, empty/error states and styles/hotels.css using design tokens only. Free-text destinations are resolved to city or country via a cached GET /api/hotels/cities. Lint and build pass.
 
 ================================================
+
+STUDENT: Eyad Nader
+DATE: 2026-12-09
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: Test /hotels with Playwright (installed outside the repo, using my installed Chrome) against the local stack at 1280px and 375px: empty state, Santorini search, price/sort filters, q=Egypt, check-out before check-in, min > max, scroll 600px to check content overlapping the navbar, and clicking a result card keeps the stay params. Review every screenshot, fix only bugs in my files and commit fixes separately.
+
+------------------------------------------------
+
+RESPONSE: All eight scenarios passed functionally at both widths. Screenshot review found three bugs in my files, fixed in two commits: the search button dropped out of line when a date error appeared, and the destination field never spanned its intended width (fieldClassName vs className); on mobile the full filter form pushed results ~1,150px down, so filters now collapse behind an accessible "Filters & sort" toggle (with active count), and the Refine header no longer jumps when "Clear filters" appears. The navbar "overlap" is a shared issue, not in my files: the navbar's backdrop-filter blur is missing from the served CSS, so content scrolls visibly under its 76%-opaque background; reported rather than fixed.
+
+================================================

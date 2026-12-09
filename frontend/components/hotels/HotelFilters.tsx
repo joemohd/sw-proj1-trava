@@ -48,6 +48,13 @@ export function HotelFilters({ criteria, initialPriceError }: HotelFiltersProps)
   const [errors, setErrors] = useState<FilterErrors>(
     initialPriceError ? { maxPrice: initialPriceError } : {},
   );
+  // Below 64rem the panel collapses; open it when there's an error to show.
+  const [expanded, setExpanded] = useState(Boolean(initialPriceError));
+  const activeCount = [
+    criteria.minPrice !== undefined || criteria.maxPrice !== undefined,
+    criteria.minRating !== undefined,
+    criteria.sort !== "",
+  ].filter(Boolean).length;
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -90,6 +97,18 @@ export function HotelFilters({ criteria, initialPriceError }: HotelFiltersProps)
         <h2 id="hotel-filters-heading" className="hotel-filters-title">
           Refine
         </h2>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="hotel-filters-toggle"
+          aria-expanded={expanded}
+          aria-controls="hotel-filters-panel"
+          onClick={() => setExpanded((open) => !open)}
+        >
+          {expanded ? "Hide filters" : "Filters & sort"}
+          {activeCount > 0 && ` (${activeCount})`}
+        </Button>
         {hasActiveFilters(criteria) && (
           <Link href={buildHotelSearchHref(withoutFilters(criteria))} className="hotel-text-link">
             Clear filters
@@ -97,55 +116,61 @@ export function HotelFilters({ criteria, initialPriceError }: HotelFiltersProps)
         )}
       </div>
 
-      <fieldset className="hotel-filters-group">
-        <legend className="field-label">Price per night (USD)</legend>
-        <div className="hotel-price-range">
-          <Input
-            label="Min"
-            inputMode="decimal"
-            placeholder="0"
-            value={minPrice}
-            onChange={(event) => {
-              setMinPrice(event.target.value);
-              setErrors((prev) => ({ ...prev, minPrice: undefined }));
-            }}
-            error={errors.minPrice}
-            disableNativeValidation
-          />
-          <Input
-            label="Max"
-            inputMode="decimal"
-            placeholder="Any"
-            value={maxPrice}
-            onChange={(event) => {
-              setMaxPrice(event.target.value);
-              setErrors((prev) => ({ ...prev, maxPrice: undefined }));
-            }}
-            error={errors.maxPrice}
-            disableNativeValidation
-          />
-        </div>
-        <p className="hotel-filters-note">Both ends are included.</p>
-      </fieldset>
+      <div
+        id="hotel-filters-panel"
+        className="hotel-filters-panel"
+        data-expanded={expanded ? "true" : "false"}
+      >
+        <fieldset className="hotel-filters-group">
+          <legend className="field-label">Price per night (USD)</legend>
+          <div className="hotel-price-range">
+            <Input
+              label="Min"
+              inputMode="decimal"
+              placeholder="0"
+              value={minPrice}
+              onChange={(event) => {
+                setMinPrice(event.target.value);
+                setErrors((prev) => ({ ...prev, minPrice: undefined }));
+              }}
+              error={errors.minPrice}
+              disableNativeValidation
+            />
+            <Input
+              label="Max"
+              inputMode="decimal"
+              placeholder="Any"
+              value={maxPrice}
+              onChange={(event) => {
+                setMaxPrice(event.target.value);
+                setErrors((prev) => ({ ...prev, maxPrice: undefined }));
+              }}
+              error={errors.maxPrice}
+              disableNativeValidation
+            />
+          </div>
+          <p className="hotel-filters-note">Both ends are included.</p>
+        </fieldset>
 
-      <Select
-        label="Guest rating"
-        options={RATING_OPTIONS}
-        value={minRating}
-        onChange={(event) => setMinRating(event.target.value)}
-        hint={minRating ? "Hotels without ratings yet are hidden." : undefined}
-      />
+        <Select
+          label="Guest rating"
+          options={RATING_OPTIONS}
+          value={minRating}
+          onChange={(event) => setMinRating(event.target.value)}
+          hint={minRating ? "Hotels without ratings yet are hidden." : undefined}
+        />
 
-      <Select
-        label="Sort by"
-        options={HOTEL_SORT_OPTIONS}
-        value={sort}
-        onChange={(event) => setSort(event.target.value as HotelSortKey)}
-      />
+        <Select
+          label="Sort by"
+          options={HOTEL_SORT_OPTIONS}
+          value={sort}
+          onChange={(event) => setSort(event.target.value as HotelSortKey)}
+        />
 
-      <Button type="submit" variant="secondary" size="sm">
-        Apply
-      </Button>
+        <Button type="submit" variant="secondary" size="sm">
+          Apply
+        </Button>
+      </div>
     </form>
   );
 }

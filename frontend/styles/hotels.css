@@ -97,11 +97,38 @@
     }
   }
 
+  /* Fixed height + centring so "Clear filters" appearing doesn't shift the row. */
   .hotel-filters-head {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
+    min-block-size: 1.75rem;
+  }
+
+  .hotel-filters-panel {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  /* Small screens: filters collapse behind a toggle so results stay near the
+     top (responsive-design: filters move out of the way on mobile). */
+  .hotel-filters-toggle {
+    display: none;
+  }
+
+  @media (max-width: 63.99rem) {
+    .hotel-filters-toggle {
+      display: inline-flex;
+    }
+
+    .hotel-filters-title {
+      display: none;
+    }
+
+    .hotel-filters-panel[data-expanded="false"] {
+      display: none;
+    }
   }
 
   .hotel-filters-title {
