@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cacheLife, cacheTag } from "next/cache";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import "@/styles/hotels.css";
 import { HotelFilters } from "@/components/hotels/HotelFilters";
@@ -224,6 +225,10 @@ async function HotelResults({ criteria }: { criteria: HotelSearchCriteria }) {
 /** Reads searchParams inside <Suspense> as cacheComponents requires. */
 async function HotelSearchSection({ searchParams }: HotelsPageProps) {
   const criteria = parseHotelSearchParams(await searchParams);
+  // Date validation reads "today", which must be request time. With
+  // partialPrefetching, searchParams alone doesn't mark that, so opt in
+  // explicitly (next/dist/docs/messages/next-prerender-runtime-current-time.md).
+  await connection();
   const problems = checkCriteria(criteria);
   const formKey = buildHotelSearchHref(criteria);
 
