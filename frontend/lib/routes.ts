@@ -1,6 +1,26 @@
 import type { NavLinkItem } from "@/components/ui";
 import type { UserRole } from "@/lib/api";
 
+/** Stay criteria carried from search to hotel details (HTL-11 → HTL-15). */
+export interface HotelStayQuery {
+  checkIn?: string;
+  checkOut?: string;
+  guests?: number;
+  rooms?: number;
+}
+
+function toStayQuery(stay?: HotelStayQuery): string {
+  if (!stay) return "";
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(stay)) {
+    if (value !== undefined && value !== null && value !== "") {
+      params.set(key, String(value));
+    }
+  }
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
+
 export const ROUTES = {
   home: "/",
   dashboard: "/dashboard",
@@ -18,6 +38,15 @@ export const ROUTES = {
   journalTag: (tag: string) => `/journal/tags/${encodeURIComponent(tag)}`,
   author: (id: string) => "/authors/" + encodeURIComponent(id),
   itinerary: (id: string) => `/itineraries/${encodeURIComponent(id)}`,
+  // Guest hotels & hotel reservations — HTL-11, HTL-15, HTL-17, HTL-20
+  hotel: (id: string, stay?: HotelStayQuery) =>
+    `/hotels/${encodeURIComponent(id)}${toStayQuery(stay)}`,
+  hotelBookings: "/bookings/hotels",
+  hotelBooking: (id: string) => `/bookings/hotels/${encodeURIComponent(id)}`,
+  hotelBookingPay: (id: string) =>
+    `/bookings/hotels/${encodeURIComponent(id)}/pay`,
+  hotelBookingConfirmation: (id: string) =>
+    `/bookings/hotels/${encodeURIComponent(id)}/confirmation`,
   login: "/login",
   register: "/register",
   verifyEmail: "/verify-email",

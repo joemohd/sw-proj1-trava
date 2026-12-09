@@ -639,3 +639,17 @@ RESPONSE: Created branch `feat/ACC-13-14-15-16-17-FLT-28` from `origin/dev` and 
 2. Added seat selection (`PATCH /api/flight-bookings/:id/seat`) in `FlightBookingsController` and `FlightBookingsService` (`FLT-28`) with atomic seat reservation on the flight and release of previous seats.
 
 ================================================
+
+STUDENT: Eyad Nader
+DATE: 2026-12-09
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: New task: the Guest & Registered User Hotels frontend (spec in HOTELS_FRONTEND_TASK.md), branch feature/HTL-hotels-frontend. Don't touch backend/, hotel moderator or admin pages; ask before installing anything; show diffs before committing. Plan first: read the pre-reading, check every endpoint in the spec against the real controllers and DTOs, explain how payments become Confirmed and how SSR forwards the auth cookie, check /bookings ownership, give a file-by-file plan, check origin/feature/PAY-payments-frontend for reusable payment code, and confirm the hotel moderator pages are thin wrappers. Decisions: reuse the PAY branch for the pay/confirmation pages after it merges; work around backend gaps and report them; add a server-only cookie-forwarding helper for SSR.
+
+------------------------------------------------
+
+RESPONSE: Audited all spec endpoints (status strings are lowercase; booking create needs hotelId and childAges; booking detail lacks holdExpiresAt, refund and per-room details; list excludes pending payments; reviews endpoint returns no reviewer name). Payments confirm via both the Stripe webhook and GET /api/payments/:id polling, so the Stripe CLI is not needed locally. Found that the PAY branch already provides payments.ts, Stripe setup and checkout/confirmation views, so those will be reused. Implemented the lib layer: getHotelDetails, getAvailableRooms, listCities (hotels.ts); createHotelBooking, getMyHotelBooking, cancelHotelBooking, submitHotelReview, updateReview, deleteReview and normalizeHotelStatus (bookings.ts); server-only serverApiFetch/getServerHotelBooking(s) (server.ts); hotel route helpers (routes.ts); and pure stay helpers for date validation, nights, cents conversion, destination parsing and refund preview (lib/hotels/stay.ts).
+
+================================================
