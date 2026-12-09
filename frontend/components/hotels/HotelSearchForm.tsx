@@ -122,7 +122,7 @@ export function HotelSearchForm({ criteria, initialErrors }: HotelSearchFormProp
         onValueChange={setDestination}
         loadSuggestions={fetchHotelDestinationSuggestions}
         recentSuggestions={recent}
-        className="hotel-search-destination"
+        fieldClassName="hotel-search-destination"
       />
       <DatePicker
         label="Check-in"

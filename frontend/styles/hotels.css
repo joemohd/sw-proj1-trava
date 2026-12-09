@@ -39,8 +39,10 @@
     grid-column: span 2;
   }
 
+  /* Top-aligned (not end) so an inline field error growing its row below the
+     inputs doesn't push the button down out of line with them. */
   .hotel-search-submit {
-    align-self: end;
+    align-self: start;
     min-block-size: 44px;
   }
 
