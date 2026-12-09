@@ -653,3 +653,17 @@ PROMPT: New task: the Guest & Registered User Hotels frontend (spec in HOTELS_FR
 RESPONSE: Audited all spec endpoints (status strings are lowercase; booking create needs hotelId and childAges; booking detail lacks holdExpiresAt, refund and per-room details; list excludes pending payments; reviews endpoint returns no reviewer name). Payments confirm via both the Stripe webhook and GET /api/payments/:id polling, so the Stripe CLI is not needed locally. Found that the PAY branch already provides payments.ts, Stripe setup and checkout/confirmation views, so those will be reused. Implemented the lib layer: getHotelDetails, getAvailableRooms, listCities (hotels.ts); createHotelBooking, getMyHotelBooking, cancelHotelBooking, submitHotelReview, updateReview, deleteReview and normalizeHotelStatus (bookings.ts); server-only serverApiFetch/getServerHotelBooking(s) (server.ts); hotel route helpers (routes.ts); and pure stay helpers for date validation, nights, cents conversion, destination parsing and refund preview (lib/hotels/stay.ts).
 
 ================================================
+
+STUDENT: Eyad Nader
+DATE: 2026-12-09
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: Make lib/api/server.ts server-only, confirm index.ts has no duplicate exports, commit the API client and the server helper and push. Then build page 1 (/hotels search & results), run npm run lint and npm run build in frontend/, and show the diff before committing.
+
+------------------------------------------------
+
+RESPONSE: Added import "server-only" (resolved internally by Next.js 16, no install) and verified 261 unique exports. Built /hotels as a dynamic SSR page under cacheComponents: lib/hotels/search-params.ts maps the URL (q or city/country, dates, guests, rooms, prices in cents, rating, sort, page) to criteria and back so every action preserves the search; HotelSearchForm (destination combobox, date pickers, guests/rooms with inline validation), HotelFilters (dollar price range converted to cents, minimum rating with unrated-hotel note, price/rating sort), HotelResultCard, URL pagination, skeleton, empty/error states and styles/hotels.css using design tokens only. Free-text destinations are resolved to city or country via a cached GET /api/hotels/cities. Lint and build pass.
+
+================================================
