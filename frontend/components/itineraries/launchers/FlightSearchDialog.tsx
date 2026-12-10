@@ -241,12 +241,11 @@ export function FlightSearchDialog({ open, onOpenChange, itinerary }: FlightSear
     if (!result) return ROUTES.flights;
     const airport = result.destinationAirports.find((item) => item.id === destination.airportId);
     const query = destination.query;
+    // Same query keys /flights reads (readFlightSearchValues in components/flights)
     return buildItineraryQueryHref(ROUTES.flights, {
-      origin: result.origin.iataCode,
       departureAirportId: result.origin.id,
-      destination: airport?.iataCode,
       arrivalAirportId: airport?.id,
-      date: String(query.departureDate ?? result.outboundDate),
+      departureDate: String(query.departureDate ?? result.outboundDate),
       returnDate: query.returnDate !== undefined ? String(query.returnDate) : undefined,
       adults: result.passengers.adults,
       children: result.passengers.children || undefined,
