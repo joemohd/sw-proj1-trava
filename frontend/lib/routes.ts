@@ -17,7 +17,12 @@ export const ROUTES = {
   journalEdit: (id: string) => `/journal/${encodeURIComponent(id)}/edit`,
   journalTag: (tag: string) => `/journal/tags/${encodeURIComponent(tag)}`,
   author: (id: string) => "/authors/" + encodeURIComponent(id),
+  // Itinerary routes — ITN-01, ITN-03, ITN-21
   itinerary: (id: string) => `/itineraries/${encodeURIComponent(id)}`,
+  newItinerary: "/itineraries/new",
+  myItinerary: (id: string) => `/itineraries/mine/${encodeURIComponent(id)}`,
+  editItinerary: (id: string) =>
+    `/itineraries/mine/${encodeURIComponent(id)}/edit`,
   login: "/login",
   register: "/register",
   verifyEmail: "/verify-email",
