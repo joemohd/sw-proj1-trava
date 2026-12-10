@@ -1,0 +1,185 @@
+"use client";
+
+import { useMemo, type KeyboardEvent } from "react";
+import type { FlightDetailsSeat } from "@/lib/api/flights";
+import { cn } from "@/lib/cn";
+
+export type SeatState = "available" | "selected" | "party" | "occupied";
+
+export interface SeatMapProps {
+  seats: FlightDetailsSeat[];
+  /** Seat codes ("12A") this booking already owns on the flight: free for its passengers. */
+  partySeats: ReadonlySet<string>;
+  /** Draft seat → passenger label for everyone in the party. */
+  assigned: ReadonlyMap<string, { label: string; short: string; active: boolean }>;
+  disabled?: boolean;
+  onSelect: (seat: string) => void;
+  caption: string;
+}
+
+const TYPE_LABEL: Record<FlightDetailsSeat["type"], string> = {
+  window: "Window",
+  middle: "Middle",
+  aisle: "Aisle",
+};
+
+export const seatCode = (seat: Pick<FlightDetailsSeat, "row" | "column">) =>
+  `${seat.row}${seat.column}`;
+
+/**
+ * Aircraft cabin seat map (FLT-28, GEN-14 … GEN-17). Rows and columns come
+ * from the cabin's seats; an aisle gap is drawn wherever two aisle seats sit
+ * side by side. Every seat is a real button with a full aria-label, and the
+ * arrow keys move between seats like a grid.
+ */
+export function SeatMap({
+  seats,
+  partySeats,
+  assigned,
+  disabled = false,
+  onSelect,
+  caption,
+}: SeatMapProps) {
+  const layout = useMemo(() => {
+    const columns = [...new Set(seats.map((s) => s.column))].sort();
+    const rows = [...new Set(seats.map((s) => s.row))].sort((a, b) => a - b);
+    const byCode = new Map(seats.map((s) => [seatCode(s), s]));
+    const typeOf = (column: string) => seats.find((s) => s.column === column)?.type;
+    const aisleAfter = new Set(
+      columns.filter((column, i) => {
+        const next = columns[i + 1];
+        return next !== undefined && typeOf(column) === "aisle" && typeOf(next) === "aisle";
+      }),
+    );
+    return { columns, rows, byCode, aisleAfter };
+  }, [seats]);
+
+  const stateOf = (seat: FlightDetailsSeat): SeatState => {
+    const code = seatCode(seat);
+    if (assigned.get(code)?.active) return "selected";
+    if (assigned.has(code)) return "party";
+    if (partySeats.has(code) || seat.availability === "available") return "available";
+    return "occupied";
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    const row = Number(target.dataset.row);
+    const colIndex = Number(target.dataset.col);
+    if (!target.dataset.row) return;
+    const delta: Record<string, [number, number]> = {
+      ArrowUp: [-1, 0],
+      ArrowDown: [1, 0],
+      ArrowLeft: [0, -1],
+      ArrowRight: [0, 1],
+    };
+    const move = delta[event.key];
+    if (!move) return;
+    event.preventDefault();
+    const rowIndex = layout.rows.indexOf(row);
+    const nextRow = layout.rows[rowIndex + move[0]];
+    const nextCol = colIndex + move[1];
+    if (nextRow === undefined || nextCol < 0 || nextCol >= layout.columns.length) return;
+    const next = event.currentTarget.querySelector<HTMLButtonElement>(
+      `[data-row="${nextRow}"][data-col="${nextCol}"]`,
+    );
+    next?.focus();
+  };
+
+  return (
+    <div className="fb-seatmap" role="group" aria-label={caption} onKeyDown={onKeyDown}>
+      <div className="fb-seatmap-nose" aria-hidden="true">
+        Front of aircraft
+      </div>
+
+      <div className="fb-seat-row fb-seat-row--head" aria-hidden="true">
+        <span className="fb-row-number" />
+        {layout.columns.map((column) => (
+          <span key={column} className="fb-seat-cell-wrap">
+            <span className="fb-col-letter">{column}</span>
+            {layout.aisleAfter.has(column) && <span className="fb-aisle" />}
+          </span>
+        ))}
+      </div>
+
+      {layout.rows.map((row) => (
+        <div key={row} className="fb-seat-row">
+          <span className="fb-row-number" aria-hidden="true">
+            {row}
+          </span>
+          {layout.columns.map((column, colIndex) => {
+            const seat = layout.byCode.get(`${row}${column}`);
+            const aisle = layout.aisleAfter.has(column) ? (
+              <span className="fb-aisle" aria-hidden="true" />
+            ) : null;
+            if (!seat) {
+              return (
+                <span key={column} className="fb-seat-cell-wrap">
+                  <span className="fb-seat fb-seat--none" aria-hidden="true" />
+                  {aisle}
+                </span>
+              );
+            }
+            const code = seatCode(seat);
+            const state = stateOf(seat);
+            const owner = assigned.get(code);
+            const stateLabel =
+              state === "selected"
+                ? `Selected for ${owner?.label}`
+                : state === "party"
+                  ? `Assigned to ${owner?.label}`
+                  : state === "available"
+                    ? "Available"
+                    : seat.availability === "held"
+                      ? "Held"
+                      : "Occupied";
+            const unavailable = state === "occupied";
+            return (
+              <span key={column} className="fb-seat-cell-wrap">
+                <button
+                  type="button"
+                  className={cn("fb-seat", `fb-seat--${state}`)}
+                  data-row={row}
+                  data-col={colIndex}
+                  aria-label={`Seat ${code}, ${TYPE_LABEL[seat.type]}, ${stateLabel}`}
+                  aria-pressed={state === "selected"}
+                  aria-disabled={unavailable || disabled || undefined}
+                  onClick={() => {
+                    if (!unavailable && !disabled) onSelect(code);
+                  }}
+                >
+                  <span aria-hidden="true">
+                    {state === "occupied" ? "×" : (owner?.short ?? "")}
+                  </span>
+                </button>
+                {aisle}
+              </span>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Legend that pairs every colour with a shape or glyph (WCAG 1.4.1). */
+export function SeatLegend() {
+  const items: { state: SeatState; label: string; glyph: string }[] = [
+    { state: "available", label: "Available", glyph: "" },
+    { state: "selected", label: "Passenger you're seating", glyph: "1" },
+    { state: "party", label: "Others in your party", glyph: "2" },
+    { state: "occupied", label: "Occupied or held", glyph: "×" },
+  ];
+  return (
+    <ul className="fb-seat-legend" aria-label="Seat map legend">
+      {items.map((item) => (
+        <li key={item.state}>
+          <span className={cn("fb-seat fb-seat--legend", `fb-seat--${item.state}`)} aria-hidden="true">
+            {item.glyph}
+          </span>
+          {item.label}
+        </li>
+      ))}
+    </ul>
+  );
+}
