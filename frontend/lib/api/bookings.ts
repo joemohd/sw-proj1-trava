@@ -156,6 +156,51 @@ export function getFlightETicketUrl(bookingId: string): string {
   return `/api/flight-bookings/${encodeURIComponent(bookingId)}/e-ticket`;
 }
 
+/** GET /api/flight-bookings/:id/cancellation response (FLT-26). */
+export interface FlightCancellationQuote {
+  bookingId: string;
+  cancellable: boolean;
+  reason: string | null;
+  /** Integer cents */
+  totalPaid: number;
+  daysBeforeDeparture: number;
+  refundPercentage: number;
+  /** Integer cents */
+  refundAmount: number;
+}
+
+/** POST /api/flight-bookings/:id/cancel response (FLT-26, PAY-03). */
+export interface CancelFlightBookingResponse {
+  booking: FlightBookingItem;
+  refundPercentage: number;
+  /** Integer cents */
+  refundAmount: number;
+  refund: HotelRefundRecord | null;
+  refundError: string | null;
+}
+
+/** GET /api/flight-bookings/:id/cancellation (FLT-26) */
+export function getFlightCancellationQuote(
+  bookingId: string,
+  options?: ApiFetchOptions,
+) {
+  return apiFetch<FlightCancellationQuote>(
+    `/flight-bookings/${encodeURIComponent(bookingId)}/cancellation`,
+    { cache: "no-store", ...options },
+  );
+}
+
+/** POST /api/flight-bookings/:id/cancel (FLT-26, PAY-03) */
+export function cancelFlightBooking(
+  bookingId: string,
+  options?: ApiFetchOptions,
+) {
+  return apiFetch<CancelFlightBookingResponse>(
+    `/flight-bookings/${encodeURIComponent(bookingId)}/cancel`,
+    { ...options, method: "POST" },
+  );
+}
+
 /* ---------------------------------------------------------------------------
  * Guest hotel reservations (HTL-16 … HTL-23)
  * Shapes mirror backend/src/hotel-bookings (hotel-booking.service.ts,

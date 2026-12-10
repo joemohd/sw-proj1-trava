@@ -99,7 +99,7 @@ function FlightBookingSummary({
       </MetaText>
 
       <Link
-        href={ROUTES.bookings}
+        href={ROUTES.flightBookingDetails(booking.id)}
         className="dash-booking-link"
         aria-label={`View flight ${outbound.flightNumber} from ${outbound.departure.iataCode} to ${outbound.arrival.iataCode}`}
       >
@@ -150,7 +150,7 @@ function HotelBookingSummary({
       </div>
 
       <h2 className="dash-card-title">
-        <Link href={ROUTES.bookings} className="dash-card-title-link">
+        <Link href={ROUTES.hotelBooking(reservation.id)} className="dash-card-title-link">
           {reservation.hotel?.name ?? "Hotel reservation"}
         </Link>
       </h2>
@@ -207,19 +207,19 @@ export function CustomerJourneysBand({
             Download e-ticket
           </a>
         ) : (
-          <Link href={ROUTES.bookings} className="dash-card-link">
+          <Link href={ROUTES.flightBookingDetails(nextFlight.id)} className="dash-card-link">
             View booking
             <ArrowRightIcon size={14} />
           </Link>
         )}
 
-        <Link href={ROUTES.bookings} className="dash-card-link-quiet">
+        <Link href={ROUTES.flightBookingDetails(nextFlight.id)} className="dash-card-link-quiet">
           Manage booking
         </Link>
       </>
     ) : nextStay ? (
       <>
-        <Link href={ROUTES.bookings} className="dash-card-link">
+        <Link href={ROUTES.hotelBooking(nextStay.id)} className="dash-card-link">
           View reservation
           <ArrowRightIcon size={14} />
         </Link>
