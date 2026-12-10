@@ -681,3 +681,17 @@ PROMPT: Test /hotels with Playwright (installed outside the repo, using my insta
 RESPONSE: All eight scenarios passed functionally at both widths. Screenshot review found three bugs in my files, fixed in two commits: the search button dropped out of line when a date error appeared, and the destination field never spanned its intended width (fieldClassName vs className); on mobile the full filter form pushed results ~1,150px down, so filters now collapse behind an accessible "Filters & sort" toggle (with active count), and the Refine header no longer jumps when "Clear filters" appears. The navbar "overlap" is a shared issue, not in my files: the navbar's backdrop-filter blur is missing from the served CSS, so content scrolls visibly under its 76%-opaque background; reported rather than fixed.
 
 ================================================
+
+STUDENT: Eyad Nader
+DATE: 2026-12-10
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: Push the two fix commits. Then build page 2, /hotels/[id]: generateMetadata with the hotel name and notFound() on 404; profile (photos, stars, address, description, amenities, rating) and policies (check-in/out times, cancellation tiers, 0% note); stay dates from the URL or a prompt to choose them; free rooms with multi-room selection and per-room adults/children (ages 0-17) validated like the backend, with a sticky summary; "Reserve & proceed to payment" sending guests to login?next and holding rooms for signed-in users, then going to the PAY branch's hotel checkout route, handling 403 unverified and 409; reviews 10 per page with replies and a Report dialog (409 already reported, guests to login, reviewer shown as "Guest"). Lint, tsc, Playwright at 1280 and 375 (seeded hotel, nadia holds 2 rooms, same room again gives 409, validation errors, guest Reserve to login, bad id to 404), review screenshots, fix bugs in my files, show the diff before committing.
+
+------------------------------------------------
+
+RESPONSE: Built /hotels/[id] as dynamic SSR with a cached hotel profile ('use cache', minutes) and uncached per-request availability inside Suspense; generateMetadata uses the hotel name and notFound() renders for missing or deactivated hotels (soft 404 with noindex, since it runs inside Suspense). Added lib/hotels/booking.ts (selection validation mirroring the backend DTO, tier wording, reviewer name fallback, PAY checkout route), lib/hotels/server-data.ts (shared cached hotel/cities), HotelProfile, HotelPoliciesPanel, RoomBooking, HotelReviews and ReportReviewDialog (the journal ReportDialog only supports posts and comments). Local holds returned 500 because the standalone Mongo container doesn't support transactions; with approval, recreated trava-local as a single-node replica set and reseeded. Playwright then passed all scenarios at both widths; screenshot review fixed a stale validation message after a 409, "0 adults"/"0 reviews" wording, an unexplained disabled "Add a child", a too-wide child-age select and raw 5xx text in the error banner.
+
+================================================

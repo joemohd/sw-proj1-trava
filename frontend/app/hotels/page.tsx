@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { cacheLife, cacheTag } from "next/cache";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import "@/styles/hotels.css";
@@ -19,7 +18,6 @@ import {
 } from "@/components/ui";
 import {
   ApiError,
-  listCities,
   searchHotels,
   type HotelCity,
   type SearchHotelsResponse,
@@ -36,6 +34,7 @@ import {
   withoutFilters,
   type HotelSearchCriteria,
 } from "@/lib/hotels/search-params";
+import { getCachedCities } from "@/lib/hotels/server-data";
 import { resolveDestination } from "@/lib/hotels/stay";
 import { ROUTES } from "@/lib/routes";
 
@@ -47,17 +46,6 @@ export const metadata: Metadata = {
 
 interface HotelsPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
-}
-
-/**
- * Cities change rarely, so the list used to resolve a free-text destination is
- * cached ('use cache', hours). Failures throw and are not cached.
- */
-async function getCachedCities(): Promise<HotelCity[]> {
-  "use cache";
-  cacheLife("hours");
-  cacheTag("hotel-cities");
-  return listCities();
 }
 
 async function resolveSearchDestination(criteria: HotelSearchCriteria) {
