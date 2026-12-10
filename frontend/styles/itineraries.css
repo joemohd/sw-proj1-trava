@@ -1,0 +1,930 @@
+/* ==========================================================================
+   TRAVA ITINERARIES (frontend/styles/itineraries.css)
+   Public search & read view, owner list, dossier and planner
+   (ITN-01..ITN-28). Consumes semantic tokens from styles/tokens.css only:
+   paper-first layering, hairline separators, tabular figures.
+   ========================================================================== */
+
+@layer components {
+  /* ------------------------------------------------------------------------
+     1. PAGE HEADERS
+     ------------------------------------------------------------------------ */
+  .itn-page-header {
+    padding-block: clamp(2.5rem, 5vw, 4rem) clamp(1.75rem, 3.5vw, 2.5rem);
+    border-block-end: 1px solid var(--border-subtle);
+    background-color: var(--bg-primary);
+  }
+
+  .itn-header-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-5);
+  }
+
+  .itn-header-copy {
+    display: grid;
+    gap: var(--space-2);
+    max-inline-size: 42rem;
+    min-inline-size: 0;
+  }
+
+  .itn-quick-links,
+  .itn-head-actions,
+  .itn-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .itn-section {
+    padding-block: clamp(2rem, 4vw, 3.5rem);
+  }
+
+  .itn-page {
+    padding-block: clamp(2rem, 4vw, 3.5rem) clamp(3.5rem, 6vw, 5.5rem);
+  }
+
+  .itn-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-4) var(--space-6);
+    padding-block-end: var(--space-5);
+    border-block-end: 1px solid var(--border-subtle);
+    margin-block-end: var(--space-6);
+  }
+
+  .itn-head-copy {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .itn-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .itn-title {
+    overflow-wrap: anywhere;
+  }
+
+  .itn-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .itn-meta-strong {
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+
+  .itn-link {
+    color: var(--text-primary);
+    font-weight: 500;
+    text-decoration: none;
+    transition: color var(--duration-hover) ease-out;
+  }
+
+  .itn-link:hover {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .itn-attribution {
+    margin: 0;
+    font-size: var(--text-small);
+    color: var(--text-secondary);
+  }
+
+  /* ------------------------------------------------------------------------
+     2. PUBLIC SEARCH FORM (ITN-21)
+     ------------------------------------------------------------------------ */
+  .itn-search {
+    display: grid;
+    gap: var(--space-4);
+    padding-block-end: var(--space-6);
+    margin-block-end: var(--space-6);
+    border-block-end: 1px solid var(--border-subtle);
+  }
+
+  .itn-search-grid {
+    display: grid;
+    gap: var(--space-3) var(--space-4);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (min-width: 40rem) {
+    .itn-search-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .itn-search-keyword {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .itn-search-grid {
+      grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1.2fr)) repeat(2, minmax(0, 0.7fr));
+    }
+
+    .itn-search-keyword {
+      grid-column: auto;
+    }
+  }
+
+  .itn-search-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .itn-result-count {
+    margin: 0;
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ------------------------------------------------------------------------
+     3. ITINERARY LISTS (public results and /itineraries/mine)
+     ------------------------------------------------------------------------ */
+  .itn-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .itn-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3) var(--space-6);
+    padding-block: var(--space-5);
+    border-block-end: 1px solid var(--border-subtle);
+    transition: background-color var(--duration-hover) ease-out;
+  }
+
+  @media (min-width: 48rem) {
+    .itn-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+    }
+  }
+
+  .itn-row:hover {
+    background-color: color-mix(in oklab, var(--bg-secondary) 48%, transparent);
+  }
+
+  .itn-row-main {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .itn-row-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-h3);
+    font-weight: 400;
+    line-height: 1.24;
+    letter-spacing: var(--tracking-heading);
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+  }
+
+  .itn-row-title-link {
+    color: inherit;
+    text-decoration: none;
+    transition: color var(--duration-hover) ease-out;
+  }
+
+  .itn-row-title-link:hover {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .itn-row-cities {
+    margin: 0;
+    font-family: var(--font-editorial);
+    font-size: var(--text-editorial-sm);
+    line-height: var(--leading-editorial);
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  .itn-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  @media (min-width: 48rem) {
+    .itn-row-actions {
+      justify-content: flex-end;
+      max-inline-size: 26rem;
+    }
+  }
+
+  .itn-pagination {
+    margin-block-start: var(--space-6);
+  }
+
+  /* ------------------------------------------------------------------------
+     4. STATES (GEN-04)
+     ------------------------------------------------------------------------ */
+  .itn-state-panel {
+    padding: clamp(2rem, 5vw, 3.5rem) var(--card-padding);
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-secondary);
+  }
+
+  .itn-notice {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    font-size: var(--text-small);
+    line-height: var(--leading-ui);
+    color: var(--text-secondary);
+    background-color: var(--bg-secondary);
+    border-inline-start: 2px solid var(--border-strong);
+  }
+
+  .itn-notice-warning {
+    color: var(--status-warning);
+    background-color: var(--status-warning-bg);
+    border-inline-start-color: var(--status-warning);
+  }
+
+  .itn-notice-error {
+    color: var(--status-error);
+    background-color: var(--status-error-bg);
+    border-inline-start-color: var(--status-error);
+  }
+
+  .itn-skeleton-stack {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .itn-skeleton-row {
+    display: grid;
+    gap: var(--space-3);
+    padding-block: var(--space-5);
+    border-block-end: 1px solid var(--border-subtle);
+  }
+
+  .itn-skeleton-block {
+    block-size: 12rem;
+  }
+
+  /* ------------------------------------------------------------------------
+     5. READ VIEW LAYOUT: timeline + sticky budget (ITN-09, ITN-18, ITN-21)
+     ------------------------------------------------------------------------ */
+  .itn-layout {
+    display: grid;
+    gap: var(--space-8);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (min-width: 64rem) {
+    .itn-layout {
+      grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+      align-items: start;
+      gap: var(--space-8) clamp(2rem, 4vw, 4rem);
+    }
+
+    .itn-aside {
+      position: sticky;
+      inset-block-start: calc(var(--space-12) - var(--space-2));
+      max-block-size: calc(100dvh - var(--space-12));
+      overflow-y: auto;
+    }
+  }
+
+  .itn-main {
+    display: grid;
+    gap: var(--space-6);
+    min-inline-size: 0;
+  }
+
+  .itn-launchers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .itn-launchers-copy {
+    flex: 1 1 16rem;
+    margin: 0;
+    font-size: var(--text-small);
+    color: var(--text-secondary);
+  }
+
+  /* ------------------------------------------------------------------------
+     6. CITY GROUPS & DAY TIMELINE
+     ------------------------------------------------------------------------ */
+  .itn-groups {
+    display: grid;
+    gap: var(--space-8);
+  }
+
+  .itn-group {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .itn-group-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding-block-end: var(--space-3);
+    border-block-end: 1px solid var(--border-default);
+  }
+
+  .itn-group-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-h3);
+    font-weight: 400;
+    line-height: var(--leading-heading);
+    letter-spacing: var(--tracking-heading);
+    color: var(--text-primary);
+  }
+
+  .itn-group-side {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .itn-group-subtotal {
+    font-size: var(--text-small);
+    font-weight: 500;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .itn-days {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  .itn-day {
+    position: relative;
+    display: grid;
+    gap: var(--space-3);
+    padding-inline-start: var(--space-6);
+  }
+
+  /* Timeline spine and day node */
+  .itn-day::before {
+    content: "";
+    position: absolute;
+    inset-block: var(--space-3) calc(-1 * var(--space-5));
+    inset-inline-start: 0.4375rem;
+    inline-size: 1px;
+    background-color: var(--border-default);
+  }
+
+  .itn-day:last-child::before {
+    inset-block-end: 0;
+  }
+
+  .itn-day::after {
+    content: "";
+    position: absolute;
+    inset-block-start: 0.375rem;
+    inset-inline-start: 0.125rem;
+    inline-size: 0.6875rem;
+    block-size: 0.6875rem;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-round);
+    background-color: var(--bg-primary);
+  }
+
+  .itn-day-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-4);
+  }
+
+  .itn-day-title {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    font-weight: 600;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .itn-day-date {
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+
+  .itn-day-total {
+    font-size: var(--text-small);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .itn-day-notes {
+    margin: 0;
+    max-inline-size: var(--measure-prose);
+    font-size: var(--text-small);
+    line-height: var(--leading-body);
+    color: var(--text-secondary);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
+  .itn-day-card {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-4) clamp(1rem, 2vw, 1.5rem);
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .itn-block {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .itn-block-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .itn-block-title {
+    margin: 0;
+    font-size: var(--text-micro);
+    font-weight: 600;
+    letter-spacing: var(--tracking-eyebrow);
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .itn-entries {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+  }
+
+  .itn-entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-1) var(--space-4);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--border-subtle);
+  }
+
+  .itn-entry:last-child {
+    border-block-end: 0;
+  }
+
+  .itn-entry-main {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  .itn-entry-label {
+    font-size: var(--text-small);
+    font-weight: 500;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+  }
+
+  .itn-entry-sub {
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .itn-entry-desc {
+    margin: 0;
+    font-size: var(--text-small);
+    line-height: var(--leading-body);
+    color: var(--text-secondary);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
+  .itn-amount {
+    font-size: var(--text-small);
+    color: var(--text-primary);
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .itn-entry-side {
+    display: grid;
+    justify-items: end;
+    gap: var(--space-1);
+  }
+
+  .itn-entry-tools {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  .itn-time {
+    font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
+    margin-inline-end: var(--space-2);
+  }
+
+  .itn-thumbs {
+    list-style: none;
+    margin: var(--space-1) 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+    gap: var(--space-2);
+  }
+
+  .itn-thumb {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .itn-thumb-img {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .itn-thumb-remove {
+    position: absolute;
+    inset-block-start: var(--space-1);
+    inset-inline-end: var(--space-1);
+    min-block-size: 2rem;
+    padding: 0 var(--space-2);
+    font-size: var(--text-micro);
+    font-weight: 500;
+    color: var(--text-primary);
+    background-color: var(--bg-frosted);
+    backdrop-filter: var(--blur-frosted);
+    border: 1px solid var(--border-default);
+    cursor: pointer;
+    transition: color var(--duration-hover) ease-out, border-color var(--duration-hover) ease-out;
+  }
+
+  .itn-thumb-remove:hover:not(:disabled) {
+    color: var(--status-error);
+    border-color: var(--status-error);
+  }
+
+  .itn-thumb-remove:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .itn-empty-line {
+    margin: 0;
+    font-size: var(--text-small);
+    color: var(--text-muted);
+  }
+
+  /* ------------------------------------------------------------------------
+     7. BUDGET PANEL (ITN-14, ITN-18, ITN-27)
+     ------------------------------------------------------------------------ */
+  .itn-budget {
+    display: grid;
+    gap: var(--space-5);
+    padding: var(--card-padding);
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .itn-budget-head {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .itn-budget-total {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .itn-budget-figure {
+    font-family: var(--font-display);
+    font-size: var(--text-h2);
+    line-height: var(--leading-display);
+    letter-spacing: var(--tracking-heading);
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .itn-budget-section {
+    display: grid;
+    gap: var(--space-2);
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .itn-budget-rows {
+    margin: 0;
+    display: grid;
+  }
+
+  .itn-budget-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-3);
+    padding-block: var(--space-1);
+    font-size: var(--text-small);
+  }
+
+  .itn-budget-row dt {
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  .itn-budget-row dd {
+    margin: 0;
+    color: var(--text-primary);
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .itn-budget-row-total {
+    margin-block-start: var(--space-1);
+    padding-block-start: var(--space-2);
+    border-block-start: 1px solid var(--border-default);
+    font-weight: 600;
+  }
+
+  .itn-budget-foot {
+    margin: 0;
+    font-size: var(--text-caption);
+    line-height: var(--leading-ui);
+    color: var(--text-muted);
+  }
+
+  .itn-budget-busy {
+    opacity: 0.55;
+    transition: opacity var(--duration-fast) ease-out;
+  }
+
+  /* ------------------------------------------------------------------------
+     8. FORMS & PLANNER PANELS (ITN-01, ITN-05, ITN-08, ITN-10, ITN-12, ITN-14, ITN-16)
+     ------------------------------------------------------------------------ */
+  .itn-form {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .itn-form-narrow {
+    max-inline-size: 40rem;
+  }
+
+  .itn-form-grid {
+    display: grid;
+    gap: var(--space-3) var(--space-4);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (min-width: 40rem) {
+    .itn-form-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .itn-form-grid-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .itn-span-all {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .itn-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .itn-form-error {
+    margin: 0;
+    font-size: var(--text-small);
+    color: var(--status-error);
+  }
+
+  .itn-inline-form {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .itn-panel {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--card-padding);
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .itn-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .itn-panel-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-editorial-lg);
+    font-weight: 400;
+    line-height: var(--leading-heading);
+    color: var(--text-primary);
+  }
+
+  .itn-day-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .itn-position-select {
+    inline-size: auto;
+    min-inline-size: 7.5rem;
+  }
+
+  .itn-chip-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .itn-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding-inline-start: var(--space-3);
+    font-size: var(--text-caption);
+    font-weight: 500;
+    color: var(--accent);
+    background-color: var(--bg-accent-tint);
+    border: 1px solid var(--accent);
+  }
+
+  .itn-chip-remove {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 2rem;
+    min-block-size: 2rem;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .itn-chip-remove::after {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    inline-size: 44px;
+    block-size: 44px;
+    transform: translate(-50%, -50%);
+  }
+
+  .itn-chip-remove:hover {
+    color: var(--accent-hover);
+  }
+
+  .itn-chip-remove:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  .itn-file-input {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .itn-danger-zone {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  /* ------------------------------------------------------------------------
+     9. DIALOG CONTENT (ITN-21 report, ITN-25, ITN-26, ITN-27)
+     ------------------------------------------------------------------------ */
+  .itn-dialog-form {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .itn-dialog-copy {
+    margin: 0;
+    font-size: var(--text-small);
+    line-height: var(--leading-body);
+    color: var(--text-secondary);
+  }
+
+  .itn-choice-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-2);
+    max-block-size: 22rem;
+    overflow-y: auto;
+  }
+
+  .itn-choice {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-elevated);
+  }
+
+  .itn-flight-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+  }
+
+  .itn-flight-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-4);
+    padding-block: var(--space-3);
+    border-block-end: 1px solid var(--border-subtle);
+    font-size: var(--text-small);
+  }
+
+  .itn-flight-route {
+    font-weight: 500;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+}
