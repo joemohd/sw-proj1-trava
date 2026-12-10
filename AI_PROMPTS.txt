@@ -639,3 +639,17 @@ RESPONSE: Created branch `feat/ACC-13-14-15-16-17-FLT-28` from `origin/dev` and 
 2. Added seat selection (`PATCH /api/flight-bookings/:id/seat`) in `FlightBookingsController` and `FlightBookingsService` (`FLT-28`) with atomic seat reservation on the flight and release of previous seats.
 
 ================================================
+
+STUDENT: Eyad Nader
+DATE: 2026-12-10
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: New branch fix/HTL-hotels-backend-gaps from dev with 6 additive backend changes for the hotels frontend: reviewer names on hotel reviews, exclude hidden reviews, booking detail with holdExpiresAt/refund/per-room details, a pendingPayment group in the reservations list, daysBeforeCheckIn next to daysBefore in hotel policies, and reviewCount plus city/country names on hotel details. DTOs, Swagger, openapi.yaml (add only), tests, full backend test suite, lint and build, verify on the local database, show the diff before committing.
+
+------------------------------------------------
+
+RESPONSE: Implemented all six as additive changes. Reviews populate fullName/status (deactivated accounts show "Deleted user" with a null id, ACC-12) and filter review.isHidden in the list and counts (GEN-10); hotel details add city, country and reviewCount; reservation summaries add holdExpiresAt and per-room number/type/pricePerNight/adults/childAges/price, the detail adds the cancellation refund, and the list adds a pendingPayment group for holds still inside their 10 minutes; hotel policy tiers add daysBeforeCheckIn. Split HotelDetailsResponseDto into a shared base so the moderator response and the generated openapi.yaml stay unchanged apart from added lines (+73, no removals). Added 15 unit tests; 761 unit tests, 9 e2e tests (against a local replica-set database), lint (no new findings) and build pass; verified every field against the local database.
+
+================================================

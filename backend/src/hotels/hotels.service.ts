@@ -7,7 +7,7 @@ import { City } from '../database/schemas/city.schema.js';
 import { Country } from '../database/schemas/country.schema.js';
 import { BookingStatus, HotelBooking } from '../database/schemas/expense.schema.js';
 import { Hotel, ProviderStatus, Room, RoomStatus, RoomType } from '../database/schemas/provider.schema.js';
-import { User, UserRole } from '../database/schemas/user.schema.js';
+import { User, UserActivityStatus, UserRole } from '../database/schemas/user.schema.js';
 import { AvailabilityQueryDto } from './dto/availability-query.dto.js';
 import { CreateHotelDto } from './dto/create-hotel.dto.js';
 import { CreateRoomDto } from './dto/create-room.dto.js';
@@ -29,6 +29,10 @@ type DateRange = { startDate: Date; endDate: Date };
 type RoomRecord = Room & { _id: Types.ObjectId };
 type HotelRecord = Hotel & { _id: Types.ObjectId };
 type HotelBookingRecord = HotelBooking & { _id: Types.ObjectId };
+type ReviewAuthorRecord = { _id: Types.ObjectId; fullName?: string; status?: UserActivityStatus };
+
+// ACC-12: deactivated accounts keep their reviews but show as "Deleted user" (same label as the blog).
+const DELETED_USER_NAME = 'Deleted user';
 
 @Injectable()
 export class HotelsService {
@@ -145,7 +149,19 @@ export class HotelsService {
   async getHotelDetails(hotelId: string, query: HotelDetailsQueryDto) {
     const hotel = await this.findHotelOrThrow(hotelId);
     if (hotel.status !== ProviderStatus.ACTIVE) throw new NotFoundException('Hotel not found.');
-    const details = this.hotelDetails(hotel);
+    const roomIds = await this.roomModel.find({ hotelId: hotel._id }).distinct('_id').exec();
+    const [reviewCount, { cityNames, countryNames }] = await Promise.all([
+      this.hotelBookingModel.countDocuments(this.visibleReviewsFilter(roomIds)).exec(),
+      this.locationNames([hotel]),
+    ]);
+    const cityKey = hotel.cityId.toString();
+    const details = {
+      ...this.hotelDetails(hotel),
+      // HTL-02: location names and the number of visible reviews (additive fields)
+      city: cityNames.get(cityKey) ?? null,
+      country: countryNames.get(cityKey) || null,
+      reviewCount,
+    };
     const hasCheckIn = query.checkIn !== undefined;
     const hasCheckOut = query.checkOut !== undefined;
     if (hasCheckIn !== hasCheckOut) throw new BadRequestException('checkIn and checkOut must be supplied together.');
@@ -336,10 +352,11 @@ export class HotelsService {
   async listHotelReviews(hotelId: string, dto: ListHotelReviewsDto) {
     const hotel = await this.findHotelOrThrow(hotelId);
     const roomIds = await this.roomModel.find({ hotelId: hotel._id }).distinct('_id').exec();
-    const filter = { 'rooms.roomId': { $in: roomIds }, review: { $ne: null } };
+    // GEN-10: reviews hidden by an admin are not shown publicly or counted
+    const filter = this.visibleReviewsFilter(roomIds);
 
     const [docs, total] = await Promise.all([
-      this.hotelBookingModel.find(filter).sort({ 'review.createdAt': -1 }).skip((dto.page - 1) * dto.limit).limit(dto.limit).populate('userId', 'firstName lastName name').lean().exec(),
+      this.hotelBookingModel.find(filter).sort({ 'review.createdAt': -1 }).skip((dto.page - 1) * dto.limit).limit(dto.limit).populate('userId', 'fullName status').lean().exec(),
       this.hotelBookingModel.countDocuments(filter).exec(),
     ]);
 
@@ -351,10 +368,25 @@ export class HotelsService {
         comment: review.comment,
         reply: review.reply ? { text: review.reply.text, repliedAt: review.reply.repliedAt } : null,
         createdAt: review.createdAt ?? null,
-        user: booking.userId ?? null,
+        user: this.reviewAuthor(booking.userId as ReviewAuthorRecord | null),
       };
     });
     return { averageRating: hotel.averageRating, ratingsCount: total, page: dto.page, limit: dto.limit, total, totalPages: Math.ceil(total / dto.limit), items };
+  }
+
+  private visibleReviewsFilter(roomIds: Types.ObjectId[]) {
+    return { 'rooms.roomId': { $in: roomIds }, review: { $ne: null }, 'review.isHidden': { $ne: true } };
+  }
+
+  /** HTL-24, ACC-12: reviewer shown by full name; deactivated accounts as "Deleted user". Keeps `_id` for compatibility. */
+  private reviewAuthor(user: ReviewAuthorRecord | null) {
+    if (!user) return null;
+    const deleted = user.status === UserActivityStatus.INACTIVE;
+    return {
+      _id: user._id.toString(),
+      id: deleted ? null : user._id.toString(),
+      fullName: deleted ? DELETED_USER_NAME : (user.fullName ?? DELETED_USER_NAME),
+    };
   }
 
   private async resolveCityIds(cityName?: string, countryName?: string): Promise<Types.ObjectId[] | null> {
