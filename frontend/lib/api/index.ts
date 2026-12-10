@@ -29,8 +29,45 @@ export {
   BOOKING_STATUS_OPTIONS,
   listMyFlightBookings,
   listMyHotelBookings,
+  getMyFlightBooking,
   getFlightETicketUrl,
+  getFlightCancellationQuote,
+  cancelFlightBooking,
+  normalizeHotelStatus,
+  createHotelBooking,
+  getMyHotelBooking,
+  cancelHotelBooking,
+  submitHotelReview,
+  updateReview,
+  deleteReview,
 } from "./bookings";
+
+export {
+  PAYMENT_BOOKING_TYPES,
+  PLATFORM_CURRENCY,
+  RETRYABLE_INTENT_STATUSES,
+  isPaymentBookingType,
+  isPaymentIntentId,
+  isObjectId,
+  normalizeBookingStatus,
+  getBookingPolicies,
+  acceptBookingPolicies,
+  createPayment,
+  retryPayment,
+  getPayment,
+  getRefund,
+} from "./payments";
+export type {
+  PaymentBookingType,
+  PaymentIntentStatus,
+  RefundTier,
+  BaggagePolicy,
+  ProviderPolicies,
+  BookingPolicies,
+  Payment,
+  RefundStatus,
+  Refund,
+} from "./payments";
 export type {
   BookingStatus,
   BookingAirport,
@@ -40,8 +77,22 @@ export type {
   FlightBookingItem,
   FlightBookingGroupPage,
   FlightBookingListResponse,
+  FlightCancellationQuote,
+  CancelFlightBookingResponse,
   HotelReservationSummary,
   HotelReservationGroupsResponse,
+  HotelReservationRoom,
+  HotelRefundRecord,
+  HotelBookingRoomRequest,
+  CreateHotelBookingPayload,
+  CreatedHotelBooking,
+  HotelReviewReply,
+  MyHotelReview,
+  HotelBookingPayment,
+  HotelReservationDetail,
+  HotelRefundStatus,
+  CancelHotelBookingResponse,
+  HotelReviewPayload,
 } from "./bookings";
 
 export {
@@ -53,10 +104,14 @@ export type { NotificationItem, NotificationsPage } from "./notifications";
 
 export {
   CABIN_TYPES,
+  MAX_PASSENGERS_PER_BOOKING,
+  MAX_EXTRA_BAGS_PER_PASSENGER,
   listAirports,
   listAllAirports,
   searchFlights,
   getFlightDetails,
+  createFlightBooking,
+  getFlightBooking,
 } from "./flights";
 export type {
   CabinType,
@@ -69,17 +124,35 @@ export type {
   FlightStop,
   FlightCabinSummary,
   FlightSearchItem,
+  FlightDetailsSeat,
+  FlightDetailsCabin,
+  FlightCancellationTier,
+  FlightDetailsResponse,
+  CreateFlightBookingPayload,
   FlightLegPage,
   SearchFlightsResponse,
 } from "./flights";
 
-export { searchHotels, listHotelReviews } from "./hotels";
+export {
+  searchHotels,
+  listHotelReviews,
+  getHotelDetails,
+  getAvailableRooms,
+  listCities,
+} from "./hotels";
 export type {
   SearchHotelsParams,
   HotelSearchItem,
   SearchHotelsResponse,
   HotelReviewItem,
   HotelReviewsPage,
+  HotelDetailsCancellationTier,
+  AvailableHotelRoom,
+  AvailableHotelRoomWithTotal,
+  HotelDetails,
+  AvailableRoomsParams,
+  AvailableRoomsResponse,
+  HotelCity,
 } from "./hotels";
 
 export {

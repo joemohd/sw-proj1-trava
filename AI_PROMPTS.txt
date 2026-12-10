@@ -640,6 +640,100 @@ RESPONSE: Created branch `feat/ACC-13-14-15-16-17-FLT-28` from `origin/dev` and 
 
 ================================================
 
+STUDENT: Eyad Nader
+DATE: 2026-12-09
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: Make lib/api/server.ts server-only, confirm index.ts has no duplicate exports, commit the API client and the server helper and push. Then build page 1 (/hotels search & results), run npm run lint and npm run build in frontend/, and show the diff before committing.
+
+------------------------------------------------
+
+RESPONSE: Added import "server-only" (resolved internally by Next.js 16, no install) and verified 261 unique exports. Built /hotels as a dynamic SSR page under cacheComponents: lib/hotels/search-params.ts maps the URL (q or city/country, dates, guests, rooms, prices in cents, rating, sort, page) to criteria and back so every action preserves the search; HotelSearchForm (destination combobox, date pickers, guests/rooms with inline validation), HotelFilters (dollar price range converted to cents, minimum rating with unrated-hotel note, price/rating sort), HotelResultCard, URL pagination, skeleton, empty/error states and styles/hotels.css using design tokens only. Free-text destinations are resolved to city or country via a cached GET /api/hotels/cities. Lint and build pass.
+
+
+STUDENT: Eyad Nader
+DATE: 2026-12-09
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: Test /hotels with Playwright (installed outside the repo, using my installed Chrome) against the local stack at 1280px and 375px: empty state, Santorini search, price/sort filters, q=Egypt, check-out before check-in, min > max, scroll 600px to check content overlapping the navbar, and clicking a result card keeps the stay params. Review every screenshot, fix only bugs in my files and commit fixes separately.
+
+------------------------------------------------
+
+RESPONSE: All eight scenarios passed functionally at both widths. Screenshot review found three bugs in my files, fixed in two commits: the search button dropped out of line when a date error appeared, and the destination field never spanned its intended width (fieldClassName vs className); on mobile the full filter form pushed results ~1,150px down, so filters now collapse behind an accessible "Filters & sort" toggle (with active count), and the Refine header no longer jumps when "Clear filters" appears. The navbar "overlap" is a shared issue, not in my files: the navbar's backdrop-filter blur is missing from the served CSS, so content scrolls visibly under its 76%-opaque background; reported rather than fixed.
+
+
+STUDENT: Eyad Nader
+DATE: 2026-12-10
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: Push the two fix commits. Then build page 2, /hotels/[id]: generateMetadata with the hotel name and notFound() on 404; profile (photos, stars, address, description, amenities, rating) and policies (check-in/out times, cancellation tiers, 0% note); stay dates from the URL or a prompt to choose them; free rooms with multi-room selection and per-room adults/children (ages 0-17) validated like the backend, with a sticky summary; "Reserve & proceed to payment" sending guests to login?next and holding rooms for signed-in users, then going to the PAY branch's hotel checkout route, handling 403 unverified and 409; reviews 10 per page with replies and a Report dialog (409 already reported, guests to login, reviewer shown as "Guest"). Lint, tsc, Playwright at 1280 and 375 (seeded hotel, nadia holds 2 rooms, same room again gives 409, validation errors, guest Reserve to login, bad id to 404), review screenshots, fix bugs in my files, show the diff before committing.
+
+------------------------------------------------
+
+RESPONSE: Built /hotels/[id] as dynamic SSR with a cached hotel profile ('use cache', minutes) and uncached per-request availability inside Suspense; generateMetadata uses the hotel name and notFound() renders for missing or deactivated hotels (soft 404 with noindex, since it runs inside Suspense). Added lib/hotels/booking.ts (selection validation mirroring the backend DTO, tier wording, reviewer name fallback, PAY checkout route), lib/hotels/server-data.ts (shared cached hotel/cities), HotelProfile, HotelPoliciesPanel, RoomBooking, HotelReviews and ReportReviewDialog (the journal ReportDialog only supports posts and comments). Local holds returned 500 because the standalone Mongo container doesn't support transactions; with approval, recreated trava-local as a single-node replica set and reseeded. Playwright then passed all scenarios at both widths; screenshot review fixed a stale validation message after a 409, "0 adults"/"0 reviews" wording, an unexplained disabled "Add a child", a too-wide child-age select and raw 5xx text in the error banner.
+
+
+STUDENT: Eyad Nader
+DATE: 2026-12-10
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: In the local database only, insert a completed past hotel booking for nadia with a review and a hotel moderator reply, then test the reviews list and the Report dialog with Playwright (report once succeeds, report again gives 409 "already reported", guest goes to login) and fix bugs in my files.
+
+------------------------------------------------
+
+RESPONSE: Inserted three completed LOCAL TEST stays with reviews (one with a moderator reply, one hidden by an admin) into trava-local. Playwright passed at 1280 and 375: the list with reply, guest Report to login with next, empty-reason validation, a successful report, 409 already reported, and Escape closing the dialog. Fixed one issue: users could report their own review, so the Report action is now hidden on the signed-in user's own review. The only console error was a missing /favicon.ico in the shared app.
+
+
+STUDENT: Eyad Nader
+DATE: 2026-12-10
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: New branch fix/HTL-hotels-backend-gaps from dev with 6 additive backend changes for the hotels frontend: reviewer names on hotel reviews, exclude hidden reviews, booking detail with holdExpiresAt/refund/per-room details, a pendingPayment group in the reservations list, daysBeforeCheckIn next to daysBefore in hotel policies, and reviewCount plus city/country names on hotel details. DTOs, Swagger, openapi.yaml (add only), tests, full backend test suite, lint and build, verify on the local database, show the diff before committing.
+
+------------------------------------------------
+
+RESPONSE: Implemented all six as additive changes. Reviews populate fullName/status (deactivated accounts show "Deleted user" with a null id, ACC-12) and filter review.isHidden in the list and counts (GEN-10); hotel details add city, country and reviewCount; reservation summaries add holdExpiresAt and per-room number/type/pricePerNight/adults/childAges/price, the detail adds the cancellation refund, and the list adds a pendingPayment group for holds still inside their 10 minutes; hotel policy tiers add daysBeforeCheckIn. Split HotelDetailsResponseDto into a shared base so the moderator response and the generated openapi.yaml stay unchanged apart from added lines (+73, no removals). Added 15 unit tests; 761 unit tests, 9 e2e tests (against a local replica-set database), lint (no new findings) and build pass; verified every field against the local database.
+
+================================================
+
+STUDENT: Eyad Nader
+DATE: 2026-12-10
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: Pages 3 and 4, ahead of payments PR #51: new branch feature/HTL-hotels-pay from feature/HTL-hotels-frontend with origin/feature/PAY-payments-frontend merged in (local only; stop if conflicts touch their files). Build /bookings/hotels/[id]/pay and /bookings/hotels/[id]/confirmation as thin pages reusing their components per section 3 of the spec, and switch Reserve to /pay. Test with Playwright: pay with 4242 -> Confirmed + reference; declined 0002 -> error + retry; hold expiry -> payment disabled. Never print or store the Stripe keys. Show the diff before committing; push but no PR yet.
+
+------------------------------------------------
+
+RESPONSE: The merge had one conflict (lib/routes.ts, both sides added ROUTES helpers); stopped, asked, and kept both blocks. Their checkout and confirmation views lacked the hotel summary, early countdown and booking reference, so with approval I composed their parts (StripePaymentForm, ProviderPoliciesCard, payment API, helpers, payments.css) into HotelCheckoutView and HotelConfirmationView without editing their files. Added useHold (re-reads the deadline when the tab becomes visible) and StaySummary; Reserve and both "Complete payment" links now go to /bookings/hotels/[id]/pay. Lint, tsc and build pass. The Stripe keys in the environment were placeholders that Stripe rejected, so Playwright ran with only Stripe.js and /api/payments stubbed (real backend, database, holds and policies): all scenarios passed at 1280 and 375, with and without the backend PR #52 fields. The run against real Stripe test mode is still to be done.
+
+================================================
+
+STUDENT: Eyad Nader
+DATE: 2026-12-10
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: Two leftover checks from the spec on the local stack. ACC-02: create an unverified LOCAL TEST user in trava-local only, try to reserve a room, expect the 403 "verify your email" banner with a recovery link and no hold. GEN-16: keyboard-only Playwright pass over the search form and date pickers, room selection and child ages, the Report, cancel and review delete dialogs and the star rating; check visible focus, Escape closing dialogs and focus returning to the opener. Fix bugs in my files, committing pages 1/2/5/6 on feature/HTL-hotels-frontend and merging it into feature/HTL-hotels-pay. Show the diff before committing.
+
+------------------------------------------------
+
+RESPONSE: ACC-02 already worked. The keyboard pass found focus being lost whenever the focused control was disabled, removed or unmounted: failed Reserve, adding/removing children, Report Cancel/Send, after cancelling a reservation, posting/editing/deleting a review, and accepting the policies on /pay. Fixed by keeping pending buttons focusable, keeping the Report dialog mounted, and moving focus to the next logical element. Also fixed dialogs that couldn't reopen after Escape during a failing request, and added a scroll offset so the fixed navbar never covers the focused control. All checks pass at 1280 and 375. Reported, not changed (shared files): DatePicker doesn't move focus into the calendar and loses its Tab stop after changing month with the header buttons; /verify-email says "This link did not work" when opened without a token.
+
+================================================
+
 ================================================
 Date: 2026-12-10
 Student: Ahmed Mohamed Ali

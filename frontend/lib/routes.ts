@@ -1,11 +1,44 @@
 import type { NavLinkItem } from "@/components/ui";
-import type { UserRole } from "@/lib/api";
+import type { PaymentBookingType, UserRole } from "@/lib/api";
+
+/** Stay criteria carried from search to hotel details (HTL-11 → HTL-15). */
+export interface HotelStayQuery {
+  checkIn?: string;
+  checkOut?: string;
+  guests?: number;
+  rooms?: number;
+}
+
+function toStayQuery(stay?: HotelStayQuery): string {
+  if (!stay) return "";
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(stay)) {
+    if (value !== undefined && value !== null && value !== "") {
+      params.set(key, String(value));
+    }
+  }
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
 
 export const ROUTES = {
   home: "/",
   dashboard: "/dashboard",
   bookings: "/bookings",
   flights: "/flights",
+  flightDetails: (id: string) => `/flights/${encodeURIComponent(id)}`,
+  flightBook: "/flights/book",
+  flightCheckout: (bookingId: string) =>
+    `/flights/book/${encodeURIComponent(bookingId)}/checkout`,
+  paymentCheckout: (type: PaymentBookingType, bookingId: string) =>
+    `/payments/${type}/${encodeURIComponent(bookingId)}`,
+  paymentConfirmation: (paymentId: string) =>
+    `/payments/confirmation/${encodeURIComponent(paymentId)}`,
+  myFlightBookings: "/bookings/flights",
+  flightBookingDetails: (bookingId: string) =>
+    `/bookings/flights/${encodeURIComponent(bookingId)}`,
+  flightBookingSeats: (bookingId: string) =>
+    `/bookings/flights/${encodeURIComponent(bookingId)}/seats`,
   hotels: "/hotels",
   itineraries: "/itineraries",
   myItineraries: "/itineraries/mine",
@@ -23,6 +56,18 @@ export const ROUTES = {
   myItinerary: (id: string) => `/itineraries/mine/${encodeURIComponent(id)}`,
   editItinerary: (id: string) =>
     `/itineraries/mine/${encodeURIComponent(id)}/edit`,
+  // Guest hotels & hotel reservations — HTL-11, HTL-15, HTL-17, HTL-20
+  hotel: (id: string, stay?: HotelStayQuery) =>
+    `/hotels/${encodeURIComponent(id)}${toStayQuery(stay)}`,
+  hotelBookings: "/bookings/hotels",
+  hotelBooking: (id: string) => `/bookings/hotels/${encodeURIComponent(id)}`,
+  hotelBookingPay: (id: string) =>
+    `/bookings/hotels/${encodeURIComponent(id)}/pay`,
+  hotelBookingConfirmation: (id: string) =>
+    `/bookings/hotels/${encodeURIComponent(id)}/confirmation`,
+  // Refund status — PAY-03
+  refundDetail: (refundId: string) =>
+    `/payments/refunds/${encodeURIComponent(refundId)}`,
   login: "/login",
   register: "/register",
   verifyEmail: "/verify-email",

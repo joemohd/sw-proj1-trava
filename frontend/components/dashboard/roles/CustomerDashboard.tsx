@@ -25,6 +25,7 @@ import {
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
+  normalizeBookingStatus,
   resendVerification,
   type BudgetSummary,
   type FlightBookingItem,
@@ -235,7 +236,7 @@ function computeActiveHold(
 ): { booking: FlightBookingItem; remainingSeconds: number } | null {
   const pendingBooking = upcomingFlights.find(
     (b) =>
-      b.status === "Pending Payment" &&
+      normalizeBookingStatus(b.status) === "Pending Payment" &&
       b.holdExpiresAt &&
       Date.parse(b.holdExpiresAt) > nowMs,
   );
@@ -598,7 +599,10 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
                 }
                 action={
                   <ButtonLink
-                    href={ROUTES.bookings}
+                    href={ROUTES.paymentCheckout(
+                      "flight",
+                      activeHold.booking.id,
+                    )}
                     variant="primary"
                     size="sm"
                   >

@@ -76,6 +76,9 @@ export class PaymentResponseDto {
 
 export class RefundTierDto {
   @ApiProperty({ description: 'Applies when at least this many days are left', example: 7 }) daysBefore: number;
+  // HTL-10: hotels only, same value as daysBefore (the name GET /api/hotels/:id uses)
+  @ApiPropertyOptional({ description: 'Hotels only: same value as daysBefore, named as in GET /api/hotels/:id', example: 7 })
+  daysBeforeCheckIn?: number;
   @ApiProperty({ example: 50 }) refundPercentage: number;
 }
 
