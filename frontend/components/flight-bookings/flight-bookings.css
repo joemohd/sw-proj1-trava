@@ -1,0 +1,549 @@
+/* ==========================================================================
+   TRAVA — FLIGHT BOOKING MANAGEMENT (FLT-23, FLT-25 … FLT-28)
+   /bookings/flights/**: list tabs, passenger ledger, seat map, change flow.
+   Builds on styles/bookings.css; tokens only, hairlines over shadows,
+   tabular figures for every time, seat and amount (GEN-16, GEN-17).
+   ========================================================================== */
+
+@layer components {
+  /* Keep the single page column from growing to its widest child on phones. */
+  .fb-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* ---------- Shared ---------- */
+  .fb-skeleton-card {
+    block-size: 11rem;
+  }
+
+  .fb-alert,
+  .fb-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin: 0;
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--border-default);
+    border-inline-start: 3px solid var(--status-warning);
+    background-color: var(--status-warning-bg);
+    color: var(--text-primary);
+    font-size: var(--text-small);
+  }
+
+  .fb-notice {
+    border-inline-start-color: var(--status-success);
+    background-color: var(--status-success-bg);
+  }
+
+  .fb-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-6);
+  }
+
+  .fb-leg-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+    font-size: var(--text-small);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .fb-leg-label {
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .fb-leg-fare-note {
+    margin: 0;
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .fb-mono {
+    font-family: var(--font-mono);
+    font-size: var(--text-small);
+  }
+
+  .fb-num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- My flights list ---------- */
+  .fb-tabs {
+    justify-self: start;
+    max-inline-size: 100%;
+    overflow-x: auto;
+  }
+
+  .fb-list {
+    container-type: inline-size;
+    outline: none;
+  }
+
+  .fb-list[aria-busy="true"] {
+    opacity: 0.6;
+    transition: opacity var(--duration-fast) var(--ease-calm);
+  }
+
+  .fb-card-list {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .fb-card-legs {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .fb-card-leg {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .fb-card-leg + .fb-card-leg {
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  /* ---------- Detail: refunds + passenger table ---------- */
+  .fb-refunds {
+    display: grid;
+    gap: var(--space-4);
+    outline: none;
+  }
+
+  .fb-refunds:empty {
+    display: none;
+  }
+
+  .fb-table-wrap {
+    overflow-x: auto;
+    margin-inline: calc(var(--space-2) * -1);
+  }
+
+  .fb-passenger-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-small);
+  }
+
+  .fb-passenger-table th,
+  .fb-passenger-table td {
+    padding: var(--space-3) var(--space-2);
+    text-align: start;
+    vertical-align: top;
+    border-block-end: 1px solid var(--border-subtle);
+    white-space: nowrap;
+  }
+
+  .fb-passenger-table thead th {
+    font-size: var(--text-caption);
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .fb-passenger-table tbody th {
+    display: grid;
+    gap: 2px;
+    font-weight: 400;
+    white-space: normal;
+    min-inline-size: 10rem;
+  }
+
+  .fb-passenger-table tbody tr:last-child > * {
+    border-block-end: 0;
+  }
+
+  /* ---------- Seat selection ---------- */
+  .fb-leg-summary,
+  .fb-current-leg {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-elevated);
+  }
+
+  .fb-seat-layout {
+    display: grid;
+    gap: var(--space-6);
+    align-items: start;
+  }
+
+  @media (min-width: 56rem) {
+    .fb-seat-layout {
+      grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+    }
+
+    .fb-passenger-panel {
+      position: sticky;
+      inset-block-start: calc(var(--space-12) + var(--space-6));
+    }
+  }
+
+  .fb-passenger-picker {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .fb-passenger-option {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+    inline-size: 100%;
+    min-block-size: 3.5rem;
+    padding: var(--space-3);
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    text-align: start;
+    font: inherit;
+    cursor: pointer;
+    transition:
+      border-color var(--duration-hover) var(--ease-calm),
+      background-color var(--duration-hover) var(--ease-calm);
+  }
+
+  .fb-passenger-option:hover:not(:disabled) {
+    border-color: var(--border-default);
+  }
+
+  .fb-passenger-option[aria-checked="true"] {
+    border-color: var(--accent);
+    background-color: var(--bg-accent-tint);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+
+  .fb-passenger-option:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .fb-passenger-option:disabled,
+  .fb-passenger-option[data-disabled="true"] {
+    cursor: default;
+    background-color: var(--bg-secondary);
+  }
+
+  .fb-passenger-number {
+    display: grid;
+    place-items: center;
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+    border: 1px solid var(--border-default);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .fb-passenger-option[aria-checked="true"] .fb-passenger-number {
+    background-color: var(--accent);
+    border-color: var(--accent);
+    color: var(--text-on-accent);
+  }
+
+  .fb-passenger-text {
+    display: grid;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+
+  .fb-passenger-seat {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-family: var(--font-mono);
+    font-size: var(--text-small);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
+  }
+
+  .fb-seat-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-4);
+    padding-block-start: var(--space-2);
+  }
+
+  .fb-map-panel {
+    min-inline-size: 0;
+  }
+
+  .fb-seatmap-skeleton {
+    block-size: 24rem;
+  }
+
+  .fb-seatmap {
+    --seat: clamp(2rem, 8.5vw, 2.75rem);
+    --seat-gap: clamp(0.25rem, 1vw, 0.375rem);
+    display: grid;
+    gap: var(--seat-gap);
+    justify-content: center;
+    padding: var(--space-5) var(--space-3) var(--space-6);
+    overflow-x: auto;
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .fb-seatmap-nose {
+    justify-self: center;
+    margin-block-end: var(--space-3);
+    padding: var(--space-1) var(--space-4);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-pill);
+    font-size: var(--text-micro);
+    color: var(--text-muted);
+  }
+
+  .fb-seat-row {
+    display: flex;
+    align-items: center;
+    gap: var(--seat-gap);
+  }
+
+  .fb-seat-row--head {
+    margin-block-end: var(--space-1);
+  }
+
+  .fb-row-number,
+  .fb-col-letter {
+    display: grid;
+    place-items: center;
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .fb-row-number {
+    inline-size: 1.75rem;
+    justify-items: end;
+    padding-inline-end: var(--space-1);
+  }
+
+  .fb-col-letter {
+    inline-size: var(--seat);
+  }
+
+  .fb-seat-cell-wrap {
+    display: flex;
+    align-items: center;
+    gap: var(--seat-gap);
+  }
+
+  .fb-aisle {
+    inline-size: calc(var(--seat) * 0.6);
+  }
+
+  .fb-seat {
+    display: grid;
+    place-items: center;
+    inline-size: var(--seat);
+    block-size: var(--seat);
+    padding: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: 4px 4px 2px 2px;
+    background-color: var(--bg-elevated);
+    color: var(--text-primary);
+    font: 600 var(--text-caption) / 1 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition:
+      background-color var(--duration-hover) var(--ease-calm),
+      border-color var(--duration-hover) var(--ease-calm);
+  }
+
+  .fb-seat--none {
+    visibility: hidden;
+  }
+
+  .fb-seat--available:hover:not([aria-disabled="true"]) {
+    border-color: var(--accent);
+    background-color: var(--bg-accent-tint);
+  }
+
+  .fb-seat--selected {
+    background-color: var(--accent);
+    border-color: var(--accent);
+    color: var(--text-on-accent);
+  }
+
+  .fb-seat--party {
+    background-color: var(--bg-accent-tint);
+    border-color: var(--accent);
+    border-style: dashed;
+    color: var(--accent);
+  }
+
+  .fb-seat--occupied {
+    background-color: var(--border-subtle);
+    border-color: var(--border-subtle);
+    color: var(--text-muted);
+    cursor: not-allowed;
+  }
+
+  .fb-seat[aria-disabled="true"]:not(.fb-seat--occupied) {
+    cursor: default;
+  }
+
+  .fb-seat:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .fb-seat:active:not([aria-disabled="true"]) {
+    transform: translateY(1px);
+  }
+
+  .fb-seat-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-caption);
+    color: var(--text-secondary);
+  }
+
+  .fb-seat-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .fb-seat--legend {
+    --seat: 1.25rem;
+    font-size: var(--text-micro);
+    cursor: default;
+  }
+
+  /* ---------- Change flight ---------- */
+  .fb-change-form {
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  .fb-change-search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-4);
+  }
+
+  .fb-change-search > :first-child {
+    flex: 1 1 14rem;
+    max-inline-size: 20rem;
+  }
+
+  .fb-alt-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .fb-alt {
+    display: grid;
+    gap: var(--space-4);
+    padding-block: var(--space-5);
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .fb-alt:first-child {
+    border-block-start: 0;
+    padding-block-start: 0;
+  }
+
+  @media (min-width: 44rem) {
+    .fb-alt {
+      grid-template-columns: minmax(0, 1fr) 12rem;
+      align-items: center;
+    }
+  }
+
+  .fb-alt-main {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .fb-alt-aside {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+  }
+
+  @media (min-width: 44rem) {
+    .fb-alt-aside {
+      justify-items: end;
+      text-align: end;
+    }
+  }
+
+  .fb-diff {
+    font-size: var(--text-body);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+  }
+
+  .fb-diff[data-sign="-1"] {
+    color: var(--status-success);
+  }
+
+  .fb-diff[data-sign="1"] {
+    color: var(--status-warning);
+  }
+
+  /* Stripe Elements form from components/payments (styled in flights.css on /flights). */
+  .fb-change-result .stripe-payment-form {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .fb-change-result .stripe-payment-form p {
+    margin: 0;
+  }
+
+  .fb-change-result .flight-error-inline {
+    margin: 0;
+    color: var(--status-error);
+    font-size: var(--text-small);
+  }
+
+  .fb-change-result {
+    outline: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fb-seat,
+    .fb-passenger-option,
+    .fb-list[aria-busy="true"] {
+      transition: none;
+    }
+
+    .fb-seat:active:not([aria-disabled="true"]) {
+      transform: none;
+    }
+  }
+}

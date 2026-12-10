@@ -39,6 +39,9 @@ export const ROUTES = {
     `/bookings/flights/${encodeURIComponent(bookingId)}`,
   flightBookingSeats: (bookingId: string) =>
     `/bookings/flights/${encodeURIComponent(bookingId)}/seats`,
+  // FLT-27: change flight / date
+  flightBookingChange: (bookingId: string) =>
+    `/bookings/flights/${encodeURIComponent(bookingId)}/change`,
   hotels: "/hotels",
   itineraries: "/itineraries",
   myItineraries: "/itineraries/mine",
