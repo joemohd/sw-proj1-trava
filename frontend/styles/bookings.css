@@ -1,0 +1,732 @@
+/* ==========================================================================
+   TRAVA BOOKINGS — UNIFIED DOSSIER & FLIGHT DETAIL STYLES
+   (frontend/styles/bookings.css)
+   Editorial quiet-luxury ledger for /bookings and /bookings/flights/[id].
+   Paper-first layering, 1px hairlines, container queries, tabular figures.
+   ========================================================================== */
+
+@layer components {
+  /* ------------------------------------------------------------------------
+     1. PAGE FRAME & EDITORIAL MASTHEAD
+     ------------------------------------------------------------------------ */
+  .bookings-page {
+    display: grid;
+    gap: var(--space-6);
+    padding-block: clamp(1.75rem, 4vw, 3rem) var(--section-space);
+    max-inline-size: 68rem;
+  }
+
+  .bookings-masthead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-4) var(--space-6);
+    padding-block-end: var(--space-5);
+    border-block-end: 1px solid var(--border-subtle);
+  }
+
+  .bookings-masthead-copy {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .bookings-masthead-copy .prose-lead {
+    margin: 0;
+    max-inline-size: 56ch;
+  }
+
+  .bookings-masthead-stats {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+    font-size: var(--text-small);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bookings-stat-divider {
+    inline-size: 1px;
+    block-size: 1rem;
+    background-color: var(--border-default);
+  }
+
+  /* ------------------------------------------------------------------------
+     2. TOOLBAR (TYPE FILTER + ARCHIVE TOGGLE)
+     ------------------------------------------------------------------------ */
+  .bookings-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-4);
+  }
+
+  .bookings-type-filter.form-segmented {
+    display: inline-flex;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .bookings-type-filter .form-segment {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .bookings-archive-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: 44px;
+    padding-inline: var(--space-4);
+    padding-block: var(--space-2);
+    background-color: var(--bg-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius);
+    font-size: var(--text-small);
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      background-color var(--duration-hover) var(--ease-calm),
+      border-color var(--duration-hover) var(--ease-calm),
+      color var(--duration-hover) var(--ease-calm),
+      transform var(--duration-detent) var(--ease-calm);
+  }
+
+  .bookings-archive-toggle:hover {
+    background-color: var(--bg-secondary);
+    border-color: var(--border-strong);
+  }
+
+  .bookings-archive-toggle:active {
+    transform: translateY(1px);
+  }
+
+  .bookings-archive-toggle[aria-pressed="true"] {
+    background-color: var(--bg-accent-tint);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .bookings-archive-count {
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bookings-archive-toggle[aria-pressed="true"] .bookings-archive-count {
+    color: var(--accent);
+  }
+
+  /* ------------------------------------------------------------------------
+     3. SECTIONS & CHRONOLOGICAL LEDGER LIST
+     ------------------------------------------------------------------------ */
+  .bookings-section {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .bookings-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .bookings-section-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-h3);
+    font-weight: 400;
+    line-height: var(--leading-heading);
+    letter-spacing: var(--tracking-heading);
+    color: var(--text-primary);
+  }
+
+  .bookings-section-note {
+    margin: 0;
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bookings-archive-band {
+    display: grid;
+    gap: var(--space-4);
+    padding-block-start: var(--space-6);
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .bookings-list {
+    container-type: inline-size;
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* ------------------------------------------------------------------------
+     4. BOOKING LEDGER CARD (GROUNDED HOVER + STRETCHED LINK)
+     ------------------------------------------------------------------------ */
+  .booking-card {
+    position: relative;
+    display: grid;
+    gap: var(--space-4);
+    padding: clamp(1.25rem, 2.5cqw, 1.75rem);
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    transition: border-color var(--duration-hover) var(--ease-calm);
+  }
+
+  .booking-card:hover {
+    border-color: var(--border-default);
+  }
+
+  .booking-card:focus-within {
+    border-color: var(--accent);
+  }
+
+  .booking-card[data-archived="true"] {
+    background-color: var(--bg-secondary);
+  }
+
+  .booking-card-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .booking-card-kicker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .booking-kind-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--text-caption);
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  .booking-ref {
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .booking-card-body {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  @container (min-width: 44rem) {
+    .booking-card-body {
+      grid-template-columns: minmax(0, 1.6fr) minmax(12rem, auto);
+      align-items: center;
+      gap: var(--space-6);
+    }
+  }
+
+  .booking-card-main {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .booking-card-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-editorial-sm);
+    font-weight: 400;
+    line-height: var(--leading-heading);
+    letter-spacing: var(--tracking-heading);
+    color: var(--text-primary);
+  }
+
+  .booking-card-stretched-link {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .booking-card-stretched-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+
+  .booking-card-stretched-link:hover {
+    color: var(--accent);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+
+  .booking-card-stretched-link:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  .booking-card-subtitle {
+    margin: 0;
+    font-size: var(--text-small);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .booking-card-route {
+    margin-block-start: var(--space-1);
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .booking-card-aside {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  @container (min-width: 44rem) {
+    .booking-card-aside {
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: center;
+      gap: var(--space-1);
+      padding-block-start: 0;
+      padding-inline-start: var(--space-5);
+      border-block-start: 0;
+      border-inline-start: 1px solid var(--border-subtle);
+      text-align: end;
+    }
+  }
+
+  .booking-card-price-label {
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+  }
+
+  .booking-card-price {
+    font-size: var(--text-lead);
+    font-weight: 500;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .booking-card-meta {
+    font-size: var(--text-caption);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .booking-card-footer {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .booking-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .booking-inline-link {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-block-size: 44px;
+    font-size: var(--text-small);
+    font-weight: 500;
+    color: var(--accent);
+    text-decoration: none;
+    transition: color var(--duration-hover) var(--ease-calm);
+  }
+
+  .booking-inline-link:hover {
+    color: var(--accent-hover);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+
+  .booking-card-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--text-small);
+    color: var(--text-secondary);
+    transition: color var(--duration-hover) var(--ease-calm);
+  }
+
+  .booking-card:hover .booking-card-hint {
+    color: var(--accent);
+  }
+
+  .booking-hold-note {
+    font-size: var(--text-caption);
+    color: var(--status-warning);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ------------------------------------------------------------------------
+     5. ERROR & PAGINATION
+     ------------------------------------------------------------------------ */
+  .bookings-error-panel {
+    display: grid;
+    gap: var(--space-3);
+    justify-items: start;
+    padding: var(--card-padding);
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    border-inline-start: 3px solid var(--status-error);
+  }
+
+  .bookings-error-title {
+    margin: 0;
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+
+  .bookings-error-copy {
+    margin: 0;
+    font-size: var(--text-small);
+    color: var(--text-secondary);
+  }
+
+  .bookings-partial-notice {
+    padding: var(--space-3) var(--space-4);
+    background-color: var(--status-warning-bg);
+    border: 1px solid var(--border-subtle);
+    border-inline-start: 3px solid var(--status-warning);
+    font-size: var(--text-small);
+    color: var(--text-primary);
+  }
+
+  .bookings-pagination {
+    display: flex;
+    justify-content: center;
+    padding-block-start: var(--space-2);
+  }
+
+  /* ------------------------------------------------------------------------
+     6. FLIGHT BOOKING DETAIL PAGE (/bookings/flights/[id])
+     ------------------------------------------------------------------------ */
+  .flight-detail-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-5);
+    padding-block-end: var(--space-5);
+    border-block-end: 1px solid var(--border-subtle);
+  }
+
+  .flight-detail-title-group {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  .flight-detail-grid {
+    display: grid;
+    gap: var(--grid-gap);
+  }
+
+  @media (min-width: 56rem) {
+    .flight-detail-grid {
+      grid-template-columns: minmax(0, 1.55fr) minmax(17rem, 1fr);
+      align-items: start;
+    }
+  }
+
+  .flight-detail-main {
+    display: grid;
+    gap: var(--space-5);
+    min-inline-size: 0;
+  }
+
+  .flight-detail-rail {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  @media (min-width: 56rem) {
+    .flight-detail-rail {
+      position: sticky;
+      inset-block-start: 5.5rem;
+    }
+  }
+
+  .booking-dossier-card {
+    display: grid;
+    gap: var(--space-4);
+    align-content: start;
+    padding: var(--card-padding);
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .booking-dossier-card--tinted {
+    background-color: var(--bg-secondary);
+  }
+
+  .booking-dossier-heading {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-h3);
+    font-weight: 400;
+    line-height: var(--leading-heading);
+    letter-spacing: var(--tracking-heading);
+    color: var(--text-primary);
+  }
+
+  .flight-segment-list {
+    display: grid;
+    gap: var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .flight-segment-item {
+    display: grid;
+    gap: var(--space-3);
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .flight-segment-item:first-child {
+    padding-block-start: 0;
+    border-block-start: 0;
+  }
+
+  .flight-segment-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .flight-segment-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    font-size: var(--text-caption);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .flight-passenger-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .flight-passenger-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding-block: var(--space-3);
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .flight-passenger-row:first-child {
+    padding-block-start: 0;
+    border-block-start: 0;
+  }
+
+  .flight-passenger-name {
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+
+  .flight-passenger-meta {
+    font-size: var(--text-caption);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .flight-seat-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    justify-content: flex-end;
+  }
+
+  .flight-seat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 0.2rem 0.5rem;
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .booking-fare-list {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  .booking-fare-row {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    font-size: var(--text-small);
+  }
+
+  .booking-fare-row dt {
+    color: var(--text-secondary);
+  }
+
+  .booking-fare-row dd {
+    margin: 0;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+
+  .booking-fare-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-3);
+    margin: 0;
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--border-subtle);
+    font-weight: 500;
+  }
+
+  .booking-fare-total-amount {
+    font-size: var(--text-h3);
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .booking-rail-actions {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .booking-cancel-copy {
+    margin: 0;
+    font-size: var(--text-small);
+    line-height: var(--leading-body);
+    color: var(--text-secondary);
+    max-inline-size: 56ch;
+  }
+
+  .booking-cancel-preview {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-4);
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .booking-cancel-preview div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+    font-size: var(--text-small);
+  }
+
+  .booking-cancel-preview dt {
+    color: var(--text-secondary);
+  }
+
+  .booking-cancel-preview dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+
+  .booking-cancel-preview-amount {
+    padding-block-start: var(--space-2);
+    border-block-start: 1px solid var(--border-subtle);
+    font-weight: 500;
+  }
+
+  .booking-refund-box {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--card-padding);
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+    border-inline-start: 3px solid var(--accent);
+  }
+
+  .booking-refund-box[data-tone="success"] {
+    border-inline-start-color: var(--status-success);
+  }
+
+  .booking-refund-box[data-tone="error"] {
+    border-inline-start-color: var(--status-error);
+  }
+
+  .booking-detail-footer-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+    padding-block-start: var(--space-2);
+  }
+
+  /* ------------------------------------------------------------------------
+     7. SKELETONS (ZERO CLS GEOMETRY PARITY)
+     ------------------------------------------------------------------------ */
+  .bookings-skeleton-card {
+    block-size: 11.5rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bookings-archive-toggle,
+    .booking-card,
+    .booking-inline-link,
+    .booking-card-hint {
+      transition: none;
+    }
+  }
+}

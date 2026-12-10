@@ -171,6 +171,7 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
           <div className="app-container hotel-bookings-page">
             <Breadcrumbs
               items={[
+                { label: "My bookings", href: ROUTES.bookings },
                 { label: "Hotel reservations", href: ROUTES.hotelBookings },
                 { label: `Ref. ${booking.reference}` },
               ]}
@@ -324,8 +325,8 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
             )}
 
             <nav className="hotel-detail-next" aria-label="More">
-              <Link href={ROUTES.hotelBookings} className="hotel-text-link">
-                All hotel reservations
+              <Link href={ROUTES.bookings} className="hotel-text-link">
+                All my bookings
               </Link>
             </nav>
           </div>

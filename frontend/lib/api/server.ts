@@ -15,6 +15,8 @@
 import "server-only";
 import { cookies } from "next/headers";
 import type {
+  FlightBookingItem,
+  FlightBookingListResponse,
   HotelReservationDetail,
   HotelReservationGroupsResponse,
 } from "./bookings";
@@ -70,5 +72,27 @@ export function getServerHotelBooking(bookingId: string) {
 export function getServerHotelBookings() {
   return toResult(() =>
     serverApiFetch<HotelReservationGroupsResponse>("/hotel-bookings"),
+  );
+}
+
+/** GET /api/flight-bookings for the signed-in user (FLT-25). */
+export function getServerFlightBookings(params?: {
+  upcomingPage?: number;
+  pastPage?: number;
+  cancelledPage?: number;
+}) {
+  return toResult(() =>
+    serverApiFetch<FlightBookingListResponse>("/flight-bookings", {
+      params: params ? { ...params } : undefined,
+    }),
+  );
+}
+
+/** GET /api/flight-bookings/:id for the signed-in user (FLT-25). */
+export function getServerFlightBooking(bookingId: string) {
+  return toResult(() =>
+    serverApiFetch<FlightBookingItem>(
+      `/flight-bookings/${encodeURIComponent(bookingId)}`,
+    ),
   );
 }
