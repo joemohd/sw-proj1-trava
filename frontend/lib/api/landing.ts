@@ -271,9 +271,10 @@ function formatItineraryShowcase(
     tone: "total",
   });
 
+  const cityNames = [...new Set(itinerary.cityGroups.map((group) => group.city.name))];
   const placeLabel =
-    itinerary.cities && itinerary.cities.length > 0
-      ? itinerary.cities.slice(0, 2).join(" & ")
+    cityNames.length > 0
+      ? cityNames.slice(0, 2).join(" & ")
       : itinerary.countries.join(", ");
 
   return {

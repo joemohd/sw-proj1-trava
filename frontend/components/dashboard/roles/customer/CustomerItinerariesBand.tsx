@@ -37,7 +37,7 @@ export function CustomerItinerariesBand({
   const footer = primaryItinerary ? (
     <>
       <Link
-        href={`${ROUTES.itineraries}/${primaryItinerary.id}`}
+        href={ROUTES.myItinerary(primaryItinerary.id)}
         className="dash-card-link"
       >
         Open plan
@@ -71,10 +71,10 @@ export function CustomerItinerariesBand({
       {primaryItinerary ? (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            {primaryItinerary.visibility === "Public" ? (
+            {primaryItinerary.visibility === "public" ? (
               <Badge tone="accent">Public</Badge>
             ) : (
-              <Tag>{primaryItinerary.visibility}</Tag>
+              <Tag>Private</Tag>
             )}
             {myItineraries.length > 1 && (
               <MetaText tabular>+{myItineraries.length - 1} more</MetaText>
@@ -83,7 +83,7 @@ export function CustomerItinerariesBand({
 
           <h2 className="dash-card-title">
             <Link
-              href={`${ROUTES.itineraries}/${primaryItinerary.id}`}
+              href={ROUTES.myItinerary(primaryItinerary.id)}
               className="dash-card-title-link"
             >
               {primaryItinerary.title}

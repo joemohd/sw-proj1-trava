@@ -56,7 +56,7 @@ describe('Section 9: Itineraries & Items Endpoints', () => {
     updateTransportCost: vi.fn(),
     deleteTransportCost: vi.fn(),
   };
-  const publicService = { search: vi.fn(), view: vi.fn(), clone: vi.fn() };
+  const publicService = { search: vi.fn(), view: vi.fn(), clone: vi.fn(), currencies: vi.fn() };
   const budgetSummaryService = { resolveCurrency: vi.fn(), summarize: vi.fn() };
   const searchService = { hotels: vi.fn(), flights: vi.fn() };
   const pdfService = { export: vi.fn() };
@@ -290,6 +290,15 @@ describe('Section 9: Itineraries & Items Endpoints', () => {
         .send({ mode: 'bus', amount: 15 })
         .expect(200);
       await request(harness.app.getHttpServer()).delete(`/api/transport-costs/${VALID_ID}`).set('Cookie', cookie).expect(200);
+    });
+  });
+
+  describe('Supported currencies (ITN-14, ITN-16, ITN-18)', () => {
+    it('Normal: guests read the currency list; the static route is not read as an itinerary id', async () => {
+      publicService.currencies.mockResolvedValue([{ code: 'EGP', name: 'Egyptian Pound' }]);
+      const response = await request(harness.app.getHttpServer()).get('/api/itineraries/currencies').expect(200);
+      expect(response.body).toEqual([{ code: 'EGP', name: 'Egyptian Pound' }]);
+      expect(itinerariesService.getMine).not.toHaveBeenCalled();
     });
   });
 
