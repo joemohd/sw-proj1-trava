@@ -40,6 +40,25 @@ export class HotelReservationRoomSummaryDto {
 
   @ApiProperty({ example: 2 })
   guests: number;
+
+  // HTL-20: per-room details (additive)
+  @ApiProperty({ type: Number, nullable: true, example: 101 })
+  number: number | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Double' })
+  type: string | null;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'Price per night in cents, at booking time', example: 12000 })
+  pricePerNight: number | null;
+
+  @ApiProperty({ example: 2 })
+  adults: number;
+
+  @ApiProperty({ type: [Number], example: [7] })
+  childAges: number[];
+
+  @ApiProperty({ type: Number, nullable: true, description: 'nights x pricePerNight in cents', example: 36000 })
+  price: number | null;
 }
 
 export class HotelReservationGuestCountsDto {
@@ -83,9 +102,17 @@ export class HotelReservationSummaryDto {
 
   @ApiProperty({ example: BookingStatus.CONFIRMED })
   status: string;
+
+  // HTL-18 (additive): when an unpaid hold lapses; null once confirmed
+  @ApiProperty({ type: Date, nullable: true })
+  holdExpiresAt: Date | null;
 }
 
 export class HotelReservationGroupsResponseDto {
+  // HTL-18 (additive): holds still inside their 10 minutes, so the user can finish paying
+  @ApiProperty({ type: [HotelReservationSummaryDto] })
+  pendingPayment: HotelReservationSummaryDto[];
+
   @ApiProperty({ type: [HotelReservationSummaryDto] })
   upcoming: HotelReservationSummaryDto[];
 
@@ -133,6 +160,10 @@ export class HotelReservationDetailDto extends HotelReservationSummaryDto {
 
   @ApiProperty({ type: ReviewResponseDto, nullable: true })
   review: ReviewResponseDto | null;
+
+  // PAY-03 (additive): the cancellation refund, if one was issued
+  @ApiProperty({ type: RefundResponseDto, nullable: true })
+  refund: RefundResponseDto | null;
 }
 
 export class HotelCancelRefundSummaryDto {

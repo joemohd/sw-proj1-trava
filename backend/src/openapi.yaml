@@ -8991,6 +8991,7 @@ components:
         user:
           type: object
           nullable: true
+          description: 'Reviewer: { _id, id, fullName }. A deactivated account has id null and fullName "Deleted user".'
       required:
         - id
         - rating
@@ -9172,6 +9173,20 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RoomResponseDto'
+        city:
+          type: string
+          nullable: true
+          example: Cairo
+          description: City name.
+        country:
+          type: string
+          nullable: true
+          example: Egypt
+          description: Country name.
+        reviewCount:
+          type: number
+          example: 12
+          description: Reviews shown publicly; hidden ones excluded (GEN-10).
       required:
         - id
         - name
@@ -9563,9 +9578,42 @@ components:
         guests:
           type: number
           example: 2
+        number:
+          type: number
+          nullable: true
+          example: 101
+        type:
+          type: string
+          nullable: true
+          example: Double
+        pricePerNight:
+          type: number
+          nullable: true
+          description: Price per night in cents, at booking time
+          example: 12000
+        adults:
+          type: number
+          example: 2
+        childAges:
+          example:
+            - 7
+          type: array
+          items:
+            type: number
+        price:
+          type: number
+          nullable: true
+          description: nights x pricePerNight in cents
+          example: 36000
       required:
         - roomId
         - guests
+        - number
+        - type
+        - pricePerNight
+        - adults
+        - childAges
+        - price
     HotelReservationGuestCountsDto:
       type: object
       properties:
@@ -9618,6 +9666,10 @@ components:
         status:
           type: string
           example: confirmed
+        holdExpiresAt:
+          format: date-time
+          type: string
+          nullable: true
       required:
         - id
         - reference
@@ -9629,9 +9681,14 @@ components:
         - guests
         - total
         - status
+        - holdExpiresAt
     HotelReservationGroupsResponseDto:
       type: object
       properties:
+        pendingPayment:
+          type: array
+          items:
+            $ref: '#/components/schemas/HotelReservationSummaryDto'
         upcoming:
           type: array
           items:
@@ -9645,6 +9702,7 @@ components:
           items:
             $ref: '#/components/schemas/HotelReservationSummaryDto'
       required:
+        - pendingPayment
         - upcoming
         - past
         - cancelled
@@ -9732,6 +9790,10 @@ components:
         status:
           type: string
           example: confirmed
+        holdExpiresAt:
+          format: date-time
+          type: string
+          nullable: true
         policiesAcceptedAt:
           format: date-time
           type: string
@@ -9746,6 +9808,11 @@ components:
           type: object
           allOf:
             - $ref: '#/components/schemas/ReviewResponseDto'
+        refund:
+          nullable: true
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/RefundResponseDto'
       required:
         - id
         - reference
@@ -9757,9 +9824,11 @@ components:
         - guests
         - total
         - status
+        - holdExpiresAt
         - policiesAcceptedAt
         - payment
         - review
+        - refund
     HotelCancelRefundSummaryDto:
       type: object
       properties:
@@ -9975,6 +10044,10 @@ components:
         daysBefore:
           type: number
           description: Applies when at least this many days are left
+          example: 7
+        daysBeforeCheckIn:
+          type: number
+          description: 'Hotels only: same value as daysBefore, named as in GET /api/hotels/:id'
           example: 7
         refundPercentage:
           type: number
