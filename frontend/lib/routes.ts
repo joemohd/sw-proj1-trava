@@ -47,6 +47,13 @@ export const ROUTES = {
     `/bookings/hotels/${encodeURIComponent(id)}/pay`,
   hotelBookingConfirmation: (id: string) =>
     `/bookings/hotels/${encodeURIComponent(id)}/confirmation`,
+  // Payments & refunds — PAY-01, PAY-02, PAY-03
+  paymentCheckout: (type: "flight" | "hotel", bookingId: string) =>
+    `/payments/${type}/${encodeURIComponent(bookingId)}`,
+  paymentConfirmation: (paymentId: string) =>
+    `/payments/confirmation/${encodeURIComponent(paymentId)}`,
+  refundDetail: (refundId: string) =>
+    `/payments/refunds/${encodeURIComponent(refundId)}`,
   login: "/login",
   register: "/register",
   verifyEmail: "/verify-email",

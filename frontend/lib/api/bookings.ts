@@ -135,6 +135,17 @@ export function listMyFlightBookings(
   });
 }
 
+/**
+ * GET /api/flight-bookings/:id (FLT-25). Note: `status` arrives in lower case
+ * from the backend; use `normalizeBookingStatus` before comparing.
+ */
+export function getMyFlightBooking(bookingId: string, options?: ApiFetchOptions) {
+  return apiFetch<FlightBookingItem>(
+    `/flight-bookings/${encodeURIComponent(bookingId)}`,
+    { cache: "no-store", ...options },
+  );
+}
+
 /** GET /api/hotel-bookings (HTL-20) */
 export function listMyHotelBookings(options?: ApiFetchOptions) {
   return apiFetch<HotelReservationGroupsResponse>("/hotel-bookings", options);
