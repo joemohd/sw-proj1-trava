@@ -19,6 +19,7 @@ import type {
   HotelReservationGroupsResponse,
 } from "./bookings";
 import { ApiError, apiFetch, type ApiFetchOptions } from "./client";
+import type { BookingPolicies } from "./payments";
 
 const ACCESS_TOKEN_COOKIE = "access_token";
 
@@ -62,6 +63,15 @@ export function getServerHotelBooking(bookingId: string) {
   return toResult(() =>
     serverApiFetch<HotelReservationDetail>(
       `/hotel-bookings/${encodeURIComponent(bookingId)}`,
+    ),
+  );
+}
+
+/** GET /api/bookings/hotel/:id/policies for the signed-in user (PAY-02). */
+export function getServerHotelBookingPolicies(bookingId: string) {
+  return toResult(() =>
+    serverApiFetch<BookingPolicies>(
+      `/bookings/hotel/${encodeURIComponent(bookingId)}/policies`,
     ),
   );
 }

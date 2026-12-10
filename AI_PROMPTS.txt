@@ -723,3 +723,17 @@ PROMPT: Commit and push both branches, open a PR from fix/HTL-hotels-backend-gap
 RESPONSE: Opened PR #52. Made the backend PR fields optional in lib/api (HotelReservationRoom details, holdExpiresAt, pendingPayment, refund, city/country/reviewCount); the refund preview already reads daysBefore or daysBeforeCheckIn. Built /bookings/hotels (SSR with the forwarded session and a client fallback, tabs with counts, client pagination, cards, empty states) and /bookings/hotels/[id] (breakdown with hotel times, live hold banner, cancel dialog using the hotel's current tiers to preview the refund, refund status card, star-rating review form with counter, edit, delete confirmation). Playwright passed all checks at both widths; the cancel preview matched the backend (50% / $420 at 5 days, 100% / $570 at 10 days). Fixed from testing: tab switches waited for a server round trip (now local state plus history.replaceState), tabs wrapped on mobile (single scrollable row), and the refund card showed the payment provider's raw error.
 
 ================================================
+
+STUDENT: Eyad Nader
+DATE: 2026-12-10
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: Pages 3 and 4, ahead of payments PR #51: new branch feature/HTL-hotels-pay from feature/HTL-hotels-frontend with origin/feature/PAY-payments-frontend merged in (local only; stop if conflicts touch their files). Build /bookings/hotels/[id]/pay and /bookings/hotels/[id]/confirmation as thin pages reusing their components per section 3 of the spec, and switch Reserve to /pay. Test with Playwright: pay with 4242 -> Confirmed + reference; declined 0002 -> error + retry; hold expiry -> payment disabled. Never print or store the Stripe keys. Show the diff before committing; push but no PR yet.
+
+------------------------------------------------
+
+RESPONSE: The merge had one conflict (lib/routes.ts, both sides added ROUTES helpers); stopped, asked, and kept both blocks. Their checkout and confirmation views lacked the hotel summary, early countdown and booking reference, so with approval I composed their parts (StripePaymentForm, ProviderPoliciesCard, payment API, helpers, payments.css) into HotelCheckoutView and HotelConfirmationView without editing their files. Added useHold (re-reads the deadline when the tab becomes visible) and StaySummary; Reserve and both "Complete payment" links now go to /bookings/hotels/[id]/pay. Lint, tsc and build pass. The Stripe keys in the environment were placeholders that Stripe rejected, so Playwright ran with only Stripe.js and /api/payments stubbed (real backend, database, holds and policies): all scenarios passed at 1280 and 375, with and without the backend PR #52 fields. The run against real Stripe test mode is still to be done.
+
+================================================
