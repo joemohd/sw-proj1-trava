@@ -1,0 +1,410 @@
+/* ==========================================================================
+   TRAVA HOTELS — MY RESERVATIONS STYLES (frontend/styles/hotel-bookings.css)
+   Used with hotels.css on /bookings/hotels and /bookings/hotels/[id].
+   Tokens only; hairlines, linen surfaces, tabular figures.
+   ========================================================================== */
+
+@layer components {
+  /* ------------------------------------------------------------------------
+     1. PAGE FRAME
+     ------------------------------------------------------------------------ */
+  .hotel-bookings-page {
+    display: grid;
+    gap: var(--space-5);
+    padding-block: clamp(1.75rem, 4vw, 3rem) var(--section-space);
+    max-inline-size: 64rem;
+  }
+
+  .hotel-bookings-header {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  /* One row of tabs that never wraps a label; scrolls sideways on narrow screens. */
+  .hotel-bookings-tabs.form-segmented {
+    display: flex;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .hotel-bookings-tabs .form-segment {
+    flex: 1 0 auto;
+    white-space: nowrap;
+  }
+
+  /* ------------------------------------------------------------------------
+     2. RESERVATION CARDS (HTL-20)
+     ------------------------------------------------------------------------ */
+  .hotel-reservation-list {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hotel-reservation-skeleton {
+    block-size: 9rem;
+  }
+
+  .hotel-reservation {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--card-padding);
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .hotel-reservation-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .hotel-reservation-title {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  .hotel-reservation-hotel {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-editorial-sm);
+    font-weight: 400;
+    line-height: var(--leading-heading);
+  }
+
+  .hotel-reservation-hotel a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .hotel-reservation-hotel a:hover {
+    color: var(--accent);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+
+  .hotel-reservation-ref {
+    margin: 0;
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+  }
+
+  .hotel-ref-code {
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  .hotel-reservation-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+    gap: var(--space-3) var(--space-5);
+    margin: 0;
+    padding-block: var(--space-3);
+    border-block: 1px solid var(--border-subtle);
+  }
+
+  .hotel-reservation-facts dt,
+  .hotel-detail-facts dt {
+    font-size: var(--text-caption);
+    color: var(--text-secondary);
+  }
+
+  .hotel-reservation-facts dd,
+  .hotel-detail-facts dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hotel-reservation-total {
+    font-weight: 500;
+  }
+
+  .hotel-reservation-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+  }
+
+  .hotel-reservation-actions .hotel-text-link {
+    font-size: var(--text-small);
+    min-block-size: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .hotel-reservation-hold {
+    font-size: var(--text-caption);
+    color: var(--status-warning);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ------------------------------------------------------------------------
+     3. RESERVATION DETAIL (HTL-20, HTL-21)
+     ------------------------------------------------------------------------ */
+  .hotel-detail-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-5);
+  }
+
+  .hotel-detail-header .hotel-profile-name a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .hotel-detail-header .hotel-profile-name a:hover {
+    color: var(--accent);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+
+  .hotel-detail-grid {
+    display: grid;
+    gap: var(--grid-gap);
+  }
+
+  @media (min-width: 56rem) {
+    .hotel-detail-grid {
+      grid-template-columns: minmax(0, 1.5fr) minmax(16rem, 1fr);
+      align-items: start;
+    }
+  }
+
+  .hotel-detail-card {
+    display: grid;
+    gap: var(--space-4);
+    align-content: start;
+    padding: var(--card-padding);
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .hotel-detail-card .hotel-section-title,
+  .hotel-detail-card .hotel-section-label {
+    margin: 0;
+  }
+
+  .hotel-detail-facts {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  .hotel-detail-facts div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  .hotel-detail-facts dd {
+    text-align: end;
+  }
+
+  .hotel-detail-time {
+    color: var(--text-secondary);
+  }
+
+  .hotel-detail-rooms {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hotel-detail-rooms li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-block: var(--space-3);
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .hotel-detail-room-name {
+    display: block;
+    font-weight: 500;
+  }
+
+  .hotel-detail-room-guests {
+    display: block;
+    font-size: var(--text-small);
+    color: var(--text-secondary);
+  }
+
+  .hotel-cancel-card {
+    justify-items: start;
+  }
+
+  .hotel-cancel-preview {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-4);
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hotel-cancel-preview div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  .hotel-cancel-preview dt {
+    color: var(--text-secondary);
+  }
+
+  .hotel-cancel-preview dd {
+    margin: 0;
+    text-align: end;
+  }
+
+  .hotel-cancel-preview-amount {
+    padding-block-start: var(--space-2);
+    border-block-start: 1px solid var(--border-subtle);
+    font-weight: 500;
+  }
+
+  .hotel-cancel-of {
+    font-weight: 400;
+    color: var(--text-secondary);
+    font-size: var(--text-small);
+  }
+
+  .hotel-detail-next {
+    padding-block-start: var(--space-2);
+  }
+
+  /* ------------------------------------------------------------------------
+     4. REFUND STATUS (PAY-03)
+     ------------------------------------------------------------------------ */
+  .hotel-refund-panel {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--card-padding);
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .hotel-refund-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .hotel-refund-head .hotel-section-label {
+    margin: 0;
+  }
+
+  .hotel-refund-amount {
+    margin: 0;
+    font-size: var(--text-editorial-sm);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hotel-refund-percent {
+    font-size: var(--text-small);
+    font-weight: 400;
+    color: var(--text-secondary);
+  }
+
+  .hotel-refund-copy,
+  .hotel-refund-date {
+    margin: 0;
+    font-size: var(--text-small);
+  }
+
+  .hotel-refund-date {
+    color: var(--text-muted);
+  }
+
+  /* ------------------------------------------------------------------------
+     5. REVIEW FORM & STARS (HTL-23)
+     ------------------------------------------------------------------------ */
+  .hotel-review-form,
+  .hotel-my-review {
+    display: grid;
+    gap: var(--space-4);
+    justify-items: start;
+  }
+
+  .hotel-review-form > * {
+    inline-size: 100%;
+  }
+
+  .hotel-my-review-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    inline-size: auto;
+  }
+
+  .hotel-star-input {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-inline-size: 0;
+  }
+
+  .hotel-star-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .hotel-star-option {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 44px;
+    font-size: 1.5rem;
+    line-height: 1;
+    color: var(--border-default);
+    cursor: pointer;
+    transition: color var(--duration-hover) var(--ease-calm);
+  }
+
+  .hotel-star-option[data-filled="true"] {
+    color: var(--text-primary);
+  }
+
+  .hotel-star-option:hover {
+    color: var(--accent);
+  }
+
+  .hotel-star-option:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .hotel-star-input:disabled .hotel-star-option {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  .hotel-star-value {
+    margin-inline-start: var(--space-2);
+    font-size: var(--text-small);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+}

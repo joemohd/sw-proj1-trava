@@ -31,6 +31,13 @@ export {
   listMyHotelBookings,
   getMyFlightBooking,
   getFlightETicketUrl,
+  normalizeHotelStatus,
+  createHotelBooking,
+  getMyHotelBooking,
+  cancelHotelBooking,
+  submitHotelReview,
+  updateReview,
+  deleteReview,
 } from "./bookings";
 
 export {
@@ -70,6 +77,18 @@ export type {
   FlightBookingListResponse,
   HotelReservationSummary,
   HotelReservationGroupsResponse,
+  HotelReservationRoom,
+  HotelRefundRecord,
+  HotelBookingRoomRequest,
+  CreateHotelBookingPayload,
+  CreatedHotelBooking,
+  HotelReviewReply,
+  MyHotelReview,
+  HotelBookingPayment,
+  HotelReservationDetail,
+  HotelRefundStatus,
+  CancelHotelBookingResponse,
+  HotelReviewPayload,
 } from "./bookings";
 
 export {
@@ -101,13 +120,26 @@ export type {
   SearchFlightsResponse,
 } from "./flights";
 
-export { searchHotels, listHotelReviews } from "./hotels";
+export {
+  searchHotels,
+  listHotelReviews,
+  getHotelDetails,
+  getAvailableRooms,
+  listCities,
+} from "./hotels";
 export type {
   SearchHotelsParams,
   HotelSearchItem,
   SearchHotelsResponse,
   HotelReviewItem,
   HotelReviewsPage,
+  HotelDetailsCancellationTier,
+  AvailableHotelRoom,
+  AvailableHotelRoomWithTotal,
+  HotelDetails,
+  AvailableRoomsParams,
+  AvailableRoomsResponse,
+  HotelCity,
 } from "./hotels";
 
 export {
