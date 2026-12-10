@@ -66,6 +66,13 @@ const tiers = (policies: Tier[] | undefined): RefundTierDto[] =>
     .map((tier) => ({ daysBefore: tier.daysBeforeService.startDay, refundPercentage: tier.refundPercentage }));
 
 /**
+ * HTL-10, PAY-02: hotel tiers also carry `daysBeforeCheckIn` (same value as `daysBefore`), matching the
+ * field name used by GET /api/hotels/:id, so clients can read one name for hotels. Additive only.
+ */
+export const hotelRefundTiers = (policies: Tier[] | undefined): RefundTierDto[] =>
+  tiers(policies).map(({ daysBefore, refundPercentage }) => ({ daysBefore, refundPercentage, daysBeforeCheckIn: daysBefore }));
+
+/**
  * PAY-01: pays Pending Payment bookings with Stripe PaymentIntents. A booking is confirmed only after the backend has
  * checked with Stripe that the PaymentIntent succeeded (webhook, or reading it back from Stripe), never because the
  * client says so. PAY-02: provider policies must be accepted (with a timestamp) before paying.
@@ -403,7 +410,7 @@ export class PaymentsService {
         providerType: 'hotel',
         providerId: hotel._id.toString(),
         name: hotel.name,
-        cancellationTiers: tiers(hotel.cancellationPolicies),
+        cancellationTiers: hotelRefundTiers(hotel.cancellationPolicies),
         checkInTime: minutesToTime(hotel.checkingPolicy?.checkInTime),
         checkOutTime: minutesToTime(hotel.checkingPolicy?.checkOutTime),
       },

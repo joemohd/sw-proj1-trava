@@ -16,10 +16,11 @@ import {
   BookingStatus,
   HotelBooking,
 } from '../database/schemas/expense.schema.js';
-import { Hotel, Room } from '../database/schemas/provider.schema.js';
+import { Hotel, Room, RoomType } from '../database/schemas/provider.schema.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import type { RefundResponseDto } from '../payments/dto/payment.dto.js';
 import { RefundsService, toRefundResponse } from '../payments/refunds.service.js';
+import { ADULT_AGE } from './hotel-booking.constants.js';
 import type { CreateReviewDto } from './dto/create-review.dto.js';
 import type { UpdateReviewDto } from './dto/update-review.dto.js';
 import type { ReplyReviewDto } from './dto/reply-review.dto.js';
@@ -32,7 +33,11 @@ import type {
 } from './dto/hotel-booking-response.dto.js';
 
 type BookingDoc = HydratedDocument<HotelBooking> & { _id: Types.ObjectId };
-type Group = 'upcoming' | 'past' | 'cancelled';
+type Group = 'pendingPayment' | 'upcoming' | 'past' | 'cancelled';
+type HotelRecord = Hotel & { _id: Types.ObjectId };
+type RoomInfo = { number: number | null; type: string | null };
+/** Hotels and room numbers/types for a set of bookings, resolved in one pass. */
+type BookingContext = { hotelsByRoom: Map<string, HotelRecord>; roomInfo: Map<string, RoomInfo> };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -44,6 +49,7 @@ export class HotelBookingsService {
     @InjectModel(HotelBooking.name) private readonly bookingModel: Model<HotelBooking>,
     @InjectModel(Hotel.name) private readonly hotelModel: Model<Hotel>,
     @InjectModel(Room.name) private readonly roomModel: Model<Room>,
+    @InjectModel(RoomType.name) private readonly roomTypeModel: Model<RoomType>,
     @Optional() private readonly refundsService?: RefundsService,
     @Optional() private readonly notificationsService?: NotificationsService,
   ) { }
@@ -56,19 +62,27 @@ export class HotelBookingsService {
       .sort({ startDate: -1 })
       .exec();
 
-    const hotelsByRoom = await this.hotelsForBookings(bookings);
-    const groups: Record<Group, HotelReservationSummaryDto[]> = { upcoming: [], past: [], cancelled: [] };
+    const context = await this.bookingContext(bookings);
+    const groups: Record<Group, HotelReservationSummaryDto[]> = { pendingPayment: [], upcoming: [], past: [], cancelled: [] };
+    const now = Date.now();
     for (const booking of bookings) {
-      if (booking.status === BookingStatus.PENDING_PAYMENT) continue;
-      groups[this.groupOf(booking)].push(this.toSummary(booking, hotelsByRoom));
+      if (booking.status === BookingStatus.PENDING_PAYMENT) {
+        // HTL-18: holds still within their 10 minutes can be paid; lapsed ones wait for the expiry sweeper
+        if (booking.holdExpiresAt && booking.holdExpiresAt.getTime() > now) {
+          groups.pendingPayment.push(this.toSummary(booking, context));
+        }
+        continue;
+      }
+      groups[this.groupOf(booking)].push(this.toSummary(booking, context));
     }
     return groups;
   }
 
   async getMine(bookingId: string, user: AuthenticatedUser): Promise<HotelReservationDetailDto> {
     const booking = await this.getOwnedBookingOrThrow(bookingId, user.id);
-    const hotelsByRoom = await this.hotelsForBookings([booking]);
-    return this.toDetail(booking, hotelsByRoom);
+    const context = await this.bookingContext([booking]);
+    const refund = await this.refundsService?.findForBooking(booking._id);
+    return this.toDetail(booking, context, refund ? toRefundResponse(refund) : null);
   }
 
   // ---- HTL-21, PAY-03, GEN-01: cancel -------------------------------------
@@ -262,7 +276,7 @@ export class HotelBookingsService {
 
   private guestCounts(booking: HotelBooking) {
     const ages = booking.rooms.flatMap((room) => room.guestAges);
-    const children = ages.filter((age) => age < 18).length;
+    const children = ages.filter((age) => age < ADULT_AGE).length;
     return { adults: ages.length - children, children, total: ages.length };
   }
 
@@ -275,28 +289,47 @@ export class HotelBookingsService {
     return tier ? tier.refundPercentage : 0;
   }
 
-  private toSummary(booking: BookingDoc, hotelsByRoom: Map<string, Hotel & { _id: Types.ObjectId }>) {
+  private toSummary(booking: BookingDoc, { hotelsByRoom, roomInfo }: BookingContext) {
     const hotel = this.hotelFromMap(booking, hotelsByRoom);
     return {
       id: booking._id.toString(),
       reference: booking._id.toString(),
       hotel: hotel ? { id: hotel._id.toString(), name: hotel.name } : null,
-      rooms: booking.rooms.map((room) => ({ roomId: room.roomId.toString(), guests: room.guestAges.length })),
+      rooms: booking.rooms.map((room) => {
+        const info = roomInfo.get(room.roomId.toString());
+        const childAges = room.guestAges.filter((age) => age < ADULT_AGE);
+        const pricePerNight = typeof room.pricePerNight === 'number' ? room.pricePerNight : null;
+        return {
+          roomId: room.roomId.toString(),
+          guests: room.guestAges.length,
+          // HTL-20: per-room details (additive fields)
+          number: info?.number ?? null,
+          type: info?.type ?? null,
+          pricePerNight,
+          adults: room.guestAges.length - childAges.length,
+          childAges,
+          price: pricePerNight === null ? null : pricePerNight * booking.nightsCount,
+        };
+      }),
       checkIn: booking.startDate,
       checkOut: this.checkoutOf(booking),
       nights: booking.nightsCount,
       guests: this.guestCounts(booking),
       total: booking.cost ?? null,
       status: this.displayStatus(booking),
+      // HTL-18: when an unpaid hold lapses; null once confirmed
+      holdExpiresAt: booking.holdExpiresAt ?? null,
     };
   }
 
-  private toDetail(booking: BookingDoc, hotelsByRoom: Map<string, Hotel & { _id: Types.ObjectId }>) {
+  private toDetail(booking: BookingDoc, context: BookingContext, refund: RefundResponseDto | null) {
     return {
-      ...this.toSummary(booking, hotelsByRoom),
+      ...this.toSummary(booking, context),
       policiesAcceptedAt: booking.policiesAcceptedAt ?? null,
       payment: booking.payment ?? null,
       review: booking.review ? this.reviewResponse(booking) : null,
+      // PAY-03: the cancellation refund, if one was issued
+      refund,
     };
   }
 
@@ -324,29 +357,45 @@ export class HotelBookingsService {
     return this.hotelModel.findById(room.hotelId).lean<Hotel & { _id: Types.ObjectId }>().exec();
   }
 
-  /** Resolve the hotel of every booking in one pass (roomId -> hotel). */
-  private async hotelsForBookings(bookings: HotelBooking[]): Promise<Map<string, Hotel & { _id: Types.ObjectId }>> {
+  /** Resolve each booked room's hotel, number and type in one pass. */
+  private async bookingContext(bookings: HotelBooking[]): Promise<BookingContext> {
     const roomIds = [...new Set(bookings.flatMap((b) => b.rooms.map((r) => r.roomId.toString())))];
-    const map = new Map<string, Hotel & { _id: Types.ObjectId }>();
-    if (!roomIds.length) return map;
+    const hotelsByRoom = new Map<string, HotelRecord>();
+    const roomInfo = new Map<string, RoomInfo>();
+    if (!roomIds.length) return { hotelsByRoom, roomInfo };
     const rooms = await this.roomModel
       .find({ _id: { $in: roomIds.map((id) => new Types.ObjectId(id)) } })
-      .lean<Array<{ _id: Types.ObjectId; hotelId: Types.ObjectId }>>()
+      .lean<Array<{ _id: Types.ObjectId; hotelId: Types.ObjectId; number?: number; roomTypeId?: Types.ObjectId }>>()
       .exec();
     const hotelIds = [...new Set(rooms.map((r) => r.hotelId.toString()))];
-    const hotels = await this.hotelModel
-      .find({ _id: { $in: hotelIds.map((id) => new Types.ObjectId(id)) } })
-      .lean<Array<Hotel & { _id: Types.ObjectId }>>()
-      .exec();
+    const typeIds = [...new Set(rooms.flatMap((r) => (r.roomTypeId ? [r.roomTypeId.toString()] : [])))];
+    const [hotels, types] = await Promise.all([
+      this.hotelModel
+        .find({ _id: { $in: hotelIds.map((id) => new Types.ObjectId(id)) } })
+        .lean<Array<HotelRecord>>()
+        .exec(),
+      typeIds.length
+        ? this.roomTypeModel
+            .find({ _id: { $in: typeIds.map((id) => new Types.ObjectId(id)) } })
+            .select('name')
+            .lean<Array<{ _id: Types.ObjectId; name: string }>>()
+            .exec()
+        : Promise.resolve([] as Array<{ _id: Types.ObjectId; name: string }>),
+    ]);
     const hotelById = new Map(hotels.map((h) => [h._id.toString(), h]));
+    const typeName = new Map(types.map((t) => [t._id.toString(), t.name]));
     for (const room of rooms) {
       const hotel = hotelById.get(room.hotelId.toString());
-      if (hotel) map.set(room._id.toString(), hotel);
+      if (hotel) hotelsByRoom.set(room._id.toString(), hotel);
+      roomInfo.set(room._id.toString(), {
+        number: room.number ?? null,
+        type: room.roomTypeId ? (typeName.get(room.roomTypeId.toString()) ?? null) : null,
+      });
     }
-    return map;
+    return { hotelsByRoom, roomInfo };
   }
 
-  private hotelFromMap(booking: HotelBooking, map: Map<string, Hotel & { _id: Types.ObjectId }>) {
+  private hotelFromMap(booking: HotelBooking, map: Map<string, HotelRecord>) {
     const roomId = booking.rooms[0]?.roomId?.toString();
     return roomId ? (map.get(roomId) ?? null) : null;
   }
