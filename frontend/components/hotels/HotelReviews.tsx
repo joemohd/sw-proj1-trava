@@ -6,7 +6,7 @@ import { EmptyState, LinkButton, Pagination } from "@/components/ui";
 import { ApiError, listHotelReviews, type HotelReviewItem, type HotelReviewsPage } from "@/lib/api";
 import { useCachedAuthUser } from "@/lib/auth/session-store";
 import { formatShortDateUtc } from "@/lib/format";
-import { reviewerName } from "@/lib/hotels/booking";
+import { reviewerId, reviewerName } from "@/lib/hotels/booking";
 import { HOTEL_PAGE_SIZE } from "@/lib/hotels/search-params";
 import { loginWithNext } from "@/lib/routes";
 import { formatRating } from "./HotelResultCard";
@@ -121,7 +121,8 @@ export function HotelReviews({ hotelId, initialPage, averageRating }: HotelRevie
                     <p className="hotel-review-reply-text">{review.reply.text}</p>
                   </div>
                 )}
-                {review.id && (
+                {/* No reporting your own review (GEN-09 targets other people's content). */}
+                {review.id && !(user && reviewerId(review.user) === user.id) && (
                   <LinkButton tone="quiet" className="hotel-review-report" onClick={() => handleReport(review)}>
                     Report
                   </LinkButton>

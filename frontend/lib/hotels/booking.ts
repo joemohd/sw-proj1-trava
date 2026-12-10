@@ -143,6 +143,14 @@ export function describeCancellationTiers(tiers: HotelDetailsCancellationTier[])
   return lines;
 }
 
+/** The reviewer's user id from the reviews endpoint's `user` field, if present. */
+export function reviewerId(user: unknown): string | null {
+  if (!user || typeof user !== "object") return null;
+  const record = user as Record<string, unknown>;
+  const id = record.id ?? record._id;
+  return typeof id === "string" ? id : null;
+}
+
 /**
  * Reviewer display name (ACC-12). The reviews endpoint currently returns only
  * `{ _id }` for the user (backend gap), so fall back to "Guest"; anonymised

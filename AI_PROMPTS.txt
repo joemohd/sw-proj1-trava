@@ -695,3 +695,17 @@ PROMPT: Push the two fix commits. Then build page 2, /hotels/[id]: generateMetad
 RESPONSE: Built /hotels/[id] as dynamic SSR with a cached hotel profile ('use cache', minutes) and uncached per-request availability inside Suspense; generateMetadata uses the hotel name and notFound() renders for missing or deactivated hotels (soft 404 with noindex, since it runs inside Suspense). Added lib/hotels/booking.ts (selection validation mirroring the backend DTO, tier wording, reviewer name fallback, PAY checkout route), lib/hotels/server-data.ts (shared cached hotel/cities), HotelProfile, HotelPoliciesPanel, RoomBooking, HotelReviews and ReportReviewDialog (the journal ReportDialog only supports posts and comments). Local holds returned 500 because the standalone Mongo container doesn't support transactions; with approval, recreated trava-local as a single-node replica set and reseeded. Playwright then passed all scenarios at both widths; screenshot review fixed a stale validation message after a 409, "0 adults"/"0 reviews" wording, an unexplained disabled "Add a child", a too-wide child-age select and raw 5xx text in the error banner.
 
 ================================================
+
+STUDENT: Eyad Nader
+DATE: 2026-12-10
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: In the local database only, insert a completed past hotel booking for nadia with a review and a hotel moderator reply, then test the reviews list and the Report dialog with Playwright (report once succeeds, report again gives 409 "already reported", guest goes to login) and fix bugs in my files.
+
+------------------------------------------------
+
+RESPONSE: Inserted three completed LOCAL TEST stays with reviews (one with a moderator reply, one hidden by an admin) into trava-local. Playwright passed at 1280 and 375: the list with reply, guest Report to login with next, empty-reason validation, a successful report, 409 already reported, and Escape closing the dialog. Fixed one issue: users could report their own review, so the Report action is now hidden on the signed-in user's own review. The only console error was a missing /favicon.ico in the shared app.
+
+================================================
