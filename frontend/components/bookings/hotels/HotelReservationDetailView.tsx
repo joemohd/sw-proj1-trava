@@ -21,7 +21,6 @@ import {
   type HotelReservationDetail,
 } from "@/lib/api";
 import { formatCents, formatShortDateUtc } from "@/lib/format";
-import { hotelCheckoutHref } from "@/lib/hotels/booking";
 import {
   canCancel,
   canReview,
@@ -29,6 +28,7 @@ import {
   guestsLabel,
   holdSecondsLeft,
   isStatus,
+  paymentStatusLabel,
   roomGuestsLabel,
   roomLabel,
   statusDisplay,
@@ -53,15 +53,6 @@ export interface HotelReservationDetailViewProps {
 }
 
 type LoadState = "ready" | "loading" | "not-found" | "error";
-
-const PAYMENT_LABELS: Record<string, string> = {
-  succeeded: "Paid",
-  processing: "Processing",
-  requires_payment_method: "Awaiting payment",
-  requires_confirmation: "Awaiting confirmation",
-  requires_action: "Awaiting authentication",
-  canceled: "Cancelled",
-};
 
 /**
  * One hotel reservation (HTL-20): breakdown, pending-payment recovery,
@@ -259,7 +250,7 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
                     <dt>Payment</dt>
                     <dd>
                       {booking.payment
-                        ? (PAYMENT_LABELS[booking.payment.status] ?? booking.payment.status)
+                        ? paymentStatusLabel(booking.payment.status)
                         : pending
                           ? "Not paid yet"
                           : "—"}
@@ -352,7 +343,7 @@ function PendingPaymentBanner({ bookingId, hotelId, seconds, expired, onExpire }
     </ButtonLink>
   ) : null;
   const pay = (
-    <ButtonLink href={hotelCheckoutHref(bookingId)} variant="primary" size="sm">
+    <ButtonLink href={ROUTES.hotelBookingPay(bookingId)} variant="primary" size="sm">
       Complete payment
     </ButtonLink>
   );

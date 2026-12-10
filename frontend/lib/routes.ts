@@ -60,6 +60,9 @@ export const ROUTES = {
     `/bookings/hotels/${encodeURIComponent(id)}/pay`,
   hotelBookingConfirmation: (id: string) =>
     `/bookings/hotels/${encodeURIComponent(id)}/confirmation`,
+  // Refund status — PAY-03
+  refundDetail: (refundId: string) =>
+    `/payments/refunds/${encodeURIComponent(refundId)}`,
   login: "/login",
   register: "/register",
   verifyEmail: "/verify-email",

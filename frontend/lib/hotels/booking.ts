@@ -16,14 +16,6 @@ export const MAX_ROOMS_PER_BOOKING = 10;
 export const MAX_ADULTS_PER_ROOM = 20;
 export const MAX_CHILD_AGE = 17;
 
-/**
- * Checkout for a held booking. For now this is the payments module's route
- * (origin/feature/PAY-payments-frontend: ROUTES.paymentCheckout("hotel", id)).
- * Switch to ROUTES.paymentCheckout / ROUTES.hotelBookingPay once PAY merges.
- */
-export const hotelCheckoutHref = (bookingId: string) =>
-  `/payments/hotel/${encodeURIComponent(bookingId)}`;
-
 export interface RoomGuests {
   adults: number;
   childAges: number[];

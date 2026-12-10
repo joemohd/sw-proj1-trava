@@ -12,6 +12,7 @@ import {
   type HotelCity,
   type HotelDetails,
 } from "@/lib/api";
+import { getServerHotelBooking, getServerHotelBookingPolicies } from "@/lib/api/server";
 
 export const HOTEL_CACHE_TAGS = {
   cities: "hotel-cities",
@@ -53,4 +54,22 @@ export async function getHotelLocation(hotel: HotelDetails) {
   const cities = await getCachedCities().catch(() => [] as HotelCity[]);
   const city = cities.find((item) => item.id === hotel.cityId);
   return { city: city?.name ?? null, country: city?.countryName ?? null };
+}
+
+/**
+ * The signed-in user's reservation and its policies for checkout and
+ * confirmation (PAY-02, HTL-17). Never cached. Either part is null when the
+ * server couldn't load it (expired session, backend down): the client view
+ * then loads it itself.
+ */
+export async function loadReservationForPayment(bookingId: string) {
+  const [booking, policies] = await Promise.all([
+    getServerHotelBooking(bookingId).catch(() => null),
+    getServerHotelBookingPolicies(bookingId).catch(() => null),
+  ]);
+  return {
+    missing: booking?.kind === "not-found",
+    booking: booking?.kind === "ok" ? booking.data : null,
+    policies: policies?.kind === "ok" ? policies.data : null,
+  };
 }

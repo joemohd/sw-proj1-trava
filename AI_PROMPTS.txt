@@ -705,3 +705,31 @@ PROMPT: New branch fix/HTL-hotels-backend-gaps from dev with 6 additive backend 
 RESPONSE: Implemented all six as additive changes. Reviews populate fullName/status (deactivated accounts show "Deleted user" with a null id, ACC-12) and filter review.isHidden in the list and counts (GEN-10); hotel details add city, country and reviewCount; reservation summaries add holdExpiresAt and per-room number/type/pricePerNight/adults/childAges/price, the detail adds the cancellation refund, and the list adds a pendingPayment group for holds still inside their 10 minutes; hotel policy tiers add daysBeforeCheckIn. Split HotelDetailsResponseDto into a shared base so the moderator response and the generated openapi.yaml stay unchanged apart from added lines (+73, no removals). Added 15 unit tests; 761 unit tests, 9 e2e tests (against a local replica-set database), lint (no new findings) and build pass; verified every field against the local database.
 
 ================================================
+
+STUDENT: Eyad Nader
+DATE: 2026-12-10
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: Pages 3 and 4, ahead of payments PR #51: new branch feature/HTL-hotels-pay from feature/HTL-hotels-frontend with origin/feature/PAY-payments-frontend merged in (local only; stop if conflicts touch their files). Build /bookings/hotels/[id]/pay and /bookings/hotels/[id]/confirmation as thin pages reusing their components per section 3 of the spec, and switch Reserve to /pay. Test with Playwright: pay with 4242 -> Confirmed + reference; declined 0002 -> error + retry; hold expiry -> payment disabled. Never print or store the Stripe keys. Show the diff before committing; push but no PR yet.
+
+------------------------------------------------
+
+RESPONSE: The merge had one conflict (lib/routes.ts, both sides added ROUTES helpers); stopped, asked, and kept both blocks. Their checkout and confirmation views lacked the hotel summary, early countdown and booking reference, so with approval I composed their parts (StripePaymentForm, ProviderPoliciesCard, payment API, helpers, payments.css) into HotelCheckoutView and HotelConfirmationView without editing their files. Added useHold (re-reads the deadline when the tab becomes visible) and StaySummary; Reserve and both "Complete payment" links now go to /bookings/hotels/[id]/pay. Lint, tsc and build pass. The Stripe keys in the environment were placeholders that Stripe rejected, so Playwright ran with only Stripe.js and /api/payments stubbed (real backend, database, holds and policies): all scenarios passed at 1280 and 375, with and without the backend PR #52 fields. The run against real Stripe test mode is still to be done.
+
+================================================
+
+STUDENT: Eyad Nader
+DATE: 2026-12-10
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: Two leftover checks from the spec on the local stack. ACC-02: create an unverified LOCAL TEST user in trava-local only, try to reserve a room, expect the 403 "verify your email" banner with a recovery link and no hold. GEN-16: keyboard-only Playwright pass over the search form and date pickers, room selection and child ages, the Report, cancel and review delete dialogs and the star rating; check visible focus, Escape closing dialogs and focus returning to the opener. Fix bugs in my files, committing pages 1/2/5/6 on feature/HTL-hotels-frontend and merging it into feature/HTL-hotels-pay. Show the diff before committing.
+
+------------------------------------------------
+
+RESPONSE: ACC-02 already worked. The keyboard pass found focus being lost whenever the focused control was disabled, removed or unmounted: failed Reserve, adding/removing children, Report Cancel/Send, after cancelling a reservation, posting/editing/deleting a review, and accepting the policies on /pay. Fixed by keeping pending buttons focusable, keeping the Report dialog mounted, and moving focus to the next logical element. Also fixed dialogs that couldn't reopen after Escape during a failing request, and added a scroll offset so the fixed navbar never covers the focused control. All checks pass at 1280 and 375. Reported, not changed (shared files): DatePicker doesn't move focus into the calendar and loses its Tab stop after changing month with the header buttons; /verify-email says "This link did not work" when opened without a token.
+
+================================================

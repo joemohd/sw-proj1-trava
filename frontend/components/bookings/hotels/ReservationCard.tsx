@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Badge, ButtonLink } from "@/components/ui";
 import type { HotelReservationSummary } from "@/lib/api";
 import { formatCents, formatShortDateUtc } from "@/lib/format";
-import { hotelCheckoutHref } from "@/lib/hotels/booking";
 import {
   formatTime,
   guestsLabel,
@@ -66,7 +65,7 @@ export function ReservationCard({ reservation }: { reservation: HotelReservation
       <footer className="hotel-reservation-actions">
         {pending && (
           <>
-            <ButtonLink href={hotelCheckoutHref(reservation.id)} variant="primary" size="sm">
+            <ButtonLink href={ROUTES.hotelBookingPay(reservation.id)} variant="primary" size="sm">
               Complete payment
             </ButtonLink>
             {reservation.holdExpiresAt && (

@@ -26,7 +26,6 @@ import { formatCents, formatShortDateUtc } from "@/lib/format";
 import {
   guestsInRoom,
   hasSelectionErrors,
-  hotelCheckoutHref,
   MAX_ADULTS_PER_ROOM,
   MAX_CHILD_AGE,
   toBookingPayload,
@@ -167,7 +166,7 @@ export function RoomBooking({
         toBookingPayload(hotelId, stay.checkIn, stay.checkOut, selection),
       );
       toast(`Rooms held for 10 minutes at ${hotelName}.`);
-      router.push(hotelCheckoutHref(booking.id));
+      router.push(ROUTES.hotelBookingPay(booking.id));
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.status === 401) {

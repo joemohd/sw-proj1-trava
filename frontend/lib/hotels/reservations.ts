@@ -68,6 +68,20 @@ export function isStatus(status: string, expected: BookingStatus): boolean {
   return normalizeHotelStatus(status) === expected;
 }
 
+const PAYMENT_LABELS: Record<string, string> = {
+  succeeded: "Paid",
+  processing: "Processing",
+  requires_payment_method: "Awaiting payment",
+  requires_confirmation: "Awaiting confirmation",
+  requires_action: "Awaiting authentication",
+  canceled: "Cancelled",
+};
+
+/** Plain wording for a Stripe PaymentIntent status. */
+export function paymentStatusLabel(status: string): string {
+  return PAYMENT_LABELS[status] ?? status;
+}
+
 /**
  * HTL-21: only a Confirmed reservation, and only before the check-in date
  * (backend: check-in at UTC midnight must be after today's UTC midnight).
