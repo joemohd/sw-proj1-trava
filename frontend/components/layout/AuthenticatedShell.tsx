@@ -23,6 +23,8 @@ export interface AuthenticatedShellProps {
   mainLabel?: string;
   /** Optional className for `<main>`. */
   mainClassName?: string;
+  /** Optional complete in-app return path, including query parameters. */
+  loginNextPath?: string;
   /** Render prop receiving the verified current user. */
   children: (user: UserProfile) => ReactNode;
 }
@@ -37,6 +39,7 @@ export function AuthenticatedShell({
   allowedRoles,
   mainLabel,
   mainClassName,
+  loginNextPath,
   children,
 }: AuthenticatedShellProps) {
   const router = useRouter();
@@ -49,7 +52,7 @@ export function AuthenticatedShell({
 
   useEffect(() => {
     let active = true;
-    const nextPath = pathname || ROUTES.dashboard;
+    const nextPath = loginNextPath || pathname || ROUTES.dashboard;
     const loginTarget = loginWithNext(nextPath);
     const allowedSet = allowedRolesKey
       ? new Set(allowedRolesKey.split("\0"))
@@ -80,7 +83,7 @@ export function AuthenticatedShell({
     return () => {
       active = false;
     };
-  }, [allowedRolesKey, pathname, router]);
+  }, [allowedRolesKey, loginNextPath, pathname, router]);
 
   const handleSignOut = async () => {
     if (signingOut) return;

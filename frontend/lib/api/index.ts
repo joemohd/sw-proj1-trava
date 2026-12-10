@@ -100,10 +100,14 @@ export type { NotificationItem, NotificationsPage } from "./notifications";
 
 export {
   CABIN_TYPES,
+  MAX_PASSENGERS_PER_BOOKING,
+  MAX_EXTRA_BAGS_PER_PASSENGER,
   listAirports,
   listAllAirports,
   searchFlights,
   getFlightDetails,
+  createFlightBooking,
+  getFlightBooking,
 } from "./flights";
 export type {
   CabinType,
@@ -116,6 +120,11 @@ export type {
   FlightStop,
   FlightCabinSummary,
   FlightSearchItem,
+  FlightDetailsSeat,
+  FlightDetailsCabin,
+  FlightCancellationTier,
+  FlightDetailsResponse,
+  CreateFlightBookingPayload,
   FlightLegPage,
   SearchFlightsResponse,
 } from "./flights";

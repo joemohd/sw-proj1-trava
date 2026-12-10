@@ -1,4 +1,5 @@
 import { apiFetch, type ApiFetchOptions } from "./client";
+import type { FlightBookingItem } from "./bookings";
 
 export const CABIN_TYPES = [
   "Economy",
@@ -6,6 +7,10 @@ export const CABIN_TYPES = [
   "Business",
   "First",
 ] as const;
+
+/** Mirrors the backend booking request bounds (FLT-19). */
+export const MAX_PASSENGERS_PER_BOOKING = 9;
+export const MAX_EXTRA_BAGS_PER_PASSENGER = 10;
 
 export type CabinType = (typeof CABIN_TYPES)[number];
 export type FlightSortBy = "price" | "duration" | "departureTime";
@@ -86,6 +91,55 @@ export interface FlightSearchItem {
   cabins: FlightCabinSummary[];
 }
 
+export interface FlightDetailsSeat {
+  row: number;
+  column: string;
+  type: "window" | "middle" | "aisle";
+  availability: "available" | "held" | "booked" | "blocked";
+}
+
+export interface FlightDetailsCabin {
+  name: CabinType;
+  seatPrice: number;
+  freeBagCount: number;
+  freeBagWeight: number;
+  seatCount: number;
+  availableSeats: number;
+  seats: FlightDetailsSeat[];
+}
+
+export interface FlightCancellationTier {
+  daysBeforeDeparture: number;
+  refundPercentage: number;
+}
+
+export interface FlightDetailsResponse {
+  id: string;
+  airline: FlightSearchItem["airline"];
+  number: string;
+  status: string;
+  departure: FlightStop;
+  arrival: FlightStop;
+  durationMinutes: number;
+  maxBagWeight: number;
+  cabins: FlightDetailsCabin[];
+  baggagePolicy: {
+    priceExtraBag: number;
+    maxExtraBagCount: number;
+  };
+  cancellationPolicy: FlightCancellationTier[];
+}
+
+export interface CreateFlightBookingPayload {
+  segments: { flightId: string; cabinName: CabinType }[];
+  passengers: {
+    fullName: string;
+    dateOfBirth: string;
+    passportNumber: string;
+    extraBagWeights: number[];
+  }[];
+}
+
 export interface FlightLegPage {
   items: FlightSearchItem[];
   page: number;
@@ -150,5 +204,31 @@ export function searchFlights(
 
 /** GET /api/flights/:id (FLT-17) */
 export function getFlightDetails(flightId: string, options?: ApiFetchOptions) {
-  return apiFetch<FlightSearchItem>(`/flights/${encodeURIComponent(flightId)}`, options);
+  return apiFetch<FlightDetailsResponse>(
+    `/flights/${encodeURIComponent(flightId)}`,
+    options,
+  );
+}
+
+/** POST /api/flight-bookings (FLT-19, FLT-21, FLT-22) */
+export function createFlightBooking(
+  body: CreateFlightBookingPayload,
+  options?: ApiFetchOptions,
+) {
+  return apiFetch<FlightBookingItem>("/flight-bookings", {
+    ...options,
+    method: "POST",
+    body,
+  });
+}
+
+/** GET /api/flight-bookings/:id (FLT-21, PAY-01) */
+export function getFlightBooking(
+  bookingId: string,
+  options?: ApiFetchOptions,
+) {
+  return apiFetch<FlightBookingItem>(
+    `/flight-bookings/${encodeURIComponent(bookingId)}`,
+    options,
+  );
 }

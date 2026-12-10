@@ -1,5 +1,5 @@
 import type { NavLinkItem } from "@/components/ui";
-import type { UserRole } from "@/lib/api";
+import type { PaymentBookingType, UserRole } from "@/lib/api";
 
 /** Stay criteria carried from search to hotel details (HTL-11 → HTL-15). */
 export interface HotelStayQuery {
@@ -26,6 +26,19 @@ export const ROUTES = {
   dashboard: "/dashboard",
   bookings: "/bookings",
   flights: "/flights",
+  flightDetails: (id: string) => `/flights/${encodeURIComponent(id)}`,
+  flightBook: "/flights/book",
+  flightCheckout: (bookingId: string) =>
+    `/flights/book/${encodeURIComponent(bookingId)}/checkout`,
+  paymentCheckout: (type: PaymentBookingType, bookingId: string) =>
+    `/payments/${type}/${encodeURIComponent(bookingId)}`,
+  paymentConfirmation: (paymentId: string) =>
+    `/payments/confirmation/${encodeURIComponent(paymentId)}`,
+  myFlightBookings: "/bookings/flights",
+  flightBookingDetails: (bookingId: string) =>
+    `/bookings/flights/${encodeURIComponent(bookingId)}`,
+  flightBookingSeats: (bookingId: string) =>
+    `/bookings/flights/${encodeURIComponent(bookingId)}/seats`,
   hotels: "/hotels",
   itineraries: "/itineraries",
   myItineraries: "/itineraries/mine",

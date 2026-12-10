@@ -1,0 +1,605 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  ApiError,
+  createFlightBooking,
+  getFlightDetails,
+  MAX_EXTRA_BAGS_PER_PASSENGER,
+  MAX_PASSENGERS_PER_BOOKING,
+  resendVerification,
+  type FlightDetailsResponse,
+  type UserProfile,
+} from "@/lib/api";
+import {
+  Button,
+  ButtonLink,
+  DatePicker,
+  FormField,
+  Heading,
+  Input,
+} from "@/components/ui";
+import { formatCents, formatDuration } from "@/lib/format";
+import { ROUTES } from "@/lib/routes";
+import type { BookingLegSelection } from "./FlightBookingScreen";
+
+interface PassengerFormData {
+  fullName: string;
+  dateOfBirth: string;
+  passportNumber: string;
+  extraBagWeights: number[];
+}
+
+interface FlightBookingFormProps {
+  legs: BookingLegSelection[];
+  passengerCounts: { adults: number; children: number; infants: number };
+  selectionError?: string;
+  user: UserProfile;
+}
+
+function emptyPassenger(): PassengerFormData {
+  return { fullName: "", dateOfBirth: "", passportNumber: "", extraBagWeights: [] };
+}
+
+function makeInitialPassengers(counts: FlightBookingFormProps["passengerCounts"]) {
+  const total = Math.min(
+    MAX_PASSENGERS_PER_BOOKING,
+    Math.max(1, counts.adults + counts.children + counts.infants),
+  );
+  return Array.from({ length: total }, emptyPassenger);
+}
+
+function passengerType(dateOfBirth: string, departureDate: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth) || !departureDate) return null;
+  const [year, month, day] = dateOfBirth.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day ||
+    dateOfBirth > departureDate
+  ) {
+    return null;
+  }
+  const age =
+    Number(departureDate.slice(0, 4)) -
+    year -
+    (departureDate.slice(5) < dateOfBirth.slice(5) ? 1 : 0);
+  if (age >= 12) return "Adult 12+";
+  if (age >= 2) return "Child 2–11";
+  return "Infant under 2 · 10% fare, no seat";
+}
+
+function legDescription(flight: FlightDetailsResponse) {
+  return `${flight.departure.iataCode} to ${flight.arrival.iataCode}`;
+}
+
+export function FlightBookingForm({
+  legs,
+  passengerCounts,
+  selectionError,
+  user,
+}: FlightBookingFormProps) {
+  // FLT-19/FLT-21/FLT-22: passenger types and the estimate are previews; the hold endpoint validates the final booking.
+  const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [flights, setFlights] = useState<FlightDetailsResponse[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(selectionError ?? null);
+  const [passengers, setPassengers] = useState(() => makeInitialPassengers(passengerCounts));
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [verificationMessage, setVerificationMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (selectionError || legs.length === 0) return;
+    const controller = new AbortController();
+    Promise.all(
+      legs.map((leg) => getFlightDetails(leg.flightId, { signal: controller.signal })),
+    )
+      .then(setFlights)
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setLoadError(
+          error instanceof ApiError
+            ? (error.messages[0] ?? "Flight details could not be loaded.")
+            : "Flight details could not be loaded. Try again.",
+        );
+      });
+    return () => controller.abort();
+  }, [legs, selectionError]);
+
+  const departureDate = flights?.[0]?.departure.localTime.slice(0, 10) ?? "";
+  const cabinOptions = flights?.map((flight, index) =>
+    flight.cabins.find((cabin) => cabin.name === legs[index]?.cabinName),
+  ) ?? [];
+  const maxExtraBags = flights?.length
+    ? Math.min(
+        MAX_EXTRA_BAGS_PER_PASSENGER,
+        ...flights.map((flight) => flight.baggagePolicy.maxExtraBagCount),
+      )
+    : 0;
+  const maxBagWeight =
+    flights?.length && cabinOptions.every(Boolean)
+      ? Math.min(
+          ...flights.map((flight, index) => {
+            const freeBagWeight = cabinOptions[index]?.freeBagWeight ?? 0;
+            return freeBagWeight > 0 ? freeBagWeight : flight.maxBagWeight;
+          }),
+        )
+      : 0;
+
+  const passengerTypes = passengers.map((passenger) =>
+    passengerType(passenger.dateOfBirth, departureDate),
+  );
+  const passengerSummary = useMemo(() => {
+    const adults = passengerTypes.filter((type) => type === "Adult 12+").length;
+    const children = passengerTypes.filter((type) => type === "Child 2–11").length;
+    const infants = passengerTypes.filter((type) =>
+      type?.startsWith("Infant"),
+    ).length;
+    return { adults, children, infants };
+  }, [passengerTypes]);
+
+  const fareTotal = flights?.reduce((total, flight, index) => {
+    const seatPrice = cabinOptions[index]?.seatPrice ?? 0;
+    return (
+      total +
+      seatPrice * (passengerSummary.adults + passengerSummary.children) +
+      Math.round(seatPrice * 0.1) * passengerSummary.infants
+    );
+  }, 0) ?? 0;
+  const baggageFee = flights?.reduce((total, flight) => {
+    const bagCount = passengers.reduce(
+      (count, passenger) => count + passenger.extraBagWeights.length,
+      0,
+    );
+    return total + flight.baggagePolicy.priceExtraBag * bagCount;
+  }, 0) ?? 0;
+
+  const updatePassenger = (
+    index: number,
+    field: keyof PassengerFormData,
+    value: string | number[],
+  ) => {
+    setPassengers((current) =>
+      current.map((passenger, passengerIndex) =>
+        passengerIndex === index
+          ? { ...passenger, [field]: value }
+          : passenger,
+      ),
+    );
+    setFieldErrors((current) => {
+      const next = { ...current };
+      delete next[`${index}.${field}`];
+      delete next.form;
+      return next;
+    });
+  };
+
+  const updateBagWeight = (passengerIndex: number, bagIndex: number, value: string) => {
+    const weight = value === "" ? 0 : Number(value);
+    const passenger = passengers[passengerIndex];
+    if (!passenger) return;
+    const nextWeights = [...passenger.extraBagWeights];
+    nextWeights[bagIndex] = weight;
+    updatePassenger(passengerIndex, "extraBagWeights", nextWeights);
+  };
+
+  const validate = (): boolean => {
+    const nextErrors: Record<string, string> = {};
+    if (!flights || flights.length !== legs.length) {
+      setFormError("Flight details are not ready. Try again before continuing.");
+      return false;
+    }
+    if (passengers.length === 0) {
+      nextErrors.form = "Add at least one passenger.";
+    }
+    if (passengers.length > MAX_PASSENGERS_PER_BOOKING) {
+      nextErrors.form = `A booking can include up to ${MAX_PASSENGERS_PER_BOOKING} passengers.`;
+    }
+    const types = passengers.map((passenger, index) => {
+      const passengerName = passenger.fullName.trim();
+      if (passengerName.length < 1 || passengerName.length > 100) {
+        nextErrors[`${index}.fullName`] = "Enter a name between 1 and 100 characters.";
+      }
+      if (!passenger.dateOfBirth) {
+        nextErrors[`${index}.dateOfBirth`] = "Enter the passenger's date of birth.";
+      } else if (!passengerType(passenger.dateOfBirth, departureDate)) {
+        nextErrors[`${index}.dateOfBirth`] =
+          "Enter a valid date of birth on or before the outbound departure.";
+      }
+      if (!/^[A-Za-z0-9]{5,20}$/.test(passenger.passportNumber.trim())) {
+        nextErrors[`${index}.passportNumber`] =
+          "Enter 5–20 letters or numbers, without spaces.";
+      }
+      if (passenger.extraBagWeights.length > maxExtraBags) {
+        nextErrors[`${index}.extraBagWeights`] =
+          `This flight allows up to ${maxExtraBags} extra bags per passenger.`;
+      }
+      if (
+        passenger.extraBagWeights.some(
+          (weight) => !Number.isInteger(weight) || weight < 1 || weight > maxBagWeight,
+        )
+      ) {
+        nextErrors[`${index}.extraBagWeights`] =
+          `Each extra bag must weigh between 1 and ${maxBagWeight} kg.`;
+      }
+      return passengerType(passenger.dateOfBirth, departureDate);
+    });
+
+    const normalizedPassports = passengers.map((passenger) =>
+      passenger.passportNumber.replace(/\s+/g, "").toUpperCase(),
+    );
+    if (new Set(normalizedPassports).size !== normalizedPassports.length) {
+      normalizedPassports.forEach((passport, index) => {
+        if (normalizedPassports.indexOf(passport) !== index) {
+          nextErrors[`${index}.passportNumber`] = "Each passenger needs a unique passport or ID number.";
+        }
+      });
+    }
+    const adults = types.filter((type) => type === "Adult 12+").length;
+    const infants = types.filter((type) => type?.startsWith("Infant")).length;
+    if (adults === 0) nextErrors.form = "At least one adult (12 or older) is required.";
+    if (infants > adults) nextErrors.form = "Each infant must travel with an adult.";
+
+    for (let index = 0; index < flights.length; index += 1) {
+      const cabin = cabinOptions[index];
+      if (!cabin) {
+        nextErrors.form = "The selected cabin is no longer available.";
+      } else if (cabin.availableSeats < adults + types.filter((type) => type === "Child 2–11").length) {
+        nextErrors.form = "There are not enough seats for this party. Choose another flight or reduce the number of seated passengers.";
+      }
+    }
+
+    setFieldErrors(nextErrors);
+    setFormError(nextErrors.form ?? null);
+    if (Object.keys(nextErrors).length > 0) {
+      const firstField = Object.keys(nextErrors).find((key) => key !== "form");
+      const [passengerIndex, field] = firstField?.split(".") ?? [];
+      const targetId =
+        passengerIndex && field
+          ? field === "extraBagWeights"
+            ? `passenger-${passengerIndex}-bag-0`
+            : `passenger-${passengerIndex}-${field}`
+          : passengers[0]
+            ? "passenger-0-dateOfBirth"
+            : null;
+      if (targetId) {
+        window.requestAnimationFrame(() => {
+          formRef.current?.querySelector<HTMLElement>(`#${targetId}`)?.focus();
+        });
+      }
+    }
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setConflict(false);
+    if (creating || !validate()) return;
+    if (!user.isVerified) {
+      setFormError("Verify your email address before creating a flight booking.");
+      return;
+    }
+
+    setCreating(true);
+    setFormError(null);
+    try {
+      const booking = await createFlightBooking({
+        segments: legs.map((leg) => ({
+          flightId: leg.flightId,
+          cabinName: leg.cabinName,
+        })),
+        passengers: passengers.map((passenger) => ({
+          fullName: passenger.fullName.trim(),
+          dateOfBirth: passenger.dateOfBirth,
+          passportNumber: passenger.passportNumber.trim(),
+          extraBagWeights: passenger.extraBagWeights,
+        })),
+      });
+      router.push(ROUTES.flightCheckout(booking.id));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        setConflict(true);
+        setFormError(
+          error.messages[0] ??
+            "Seats changed while you were entering details. Search again to check availability.",
+        );
+      } else if (error instanceof ApiError && error.status === 403 && !user.isVerified) {
+        setFormError("Verify your email address before creating a flight booking.");
+      } else {
+        setFormError(
+          error instanceof ApiError
+            ? (error.messages[0] ?? "Your booking could not be created.")
+            : "Your booking could not be created. Try again.",
+        );
+      }
+      setCreating(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (resending) return;
+    setResending(true);
+    setVerificationMessage(null);
+    try {
+      const response = await resendVerification(user.emailAddress);
+      setVerificationMessage(response.message);
+    } catch (error) {
+      setVerificationMessage(
+        error instanceof ApiError
+          ? (error.messages[0] ?? "We could not resend the verification email.")
+          : "We could not resend the verification email. Try again.",
+      );
+    } finally {
+      setResending(false);
+    }
+  };
+
+  if (loadError || selectionError) {
+    return (
+      <div className="app-container flights-page">
+        <div className="flight-error-panel" role="alert">
+          <Heading as="h1">Your flight selection needs attention</Heading>
+          <p>{loadError ?? selectionError}</p>
+          <ButtonLink href={ROUTES.flights} variant="secondary">Search flights again</ButtonLink>
+        </div>
+      </div>
+    );
+  }
+
+  if (!flights) {
+    return (
+      <div className="app-container flights-page" aria-busy="true">
+        <p className="eyebrow">Passenger details</p>
+        <Heading as="h1">Loading your selected flights</Heading>
+        <div className="flight-panel-skeleton" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="app-container flights-page flight-booking-page">
+      <header className="flights-page-header">
+        <p className="eyebrow">Booking · Passenger details</p>
+        <Heading as="h1">Who is travelling?</Heading>
+        <p className="flights-page-intro">
+          Passenger type is based on age on the outbound departure date. Prices are in USD.
+        </p>
+      </header>
+
+      {!user.isVerified && (
+        <section className="flight-verification-notice" aria-labelledby="verification-heading">
+          <div>
+            <Heading as="h2" id="verification-heading" scale="h3">Verify your email before booking</Heading>
+            <p>We sent a verification link to {user.emailAddress}. Booking creation is unavailable until your account is verified.</p>
+            {verificationMessage && <p role="status">{verificationMessage}</p>}
+          </div>
+          <Button variant="secondary" onClick={() => void handleResendVerification()} disabled={resending}>
+            {resending ? "Sending" : "Resend verification email"}
+          </Button>
+        </section>
+      )}
+
+      {formError && (
+        <div className="flight-error-panel" role="alert">
+          <p>{formError}</p>
+          {conflict && (
+            <ButtonLink href={ROUTES.flights} variant="secondary">Search for available flights</ButtonLink>
+          )}
+        </div>
+      )}
+
+      <form
+        ref={formRef}
+        className="flight-booking-layout"
+        onSubmit={(event) => void handleSubmit(event)}
+        noValidate
+      >
+        <div className="flight-passenger-list">
+          {passengers.map((passenger, index) => {
+            const type = passengerTypes[index];
+            const fieldKey = (field: keyof PassengerFormData) =>
+              fieldErrors[`${index}.${field}`];
+            return (
+              <section className="flight-passenger-card" key={`passenger-${index}`}>
+                <header className="flight-passenger-heading">
+                  <div>
+                    <p className="eyebrow">Passenger {index + 1}</p>
+                    <Heading as="h2" scale="h3">{type ?? "Enter date of birth"}</Heading>
+                  </div>
+                  {passengers.length > 1 && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      onClick={() => {
+                        setPassengers((current) => current.filter((_, itemIndex) => itemIndex !== index));
+                        setFieldErrors({});
+                      }}
+                    >
+                      Remove passenger
+                    </Button>
+                  )}
+                </header>
+                <div className="flight-passenger-fields">
+                  <Input
+                    id={`passenger-${index}-fullName`}
+                    name={`passenger-${index}-fullName`}
+                    label="Full name"
+                    maxLength={100}
+                    required
+                    autoComplete="name"
+                    value={passenger.fullName}
+                    error={fieldKey("fullName")}
+                    onChange={(event) => updatePassenger(index, "fullName", event.target.value)}
+                  />
+                  <DatePicker
+                    id={`passenger-${index}-dateOfBirth`}
+                    label="Date of birth"
+                    value={passenger.dateOfBirth}
+                    onChange={(value) => updatePassenger(index, "dateOfBirth", value)}
+                    max={departureDate}
+                    error={fieldKey("dateOfBirth")}
+                    clearable={false}
+                  />
+                  <Input
+                    id={`passenger-${index}-passportNumber`}
+                    name={`passenger-${index}-passportNumber`}
+                    label="Passport or ID number"
+                    minLength={5}
+                    maxLength={20}
+                    pattern="[A-Za-z0-9]{5,20}"
+                    required
+                    autoComplete="off"
+                    value={passenger.passportNumber}
+                    error={fieldKey("passportNumber")}
+                    onChange={(event) => updatePassenger(index, "passportNumber", event.target.value)}
+                    onBlur={(event) =>
+                      updatePassenger(index, "passportNumber", event.currentTarget.value.trim().toUpperCase())
+                    }
+                  />
+                </div>
+                <div className="flight-extra-baggage">
+                  <div>
+                    <h3>Extra baggage</h3>
+                    <p className="meta-text">
+                      Up to {maxExtraBags} bags per passenger · {maxBagWeight} kg maximum per bag
+                    </p>
+                  </div>
+                  <div className="flight-bag-controls">
+                    {passenger.extraBagWeights.map((weight, bagIndex) => (
+                      <div className="flight-bag-row" key={`bag-${bagIndex}`}>
+                        <FormField
+                          label={`Bag ${bagIndex + 1} weight (kg)`}
+                          htmlFor={`passenger-${index}-bag-${bagIndex}`}
+                          error={fieldErrors[`${index}.extraBagWeights`]}
+                        >
+                          <input
+                            id={`passenger-${index}-bag-${bagIndex}`}
+                            className="input tabular-val"
+                            type="number"
+                            min="1"
+                            max={maxBagWeight}
+                            step="1"
+                            inputMode="numeric"
+                            value={weight || ""}
+                            onChange={(event) => updateBagWeight(index, bagIndex, event.target.value)}
+                          />
+                        </FormField>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          type="button"
+                          onClick={() =>
+                            updatePassenger(
+                              index,
+                              "extraBagWeights",
+                              passenger.extraBagWeights.filter((_, itemIndex) => itemIndex !== bagIndex),
+                            )
+                          }
+                        >
+                          Remove bag
+                        </Button>
+                      </div>
+                    ))}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      disabled={passenger.extraBagWeights.length >= maxExtraBags || maxExtraBags === 0}
+                      onClick={() =>
+                        updatePassenger(index, "extraBagWeights", [
+                          ...passenger.extraBagWeights,
+                          1,
+                        ])
+                      }
+                    >
+                      Add extra bag
+                    </Button>
+                  </div>
+                  {fieldErrors[`${index}.extraBagWeights`] && passenger.extraBagWeights.length === 0 && (
+                    <p className="flight-field-error" role="alert">
+                      {fieldErrors[`${index}.extraBagWeights`]}
+                    </p>
+                  )}
+                </div>
+              </section>
+            );
+          })}
+          <div className="flight-add-passenger">
+            <Button
+              variant="secondary"
+              type="button"
+              disabled={passengers.length >= 9}
+              onClick={() => setPassengers((current) => [...current, emptyPassenger()])}
+            >
+              Add passenger
+            </Button>
+            <span className="meta-text">
+              {passengers.length} of {MAX_PASSENGERS_PER_BOOKING} passengers
+            </span>
+          </div>
+        </div>
+
+        <aside className="flight-booking-summary" aria-labelledby="booking-summary-heading">
+          <p className="eyebrow">Before payment</p>
+          <Heading as="h2" id="booking-summary-heading" scale="h3">Booking summary</Heading>
+          <div className="flight-summary-segments">
+            {flights.map((flight, index) => (
+              <div className="flight-summary-segment" key={flight.id}>
+                <p>{index === 0 ? "Outbound" : "Return"} · {legs[index]?.cabinName}</p>
+                <strong>{legDescription(flight)}</strong>
+                <span>{flight.airline.name} {flight.number}</span>
+                <time dateTime={flight.departure.localTime}>
+                  {flight.departure.localTime.replace("T", " ")} · {flight.departure.timeZone}
+                </time>
+                <span aria-hidden="true">to</span>
+                <time dateTime={flight.arrival.localTime}>
+                  {flight.arrival.localTime.replace("T", " ")} · {flight.arrival.timeZone}
+                </time>
+                <span className="meta-text">
+                  {formatDuration(flight.departure.timestamp, flight.arrival.timestamp)}
+                </span>
+              </div>
+            ))}
+          </div>
+          <dl className="flight-summary-costs">
+            <div>
+              <dt>Passengers</dt>
+              <dd>{passengers.length}</dd>
+            </div>
+            <div>
+              <dt>Adults · children · infants</dt>
+              <dd>{passengerSummary.adults} · {passengerSummary.children} · {passengerSummary.infants}</dd>
+            </div>
+            <div>
+              <dt>Flight fares</dt>
+              <dd className="tabular-val">{formatCents(fareTotal)}</dd>
+            </div>
+            <div>
+              <dt>Extra baggage</dt>
+              <dd className="tabular-val">{formatCents(baggageFee)}</dd>
+            </div>
+            <div className="flight-summary-total">
+              <dt>Estimated total</dt>
+              <dd className="tabular-val">{formatCents(fareTotal + baggageFee)}</dd>
+            </div>
+          </dl>
+          <p className="meta-text">
+            The final price and seat hold are confirmed by the booking service when you continue.
+          </p>
+          <Button type="submit" fullWidth disabled={creating || !user.isVerified}>
+            {creating ? "Creating your 10-minute hold" : "Continue to payment"}
+          </Button>
+          <Link className="flight-cancel-link" href={ROUTES.flights}>Return to flight search</Link>
+        </aside>
+      </form>
+    </div>
+  );
+}
