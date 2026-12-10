@@ -174,6 +174,12 @@ export class PublicItineraryDto extends ItineraryDetailDto {
   @ApiProperty({ type: BudgetSummaryDto }) budget: BudgetSummaryDto;
 }
 
+// ITN-14, ITN-16, ITN-18: one entry of the supported (seeded) currency list
+export class CurrencyOptionDto {
+  @ApiProperty({ example: 'EGP' }) code: string;
+  @ApiProperty({ example: 'Egyptian Pound' }) name: string;
+}
+
 export class SearchLinkDto {
   @ApiProperty({ example: 'GET' }) method: string;
   @ApiProperty({ example: '/api/hotels/search' }) path: string;

@@ -33,6 +33,7 @@ import { CreateItineraryDto } from './dto/create-itinerary.dto.js';
 import { CreateDayDto, ReorderDaysDto, UpdateDayDto } from './dto/day.dto.js';
 import {
   BudgetSummaryDto,
+  CurrencyOptionDto,
   ItineraryDetailDto,
   ItineraryFlightSearchDto,
   ItineraryHotelSearchDto,
@@ -71,6 +72,18 @@ export class ItinerariesController {
 
   // ---- public (guests allowed) ----
 
+  // GET /api/itineraries/currencies (ITN-14, ITN-16, ITN-18)
+  @Public()
+  @Get('currencies')
+  @ApiOperation({
+    summary: 'List the supported currencies for budget entries, costs and the display currency (ITN-14, ITN-16, ITN-18)',
+    description: 'The seeded currency list (GEN-12), sorted by code. Other codes are rejected by the budget endpoints.',
+  })
+  @ApiOkResponse({ type: CurrencyOptionDto, isArray: true })
+  currencies(): Promise<CurrencyOptionDto[]> {
+    return this.publicService.currencies();
+  }
+
   // GET /api/itineraries/public/search (ITN-20, ITN-21)
   @Public()
   @Get('public/search')
@@ -80,7 +93,7 @@ export class ItinerariesController {
       'q matches the title, a country (name or code) or a city name. Filter by country code, city id and duration (minDays/maxDays). 10 per page, most recently updated first.',
   })
   @ApiOkResponse({ type: ItineraryPageDto })
-  @ApiBadRequestResponse({ description: 'Invalid query.' })
+  @ApiBadRequestResponse({ description: 'Invalid query, or minDays greater than maxDays.' })
   searchPublic(@Query() query: PublicSearchQueryDto): Promise<ItineraryPageDto> {
     return this.publicService.search(query);
   }

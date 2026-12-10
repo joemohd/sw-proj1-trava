@@ -1,8 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { City } from '../database/schemas/city.schema.js';
 import { Country } from '../database/schemas/country.schema.js';
+import { Currency } from '../database/schemas/currency.schema.js';
 import {
   ClonebaseItinerary,
   Itinerary,
@@ -11,6 +12,7 @@ import {
 import { User, UserActivityStatus } from '../database/schemas/user.schema.js';
 import { BudgetSummaryService } from './budget-summary.service.js';
 import type {
+  CurrencyOptionDto,
   ItineraryDetailDto,
   ItineraryPageDto,
   PublicItineraryDto,
@@ -37,6 +39,7 @@ export class PublicItinerariesService {
     @InjectModel(City.name) private readonly cityModel: Model<City>,
     @InjectModel(Country.name) private readonly countryModel: Model<Country>,
     @InjectModel(User.name) private readonly userModel: Model<User>,
+    @InjectModel(Currency.name) private readonly currencyModel: Model<Currency>,
     private readonly presenter: ItineraryPresenter,
     private readonly budgetSummary: BudgetSummaryService,
   ) {}
@@ -45,8 +48,24 @@ export class PublicItinerariesService {
     return { visibility: ItineraryVisibility.PUBLIC, isHidden: { $ne: true } };
   }
 
+  // ITN-14, ITN-16, ITN-18: the seeded currencies the budget endpoints accept, so clients
+  // only offer codes the backend will take (GEN-12)
+  async currencies(): Promise<CurrencyOptionDto[]> {
+    const records = await this.currencyModel
+      .find()
+      .select('currency name')
+      .sort({ currency: 1 })
+      .lean<{ currency: string; name: string }[]>()
+      .exec();
+    return records.map((record) => ({ code: record.currency, name: record.name }));
+  }
+
   // ITN-21: keyword on title / country / city; filters by duration, country and city; 10 per page
   async search(query: PublicSearchQueryDto): Promise<ItineraryPageDto> {
+    // GEN-13: cross-field rule checked on the backend, not only in the search form
+    if (query.minDays !== undefined && query.maxDays !== undefined && query.minDays > query.maxDays) {
+      throw new BadRequestException('minDays must not be greater than maxDays.');
+    }
     const conditions: Record<string, unknown>[] = [this.publicFilter()];
 
     if (query.q) {
