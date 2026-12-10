@@ -110,7 +110,7 @@ function resolveNotificationHref(item: NotificationItem): string | null {
   const type = item.type.toLowerCase();
   const meta = item.metadata ?? {};
   if (typeof meta.itineraryId === "string" && meta.itineraryId) {
-    return `${ROUTES.itineraries}/${meta.itineraryId}`;
+    return ROUTES.myItinerary(meta.itineraryId);
   }
   if (typeof meta.postId === "string" && meta.postId) {
     return `${ROUTES.journal}/${meta.postId}`;
