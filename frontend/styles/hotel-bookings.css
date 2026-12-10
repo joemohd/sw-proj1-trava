@@ -411,6 +411,10 @@
   /* ------------------------------------------------------------------------
      6. CHECKOUT & CONFIRMATION (HTL-17) — everything else is in payments.css
      ------------------------------------------------------------------------ */
+  html:has(.pay-page .hotel-detail-facts) {
+    scroll-padding-block-start: calc(68px + env(safe-area-inset-top, 0px) + var(--space-4));
+  }
+
   .hotel-confirmation-reference {
     margin: var(--space-1) 0 0;
     font-family: var(--font-mono);

@@ -2,7 +2,7 @@
 
 import { Elements } from "@stripe/react-stripe-js";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import { PaymentPageFallback } from "@/components/payments/PaymentPageFallback";
 import { ProviderPoliciesCard } from "@/components/payments/ProviderPoliciesCard";
@@ -79,6 +79,7 @@ export function HotelCheckoutView(props: HotelCheckoutViewProps) {
 function CheckoutContent({ bookingId, initialBooking, initialPolicies }: HotelCheckoutViewProps) {
   const router = useRouter();
   const checkboxId = useId();
+  const paymentRef = useRef<HTMLElement>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [booking, setBooking] = useState(initialBooking);
   const [policies, setPolicies] = useState(initialPolicies);
@@ -219,6 +220,8 @@ function CheckoutContent({ bookingId, initialBooking, initialPolicies }: HotelCh
     setPhase({ kind: "preparing" });
     try {
       setPolicies(await acceptBookingPolicies("hotel", bookingId));
+      // GEN-16: the accept button goes away, so move focus on to the payment step
+      paymentRef.current?.focus();
       await preparePayment();
     } catch (error) {
       handleFlowError(error);
@@ -465,7 +468,7 @@ function CheckoutContent({ bookingId, initialBooking, initialPolicies }: HotelCh
             )}
             {!policies.accepted && (
               <div className="pay-step-actions">
-                <Button onClick={handleContinue} disabled={expired || busy} aria-busy={busy ? "true" : undefined}>
+                <Button onClick={handleContinue} disabled={expired} aria-busy={busy ? "true" : undefined}>
                   {busy ? (
                     <>
                       <Spinner /> Saving acceptance
@@ -480,6 +483,8 @@ function CheckoutContent({ bookingId, initialBooking, initialPolicies }: HotelCh
 
           {/* PAY-01 */}
           <section
+            ref={paymentRef}
+            tabIndex={-1}
             className={cn("pay-step", !policies.accepted && "is-locked")}
             aria-labelledby="pay-step-payment"
           >
