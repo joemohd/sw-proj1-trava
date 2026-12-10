@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Button,
   ChoiceCard,
@@ -397,7 +397,6 @@ export function RoomBooking({
             variant="primary"
             className="hotel-reserve-button"
             onClick={handleReserve}
-            disabled={reserving}
             status={reserving ? "pending" : "idle"}
             pendingLabel="Holding rooms…"
           >
@@ -436,6 +435,20 @@ function RoomGuestsEditor({ roomId, maxOccupancy, guests, error, onChange }: Roo
   const [adultsText, setAdultsText] = useState(String(guests.adults));
   const errorId = `room-${roomId}-error`;
   const atCapacity = guestsInRoom(guests) >= maxOccupancy;
+  const childrenRef = useRef<HTMLDivElement>(null);
+  const childCount = guests.childAges.length;
+  const prevChildCount = useRef(childCount);
+
+  // GEN-16: adding can disable "Add a child" and removing deletes the focused
+  // row, so move focus on: to the new child's age, or back to "Add a child".
+  useEffect(() => {
+    const previous = prevChildCount.current;
+    prevChildCount.current = childCount;
+    if (childCount === previous) return;
+    const target =
+      childCount > previous ? ".hotel-child-row:last-child select" : "button[data-add-child]";
+    childrenRef.current?.querySelector<HTMLElement>(target)?.focus();
+  }, [childCount]);
 
   return (
     <fieldset
@@ -461,7 +474,7 @@ function RoomGuestsEditor({ roomId, maxOccupancy, guests, error, onChange }: Roo
         fieldClassName="hotel-room-adults"
       />
 
-      <div className="hotel-room-children">
+      <div ref={childrenRef} className="hotel-room-children">
         <span className="field-label">Children</span>
         {guests.childAges.length === 0 && <p className="hotel-filters-note">No children in this room.</p>}
         <ul className="hotel-child-list">
@@ -500,6 +513,7 @@ function RoomGuestsEditor({ roomId, maxOccupancy, guests, error, onChange }: Roo
           variant="ghost"
           size="sm"
           disabled={atCapacity}
+          data-add-child
           onClick={() => onChange((prev) => ({ ...prev, childAges: [...prev.childAges, UNSET_AGE] }))}
         >
           Add a child

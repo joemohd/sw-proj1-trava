@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Badge,
@@ -110,6 +110,12 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
       active = false;
     };
   }, [hotelId, policies]);
+
+  // GEN-16: cancelling removes the button that had focus, so move to the refund.
+  const refundRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (cancelResult) refundRef.current?.focus();
+  }, [cancelResult]);
 
   const handleCancelled = (result: CancelHotelBookingResponse) => {
     setCancelResult(result.refund);
@@ -265,12 +271,14 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
             </div>
 
             {refund && (
-              <RefundStatusPanel
-                status={refund.status}
-                amount={refund.amount}
-                percent={refund.percent}
-                createdAt={refund.createdAt}
-              />
+              <div ref={refundRef} tabIndex={-1}>
+                <RefundStatusPanel
+                  status={refund.status}
+                  amount={refund.amount}
+                  percent={refund.percent}
+                  createdAt={refund.createdAt}
+                />
+              </div>
             )}
 
             {canCancel(booking) && (
