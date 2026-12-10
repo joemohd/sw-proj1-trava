@@ -1,0 +1,506 @@
+/* ==========================================================================
+   TRAVA PAYMENTS & REFUNDS — checkout, confirmation, refund status
+   PAY-01..PAY-04, FLT-22, FLT-23, HTL-17, HTL-18, GEN-16, GEN-17.
+   Consumes canonical tokens from styles/tokens.css. Calm, paper-first:
+   hairlines and tonal steps instead of shadows; one accent for the primary action.
+   ========================================================================== */
+
+@layer components {
+  /* ------------------------------------------------------------------------
+     1. PAGE FRAME
+     ------------------------------------------------------------------------ */
+  .pay-page {
+    display: grid;
+    align-content: start;
+    gap: var(--space-5);
+    padding-block: var(--space-6) var(--section-space);
+  }
+
+  .pay-page-narrow {
+    inline-size: min(100% - (var(--page-gutter) * 2), 44rem);
+  }
+
+  .pay-header {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .pay-header .breadcrumbs {
+    margin-block-end: var(--space-2);
+  }
+
+  .pay-title {
+    margin: 0;
+  }
+
+  .pay-mono {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .pay-hold-pending {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border-inline-start: 2px solid var(--accent);
+    background-color: var(--bg-secondary);
+    color: var(--text-secondary);
+  }
+
+  /* ------------------------------------------------------------------------
+     2. CHECKOUT LAYOUT — steps + summary (summary first in reading order)
+     ------------------------------------------------------------------------ */
+  .pay-layout {
+    display: grid;
+    gap: var(--grid-gap);
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  @media (min-width: 64rem) {
+    .pay-layout {
+      grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+      grid-template-areas: "steps summary";
+    }
+
+    .pay-layout > .pay-summary {
+      grid-area: summary;
+      position: sticky;
+      inset-block-start: calc(68px + var(--space-5));
+    }
+
+    .pay-layout > .pay-steps {
+      grid-area: steps;
+    }
+  }
+
+  .pay-summary-inner {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--card-padding);
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .pay-summary-inner > h2 {
+    margin: 0;
+  }
+
+  .pay-route {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: var(--space-3);
+    row-gap: var(--space-1);
+    color: var(--text-secondary);
+  }
+
+  .pay-route > .meta-text {
+    grid-column: 2;
+  }
+
+  .pay-route-codes {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-h3);
+    line-height: var(--leading-heading);
+    letter-spacing: var(--tracking-heading);
+    color: var(--text-primary);
+  }
+
+  .pay-route-line {
+    display: inline-block;
+    inline-size: 2rem;
+    block-size: 1px;
+    background-color: var(--border-strong);
+  }
+
+  .pay-currency-note {
+    margin: 0;
+  }
+
+  /* Ledger: long ids wrap instead of forcing horizontal scroll */
+  .pay-ledger .math-row dt {
+    flex-shrink: 0;
+  }
+
+  .pay-ledger .math-row dd {
+    min-inline-size: 0;
+  }
+
+  /* ------------------------------------------------------------------------
+     3. NUMBERED STEPS
+     ------------------------------------------------------------------------ */
+  .pay-steps {
+    display: grid;
+    gap: var(--grid-gap);
+    min-inline-size: 0;
+  }
+
+  .pay-step {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--card-padding);
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    transition: opacity var(--duration-base) var(--ease-calm);
+  }
+
+  .pay-step.is-locked {
+    background-color: var(--bg-primary);
+  }
+
+  .pay-step.is-locked .pay-step-title {
+    color: var(--text-muted);
+  }
+
+  .pay-step-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .pay-step-index {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+    flex-shrink: 0;
+    border: 1px solid var(--border-strong);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+  }
+
+  .pay-step.is-done .pay-step-index {
+    background-color: var(--accent);
+    border-color: var(--accent);
+    color: var(--text-on-accent);
+  }
+
+  .pay-step-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-h3);
+    font-weight: 400;
+    line-height: var(--leading-heading);
+    letter-spacing: var(--tracking-heading);
+  }
+
+  .pay-step-lede {
+    margin: 0;
+    max-inline-size: var(--measure-prose);
+    font-size: var(--text-small);
+    color: var(--text-secondary);
+    line-height: var(--leading-body);
+  }
+
+  .pay-step-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  /* ------------------------------------------------------------------------
+     4. PROVIDER POLICIES (PAY-02)
+     ------------------------------------------------------------------------ */
+  .pay-policies {
+    display: grid;
+    gap: var(--space-5);
+    container-type: inline-size;
+  }
+
+  .pay-policy-list {
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  .pay-policy + .pay-policy {
+    padding-block-start: var(--space-5);
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .pay-policy-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-3);
+    margin-block-end: var(--space-4);
+  }
+
+  .pay-policy-icon {
+    align-self: center;
+    color: var(--text-muted);
+  }
+
+  .pay-policy-name {
+    margin: 0;
+    font-size: var(--text-body);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .pay-policy-groups {
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  @container (min-width: 36rem) {
+    .pay-policy-groups {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-6);
+    }
+  }
+
+  .pay-policy-group {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+  }
+
+  .pay-policy-label {
+    margin: 0;
+    font-size: var(--text-caption);
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--text-muted);
+  }
+
+  .pay-tier-list {
+    display: grid;
+    margin: 0;
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .pay-tier-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-4);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--border-subtle);
+    font-size: var(--text-small);
+  }
+
+  .pay-tier-row dt {
+    color: var(--text-secondary);
+  }
+
+  .pay-tier-row dd {
+    margin: 0;
+    text-align: end;
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+  }
+
+  .pay-policy-note {
+    margin: 0;
+    font-size: var(--text-caption);
+    line-height: 1.5;
+    color: var(--text-muted);
+  }
+
+  .pay-accept {
+    display: grid;
+  }
+
+  .pay-accepted {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    background-color: var(--status-success-bg);
+    border: 1px solid color-mix(in oklab, var(--status-success) 30%, transparent);
+    font-size: var(--text-small);
+    color: var(--status-success);
+  }
+
+  /* ------------------------------------------------------------------------
+     5. PAYMENT FORM (PAY-01)
+     ------------------------------------------------------------------------ */
+  .pay-form {
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  .pay-element {
+    display: grid;
+    min-block-size: 12rem;
+  }
+
+  .pay-element-loading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  .pay-submit {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pay-verifying {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+    font-size: var(--text-body);
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+
+  .pay-testmode {
+    margin: 0;
+    padding-block-start: var(--space-4);
+    border-block-start: 1px dashed var(--border-default);
+    line-height: 1.55;
+  }
+
+  .pay-testmode-label {
+    margin-inline-end: var(--space-2);
+    font-weight: 600;
+    color: var(--status-warning);
+  }
+
+  /* ------------------------------------------------------------------------
+     6. ALERTS (role="alert" regions for errors, expiry, configuration)
+     ------------------------------------------------------------------------ */
+  .pay-alert {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border: 1px solid var(--border-default);
+    border-inline-start-width: 3px;
+    font-size: var(--text-small);
+    line-height: 1.5;
+    color: var(--text-primary);
+  }
+
+  .pay-alert p {
+    margin: 0;
+  }
+
+  .pay-alert.is-error {
+    background-color: var(--status-error-bg);
+    border-color: color-mix(in oklab, var(--status-error) 35%, transparent);
+    border-inline-start-color: var(--status-error);
+  }
+
+  .pay-alert.is-warning {
+    background-color: var(--status-warning-bg);
+    border-color: color-mix(in oklab, var(--status-warning) 35%, transparent);
+    border-inline-start-color: var(--status-warning);
+  }
+
+  .pay-alert code {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+  }
+
+  .pay-alert-title {
+    margin: 0;
+    font-size: var(--text-body);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .pay-expired .pay-actions {
+    margin-block-start: var(--space-2);
+  }
+
+  .pay-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .pay-back {
+    justify-content: flex-start;
+  }
+
+  /* ------------------------------------------------------------------------
+     7. RECEIPT, VERIFICATION & REFUND PANELS
+     ------------------------------------------------------------------------ */
+  .pay-panel {
+    display: grid;
+    gap: var(--space-5);
+    padding: var(--card-padding);
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .pay-refund-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .pay-refund-head h2 {
+    margin: 0;
+  }
+
+  .pay-amount {
+    margin: var(--space-1) 0 0;
+    font-family: var(--font-display);
+    font-size: var(--text-h1);
+    line-height: var(--leading-display);
+    letter-spacing: var(--tracking-display);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+  }
+
+  .pay-refund-copy {
+    margin: 0;
+    max-inline-size: var(--measure-prose);
+    font-size: var(--text-small);
+    line-height: var(--leading-body);
+    color: var(--text-secondary);
+  }
+
+  .pay-refund-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .pay-note {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: var(--text-small);
+    color: var(--text-secondary);
+  }
+
+  .pay-receipt {
+    border-block-start: 3px solid var(--status-success);
+  }
+
+  /* ------------------------------------------------------------------------
+     8. SKELETONS (geometry-matched, CLS = 0)
+     ------------------------------------------------------------------------ */
+  .pay-skeleton-ledger {
+    block-size: 8rem;
+  }
+
+  .pay-skeleton-policies {
+    block-size: 16rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pay-step {
+      transition: none;
+    }
+  }
+}

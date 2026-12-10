@@ -16,6 +16,7 @@ import {
 } from "@/components/ui";
 import {
   getFlightETicketUrl,
+  normalizeBookingStatus,
   type FlightBookingItem,
   type HotelReservationSummary,
 } from "@/lib/api";
@@ -184,14 +185,19 @@ export function CustomerJourneysBand({
     shouldShowFlightFirst(nextFlight, nextStay) &&
     Boolean(nextFlight?.segments[0]);
 
+  const nextFlightStatus = normalizeBookingStatus(nextFlight?.status);
   const footer =
     showFlight && nextFlight ? (
       <>
-        {nextFlight.status === "Pending Payment" ? (
-          <ButtonLink href={ROUTES.bookings} variant="primary" size="sm">
+        {nextFlightStatus === "Pending Payment" ? (
+          <ButtonLink
+            href={ROUTES.paymentCheckout("flight", nextFlight.id)}
+            variant="primary"
+            size="sm"
+          >
             Complete payment
           </ButtonLink>
-        ) : nextFlight.status === "Confirmed" ? (
+        ) : nextFlightStatus === "Confirmed" ? (
           <a
             href={getFlightETicketUrl(nextFlight.id)}
             className="dash-card-link"
