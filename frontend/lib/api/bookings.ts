@@ -84,20 +84,41 @@ export interface FlightBookingListResponse {
   cancelled: FlightBookingGroupPage;
 }
 
+/**
+ * One booked room. Everything after `guests` comes from the additive backend
+ * fields (PR #52, fix/HTL-hotels-backend-gaps) and is optional until it merges.
+ */
+export interface HotelReservationRoom {
+  roomId: string;
+  guests: number;
+  number?: number | null;
+  type?: string | null;
+  /** Integer cents, at booking time */
+  pricePerNight?: number | null;
+  adults?: number;
+  childAges?: number[];
+  /** nights × pricePerNight, integer cents */
+  price?: number | null;
+}
+
 export interface HotelReservationSummary {
   id: string;
   reference: string;
   hotel: { id: string; name: string } | null;
-  rooms: { roomId: string; guests: number }[];
+  rooms: HotelReservationRoom[];
   checkIn: string;
   checkOut: string;
   nights: number;
   guests: { adults: number; children: number; total: number };
   total: number | null;
   status: string;
+  /** HTL-18: when an unpaid hold lapses (optional: backend PR #52). */
+  holdExpiresAt?: string | null;
 }
 
 export interface HotelReservationGroupsResponse {
+  /** HTL-18: holds still inside their 10 minutes (optional: backend PR #52). */
+  pendingPayment?: HotelReservationSummary[];
   upcoming: HotelReservationSummary[];
   past: HotelReservationSummary[];
   cancelled: HotelReservationSummary[];
@@ -207,11 +228,27 @@ export interface HotelBookingPayment {
   lastError: string | null;
 }
 
-/** GET /api/hotel-bookings/:id (HTL-20). No holdExpiresAt or refund on this shape. */
+/** A refund record, as GET /api/refunds/:id returns it (PAY-03). */
+export interface HotelRefundRecord {
+  id: string;
+  bookingType: "hotel" | "flight";
+  bookingId: string;
+  /** Integer cents */
+  amount: number;
+  currency: string;
+  status: "Pending" | "Refunded" | "Failed";
+  stripeStatus?: string | null;
+  failureReason: string | null;
+  createdAt: string;
+}
+
+/** GET /api/hotel-bookings/:id (HTL-20). */
 export interface HotelReservationDetail extends HotelReservationSummary {
   policiesAcceptedAt: string | null;
   payment: HotelBookingPayment | null;
   review: MyHotelReview | null;
+  /** PAY-03: the cancellation refund (optional: backend PR #52). */
+  refund?: HotelRefundRecord | null;
 }
 
 export type HotelRefundStatus = "Pending" | "Refunded" | "Failed" | "none";

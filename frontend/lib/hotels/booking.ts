@@ -110,6 +110,8 @@ export function toBookingPayload(
 export interface TierLine {
   label: string;
   percent: number;
+  /** The tier's start day; null for the implicit 0% "no tier applies" line. */
+  startDay: number | null;
 }
 
 /**
@@ -131,14 +133,14 @@ export function describeCancellationTiers(tiers: HotelDetailsCancellationTier[])
     } else {
       label = `${start}–${upper} days before check-in`;
     }
-    return { label, percent: tier.refundPercentage };
+    return { label, percent: tier.refundPercentage, startDay: start };
   });
   const lowest = sorted[sorted.length - 1]?.daysBeforeCheckIn;
   if (lowest === undefined) {
-    return [{ label: "Any time before check-in", percent: 0 }];
+    return [{ label: "Any time before check-in", percent: 0, startDay: null }];
   }
   if (lowest > 0) {
-    lines.push({ label: `Less than ${lowest} ${lowest === 1 ? "day" : "days"} before check-in`, percent: 0 });
+    lines.push({ label: `Less than ${lowest} ${lowest === 1 ? "day" : "days"} before check-in`, percent: 0, startDay: null });
   }
   return lines;
 }

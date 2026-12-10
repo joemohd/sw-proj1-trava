@@ -49,6 +49,8 @@ export type {
   FlightBookingListResponse,
   HotelReservationSummary,
   HotelReservationGroupsResponse,
+  HotelReservationRoom,
+  HotelRefundRecord,
   HotelBookingRoomRequest,
   CreateHotelBookingPayload,
   CreatedHotelBooking,

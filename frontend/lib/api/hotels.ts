@@ -133,6 +133,10 @@ export interface HotelDetails {
   checkIn?: string;
   checkOut?: string;
   availableRooms?: AvailableHotelRoom[];
+  /** Location names and visible review count (optional: backend PR #52). */
+  city?: string | null;
+  country?: string | null;
+  reviewCount?: number;
 }
 
 export interface AvailableRoomsParams {

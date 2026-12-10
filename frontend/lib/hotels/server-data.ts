@@ -46,6 +46,10 @@ export async function getCachedHotel(hotelId: string): Promise<HotelDetails | nu
 
 /** "Oia, Santorini, Greece"-style location line from address + cityId. */
 export async function getHotelLocation(hotel: HotelDetails) {
+  // Newer backends return the names directly (PR #52); older ones need the lookup.
+  if (hotel.city !== undefined || hotel.country !== undefined) {
+    return { city: hotel.city ?? null, country: hotel.country ?? null };
+  }
   const cities = await getCachedCities().catch(() => [] as HotelCity[]);
   const city = cities.find((item) => item.id === hotel.cityId);
   return { city: city?.name ?? null, country: city?.countryName ?? null };

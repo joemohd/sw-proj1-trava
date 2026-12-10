@@ -130,7 +130,7 @@ async function HotelDetail({ params, searchParams }: HotelPageProps) {
         hotel={hotel}
         city={location.city}
         country={location.country}
-        reviewCount={reviews?.total ?? 0}
+        reviewCount={hotel.reviewCount ?? reviews?.total ?? 0}
         aside={
           <HotelPoliciesPanel
             checkInTime={hotel.checkInTime}
