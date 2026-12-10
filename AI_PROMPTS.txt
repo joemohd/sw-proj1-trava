@@ -639,3 +639,51 @@ RESPONSE: Created branch `feat/ACC-13-14-15-16-17-FLT-28` from `origin/dev` and 
 2. Added seat selection (`PATCH /api/flight-bookings/:id/seat`) in `FlightBookingsController` and `FlightBookingsService` (`FLT-28`) with atomic seat reservation on the flight and release of previous seats.
 
 ================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Mohamed Ali
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related Requirement: ITN-01..ITN-28 (analysis for the Milestone 2 itineraries frontend; no code written)
+Prompt:
+go throgh the whaole project to fully understand what we are building , focus on the the itineraire cmponents couse this ia the part of the project i am implementing , i have implemented it in the backend in milestone_1 and now i should implement it in the frontend as asked in milestone_2 of the project, take your time i dont mind but when we start to implement i do not want any mistakes or misunderstanding
+@docs/project-description.md @docs/milestone-2.md @docs/milestone-1.md
+How the output was used:
+Claude read the project description, both milestone documents, SPEC.md and the functional requirements, my itineraries backend module (controllers, DTOs, constants and services), and the existing frontend (the journal pages as the reference implementation, the UI kit, the API client, routes and the design-system docs). It explained what the itineraries frontend must cover, the Milestone 2 rendering strategy for each itinerary page (public detail = cached/static, search and private pages = dynamic), and how the frontend has to follow the backend contract exactly (every change returns the whole itinerary, money in major units with at most 2 decimals, 1-based day positions, null clears an optional activity field, linked bookings stay in USD). I used this as the plan for the next prompt. No files were changed in this step.
+================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Mohamed Ali
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related Requirement: ITN-01, ITN-03, ITN-05, ITN-07..ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-20, ITN-21, ITN-25..ITN-28, GEN-05, GEN-08, GEN-09, GEN-13, ACC-10, ACC-19, PAY-04
+Prompt:
+do what you recommend and see that is not break the instructions of the project or the milestone , i also got a spec fom my team leader as follows , read it and retell me what we have got to do :
+[Followed by my team leader's pasted spec for the Itineraries frontend module: required pre-reading (AGENTS.md, frontend/AGENTS.md, SPEC.md, the functional requirements, the Milestone 2 rendering table, the image upload rules, the backend itinerary controllers and DTOs, the journal pages as the reference implementation, the UI kit and the design skills); exact API types and wrappers for every itinerary endpoint; new routes newItinerary, myItinerary(id) and editItinerary(id); six pages (/itineraries, /itineraries/[id], /itineraries/mine, /itineraries/new, /itineraries/mine/[id], /itineraries/mine/[id]/edit); security rules (no tokens in browser storage, always apiFetch with cookies, guests go through loginWithNext, show the backend's validation errors); and a checklist (design tokens only, PublicShell or AuthenticatedShell, inline validation, a confirmation before every destructive action, skeletons, retry, empty states, toasts, responsive layout, accessibility, requirement IDs in comments and commits, lint and build passing).]
+How the output was used:
+Claude restated the spec, then implemented it on feat/ITN-itineraries-frontend:
+- Backend (small additions to my Milestone 1 module): a public GET /api/itineraries/currencies for the currency pickers (ITN-18), and public search now rejects minDays > maxDays with a 400. Tests were added for both; the itinerary tests pass. Three older backend spec files (itinerary-rules, itinerary-pdf, exchange-rate.service) fail the same way on a clean dev, so they were left unchanged.
+- frontend/lib/api/itineraries.ts rewritten so its types match the backend DTOs exactly, with a wrapper for every itinerary endpoint (including the PDF download as a file); old export names kept for existing callers. New routes added to frontend/lib/routes.ts.
+- The six pages under frontend/app/itineraries/ and their components under frontend/components/itineraries/: public search (SSR, filters in the URL, pagination), public detail (cached with cacheLife/cacheTag, metadata, not-found page, clone and report), my itineraries list, new itinerary form, the private dossier (with PDF, visibility and delete), and the planner (days with move/undo, activities with photos, budget entries, transport costs, linked bookings, budget panel with currency switch, hotel and flight search launchers). Every change refreshes the public page's cache through a server action. Styling lives in frontend/styles/itineraries.css using design tokens only.
+- Fixed two existing bugs outside the module: the dashboard itinerary card compared visibility with "Public" (the API returns "public") and now links to the private itinerary page, and the landing page read a cities field the public itinerary does not have (now uses cityGroups).
+Checks run: npm run lint clean and npm run build passing in frontend; backend build passing.
+My review: I went through the changes against my team leader's spec and the milestone rules before keeping them. Once I had my backend/.env set up and access to the team database, I ran both servers on my machine and opened the pages myself (that is how I learned that cloning is a button on the itinerary page, not part of search). I kept the design and the structure as they are, and I can explain how each page loads its data and why the public detail page is cached while the private ones are not.
+================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Mohamed Ali
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related Requirement: ITN-01, ITN-03, ITN-05, ITN-07..ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-20, ITN-21, ITN-25, ITN-26, ITN-28, GEN-13, ACC-19
+Prompt:
+can you do all the test and evaluation and report me
+How the output was used:
+Claude tested the itineraries module end to end against the team database with the seeded demo travellers, using scripts kept outside the repository (they are not part of the submission):
+- API test through the frontend's /api proxy: 67 checks, all passing. Covered public search and filters, the public detail and currency conversion, create/edit/delete for itineraries, days, activities, budget entries and transport costs, reorder and undo, photo upload to Cloudinary and removal, the budget summary in USD and EUR, the hotel and flight launchers, the PDF, cloning, and access rules (another user gets 404 on my private itinerary; private itineraries are hidden from public pages and cannot be cloned). Two first-run failures were wrong expectations in the test script, not app bugs.
+- Browser test in headless Chrome: 40 checks, all passing, as a guest, as two travellers and at phone width (390px, no horizontal scrolling). Confirmed that auth cookies are httpOnly and nothing is kept in localStorage or sessionStorage (ACC-19).
+- Bug found and fixed: the flight search drawer said "1 travelers"; it now uses the singular for one traveller.
+- Not tested: linking a real booking (the demo travellers have no confirmed bookings), submitting a report (it would create a real moderation case), uploading a photo by clicking in the planner (tested through the API), and the 60-day limit.
+- All test data (titled "[TEST] ...") was deleted afterwards.
+The test run also showed that my PC is close to its memory limit (the Next.js dev server crashed twice with "memory allocation failed"); this is a machine issue, not a code issue.
+My review: I read the full test report, including which first-run failures were mistakes in the test script rather than app bugs (for example, the publish message says "published" while the test looked for "public"). I agreed with leaving booking linking and report submission for a manual check later, because the demo accounts have no confirmed bookings and a real report would land in the admins' moderation queue. I kept the "1 traveler" fix.
+================================================
