@@ -27,7 +27,6 @@ export function ReportReviewDialog({ open, onOpenChange, reviewId, currentPath }
   const formId = `report-review-${reviewId}`;
 
   const handleOpenChange = (next: boolean) => {
-    if (submitting && !next) return;
     if (!next) {
       setReason("");
       setError(undefined);
@@ -89,7 +88,6 @@ export function ReportReviewDialog({ open, onOpenChange, reviewId, currentPath }
             form={formId}
             variant="primary"
             size="sm"
-            disabled={submitting}
             status={submitting ? "pending" : "idle"}
             pendingLabel="Sending…"
           >

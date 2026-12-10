@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, Dialog, LinkButton, Textarea, useToast } from "@/components/ui";
 import {
   ApiError,
@@ -35,6 +35,17 @@ export function ReservationReview({ bookingId, review, onChange }: ReservationRe
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  /** Selector to focus after the next render (GEN-16). */
+  const focusNext = useRef<string | null>(null);
+
+  // Switching between the form and the saved review removes the control that had
+  // focus, so each switch names where focus goes next.
+  useEffect(() => {
+    if (!focusNext.current) return;
+    sectionRef.current?.querySelector<HTMLElement>(focusNext.current)?.focus();
+    focusNext.current = null;
+  }, [editing, review]);
 
   const handleDelete = async () => {
     if (!review) return;
@@ -44,6 +55,7 @@ export function ReservationReview({ bookingId, review, onChange }: ReservationRe
       await deleteReview(review.id);
       setDeleting(false);
       setConfirmDelete(false);
+      focusNext.current = "#review-heading";
       onChange(null);
       toast("Your review was deleted.");
     } catch (err) {
@@ -53,8 +65,8 @@ export function ReservationReview({ bookingId, review, onChange }: ReservationRe
   };
 
   return (
-    <section className="hotel-detail-card" aria-labelledby="review-heading">
-      <h2 id="review-heading" className="hotel-section-title">
+    <section ref={sectionRef} className="hotel-detail-card" aria-labelledby="review-heading">
+      <h2 id="review-heading" tabIndex={-1} className="hotel-section-title">
         Your review
       </h2>
 
@@ -63,11 +75,19 @@ export function ReservationReview({ bookingId, review, onChange }: ReservationRe
           bookingId={bookingId}
           existing={editing ? review : null}
           onSaved={(saved) => {
+            focusNext.current = "#review-heading";
             onChange(saved);
             setEditing(false);
             toast(editing ? "Your review was updated." : "Thanks for reviewing your stay.");
           }}
-          onCancel={editing ? () => setEditing(false) : undefined}
+          onCancel={
+            editing
+              ? () => {
+                  focusNext.current = "button[data-edit-review]";
+                  setEditing(false);
+                }
+              : undefined
+          }
         />
       ) : (
         <div className="hotel-my-review">
@@ -91,7 +111,16 @@ export function ReservationReview({ bookingId, review, onChange }: ReservationRe
             </div>
           )}
           <div className="hotel-my-review-actions">
-            <Button type="button" variant="secondary" size="sm" onClick={() => setEditing(true)}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              data-edit-review
+              onClick={() => {
+                focusNext.current = ".hotel-star-option input:checked";
+                setEditing(true);
+              }}
+            >
               Edit review
             </Button>
             <LinkButton tone="quiet" onClick={() => setConfirmDelete(true)}>
@@ -104,7 +133,6 @@ export function ReservationReview({ bookingId, review, onChange }: ReservationRe
       <Dialog
         open={confirmDelete}
         onOpenChange={(open) => {
-          if (deleting) return;
           setConfirmDelete(open);
           if (!open) setDeleteError(null);
         }}
@@ -120,7 +148,6 @@ export function ReservationReview({ bookingId, review, onChange }: ReservationRe
               type="button"
               variant="destructive"
               size="sm"
-              disabled={deleting}
               status={deleting ? "pending" : "idle"}
               pendingLabel="Deleting…"
               onClick={handleDelete}
@@ -221,7 +248,6 @@ function ReviewForm({ bookingId, existing, onSaved, onCancel }: ReviewFormProps)
           type="submit"
           variant="primary"
           size="sm"
-          disabled={saving}
           status={saving ? "pending" : "idle"}
           pendingLabel="Saving…"
         >

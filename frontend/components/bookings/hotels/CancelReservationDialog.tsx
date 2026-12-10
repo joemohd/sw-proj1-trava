@@ -50,7 +50,6 @@ export function CancelReservationDialog({
     : null;
 
   const handleOpenChange = (next: boolean) => {
-    if (submitting) return;
     if (!next) setError(null);
     onOpenChange(next);
   };
@@ -89,7 +88,7 @@ export function CancelReservationDialog({
             type="button"
             variant="destructive"
             size="sm"
-            disabled={submitting || !preview}
+            disabled={!preview}
             status={submitting ? "pending" : "idle"}
             pendingLabel="Cancelling…"
             onClick={confirm}

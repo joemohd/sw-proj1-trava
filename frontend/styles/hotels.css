@@ -5,6 +5,11 @@
    ========================================================================== */
 
 @layer components {
+  /* GEN-16: controls focused by keyboard scroll to below the fixed 68px navbar, not under it. */
+  html:has(.hotel-search-form, .hotel-detail, .hotel-bookings-page) {
+    scroll-padding-block-start: calc(68px + env(safe-area-inset-top, 0px) + var(--space-4));
+  }
+
   /* ------------------------------------------------------------------------
      1. PAGE HEADER & SEARCH BAND (HTL-11)
      ------------------------------------------------------------------------ */

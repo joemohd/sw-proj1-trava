@@ -32,6 +32,7 @@ export function HotelReviews({ hotelId, initialPage, averageRating }: HotelRevie
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(initialPage ? null : "Reviews couldn't be loaded.");
   const [reporting, setReporting] = useState<string | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const currentPath = () => {
     const query = searchParams.toString();
@@ -58,6 +59,7 @@ export function HotelReviews({ hotelId, initialPage, averageRating }: HotelRevie
       return;
     }
     setReporting(review.id);
+    setReportOpen(true);
   };
 
   const total = data?.total ?? 0;
@@ -144,10 +146,12 @@ export function HotelReviews({ hotelId, initialPage, averageRating }: HotelRevie
         </>
       )}
 
+      {/* Stays mounted once opened: the dialog must close, not unmount, to return focus (GEN-16). */}
       {reporting && (
         <ReportReviewDialog
-          open
-          onOpenChange={(open) => !open && setReporting(null)}
+          key={reporting}
+          open={reportOpen}
+          onOpenChange={setReportOpen}
           reviewId={reporting}
           currentPath={currentPath()}
         />
