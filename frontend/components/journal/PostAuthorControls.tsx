@@ -9,9 +9,6 @@ export interface PostAuthorControlsProps {
   authorId: string | null;
 }
 
-/**
- * Shows an "Edit post" action only when the signed-in user is the post author (BLG-04).
- */
 export function PostAuthorControls({
   postId,
   authorId,

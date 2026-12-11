@@ -4,6 +4,14 @@ import { BookingStatus } from '../src/database/schemas/expense.schema.js';
 import { UserRole } from '../src/database/schemas/user.schema.js';
 import { bootE2eApp, E2eContext, registerAndVerifyUser } from './e2e-harness.js';
 
+interface HotelSearchItem {
+  id: string;
+}
+
+interface ReservationListItem {
+  id: string;
+}
+
 describe('Hotels, Hotel Bookings & Reviews Integration (e2e)', () => {
   let ctx: E2eContext;
   let countryId: string;
@@ -17,44 +25,41 @@ describe('Hotels, Hotel Bookings & Reviews Integration (e2e)', () => {
     ctx = await bootE2eApp();
     const eg = await ctx.connection.collection('countries').findOne({ code: 'EG' });
     const cairo = await ctx.connection.collection('cities').findOne({ name: 'Cairo', countryId: eg?._id });
-    if (!eg || !cairo) throw new Error('Seeded EG/Cairo reference data missing');
+    if (!eg || !cairo) {
+      throw new Error('Seeded EG/Cairo reference data missing');
+    }
     countryId = eg._id.toString();
     cityId = cairo._id.toString();
   });
 
   afterAll(async () => {
-    if (!ctx) return;
+    if (!ctx) {
+      return;
+    }
     const userObjIds = createdUserIds.map((id) => new Types.ObjectId(id));
     const provObjIds = createdProviderIds.map((id) => new Types.ObjectId(id));
     const roomObjIds = createdRoomIds.map((id) => new Types.ObjectId(id));
     const bookingObjIds = createdBookingIds.map((id) => new Types.ObjectId(id));
 
-    await Promise.all([
-      bookingObjIds.length
-        ? ctx.connection.collection('refunds').deleteMany({ bookingId: { $in: bookingObjIds } })
-        : Promise.resolve(),
-      bookingObjIds.length
-        ? ctx.connection.collection('expenses').deleteMany({ _id: { $in: bookingObjIds } })
-        : Promise.resolve(),
-      roomObjIds.length
-        ? ctx.connection.collection('rooms').deleteMany({ _id: { $in: roomObjIds } })
-        : Promise.resolve(),
-      provObjIds.length
-        ? ctx.connection.collection('room_types').deleteMany({ hotelId: { $in: provObjIds } })
-        : Promise.resolve(),
-      provObjIds.length
-        ? ctx.connection.collection('providers').deleteMany({ _id: { $in: provObjIds } })
-        : Promise.resolve(),
-      userObjIds.length
-        ? ctx.connection.collection('notifications').deleteMany({ userId: { $in: userObjIds } })
-        : Promise.resolve(),
-      userObjIds.length
-        ? ctx.connection.collection('refresh_tokens').deleteMany({ userId: { $in: userObjIds } })
-        : Promise.resolve(),
-      userObjIds.length
-        ? ctx.connection.collection('users').deleteMany({ _id: { $in: userObjIds } })
-        : Promise.resolve(),
-    ]);
+    const cleanupTasks: Promise<unknown>[] = [];
+    if (bookingObjIds.length) {
+      cleanupTasks.push(ctx.connection.collection('refunds').deleteMany({ bookingId: { $in: bookingObjIds } }));
+      cleanupTasks.push(ctx.connection.collection('expenses').deleteMany({ _id: { $in: bookingObjIds } }));
+    }
+    if (roomObjIds.length) {
+      cleanupTasks.push(ctx.connection.collection('rooms').deleteMany({ _id: { $in: roomObjIds } }));
+    }
+    if (provObjIds.length) {
+      cleanupTasks.push(ctx.connection.collection('room_types').deleteMany({ hotelId: { $in: provObjIds } }));
+      cleanupTasks.push(ctx.connection.collection('providers').deleteMany({ _id: { $in: provObjIds } }));
+    }
+    if (userObjIds.length) {
+      cleanupTasks.push(ctx.connection.collection('notifications').deleteMany({ userId: { $in: userObjIds } }));
+      cleanupTasks.push(ctx.connection.collection('refresh_tokens').deleteMany({ userId: { $in: userObjIds } }));
+      cleanupTasks.push(ctx.connection.collection('users').deleteMany({ _id: { $in: userObjIds } }));
+    }
+
+    await Promise.all(cleanupTasks);
     await ctx.close();
   });
 
@@ -62,7 +67,6 @@ describe('Hotels, Hotel Bookings & Reviews Integration (e2e)', () => {
     const suffix = `${Date.now()}_${Math.floor(Math.random() * 1000)}`;
     const modEmail = `e2e.htlmod.${suffix}@e2e.test`;
 
-    // 1. Admin creates hotel moderator & hotel
     const modRes = await request(ctx.app.getHttpServer())
       .post('/api/admin/moderators')
       .set('Cookie', ctx.adminCookie)
@@ -98,7 +102,6 @@ describe('Hotels, Hotel Bookings & Reviews Integration (e2e)', () => {
     const hotelId = hotelRes.body.id as string;
     createdProviderIds.push(hotelId);
 
-    // 2. Hotel moderator configures policies & creates room with availability
     await request(ctx.app.getHttpServer())
       .put(`/api/hotels/${hotelId}/policies`)
       .set('Cookie', modCookies)
@@ -135,13 +138,11 @@ describe('Hotels, Hotel Bookings & Reviews Integration (e2e)', () => {
       throw new Error(`addAvailability failed (${availRes.status}) for hotelId=${hotelId} roomId=${roomId}: ${JSON.stringify(availRes.body)}`);
     }
 
-    // 3. Public search finds the hotel & available room
     const searchRes = await request(ctx.app.getHttpServer())
       .get(`/api/hotels/search?city=Cairo&checkIn=${checkIn}&checkOut=${checkOut}&guests=2`)
       .expect(200);
-    expect(searchRes.body.items.some((h: { id: string }) => h.id === hotelId)).toBe(true);
+    expect(searchRes.body.items.some((h: HotelSearchItem) => h.id === hotelId)).toBe(true);
 
-    // 4. Verified user books room -> overlapping booking is rejected with 409
     const traveler = await registerAndVerifyUser(ctx, { prefix: 'htl', countryId });
     const otherTraveler = await registerAndVerifyUser(ctx, { prefix: 'htl2', countryId });
     createdUserIds.push(traveler.id, otherTraveler.id);
@@ -170,7 +171,6 @@ describe('Hotels, Hotel Bookings & Reviews Integration (e2e)', () => {
       })
       .expect(409);
 
-    // 5. Accept policies & pay -> Confirmed
     await request(ctx.app.getHttpServer())
       .post(`/api/bookings/hotel/${bookingId}/accept-policies`)
       .set('Cookie', traveler.cookies)
@@ -184,21 +184,18 @@ describe('Hotels, Hotel Bookings & Reviews Integration (e2e)', () => {
       .expect(201);
     expect(payRes.body.bookingStatus).toBe('confirmed');
 
-    // 6. Hotel moderator sees reservation (HTL-22)
     const resList = await request(ctx.app.getHttpServer())
       .get(`/api/hotels/${hotelId}/reservations`)
       .set('Cookie', modCookies)
       .expect(200);
-    expect(resList.body.items.some((r: { id: string }) => r.id === bookingId)).toBe(true);
+    expect(resList.body.items.some((r: ReservationListItem) => r.id === bookingId)).toBe(true);
 
-    // 7. Cancel booking -> refund issued (HTL-21)
     const cancelRes = await request(ctx.app.getHttpServer())
       .post(`/api/hotel-bookings/${bookingId}/cancel`)
       .set('Cookie', traveler.cookies)
       .expect(200);
     expect(cancelRes.body.status).toBe('cancelled');
 
-    // 8. Completed stay review & moderator reply (HTL-23, HTL-26)
     const completedBookRes = await request(ctx.app.getHttpServer())
       .post('/api/hotel-bookings')
       .set('Cookie', otherTraveler.cookies)
@@ -212,7 +209,6 @@ describe('Hotels, Hotel Bookings & Reviews Integration (e2e)', () => {
     const completedBookingId = completedBookRes.body.id as string;
     createdBookingIds.push(completedBookingId);
 
-    // Mark completed with past startDate so checkout (startDate + nightsCount) is in the past
     const pastIn = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000);
     await ctx.connection.collection('expenses').updateOne(
       { _id: new Types.ObjectId(completedBookingId) },

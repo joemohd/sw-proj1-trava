@@ -14,36 +14,51 @@ export class ApiError extends Error {
   }
 }
 
+interface ErrorMessagePayload {
+  message: unknown;
+}
+
 function extractErrorMessages(data: unknown, fallback: string): string[] {
   if (typeof data === "object" && data !== null && "message" in data) {
-    const msg = (data as { message: unknown }).message;
+    const msg = (data as ErrorMessagePayload).message;
     if (Array.isArray(msg)) {
       const strings = msg.filter((item): item is string => typeof item === "string" && item.length > 0);
-      if (strings.length > 0) return strings;
+      if (strings.length > 0) {
+        return strings;
+      }
     }
-    if (typeof msg === "string" && msg.length > 0) return [msg];
+    if (typeof msg === "string" && msg.length > 0) {
+      return [msg];
+    }
   }
   return [fallback];
 }
 
 export interface ApiFetchOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
-  /** Optional query parameters appended to the request path. */
   params?: Record<string, string | number | boolean | undefined | null>;
+}
+
+function normalizeApiPath(path: string): string {
+  if (path.startsWith("/api")) {
+    return path;
+  }
+  if (path.startsWith("/")) {
+    return `/api${path}`;
+  }
+  return `/api/${path}`;
 }
 
 function buildUrl(
   path: string,
   params?: ApiFetchOptions["params"],
 ): string {
-  const normalizedPath = path.startsWith("/api")
-    ? path
-    : `/api${path.startsWith("/") ? path : `/${path}`}`;
+  const normalizedPath = normalizeApiPath(path);
 
-  // Browser requests use the same-origin Next.js rewrite (/api/* -> backend)
-  // so HttpOnly auth cookies work without cross-origin issues.
-  // Server-side requests hit the backend origin directly.
-  const base = typeof window === "undefined" ? SERVER_API_URL : "";
+  let base = "";
+  if (typeof window === "undefined") {
+    base = SERVER_API_URL;
+  }
   const searchParams = new URLSearchParams();
 
   if (params) {
@@ -55,7 +70,11 @@ function buildUrl(
   }
 
   const query = searchParams.toString();
-  return `${base}${normalizedPath}${query ? `?${query}` : ""}`;
+  let querySuffix = "";
+  if (query) {
+    querySuffix = `?${query}`;
+  }
+  return `${base}${normalizedPath}${querySuffix}`;
 }
 
 function extractErrorMessage(data: unknown, fallback: string): string {
@@ -75,20 +94,16 @@ const AUTH_ENDPOINTS_WITHOUT_REFRESH = [
 let refreshPromise: Promise<boolean> | null = null;
 
 function shouldAttemptRefresh(path: string): boolean {
-  if (typeof window === "undefined") return false;
-  const normalized = path.startsWith("/api")
-    ? path
-    : `/api${path.startsWith("/") ? path : `/${path}`}`;
+  if (typeof window === "undefined") {
+    return false;
+  }
+  const normalized = normalizeApiPath(path);
   const pathname = normalized.split("?")[0];
   return !AUTH_ENDPOINTS_WITHOUT_REFRESH.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 }
 
-/**
- * Deduplicates concurrent 401 refresh attempts so refresh-token rotation
- * does not revoke a newly issued session when parallel requests fail together.
- */
 async function ensureSessionRefreshed(): Promise<boolean> {
   if (!refreshPromise) {
     refreshPromise = fetch(buildUrl("/auth/refresh"), {
@@ -104,10 +119,6 @@ async function ensureSessionRefreshed(): Promise<boolean> {
   return refreshPromise;
 }
 
-/**
- * Shared typed fetch wrapper for communicating with the NestJS backend.
- * Works seamlessly in both Server Components and Client Components.
- */
 export async function apiFetch<T>(
   path: string,
   { body, params, headers, ...init }: ApiFetchOptions = {},
@@ -121,16 +132,20 @@ export async function apiFetch<T>(
   }
 
   const url = buildUrl(path, params);
+  let resolvedBody: BodyInit | undefined;
+  if (body !== undefined) {
+    if (isFormData) {
+      resolvedBody = body;
+    } else {
+      resolvedBody = JSON.stringify(body);
+    }
+  }
+
   const requestInit: RequestInit = {
     ...init,
     credentials: "include",
     headers: resolvedHeaders,
-    body:
-      body === undefined
-        ? undefined
-        : isFormData
-          ? body
-          : JSON.stringify(body),
+    body: resolvedBody,
   };
 
   let response = await fetch(url, requestInit);
@@ -144,7 +159,12 @@ export async function apiFetch<T>(
 
   const contentType = response.headers.get("content-type") ?? "";
   const isJson = contentType.includes("application/json");
-  const data = isJson ? await response.json() : await response.text();
+  let data: unknown;
+  if (isJson) {
+    data = await response.json();
+  } else {
+    data = await response.text();
+  }
 
   if (!response.ok) {
     throw new ApiError(
@@ -155,4 +175,41 @@ export async function apiFetch<T>(
   }
 
   return data as T;
+}
+
+export async function apiFetchBlob(
+  path: string,
+  { params, headers, ...init }: Omit<ApiFetchOptions, "body"> = {},
+  fallbackError = "Download failed.",
+): Promise<Blob> {
+  const url = buildUrl(path, params);
+  const requestInit: RequestInit = {
+    ...init,
+    credentials: "include",
+    headers: new Headers(headers),
+  };
+
+  let response = await fetch(url, requestInit);
+
+  if (response.status === 401 && shouldAttemptRefresh(path)) {
+    const refreshed = await ensureSessionRefreshed();
+    if (refreshed) {
+      response = await fetch(url, requestInit);
+    }
+  }
+
+  if (!response.ok) {
+    const contentType = response.headers.get("content-type") ?? "";
+    let data: unknown = null;
+    if (contentType.includes("application/json")) {
+      data = await response.json().catch(() => null);
+    }
+    throw new ApiError(
+      response.status,
+      extractErrorMessage(data, response.statusText || fallbackError),
+      data,
+    );
+  }
+
+  return response.blob();
 }

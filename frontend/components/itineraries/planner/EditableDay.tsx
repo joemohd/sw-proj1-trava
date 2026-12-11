@@ -21,6 +21,7 @@ import {
   type ItineraryDetail,
   type ItineraryTransportCost,
 } from "@/lib/api";
+import { plural } from "@/lib/format";
 import {
   ActivityList,
   BudgetEntryList,
@@ -48,14 +49,45 @@ export interface ConfirmRequest {
   success: string;
 }
 
+interface EditingDay {
+  kind: "day";
+}
+
+interface EditingAddActivity {
+  kind: "add-activity";
+}
+
+interface EditingActivity {
+  kind: "activity";
+  id: string;
+}
+
+interface EditingAddBudget {
+  kind: "add-budget";
+}
+
+interface EditingBudget {
+  kind: "budget";
+  id: string;
+}
+
+interface EditingAddTransport {
+  kind: "add-transport";
+}
+
+interface EditingTransport {
+  kind: "transport";
+  id: string;
+}
+
 type Editing =
-  | { kind: "day" }
-  | { kind: "add-activity" }
-  | { kind: "activity"; id: string }
-  | { kind: "add-budget" }
-  | { kind: "budget"; id: string }
-  | { kind: "add-transport" }
-  | { kind: "transport"; id: string }
+  | EditingDay
+  | EditingAddActivity
+  | EditingActivity
+  | EditingAddBudget
+  | EditingBudget
+  | EditingAddTransport
+  | EditingTransport
   | null;
 
 export interface EditableDayProps {
@@ -69,11 +101,6 @@ export interface EditableDayProps {
   requestConfirm: (request: ConfirmRequest) => void;
 }
 
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
-/** One day in the planner (ITN-05, ITN-08, ITN-10, ITN-12, ITN-14, ITN-16, ITN-27). */
 export function EditableDay({
   itinerary,
   day,
@@ -92,9 +119,10 @@ export function EditableDay({
   const dayCount = itinerary.days.length;
   const label = `day ${day.dayNumber}`;
 
-  // ITN-08: move to a 1-based position; the new order and dates come back from the backend
   const moveTo = async (position: number) => {
-    if (moving || position === day.dayNumber || position < 1 || position > dayCount) return;
+    if (moving || position === day.dayNumber || position < 1 || position > dayCount) {
+      return;
+    }
     const from = day.dayNumber;
     setMoving(true);
     try {
@@ -119,12 +147,16 @@ export function EditableDay({
       day.budgets.length > 0 && plural(day.budgets.length, "budget entry", "budget entries"),
       transportCosts.length > 0 && plural(transportCosts.length, "transport cost", "transport costs"),
     ].filter(Boolean);
+    let detailsSuffix = "";
+    if (parts.length > 0) {
+      detailsSuffix = ` and its ${parts.join(", ")}`;
+    }
     requestConfirm({
       title: `Delete day ${day.dayNumber}?`,
       description: (
         <>
           Day {day.dayNumber} in {day.city.name}
-          {parts.length > 0 ? ` and its ${parts.join(", ")}` : ""} will be deleted. Later days move
+          {detailsSuffix} will be deleted. Later days move
           up one place and their dates shift.
           {day.bookings.length > 0 && " Linked bookings are unlinked, not cancelled."}
         </>
@@ -164,13 +196,16 @@ export function EditableDay({
           <option value="" disabled>
             Move to…
           </option>
-          {itinerary.days.map((other) =>
-            other.dayNumber === day.dayNumber ? null : (
+          {itinerary.days.map((other) => {
+            if (other.dayNumber === day.dayNumber) {
+              return null;
+            }
+            return (
               <option key={other.id} value={other.dayNumber}>
                 Position {other.dayNumber}
               </option>
-            ),
-          )}
+            );
+          })}
         </select>
       )}
       <LinkButton tone="quiet" onClick={() => setEditing({ kind: "day" })} aria-label={`Edit ${label}`}>
@@ -194,41 +229,181 @@ export function EditableDay({
   );
 
   const close = () => setEditing(null);
-  const editingActivity = editing?.kind === "activity" ? day.activities.find((item) => item.id === editing.id) : undefined;
-  const editingBudget = editing?.kind === "budget" ? day.budgets.find((item) => item.id === editing.id) : undefined;
-  const editingTransport =
-    editing?.kind === "transport" ? transportCosts.find((item) => item.id === editing.id) : undefined;
+  let editingActivity: (typeof day.activities)[number] | undefined;
+  if (editing?.kind === "activity") {
+    editingActivity = day.activities.find((item) => item.id === editing.id);
+  }
+  let editingBudget: (typeof day.budgets)[number] | undefined;
+  if (editing?.kind === "budget") {
+    editingBudget = day.budgets.find((item) => item.id === editing.id);
+  }
+  let editingTransport: ItineraryTransportCost | undefined;
+  if (editing?.kind === "transport") {
+    editingTransport = transportCosts.find((item) => item.id === editing.id);
+  }
+
+  let dayNotesOrForm: ReactNode = null;
+  if (editing?.kind === "day") {
+    dayNotesOrForm = (
+      <DayForm
+        title={`Edit day ${day.dayNumber}`}
+        submitLabel="Save day"
+        initial={{ cityId: day.city.id, notes: day.notes }}
+        preferredCountries={itinerary.countries}
+        onCancel={close}
+        onSubmit={async (values) => {
+          let nextCityId: string | undefined;
+          if (values.cityId !== day.city.id) {
+            nextCityId = values.cityId;
+          }
+          await run(
+            () =>
+              updateItineraryDay(itineraryId, day.id, {
+                cityId: nextCityId,
+                notes: values.notes,
+              }),
+            `Day ${day.dayNumber} saved`,
+          );
+          close();
+        }}
+      />
+    );
+  } else if (day.notes) {
+    dayNotesOrForm = <p className="itn-day-notes">{day.notes}</p>;
+  }
+
+  let activitiesContent: ReactNode = null;
+  if (day.activities.length > 0) {
+    activitiesContent = (
+      <ActivityList
+        activities={day.activities}
+        renderImages={(activity) => (
+          <ActivityImages
+            activity={activity}
+            run={run}
+            onRequestRemove={(target, image, index) =>
+              requestConfirm({
+                title: "Remove this photo?",
+                description: `Photo ${index + 1} of “${target.name}” will be removed from the activity.`,
+                confirmLabel: "Remove photo",
+                action: () => deleteActivityImage(target.id, image.id),
+                success: "Photo removed",
+              })
+            }
+          />
+        )}
+        renderTools={(activity) =>
+          itemTools(
+            `activity ${activity.name}`,
+            () => setEditing({ kind: "activity", id: activity.id }),
+            () =>
+              requestConfirm({
+                title: "Delete this activity?",
+                description: `“${activity.name}” and its photos will be removed from day ${day.dayNumber}.`,
+                confirmLabel: "Delete activity",
+                action: () => deleteActivity(activity.id),
+                success: "Activity deleted",
+              }),
+          )
+        }
+      />
+    );
+  } else if (editing?.kind !== "add-activity") {
+    activitiesContent = <p className="itn-empty-line">No activities yet.</p>;
+  }
+
+  let budgetsContent: ReactNode = null;
+  if (day.budgets.length > 0) {
+    budgetsContent = (
+      <BudgetEntryList
+        entries={day.budgets}
+        renderTools={(entry) => {
+          let noteLabel = "";
+          if (entry.note) {
+            noteLabel = ` “${entry.note}”`;
+          }
+          return itemTools(
+            `${BUDGET_CATEGORY_LABELS[entry.category]} budget entry`,
+            () => setEditing({ kind: "budget", id: entry.id }),
+            () =>
+              requestConfirm({
+                title: "Delete this budget entry?",
+                description: `The ${BUDGET_CATEGORY_LABELS[entry.category].toLowerCase()} entry${noteLabel} will be removed from day ${day.dayNumber}.`,
+                confirmLabel: "Delete entry",
+                action: () => deleteBudgetEntry(entry.id),
+                success: "Budget entry deleted",
+              }),
+          );
+        }}
+      />
+    );
+  } else if (editing?.kind !== "add-budget") {
+    budgetsContent = <p className="itn-empty-line">No budget entries yet.</p>;
+  }
+
+  let transportContent: ReactNode = null;
+  if (transportCosts.length > 0) {
+    transportContent = (
+      <TransportCostList
+        costs={transportCosts}
+        renderTools={(cost) =>
+          itemTools(
+            `${cost.mode} transport cost`,
+            () => setEditing({ kind: "transport", id: cost.id }),
+            () =>
+              requestConfirm({
+                title: "Delete this transport cost?",
+                description: `${cost.mode} from ${cost.fromCity.name} to ${cost.toCity.name} will be removed.`,
+                confirmLabel: "Delete transport",
+                action: () => deleteTransportCost(cost.id),
+                success: "Transport cost deleted",
+              }),
+          )
+        }
+      />
+    );
+  } else if (editing?.kind !== "add-transport") {
+    transportContent = <p className="itn-empty-line">No transport costs yet.</p>;
+  }
+
+  let bookingsContent: ReactNode;
+  if (day.bookings.length > 0) {
+    bookingsContent = (
+      <LinkedBookingList
+        bookings={day.bookings}
+        renderTools={(booking) => (
+          <span className="itn-entry-tools">
+            <LinkButton
+              tone="quiet"
+              aria-label={`Unlink ${booking.name}`}
+              onClick={() =>
+                requestConfirm({
+                  title: "Unlink this booking?",
+                  description: `${booking.name} will no longer appear on day ${day.dayNumber}. The booking itself is not cancelled.`,
+                  confirmLabel: "Unlink booking",
+                  action: () => unlinkItineraryBooking(itineraryId, booking.id),
+                  success: "Booking unlinked",
+                })
+              }
+            >
+              Unlink
+            </LinkButton>
+          </span>
+        )}
+      />
+    );
+  } else {
+    bookingsContent = <p className="itn-empty-line">No bookings linked to this day.</p>;
+  }
 
   return (
     <li className="itn-day" aria-busy={moving}>
       <DayHeading day={day} dayTotal={dayTotal} currency={currency} />
       {tools}
 
-      {editing?.kind === "day" ? (
-        <DayForm
-          title={`Edit day ${day.dayNumber}`}
-          submitLabel="Save day"
-          initial={{ cityId: day.city.id, notes: day.notes }}
-          preferredCountries={itinerary.countries}
-          onCancel={close}
-          onSubmit={async (values) => {
-            await run(
-              () =>
-                updateItineraryDay(itineraryId, day.id, {
-                  cityId: values.cityId !== day.city.id ? values.cityId : undefined,
-                  notes: values.notes,
-                }),
-              `Day ${day.dayNumber} saved`,
-            );
-            close();
-          }}
-        />
-      ) : (
-        day.notes && <p className="itn-day-notes">{day.notes}</p>
-      )}
+      {dayNotesOrForm}
 
       <div className="itn-day-card">
-        {/* ITN-10, ITN-12 */}
         <TimelineBlock
           title="Activities"
           action={
@@ -239,42 +414,7 @@ export function EditableDay({
             )
           }
         >
-          {day.activities.length > 0 ? (
-            <ActivityList
-              activities={day.activities}
-              renderImages={(activity) => (
-                <ActivityImages
-                  activity={activity}
-                  run={run}
-                  onRequestRemove={(target, image, index) =>
-                    requestConfirm({
-                      title: "Remove this photo?",
-                      description: `Photo ${index + 1} of “${target.name}” will be removed from the activity.`,
-                      confirmLabel: "Remove photo",
-                      action: () => deleteActivityImage(target.id, image.id),
-                      success: "Photo removed",
-                    })
-                  }
-                />
-              )}
-              renderTools={(activity) =>
-                itemTools(
-                  `activity ${activity.name}`,
-                  () => setEditing({ kind: "activity", id: activity.id }),
-                  () =>
-                    requestConfirm({
-                      title: "Delete this activity?",
-                      description: `“${activity.name}” and its photos will be removed from day ${day.dayNumber}.`,
-                      confirmLabel: "Delete activity",
-                      action: () => deleteActivity(activity.id),
-                      success: "Activity deleted",
-                    }),
-                )
-              }
-            />
-          ) : (
-            editing?.kind !== "add-activity" && <p className="itn-empty-line">No activities yet.</p>
-          )}
+          {activitiesContent}
           {editing?.kind === "add-activity" && (
             <ActivityForm
               defaultCurrency={defaultCurrency}
@@ -299,7 +439,6 @@ export function EditableDay({
           )}
         </TimelineBlock>
 
-        {/* ITN-14 */}
         <TimelineBlock
           title="Budget"
           action={
@@ -310,29 +449,7 @@ export function EditableDay({
             )
           }
         >
-          {day.budgets.length > 0 ? (
-            <BudgetEntryList
-              entries={day.budgets}
-              renderTools={(entry) =>
-                itemTools(
-                  `${BUDGET_CATEGORY_LABELS[entry.category]} budget entry`,
-                  () => setEditing({ kind: "budget", id: entry.id }),
-                  () =>
-                    requestConfirm({
-                      title: "Delete this budget entry?",
-                      description: `The ${BUDGET_CATEGORY_LABELS[entry.category].toLowerCase()} entry${
-                        entry.note ? ` “${entry.note}”` : ""
-                      } will be removed from day ${day.dayNumber}.`,
-                      confirmLabel: "Delete entry",
-                      action: () => deleteBudgetEntry(entry.id),
-                      success: "Budget entry deleted",
-                    }),
-                )
-              }
-            />
-          ) : (
-            editing?.kind !== "add-budget" && <p className="itn-empty-line">No budget entries yet.</p>
-          )}
+          {budgetsContent}
           {editing?.kind === "add-budget" && (
             <BudgetEntryForm
               defaultCurrency={defaultCurrency}
@@ -357,7 +474,6 @@ export function EditableDay({
           )}
         </TimelineBlock>
 
-        {/* ITN-16 */}
         <TimelineBlock
           title="Intercity transport"
           action={
@@ -368,27 +484,7 @@ export function EditableDay({
             )
           }
         >
-          {transportCosts.length > 0 ? (
-            <TransportCostList
-              costs={transportCosts}
-              renderTools={(cost) =>
-                itemTools(
-                  `${cost.mode} transport cost`,
-                  () => setEditing({ kind: "transport", id: cost.id }),
-                  () =>
-                    requestConfirm({
-                      title: "Delete this transport cost?",
-                      description: `${cost.mode} from ${cost.fromCity.name} to ${cost.toCity.name} will be removed.`,
-                      confirmLabel: "Delete transport",
-                      action: () => deleteTransportCost(cost.id),
-                      success: "Transport cost deleted",
-                    }),
-                )
-              }
-            />
-          ) : (
-            editing?.kind !== "add-transport" && <p className="itn-empty-line">No transport costs yet.</p>
-          )}
+          {transportContent}
           {editing?.kind === "add-transport" && (
             <TransportCostForm
               dayId={day.id}
@@ -421,7 +517,6 @@ export function EditableDay({
           )}
         </TimelineBlock>
 
-        {/* ITN-27 */}
         <TimelineBlock
           title="Linked bookings"
           action={
@@ -430,32 +525,7 @@ export function EditableDay({
             </LinkButton>
           }
         >
-          {day.bookings.length > 0 ? (
-            <LinkedBookingList
-              bookings={day.bookings}
-              renderTools={(booking) => (
-                <span className="itn-entry-tools">
-                  <LinkButton
-                    tone="quiet"
-                    aria-label={`Unlink ${booking.name}`}
-                    onClick={() =>
-                      requestConfirm({
-                        title: "Unlink this booking?",
-                        description: `${booking.name} will no longer appear on day ${day.dayNumber}. The booking itself is not cancelled.`,
-                        confirmLabel: "Unlink booking",
-                        action: () => unlinkItineraryBooking(itineraryId, booking.id),
-                        success: "Booking unlinked",
-                      })
-                    }
-                  >
-                    Unlink
-                  </LinkButton>
-                </span>
-              )}
-            />
-          ) : (
-            <p className="itn-empty-line">No bookings linked to this day.</p>
-          )}
+          {bookingsContent}
         </TimelineBlock>
       </div>
 

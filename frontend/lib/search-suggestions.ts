@@ -13,7 +13,7 @@ import {
   writeSessionCache,
 } from "@/lib/session-cache";
 
-export type SearchSuggestionGroup =
+type SearchSuggestionGroup =
   | "Recent"
   | "Airports"
   | "Destinations"
@@ -21,26 +21,19 @@ export type SearchSuggestionGroup =
 
 export interface SearchSuggestion {
   id: string;
-  /** Primary display label (e.g. "Cairo International" or "Santorini"). */
   label: string;
-  /** Secondary context line (e.g. "Cairo, Egypt" or "5 days · Japan"). */
   sublabel?: string;
-  /** Compact leading code badge (e.g. "CAI", "JP"). */
   code?: string;
-  /** Value inserted into the input when selected. */
   value: string;
-  /** Optional city/country name for carrying destination across search modes. */
   cityName?: string;
-  /** Optional entity ID (e.g. airportId or itineraryId). */
   entityId?: string;
-  /** Optional direct navigation href (e.g. jump straight to a public itinerary). */
   href?: string;
   group: SearchSuggestionGroup;
 }
 
 export type RecentSearchScope = "flights" | "hotels" | "itineraries";
 
-const SUGGEST_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const SUGGEST_CACHE_TTL_MS = 15 * 60 * 1000;
 const SUGGEST_KEY_PREFIX = "suggest:";
 
 function readSuggestCache<T>(key: string): T | null {
@@ -81,7 +74,9 @@ function airportToSuggestion(airport: AirportItem): SearchSuggestion {
 }
 
 function matchesAirport(airport: AirportItem, q: string): boolean {
-  if (!q) return true;
+  if (!q) {
+    return true;
+  }
   const haystack = [
     airport.iataCode,
     airport.name,
@@ -96,7 +91,9 @@ function matchesAirport(airport: AirportItem, q: string): boolean {
 
 async function getCachedCountries(signal?: AbortSignal): Promise<CountryOption[]> {
   const cached = readSuggestCache<CountryOption[]>("countries");
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
 
   try {
     const countries = await getCountries({ signal });
@@ -109,7 +106,9 @@ async function getCachedCountries(signal?: AbortSignal): Promise<CountryOption[]
 
 async function getCachedBaseAirports(signal?: AbortSignal): Promise<AirportItem[]> {
   const cached = readSuggestCache<AirportItem[]>("airports:base");
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
 
   try {
     const res = await listAirports({ page: 1 }, { signal });
@@ -120,28 +119,27 @@ async function getCachedBaseAirports(signal?: AbortSignal): Promise<AirportItem[
   }
 }
 
-/**
- * Instant synchronous lookup against cached airports for zero-latency UI updates.
- */
-export function getCachedAirportMatches(query: string): SearchSuggestion[] {
+function getCachedAirportMatches(query: string): SearchSuggestion[] {
   const q = normalizeQuery(query);
-  const queryCached = q ? readSuggestCache<AirportItem[]>(`airports:q:${q}`) : null;
+  let queryCached: AirportItem[] | null = null;
+  if (q) {
+    queryCached = readSuggestCache<AirportItem[]>(`airports:q:${q}`);
+  }
   if (queryCached) {
     return queryCached.slice(0, 6).map(airportToSuggestion);
   }
 
   const base = readSuggestCache<AirportItem[]>("airports:base");
-  if (!base) return [];
+  if (!base) {
+    return [];
+  }
   return base
     .filter((item) => matchesAirport(item, q))
     .slice(0, 6)
     .map(airportToSuggestion);
 }
 
-/**
- * Fetches airport suggestions with 2-tier caching (in-memory + sessionStorage).
- */
-export async function fetchAirportSuggestions(
+async function fetchAirportSuggestions(
   query: string,
   signal?: AbortSignal,
 ): Promise<SearchSuggestion[]> {
@@ -177,9 +175,13 @@ function buildDestinationSuggestions(
 
   for (const airport of airports) {
     const cityName = airport.city?.name?.trim();
-    if (!cityName) continue;
+    if (!cityName) {
+      continue;
+    }
     const key = `city:${cityName.toLowerCase()}`;
-    if (seen.has(key)) continue;
+    if (seen.has(key)) {
+      continue;
+    }
 
     const countryName = airport.country?.name ?? "";
     const haystack = `${cityName} ${countryName} ${airport.iataCode}`.toLowerCase();
@@ -197,12 +199,16 @@ function buildDestinationSuggestions(
       cityName,
       group: "Destinations",
     });
-    if (results.length >= 4) break;
+    if (results.length >= 4) {
+      break;
+    }
   }
 
   for (const country of countries) {
     const key = `country:${country.name.toLowerCase()}`;
-    if (seen.has(key)) continue;
+    if (seen.has(key)) {
+      continue;
+    }
     const haystack = `${country.name} ${country.code}`.toLowerCase();
     if (q && !q.split(" ").every((token) => haystack.includes(token))) {
       continue;
@@ -218,15 +224,14 @@ function buildDestinationSuggestions(
       cityName: country.name,
       group: "Destinations",
     });
-    if (results.length >= 6) break;
+    if (results.length >= 6) {
+      break;
+    }
   }
 
   return results;
 }
 
-/**
- * Fetches hotel destination suggestions (cities from cached airports + countries).
- */
 export async function fetchHotelDestinationSuggestions(
   query: string,
   signal?: AbortSignal,
@@ -249,7 +254,6 @@ export async function fetchHotelDestinationSuggestions(
         writeSuggestCache(cacheKey, res.items, false);
         airports = [...res.items, ...baseAirports];
       } catch {
-        // Fall back to baseAirports
       }
     }
   }
@@ -257,10 +261,7 @@ export async function fetchHotelDestinationSuggestions(
   return buildDestinationSuggestions(airports, countries, q);
 }
 
-/**
- * Fetches itinerary suggestions combining matching public itineraries + destinations.
- */
-export async function fetchItinerarySuggestions(
+async function fetchItinerarySuggestions(
   query: string,
   signal?: AbortSignal,
 ): Promise<SearchSuggestion[]> {
@@ -271,10 +272,12 @@ export async function fetchItinerarySuggestions(
   let itineraries: PublicItinerarySummary[] = cachedItineraries ?? [];
   if (!cachedItineraries) {
     try {
-      const page = await searchPublicItineraries(
-        q ? { q, page: 1 } : { page: 1 },
-        { signal },
-      );
+      let page: Awaited<ReturnType<typeof searchPublicItineraries>>;
+      if (q) {
+        page = await searchPublicItineraries({ q, page: 1 }, { signal });
+      } else {
+        page = await searchPublicItineraries({ page: 1 }, { signal });
+      }
       itineraries = page.items;
       writeSuggestCache(cacheKey, itineraries, false);
     } catch {
@@ -284,15 +287,21 @@ export async function fetchItinerarySuggestions(
 
   const itineraryItems: SearchSuggestion[] = itineraries
     .slice(0, 4)
-    .map((item) => ({
-      id: `itinerary:${item.id}`,
-      label: item.title,
-      sublabel: `${item.countries.join(", ")} · ${item.dayCount} ${item.dayCount === 1 ? "day" : "days"}`,
-      value: item.title,
-      entityId: item.id,
-      href: `${ROUTES.itineraries}/${item.id}`,
-      group: "Public itineraries",
-    }));
+    .map((item) => {
+      let dayUnit = "days";
+      if (item.dayCount === 1) {
+        dayUnit = "day";
+      }
+      return {
+        id: `itinerary:${item.id}`,
+        label: item.title,
+        sublabel: `${item.countries.join(", ")} · ${item.dayCount} ${dayUnit}`,
+        value: item.title,
+        entityId: item.id,
+        href: `${ROUTES.itineraries}/${item.id}`,
+        group: "Public itineraries",
+      };
+    });
 
   const destinations = (await fetchHotelDestinationSuggestions(q, signal)).slice(
     0,
@@ -302,48 +311,53 @@ export async function fetchItinerarySuggestions(
   return [...itineraryItems, ...destinations];
 }
 
-/**
- * Pre-warms reference caches (base airports + countries) quietly on idle/focus.
- */
-export function warmSearchCaches(): void {
+function warmSearchCaches(): void {
   void getCachedBaseAirports();
   void getCachedCountries();
 }
 
-/**
- * Reads recent search entries for a given search mode from localStorage.
- */
 export function getRecentSearches(scope: RecentSearchScope): SearchSuggestion[] {
-  if (typeof window === "undefined") return [];
+  if (typeof window === "undefined") {
+    return [];
+  }
   try {
     const raw = window.localStorage.getItem(RECENT_SEARCHES_STORAGE_KEY);
-    if (!raw) return [];
+    if (!raw) {
+      return [];
+    }
     const parsed = JSON.parse(raw) as Partial<
       Record<RecentSearchScope, SearchSuggestion[]>
     >;
     const items = parsed[scope];
-    return Array.isArray(items) ? items.slice(0, 4) : [];
+    if (Array.isArray(items)) {
+      return items.slice(0, 4);
+    }
+    return [];
   } catch {
     return [];
   }
 }
 
-/**
- * Persists a recent search entry for empty-focus recognition.
- */
 export function saveRecentSearch(
   scope: RecentSearchScope,
   entry: Omit<SearchSuggestion, "group">,
 ): void {
-  if (typeof window === "undefined" || !entry.value.trim()) return;
+  if (typeof window === "undefined" || !entry.value.trim()) {
+    return;
+  }
   try {
     const raw = window.localStorage.getItem(RECENT_SEARCHES_STORAGE_KEY);
-    const parsed: Partial<Record<RecentSearchScope, SearchSuggestion[]>> = raw
-      ? (JSON.parse(raw) as Partial<
-          Record<RecentSearchScope, SearchSuggestion[]>
-        >)
-      : {};
-    const existing = Array.isArray(parsed[scope]) ? parsed[scope] : [];
+    let parsed: Partial<Record<RecentSearchScope, SearchSuggestion[]>> = {};
+    if (raw) {
+      parsed = JSON.parse(raw) as Partial<
+        Record<RecentSearchScope, SearchSuggestion[]>
+      >;
+    }
+    let existing: SearchSuggestion[] = [];
+    const scopeItems = parsed[scope];
+    if (Array.isArray(scopeItems)) {
+      existing = scopeItems;
+    }
     const normalizedVal = entry.value.trim().toLowerCase();
     const deduped = existing.filter(
       (item) => item.value.trim().toLowerCase() !== normalizedVal,
@@ -360,6 +374,5 @@ export function saveRecentSearch(
     parsed[scope] = next;
     window.localStorage.setItem(RECENT_SEARCHES_STORAGE_KEY, JSON.stringify(parsed));
   } catch {
-    // Ignore storage quota / private-mode errors
   }
 }

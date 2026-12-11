@@ -38,8 +38,7 @@ export class AvailableRoomItemDto extends RoomResponseDto {
   totalStayPrice: number;
 }
 
-/** Fields shared by the public hotel details and the moderator's own-hotel response. */
-export class HotelDetailsBaseDto {
+class HotelDetailsBaseDto {
   @ApiProperty({ example: '665f1c2e9b1e8a0012345678' })
   id: string;
 
@@ -86,7 +85,6 @@ export class HotelDetailsBaseDto {
   availableRooms?: RoomResponseDto[];
 }
 
-// HTL-02: GET /api/hotels/:id. The last three fields are additive; the moderator response doesn't include them.
 export class HotelDetailsResponseDto extends HotelDetailsBaseDto {
   @ApiPropertyOptional({ type: String, nullable: true, example: 'Cairo', description: 'City name.' })
   city?: string | null;
@@ -178,6 +176,12 @@ export class HotelReviewReplySummaryDto {
   repliedAt: Date;
 }
 
+export interface HotelReviewUserSummary {
+  _id: string;
+  id: string | null;
+  fullName: string;
+}
+
 export class HotelReviewItemDto {
   @ApiProperty({ type: String, nullable: true, example: '665f1c2e9b1e8a0012345690' })
   id: string | null;
@@ -194,13 +198,12 @@ export class HotelReviewItemDto {
   @ApiProperty({ type: Date, nullable: true })
   createdAt: Date | null;
 
-  // HTL-24, ACC-12: reviewer; deactivated accounts show as "Deleted user" with a null id
   @ApiProperty({
     type: Object,
     nullable: true,
     description: 'Reviewer: { _id, id, fullName }. A deactivated account has id null and fullName "Deleted user".',
   })
-  user: { _id: string; id: string | null; fullName: string } | null;
+  user: HotelReviewUserSummary | null;
 }
 
 export class HotelReviewsPageDto {

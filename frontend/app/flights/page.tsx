@@ -3,18 +3,21 @@ import { Suspense } from "react";
 import {
   ApiError,
   listAllAirports,
+  listUpcomingFlights,
   MAX_PASSENGERS_PER_BOOKING,
   searchFlights,
 } from "@/lib/api";
-import type { AirportItem, SearchFlightsResponse } from "@/lib/api";
+import type { AirportItem } from "@/lib/api";
 import { PublicShell } from "@/components/layout/PublicShell";
-import { ButtonLink, EmptyState, Heading, SkeletonLine } from "@/components/ui";
+import { ButtonLink, Card, SkeletonBlock, SkeletonLine } from "@/components/ui";
 import { ROUTES } from "@/lib/routes";
+import { SearchError, TripSearchHeader } from "@/components/search/SearchPresentation";
+import { FlightFilters } from "@/components/flights/FlightFilters";
 import { FlightResults } from "@/components/flights/FlightResults";
 import { FlightSearchForm } from "@/components/flights/FlightSearchForm";
 import {
-  queryStringValue,
   readFlightSearchValues,
+  serializeFlightSearchValues,
   type FlightSearchQuery,
 } from "@/components/flights/flight-search-helpers";
 
@@ -29,18 +32,24 @@ interface FlightsPageProps {
 }
 
 function messageFrom(error: unknown, fallback: string): string {
-  return error instanceof ApiError
-    ? (error.messages[0] ?? fallback)
-    : fallback;
+  if (error instanceof ApiError) {
+    return error.messages[0] ?? fallback;
+  }
+  return fallback;
 }
 
 function FlightSearchSkeleton() {
   return (
-    <div className="app-container flights-page">
-      <SkeletonLine variant="short" />
-      <SkeletonLine variant="title" />
-      <div className="flight-panel-skeleton" aria-hidden="true" />
-      <div className="flight-panel-skeleton" aria-hidden="true" />
+    <div className="app-container refine-results-layout trip-results-layout">
+      <div className="refine-results-aside" />
+      <div className="refine-results-main search-results-list" role="status" aria-busy="true" aria-label="Loading flights">
+        {[0, 1].map((index) => (
+          <Card as="div" key={index} className="search-result-card flight-result">
+            <SkeletonLine variant="title" />
+            <SkeletonBlock className="flight-result-skeleton-block" />
+          </Card>
+        ))}
+      </div>
     </div>
   );
 }
@@ -48,6 +57,16 @@ function FlightSearchSkeleton() {
 async function FlightSearchContent({ searchParams }: FlightsPageProps) {
   const query = await searchParams;
   const search = readFlightSearchValues(query);
+  const browsing = !search.departureAirportId || !search.arrivalAirportId || !search.departureDate;
+  const invalidPassengerSearch = search.infants > search.adults ||
+    search.adults + search.children + search.infants > MAX_PASSENGERS_PER_BOOKING;
+  const searchKey = serializeFlightSearchValues(search).toString();
+  const { departureAirportId, arrivalAirportId, departureDate, returnDate, adults, children, infants, cabin } = search;
+  const formKey = JSON.stringify([departureAirportId, arrivalAirportId, departureDate, returnDate, adults, children, infants, cabin]);
+  let priceError: string | undefined;
+  if (search.minPrice !== undefined && search.maxPrice !== undefined && search.minPrice > search.maxPrice) {
+    priceError = "The maximum must be at least the minimum.";
+  }
   const [airportResult, searchResult] = await Promise.all([
     listAllAirports()
       .then((items) => ({ items, error: null as string | null }))
@@ -56,8 +75,22 @@ async function FlightSearchContent({ searchParams }: FlightsPageProps) {
         error: messageFrom(error, "Airport choices could not be loaded."),
       })),
     (async () => {
-      if (!search.departureAirportId || !search.arrivalAirportId || !search.departureDate) {
-        return { data: null as SearchFlightsResponse | null, error: null as string | null };
+      if (priceError) {
+        return { data: null, error: priceError };
+      }
+      if (invalidPassengerSearch) {
+        return { data: null, error: "Check the number of travelers before searching." };
+      }
+      if (browsing) {
+        try {
+          const { adults, children, infants, cabin, minPrice, maxPrice, sortBy, sortOrder, page } = search;
+          const data = await listUpcomingFlights({
+            adults, children, infants, cabin: cabin || undefined, minPrice, maxPrice, sortBy, sortOrder, page,
+          });
+          return { data, error: null };
+        } catch (error) {
+          return { data: null, error: messageFrom(error, "Upcoming flights could not be loaded.") };
+        }
       }
       if (search.departureAirportId === search.arrivalAirportId) {
         return {
@@ -86,11 +119,13 @@ async function FlightSearchContent({ searchParams }: FlightsPageProps) {
           sortBy: search.sortBy,
           sortOrder: search.sortOrder,
         };
+        let pageToFetch = search.page;
+        if (search.selectedOutboundId) {
+          pageToFetch = search.selectedOutboundPage;
+        }
         const data = await searchFlights({
           ...searchParams,
-          page: search.selectedOutboundId
-            ? search.selectedOutboundPage
-            : search.page,
+          page: pageToFetch,
         });
         if (data.return && search.selectedOutboundId) {
           const outbound = data.outbound.items.find(
@@ -139,60 +174,51 @@ async function FlightSearchContent({ searchParams }: FlightsPageProps) {
     })(),
   ]);
   const airportError = airportResult.error;
-  const invalidPassengerSearch =
-    search.adults < 1 ||
-    search.infants > search.adults ||
-    search.adults + search.children + search.infants > MAX_PASSENGERS_PER_BOOKING;
-  const resultError =
-    searchResult.error ??
-    (invalidPassengerSearch
-      ? "Check passenger counts: include an adult, no more infants than adults, and no more than 9 travellers."
-      : null);
-  const selectedMode = queryStringValue(query.returnDate) ? "Round-trip" : "One-way";
-
+  let resultsSearch = search;
+  if (browsing) {
+    resultsSearch = { ...search, returnDate: "", selectedOutboundId: "", selectedOutboundCabin: "" };
+  }
   return (
-    <div className="app-container flights-page">
-      <header className="flights-page-header">
-        <p className="eyebrow">Trava flight search</p>
-        <Heading as="h1">Find a flight that fits your journey</Heading>
-        <p className="flights-page-intro">
-          Compare available cabins and fares with every schedule shown in its airport&apos;s local time.
-        </p>
-      </header>
-
-      <FlightSearchForm
-        airports={airportResult.items}
-        airportError={airportError}
-        initial={search}
-      />
-
-      {airportError && (
-        <div className="flight-error-panel flight-airport-error" role="alert">
-          <Heading as="h2" scale="h3">Airport list unavailable</Heading>
-          <p>{airportError}</p>
-          <ButtonLink href={ROUTES.flights} variant="secondary">Try again</ButtonLink>
+    <>
+      <div className="trip-search-band">
+        <div className="app-container">
+          <div className="trip-search-card">
+            <FlightSearchForm key={formKey} airports={airportResult.items} initial={search} />
+          </div>
         </div>
-      )}
-
-      <div className="flight-results-context">
-        <span>{selectedMode}</span>
-        {search.departureDate && <time dateTime={search.departureDate}>{search.departureDate}</time>}
       </div>
-      <FlightResults results={searchResult.data} search={search} error={resultError} />
-      {!search.departureAirportId && !search.arrivalAirportId && !search.departureDate && (
-        <EmptyState
-          className="flight-search-prompt"
-          title="Start with a route and date"
-          description="Select airports from the predefined airport list, then compare the available flights."
-        />
-      )}
-    </div>
+
+      <div className="app-container refine-results-layout trip-results-layout">
+        <aside className="refine-results-aside" aria-label="Filters and sorting">
+          <FlightFilters key={searchKey} search={search} initialPriceError={priceError} />
+        </aside>
+        <section className="refine-results-main search-results-main search-results-stack" aria-label="Search results">
+          {airportError && (
+            <SearchError
+              title="Airport list unavailable"
+              description={airportError}
+              action={<ButtonLink href={ROUTES.flights} variant="secondary">Try again</ButtonLink>}
+            />
+          )}
+          <FlightResults
+            results={searchResult.data}
+            search={resultsSearch}
+            browsing={browsing}
+            error={searchResult.error}
+          />
+        </section>
+      </div>
+    </>
   );
 }
 
 export default function FlightsPage({ searchParams }: FlightsPageProps) {
   return (
     <PublicShell mainLabel="Search flights">
+      <TripSearchHeader
+        title="Search flights"
+        description="Compare cabin fares and schedules, with times shown in each airport’s local time."
+      />
       <Suspense fallback={<FlightSearchSkeleton />}>
         <FlightSearchContent searchParams={searchParams} />
       </Suspense>

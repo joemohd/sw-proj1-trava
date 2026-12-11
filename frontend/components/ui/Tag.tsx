@@ -1,7 +1,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-export type TagVariant = "default" | "muted" | "accent" | "ink";
+type TagVariant = "default" | "muted" | "accent" | "ink";
 
 export interface TagProps extends HTMLAttributes<HTMLSpanElement> {
   variant?: TagVariant;
@@ -15,10 +15,6 @@ const VARIANT_CLASS: Record<TagVariant, string> = {
   ink: "tag-ink",
 };
 
-/**
- * Static metadata & role tag (Cabin class, Policies, System Roles).
- * Use `Badge` for dynamic operational status.
- */
 export function Tag({
   variant = "default",
   className,

@@ -4,7 +4,7 @@ import type { UserRole } from "@/lib/api";
 import { ROLE_NAV_ITEMS, ROUTES } from "@/lib/routes";
 
 export interface AppFooterProps {
-  role: UserRole;
+  role?: UserRole;
 }
 
 const ROLE_FOOTER_HEADING: Record<UserRole, string> = {
@@ -38,9 +38,26 @@ const ROLE_STANDARDS: Record<UserRole, readonly string[]> = {
 };
 
 export function AppFooter({ role }: AppFooterProps) {
-  const navLinks = ROLE_NAV_ITEMS[role];
-  const navHeading = ROLE_FOOTER_HEADING[role];
-  const standards = ROLE_STANDARDS[role];
+  const navRole = role ?? "user";
+  const navLinks = ROLE_NAV_ITEMS[navRole];
+  const navHeading = ROLE_FOOTER_HEADING[navRole];
+  const standards = ROLE_STANDARDS[navRole];
+
+  let brandHref: string;
+  let brandAriaLabel: string;
+  let accountHref: string;
+  let accountLabel: string;
+  if (role) {
+    brandHref = ROUTES.dashboard;
+    brandAriaLabel = "Trava dashboard";
+    accountHref = ROUTES.dashboard;
+    accountLabel = "Dashboard";
+  } else {
+    brandHref = ROUTES.home;
+    brandAriaLabel = "Trava home";
+    accountHref = ROUTES.login;
+    accountLabel = "Sign in";
+  }
 
   return (
     <footer className="app-footer" aria-label="Site footer">
@@ -48,9 +65,9 @@ export function AppFooter({ role }: AppFooterProps) {
         <div className="app-footer-grid">
           <div>
             <Link
-              href={ROUTES.dashboard}
+              href={brandHref}
               className="no-underline"
-              aria-label="Trava dashboard"
+              aria-label={brandAriaLabel}
             >
               <Wordmark showMark markSize={22} />
             </Link>
@@ -77,10 +94,9 @@ export function AppFooter({ role }: AppFooterProps) {
             <h2 className="app-footer-heading">Account</h2>
             <ul className="app-footer-links">
               <li>
-                <Link href={ROUTES.dashboard}>Dashboard</Link>
-              </li>
-              <li>
-                <Link href={ROUTES.profile}>Profile &amp; preferences</Link>
+                <Link href={accountHref}>
+                  {accountLabel}
+                </Link>
               </li>
             </ul>
           </div>

@@ -17,11 +17,6 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-/**
- * Dynamic SSR with the user's session (ACC-11, FLT-25, HTL-20). If the server
- * can't authenticate (expired access token), the client view loads both lists
- * itself and refreshes the session or redirects to login.
- */
 async function BookingsLoader() {
   let initialFlights: FlightBookingListResponse | null = null;
   let initialHotels: HotelReservationGroupsResponse | null = null;

@@ -5,20 +5,14 @@ import { cn } from "@/lib/cn";
 import { DESIGN_TOKENS } from "@/lib/design-tokens";
 import { Badge, type BadgeTone } from "./Badge";
 
-export type HoldState = "normal" | "warning" | "expired";
+type HoldState = "normal" | "warning" | "expired";
 
 export interface HoldBannerProps {
-  /** Remaining hold seconds (e.g. 600 for 10m hold). Automatically counts down when `live` is true. */
   remainingSeconds: number;
-  /** Enables a 1-second live countdown tick (default false for static/controlled display). */
   live?: boolean;
-  /** Optional explicit state override (otherwise derived from `remainingSeconds`: <120s warning, 0 expired). */
   state?: HoldState;
-  /** Description shown beneath the status badge (e.g. seat/room reserved notice). */
   description: ReactNode;
-  /** Optional direct action (e.g. "Complete payment" or "Re-check availability"). */
   action?: ReactNode;
-  /** Called once when a live countdown reaches 0. */
   onExpire?: () => void;
   className?: string;
 }
@@ -30,16 +24,17 @@ function formatCountdown(totalSeconds: number): string {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
-const STATE_CONFIG: Record<HoldState, { tone: BadgeTone; label: string }> = {
+interface HoldStateConfig {
+  tone: BadgeTone;
+  label: string;
+}
+
+const STATE_CONFIG: Record<HoldState, HoldStateConfig> = {
   normal: { tone: "accent", label: "10m Hold Active" },
   warning: { tone: "warning", label: "Expiring Soon" },
   expired: { tone: "error", label: "Hold Expired" },
 };
 
-/**
- * 10-minute flight/hotel inventory hold banner with automatic `normal` -> `warning` (<2m)
- * -> `expired` (00:00) visual and accessible status transitions.
- */
 export function HoldBanner({
   remainingSeconds,
   live = false,
@@ -50,15 +45,27 @@ export function HoldBanner({
   className,
 }: HoldBannerProps) {
   const [tick, setTick] = useState({ base: remainingSeconds, elapsed: 0 });
-  const elapsed = tick.base === remainingSeconds ? tick.elapsed : 0;
-  const seconds = live ? Math.max(0, remainingSeconds - elapsed) : Math.max(0, remainingSeconds);
+  let elapsed = 0;
+  if (tick.base === remainingSeconds) {
+    elapsed = tick.elapsed;
+  }
+  let seconds = Math.max(0, remainingSeconds);
+  if (live) {
+    seconds = Math.max(0, remainingSeconds - elapsed);
+  }
 
   useEffect(() => {
-    if (!live || seconds <= 0) return;
+    if (!live || seconds <= 0) {
+      return;
+    }
 
     const interval = window.setInterval(() => {
       setTick((prev) => {
-        const nextElapsed = (prev.base === remainingSeconds ? prev.elapsed : 0) + 1;
+        let baseElapsed = 0;
+        if (prev.base === remainingSeconds) {
+          baseElapsed = prev.elapsed;
+        }
+        const nextElapsed = baseElapsed + 1;
         if (remainingSeconds - nextElapsed <= 0) {
           window.clearInterval(interval);
           onExpire?.();
@@ -70,21 +77,21 @@ export function HoldBanner({
     return () => window.clearInterval(interval);
   }, [live, onExpire, remainingSeconds, seconds]);
 
-  const resolvedState: HoldState =
-    explicitState ??
-    (seconds <= 0
-      ? "expired"
-      : seconds < DESIGN_TOKENS.HOLD_WARNING_SECONDS
-        ? "warning"
-        : "normal");
+  let derivedState: HoldState = "normal";
+  if (seconds <= 0) {
+    derivedState = "expired";
+  } else if (seconds < DESIGN_TOKENS.HOLD_WARNING_SECONDS) {
+    derivedState = "warning";
+  }
+  const resolvedState: HoldState = explicitState ?? derivedState;
 
   const badge = STATE_CONFIG[resolvedState];
-  const announcement =
-    resolvedState === "expired"
-      ? "Your hold has expired."
-      : resolvedState === "warning"
-        ? "Your hold is expiring soon: less than two minutes left."
-        : "";
+  let announcement = "";
+  if (resolvedState === "expired") {
+    announcement = "Your hold has expired.";
+  } else if (resolvedState === "warning") {
+    announcement = "Your hold is expiring soon: less than two minutes left.";
+  }
 
   return (
     <div
@@ -99,15 +106,12 @@ export function HoldBanner({
 
       <div>
         <Badge tone={badge.tone}>{badge.label}</Badge>
-        <p
-          className="meta-text"
-          style={{ marginBlockStart: "var(--space-2)", color: "var(--text-primary)" }}
-        >
+        <p className="meta-text hold-banner-note">
           {description}
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-4" style={{ textAlign: "end" }}>
+      <div className="flex flex-wrap items-center gap-4 text-end">
         <div>
           <div className="meta-text">Expires in</div>
           <div className="hold-timer-value">{formatCountdown(seconds)}</div>

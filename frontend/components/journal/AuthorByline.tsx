@@ -6,10 +6,6 @@ export interface AuthorBylineProps {
   author: AuthorSummary;
 }
 
-/**
- * Renders an author link for active accounts or plain text for deactivated
- * accounts (`id: null`, ACC-12).
- */
 export function AuthorByline({ author }: AuthorBylineProps) {
   if (author.id) {
     return (

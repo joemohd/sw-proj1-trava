@@ -28,6 +28,7 @@ import {
   ListAuditLogsQueryDto,
 } from './dto/list-audit-logs.dto.js';
 import {
+  AdminContentPreviewDto,
   CreateReportDto,
   DeleteContentResponseDto,
   ListReportsQueryDto,
@@ -37,21 +38,78 @@ import {
   ResolveReportDto,
 } from './dto/reports.dto.js';
 
-// GEN-05: lists are paginated with page size 10
 export const ADMIN_PAGE_SIZE = 10;
 
-type AuditLogRecord = AuditLog & { _id: Types.ObjectId; createdAt: Date };
-type ReportRecord = Report & { _id: Types.ObjectId; createdAt: Date };
-type UserSummaryRecord = { _id: Types.ObjectId; fullName: string; email: string };
-type PostPreviewRecord = { _id: Types.ObjectId; userId: Types.ObjectId; title: string; status: PostStatus };
-type CommentPreviewRecord = { _id: Types.ObjectId; userId: Types.ObjectId; text: string; isHidden?: boolean };
-type ItineraryPreviewRecord = { _id: Types.ObjectId; userId: Types.ObjectId; title: string; isHidden?: boolean };
-type BookingReviewRecord = {
+interface AuditLogRecord extends AuditLog {
+  _id: Types.ObjectId;
+  createdAt: Date;
+}
+
+interface ReportRecord extends Report {
+  _id: Types.ObjectId;
+  createdAt: Date;
+}
+
+interface UserSummaryRecord {
+  _id: Types.ObjectId;
+  fullName: string;
+  email: string;
+}
+
+interface PostPreviewRecord {
   _id: Types.ObjectId;
   userId: Types.ObjectId;
-  rooms?: { roomId: Types.ObjectId }[];
-  review: { _id?: Types.ObjectId; rating: number; comment?: string; isHidden?: boolean } | null;
-};
+  title: string;
+  status: PostStatus;
+}
+
+interface CommentPreviewRecord {
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+  text: string;
+  isHidden?: boolean;
+}
+
+interface ItineraryPreviewRecord {
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+  title: string;
+  isHidden?: boolean;
+}
+
+interface BookingRoomRef {
+  roomId: Types.ObjectId;
+}
+
+interface BookingReviewSummary {
+  _id?: Types.ObjectId;
+  rating: number;
+  comment?: string;
+  isHidden?: boolean;
+}
+
+interface BookingReviewRecord {
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+  rooms?: BookingRoomRef[];
+  review: BookingReviewSummary | null;
+}
+
+interface MongoErrorWithCode {
+  code?: number;
+}
+
+interface RoomHotelRef {
+  hotelId: Types.ObjectId;
+}
+
+interface ReviewRatingSummary {
+  rating: number;
+}
+
+interface ReviewedBookingSummary {
+  review: ReviewRatingSummary | null;
+}
 
 const CONTENT_LABELS: Record<ModeratedContentType, string> = {
   [ModeratedContentType.POST]: 'Post',
@@ -84,27 +142,44 @@ export class AdminModerationService {
     @InjectConnection() private readonly connection: Connection,
   ) {}
 
-  // GEN-07: paginated list of admin actions (suspensions, deletions, report resolutions, password resets)
   async listAuditLogs(admin: AuthenticatedUser, query: ListAuditLogsQueryDto): Promise<AuditLogsPageDto> {
     this.assertAdmin(admin);
     const page = query.page ?? 1;
     const filter: Record<string, unknown> = {};
 
-    if (query.action) filter.action = query.action;
-    if (query.targetType) filter.targetType = query.targetType;
-    if (query.adminId) filter.adminId = new Types.ObjectId(query.adminId);
-    if (query.targetId) filter.targetId = new Types.ObjectId(query.targetId);
+    if (query.action) {
+      filter.action = query.action;
+    }
+    if (query.targetType) {
+      filter.targetType = query.targetType;
+    }
+    if (query.adminId) {
+      filter.adminId = new Types.ObjectId(query.adminId);
+    }
+    if (query.targetId) {
+      filter.targetId = new Types.ObjectId(query.targetId);
+    }
 
     if (query.from || query.to) {
-      const fromDate = query.from ? this.parseDateBound(query.from, 'from', false) : undefined;
-      const toDate = query.to ? this.parseDateBound(query.to, 'to', true) : undefined;
+      let fromDate: Date | undefined;
+      if (query.from) {
+        fromDate = this.parseDateBound(query.from, 'from', false);
+      }
+      let toDate: Date | undefined;
+      if (query.to) {
+        toDate = this.parseDateBound(query.to, 'to', true);
+      }
       if (fromDate && toDate && fromDate > toDate) {
         throw new BadRequestException('from cannot be after to.');
       }
-      filter.createdAt = {
-        ...(fromDate ? { $gte: fromDate } : {}),
-        ...(toDate ? { $lte: toDate } : {}),
-      };
+      const createdAtFilter: Record<string, Date> = {};
+      if (fromDate) {
+        createdAtFilter.$gte = fromDate;
+      }
+      if (toDate) {
+        createdAtFilter.$lte = toDate;
+      }
+      filter.createdAt = createdAtFilter;
     }
 
     const [logs, total] = await Promise.all([
@@ -140,7 +215,6 @@ export class AdminModerationService {
     };
   }
 
-  // GEN-09: a registered user reports a post, comment, review or itinerary with a reason, at most once per item
   async createReport(user: AuthenticatedUser, dto: CreateReportDto): Promise<ReportEntryDto> {
     if (user.role !== UserRole.USER) {
       throw new ForbiddenException('Only registered users can submit content reports.');
@@ -151,20 +225,7 @@ export class AdminModerationService {
 
     const targetObjectId = new Types.ObjectId(dto.targetId);
     const reporterObjectId = new Types.ObjectId(user.id);
-    const dummyReport: ReportRecord = {
-      _id: new Types.ObjectId(),
-      reporterId: reporterObjectId,
-      targetType: dto.targetType,
-      targetId: targetObjectId,
-      reason: dto.reason,
-      status: ReportStatus.OPEN,
-      resolvedBy: null,
-      resolvedAt: null,
-      resolutionNote: null,
-      createdAt: new Date(),
-    };
-    const previews = await this.loadTargetPreviews([dummyReport]);
-    const preview = previews.get(`${dto.targetType}:${dto.targetId}`);
+    const preview = await this.findContentPreview(dto.targetType, targetObjectId);
     if (!preview || !preview.exists) {
       throw new NotFoundException(`${CONTENT_LABELS[dto.targetType]} not found.`);
     }
@@ -189,9 +250,15 @@ export class AdminModerationService {
         resolvedAt: null,
         resolutionNote: null,
       });
-      createdRecord = (typeof created.toObject === 'function' ? created.toObject() : created) as unknown as ReportRecord;
+      let rawRecord: unknown;
+      if (typeof created.toObject === 'function') {
+        rawRecord = created.toObject();
+      } else {
+        rawRecord = created;
+      }
+      createdRecord = rawRecord as ReportRecord;
     } catch (error) {
-      if ((error as { code?: number } | null)?.code === 11000) {
+      if ((error as MongoErrorWithCode | null)?.code === 11000) {
         throw new ConflictException('You have already reported this item.');
       }
       throw error;
@@ -214,13 +281,14 @@ export class AdminModerationService {
     };
   }
 
-  // GEN-09, GEN-10: paginated list of reports (defaults to open reports)
   async listReports(admin: AuthenticatedUser, query: ListReportsQueryDto): Promise<ReportsPageDto> {
     this.assertAdmin(admin);
     const page = query.page ?? 1;
     const status = query.status ?? ReportStatus.OPEN;
     const filter: Record<string, unknown> = { status };
-    if (query.targetType) filter.targetType = query.targetType;
+    if (query.targetType) {
+      filter.targetType = query.targetType;
+    }
 
     const [reports, total] = await Promise.all([
       this.reportModel
@@ -238,25 +306,31 @@ export class AdminModerationService {
       this.loadTargetPreviews(reports),
     ]);
 
-    const items: ReportEntryDto[] = reports.map((report) => ({
-      id: report._id.toString(),
-      reporterId: report.reporterId.toString(),
-      reporter: actors.get(report.reporterId.toString()) ?? null,
-      targetType: report.targetType,
-      targetId: report.targetId.toString(),
-      target: previews.get(`${report.targetType}:${report.targetId.toString()}`) ?? {
-        exists: false,
-        authorId: null,
-        summary: null,
-        isHidden: false,
-      },
-      reason: report.reason,
-      status: report.status,
-      resolvedBy: report.resolvedBy ? report.resolvedBy.toString() : null,
-      resolvedAt: report.resolvedAt ?? null,
-      resolutionNote: report.resolutionNote ?? null,
-      createdAt: report.createdAt,
-    }));
+    const items: ReportEntryDto[] = reports.map((report) => {
+      let resolvedBy: string | null = null;
+      if (report.resolvedBy) {
+        resolvedBy = report.resolvedBy.toString();
+      }
+      return {
+        id: report._id.toString(),
+        reporterId: report.reporterId.toString(),
+        reporter: actors.get(report.reporterId.toString()) ?? null,
+        targetType: report.targetType,
+        targetId: report.targetId.toString(),
+        target: previews.get(`${report.targetType}:${report.targetId.toString()}`) ?? {
+          exists: false,
+          authorId: null,
+          summary: null,
+          isHidden: false,
+        },
+        reason: report.reason,
+        status: report.status,
+        resolvedBy,
+        resolvedAt: report.resolvedAt ?? null,
+        resolutionNote: report.resolutionNote ?? null,
+        createdAt: report.createdAt,
+      };
+    });
 
     return {
       items,
@@ -267,10 +341,11 @@ export class AdminModerationService {
     };
   }
 
-  // GEN-10, GEN-07: resolve an open report by dismissing it, hiding the content, or deleting the content
   async resolveReport(admin: AuthenticatedUser, reportId: string, dto: ResolveReportDto): Promise<ReportEntryDto> {
     this.assertAdmin(admin);
-    if (!isValidObjectId(reportId)) throw new NotFoundException('Report not found.');
+    if (!isValidObjectId(reportId)) {
+      throw new NotFoundException('Report not found.');
+    }
     const adminObjectId = new Types.ObjectId(admin.id);
     const now = new Date();
     const note = dto.note?.trim() || null;
@@ -281,7 +356,9 @@ export class AdminModerationService {
         .session(session)
         .lean<ReportRecord>()
         .exec();
-      if (!report) throw new NotFoundException('Report not found.');
+      if (!report) {
+        throw new NotFoundException('Report not found.');
+      }
       if (report.status !== ReportStatus.OPEN) {
         throw new ConflictException('This report has already been resolved.');
       }
@@ -393,6 +470,11 @@ export class AdminModerationService {
       this.loadTargetPreviews([updatedReport]),
     ]);
 
+    let resolvedBy: string | null = null;
+    if (updatedReport.resolvedBy) {
+      resolvedBy = updatedReport.resolvedBy.toString();
+    }
+
     return {
       id: updatedReport._id.toString(),
       reporterId: updatedReport.reporterId.toString(),
@@ -407,14 +489,13 @@ export class AdminModerationService {
       },
       reason: updatedReport.reason,
       status: updatedReport.status,
-      resolvedBy: updatedReport.resolvedBy ? updatedReport.resolvedBy.toString() : null,
+      resolvedBy,
       resolvedAt: updatedReport.resolvedAt ?? null,
       resolutionNote: updatedReport.resolutionNote ?? null,
       createdAt: updatedReport.createdAt,
     };
   }
 
-  // GEN-10, GEN-07: delete any post, comment, review or itinerary directly and record an audit log
   async deleteContent(
     admin: AuthenticatedUser,
     type: ModeratedContentType,
@@ -422,7 +503,9 @@ export class AdminModerationService {
     reason?: string,
   ): Promise<DeleteContentResponseDto> {
     this.assertAdmin(admin);
-    if (!isValidObjectId(id)) throw new NotFoundException(`${CONTENT_LABELS[type]} not found.`);
+    if (!isValidObjectId(id)) {
+      throw new NotFoundException(`${CONTENT_LABELS[type]} not found.`);
+    }
     const targetId = new Types.ObjectId(id);
     const adminObjectId = new Types.ObjectId(admin.id);
     const now = new Date();
@@ -431,7 +514,6 @@ export class AdminModerationService {
     await this.connection.transaction(async (session) => {
       await this.deleteTargetContent(type, targetId, session);
 
-      // Resolve any open reports on the deleted item so they don't remain dangling in the open queue
       await this.reportModel
         .updateMany(
           { targetType: type, targetId, status: ReportStatus.OPEN },
@@ -470,10 +552,6 @@ export class AdminModerationService {
     };
   }
 
-  /**
-   * GEN-10: hides a post (by setting status to ARCHIVED, matching BlogModule), comment, review or itinerary.
-   * Hidden content stays visible only to its author and admins.
-   */
   private async hideTargetContent(
     type: ModeratedContentType,
     targetId: Types.ObjectId,
@@ -484,7 +562,9 @@ export class AdminModerationService {
         .findOneAndUpdate({ _id: targetId }, { $set: { status: PostStatus.ARCHIVED } }, { session, returnDocument: 'after' })
         .lean()
         .exec();
-      if (!post) throw new NotFoundException('Post not found.');
+      if (!post) {
+        throw new NotFoundException('Post not found.');
+      }
       return;
     }
 
@@ -493,7 +573,9 @@ export class AdminModerationService {
         .findOneAndUpdate({ _id: targetId }, { $set: { isHidden: true } }, { session, returnDocument: 'after' })
         .lean()
         .exec();
-      if (!comment) throw new NotFoundException('Comment not found.');
+      if (!comment) {
+        throw new NotFoundException('Comment not found.');
+      }
       return;
     }
 
@@ -502,7 +584,9 @@ export class AdminModerationService {
         .findOneAndUpdate({ _id: targetId }, { $set: { isHidden: true } }, { session, returnDocument: 'after' })
         .lean()
         .exec();
-      if (!itinerary) throw new NotFoundException('Itinerary not found.');
+      if (!itinerary) {
+        throw new NotFoundException('Itinerary not found.');
+      }
       return;
     }
 
@@ -515,15 +599,14 @@ export class AdminModerationService {
         )
         .lean<BookingReviewRecord>()
         .exec();
-      if (!booking) throw new NotFoundException('Review not found.');
+      if (!booking) {
+        throw new NotFoundException('Review not found.');
+      }
       await this.recalculateHotelAverageForBooking(booking, session);
       return;
     }
   }
 
-  /**
-   * GEN-10: permanently deletes a post, comment, review or itinerary and cleans up dependent records.
-   */
   private async deleteTargetContent(
     type: ModeratedContentType,
     targetId: Types.ObjectId,
@@ -531,7 +614,9 @@ export class AdminModerationService {
   ): Promise<void> {
     if (type === ModeratedContentType.POST) {
       const deleted = await this.postModel.findOneAndDelete({ _id: targetId }, { session }).lean().exec();
-      if (!deleted) throw new NotFoundException('Post not found.');
+      if (!deleted) {
+        throw new NotFoundException('Post not found.');
+      }
       await this.commentModel.deleteMany({ postId: targetId }, { session }).exec();
       await this.postLikeModel.deleteMany({ postId: targetId }, { session }).exec();
       return;
@@ -539,15 +624,18 @@ export class AdminModerationService {
 
     if (type === ModeratedContentType.COMMENT) {
       const deleted = await this.commentModel.findOneAndDelete({ _id: targetId }, { session }).lean().exec();
-      if (!deleted) throw new NotFoundException('Comment not found.');
+      if (!deleted) {
+        throw new NotFoundException('Comment not found.');
+      }
       await this.commentModel.deleteMany({ parentCommentId: targetId }, { session }).exec();
       return;
     }
 
     if (type === ModeratedContentType.ITINERARY) {
       const deleted = await this.itineraryModel.findOneAndDelete({ _id: targetId }, { session }).lean().exec();
-      if (!deleted) throw new NotFoundException('Itinerary not found.');
-      // ITN-01: clones previously made by other users remain unaffected; remove only the clone lineage link
+      if (!deleted) {
+        throw new NotFoundException('Itinerary not found.');
+      }
       await this.clonebaseItineraryModel
         .deleteMany({ $or: [{ baseItineraryId: targetId }, { derivedItineraryId: targetId }] }, { session })
         .exec();
@@ -566,27 +654,32 @@ export class AdminModerationService {
         )
         .lean<BookingReviewRecord>()
         .exec();
-      if (!booking) throw new NotFoundException('Review not found.');
+      if (!booking) {
+        throw new NotFoundException('Review not found.');
+      }
       await this.recalculateHotelAverageForBooking(booking, session);
       return;
     }
   }
 
-  /** HTL-23, GEN-10: updates the hotel's averageRating from its remaining visible reviews. */
   private async recalculateHotelAverageForBooking(
     booking: BookingReviewRecord,
     session: ClientSession,
   ): Promise<void> {
     const firstRoomId = booking.rooms?.[0]?.roomId;
-    if (!firstRoomId) return;
+    if (!firstRoomId) {
+      return;
+    }
 
     const room = await this.roomModel
       .findById(firstRoomId)
       .select('hotelId')
       .session(session)
-      .lean<{ hotelId: Types.ObjectId }>()
+      .lean<RoomHotelRef>()
       .exec();
-    if (!room) return;
+    if (!room) {
+      return;
+    }
 
     const hotelRoomIds = await this.roomModel
       .find({ hotelId: room.hotelId })
@@ -602,16 +695,17 @@ export class AdminModerationService {
       })
       .select('review')
       .session(session)
-      .lean<{ review: { rating: number } | null }[]>()
+      .lean<ReviewedBookingSummary[]>()
       .exec();
 
     const ratings = reviewedBookings
       .map((item) => item.review?.rating)
       .filter((rating): rating is number => typeof rating === 'number');
 
-    const averageRating = ratings.length
-      ? Math.round((ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length) * 100) / 100
-      : 0;
+    let averageRating = 0;
+    if (ratings.length) {
+      averageRating = Math.round((ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length) * 100) / 100;
+    }
 
     await this.hotelModel
       .updateOne({ _id: room.hotelId }, { $set: { averageRating } }, { session })
@@ -620,7 +714,9 @@ export class AdminModerationService {
 
   private async loadActors(ids: Types.ObjectId[]): Promise<Map<string, AuditActorDto>> {
     const uniqueIds = [...new Set(ids.map((id) => id.toString()))].map((id) => new Types.ObjectId(id));
-    if (!uniqueIds.length) return new Map();
+    if (!uniqueIds.length) {
+      return new Map();
+    }
 
     const users = await this.userModel
       .find({ _id: { $in: uniqueIds } })
@@ -636,7 +732,34 @@ export class AdminModerationService {
     );
   }
 
-  private async loadTargetPreviews(reports: ReportRecord[]): Promise<Map<string, ReportedContentPreviewDto>> {
+  async previewContent(admin: AuthenticatedUser, type: ModeratedContentType, id: string): Promise<AdminContentPreviewDto> {
+    this.assertAdmin(admin);
+    if (!isValidObjectId(id)) {
+      throw new BadRequestException('Invalid content ID.');
+    }
+    const preview = await this.findContentPreview(type, new Types.ObjectId(id));
+    if (!preview?.exists) {
+      throw new NotFoundException(`${CONTENT_LABELS[type]} not found.`);
+    }
+    const authorId = preview.authorId;
+    let actorIds: Types.ObjectId[] = [];
+    if (authorId) {
+      actorIds = [new Types.ObjectId(authorId)];
+    }
+    const actors = await this.loadActors(actorIds);
+    let author: AuditActorDto | null = null;
+    if (authorId) {
+      author = actors.get(authorId) ?? null;
+    }
+    return { ...preview, author };
+  }
+
+  private async findContentPreview(type: ModeratedContentType, targetId: Types.ObjectId) {
+    const previews = await this.loadTargetPreviews([{ targetType: type, targetId }]);
+    return previews.get(`${type}:${targetId.toString()}`);
+  }
+
+  private async loadTargetPreviews(reports: Pick<ReportRecord, 'targetType' | 'targetId'>[]): Promise<Map<string, ReportedContentPreviewDto>> {
     const byType: Record<ModeratedContentType, Types.ObjectId[]> = {
       [ModeratedContentType.POST]: [],
       [ModeratedContentType.COMMENT]: [],
@@ -647,35 +770,55 @@ export class AdminModerationService {
       byType[report.targetType].push(report.targetId);
     }
 
+    let postsPromise: Promise<PostPreviewRecord[]>;
+    if (byType.post.length) {
+      postsPromise = this.postModel
+        .find({ _id: { $in: byType.post } })
+        .select('userId title status')
+        .lean<PostPreviewRecord[]>()
+        .exec();
+    } else {
+      postsPromise = Promise.resolve([]);
+    }
+
+    let commentsPromise: Promise<CommentPreviewRecord[]>;
+    if (byType.comment.length) {
+      commentsPromise = this.commentModel
+        .find({ _id: { $in: byType.comment } })
+        .select('userId text isHidden')
+        .lean<CommentPreviewRecord[]>()
+        .exec();
+    } else {
+      commentsPromise = Promise.resolve([]);
+    }
+
+    let reviewsPromise: Promise<BookingReviewRecord[]>;
+    if (byType.review.length) {
+      reviewsPromise = this.hotelBookingModel
+        .find({ 'review._id': { $in: byType.review } })
+        .select('userId review')
+        .lean<BookingReviewRecord[]>()
+        .exec();
+    } else {
+      reviewsPromise = Promise.resolve([]);
+    }
+
+    let itinerariesPromise: Promise<ItineraryPreviewRecord[]>;
+    if (byType.itinerary.length) {
+      itinerariesPromise = this.itineraryModel
+        .find({ _id: { $in: byType.itinerary } })
+        .select('userId title isHidden')
+        .lean<ItineraryPreviewRecord[]>()
+        .exec();
+    } else {
+      itinerariesPromise = Promise.resolve([]);
+    }
+
     const [posts, comments, reviews, itineraries] = await Promise.all([
-      byType.post.length
-        ? this.postModel
-            .find({ _id: { $in: byType.post } })
-            .select('userId title status')
-            .lean<PostPreviewRecord[]>()
-            .exec()
-        : Promise.resolve([]),
-      byType.comment.length
-        ? this.commentModel
-            .find({ _id: { $in: byType.comment } })
-            .select('userId text isHidden')
-            .lean<CommentPreviewRecord[]>()
-            .exec()
-        : Promise.resolve([]),
-      byType.review.length
-        ? this.hotelBookingModel
-            .find({ 'review._id': { $in: byType.review } })
-            .select('userId review')
-            .lean<BookingReviewRecord[]>()
-            .exec()
-        : Promise.resolve([]),
-      byType.itinerary.length
-        ? this.itineraryModel
-            .find({ _id: { $in: byType.itinerary } })
-            .select('userId title isHidden')
-            .lean<ItineraryPreviewRecord[]>()
-            .exec()
-        : Promise.resolve([]),
+      postsPromise,
+      commentsPromise,
+      reviewsPromise,
+      itinerariesPromise,
     ]);
 
     const previews = new Map<string, ReportedContentPreviewDto>();
@@ -698,12 +841,14 @@ export class AdminModerationService {
     }
     for (const booking of reviews) {
       if (booking.review?._id) {
+        let summary = `${booking.review.rating}/5`;
+        if (booking.review.comment) {
+          summary = `${booking.review.rating}/5: ${booking.review.comment.slice(0, 100)}`;
+        }
         previews.set(`${ModeratedContentType.REVIEW}:${booking.review._id.toString()}`, {
           exists: true,
           authorId: booking.userId.toString(),
-          summary: booking.review.comment
-            ? `${booking.review.rating}/5: ${booking.review.comment.slice(0, 100)}`
-            : `${booking.review.rating}/5`,
+          summary,
           isHidden: Boolean(booking.review.isHidden),
         });
       }
@@ -722,7 +867,14 @@ export class AdminModerationService {
 
   private parseDateBound(raw: string, field: string, endOfDayIfDateOnly: boolean): Date {
     const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(raw);
-    const iso = isDateOnly ? `${raw}T${endOfDayIfDateOnly ? '23:59:59.999' : '00:00:00.000'}Z` : raw;
+    let iso = raw;
+    if (isDateOnly) {
+      let timePart = '00:00:00.000';
+      if (endOfDayIfDateOnly) {
+        timePart = '23:59:59.999';
+      }
+      iso = `${raw}T${timePart}Z`;
+    }
     const date = new Date(iso);
     if (Number.isNaN(date.getTime()) || (isDateOnly && date.toISOString().slice(0, 10) !== raw)) {
       throw new BadRequestException(`${field} is not a valid calendar date.`);

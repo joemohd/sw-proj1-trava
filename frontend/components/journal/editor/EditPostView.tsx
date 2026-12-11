@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Badge,
@@ -26,15 +26,32 @@ import { PostEditorForm } from "./PostEditorForm";
 import { expirePostCache } from "../expire-cache";
 import { POST_STATUS_BADGE } from "../journal-helpers";
 
-type LoadError =
-  | { kind: "not-found" }
-  | { kind: "forbidden" }
-  | { kind: "other"; message: string };
+interface NotFoundLoadError {
+  kind: "not-found";
+}
+
+interface ForbiddenLoadError {
+  kind: "forbidden";
+}
+
+interface OtherLoadError {
+  kind: "other";
+  message: string;
+}
+
+type LoadError = NotFoundLoadError | ForbiddenLoadError | OtherLoadError;
+
+interface EditPostFetchState {
+  key: string | null;
+  post: PostResponse | null;
+  error: LoadError | null;
+}
 
 function EditPostSkeleton() {
   return (
     <div
       className="je-editor-skeleton"
+      role="status"
       aria-busy="true"
       aria-label="Loading post editor"
     >
@@ -62,30 +79,38 @@ function EditPostContent({ postId }: EditPostViewProps) {
   const [reloadKey, setReloadKey] = useState(0);
   const requestKey = `${postId}:${reloadKey}`;
 
-  const [fetchState, setFetchState] = useState<{
-    key: string | null;
-    post: PostResponse | null;
-    error: LoadError | null;
-  }>({ key: null, post: null, error: null });
+  const [fetchState, setFetchState] = useState<EditPostFetchState>({
+    key: null,
+    post: null,
+    error: null,
+  });
 
   const loading = fetchState.key !== requestKey;
   const post = fetchState.post;
-  const loadError = loading ? null : fetchState.error;
+  let loadError: LoadError | null;
+  if (loading) {
+    loadError = null;
+  } else {
+    loadError = fetchState.error;
+  }
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  // BLG-04: load own post (drafts included) and handle 404/403 gracefully
   useEffect(() => {
     const controller = new AbortController();
 
     getMyPost(postId, { signal: controller.signal })
       .then((res) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+          return;
+        }
         setFetchState({ key: requestKey, post: res, error: null });
       })
       .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+          return;
+        }
         let nextError: LoadError;
         if (err instanceof ApiError) {
           if (err.status === 404) {
@@ -114,7 +139,9 @@ function EditPostContent({ postId }: EditPostViewProps) {
   };
 
   const handleConfirmDelete = async () => {
-    if (!post || deleting) return;
+    if (!post || deleting) {
+      return;
+    }
     setDeleting(true);
     try {
       await deletePost(post.id);
@@ -123,10 +150,12 @@ function EditPostContent({ postId }: EditPostViewProps) {
       toast("Post deleted");
       router.replace(ROUTES.myJournal);
     } catch (err: unknown) {
-      const msg =
-        err instanceof ApiError
-          ? err.messages[0]
-          : "Could not delete this post. Please try again.";
+      let msg: string;
+      if (err instanceof ApiError) {
+        msg = err.messages[0];
+      } else {
+        msg = "Could not delete this post. Please try again.";
+      }
       toast(msg);
       setDeleting(false);
     }
@@ -137,6 +166,49 @@ function EditPostContent({ postId }: EditPostViewProps) {
   }
 
   if (loadError) {
+    let errorPanelContent: ReactNode;
+    if (loadError.kind === "not-found") {
+      errorPanelContent = (
+        <EmptyState
+          title="This post doesn't exist"
+          description="It may have been deleted or the link may be incorrect."
+          action={
+            <ButtonLink href={ROUTES.myJournal} variant="secondary">
+              Back to My posts
+            </ButtonLink>
+          }
+        />
+      );
+    } else if (loadError.kind === "forbidden") {
+      errorPanelContent = (
+        <EmptyState
+          title="You can only edit your own posts"
+          description="This post belongs to another author and cannot be edited from your account."
+          action={
+            <ButtonLink href={ROUTES.myJournal} variant="secondary">
+              Back to My posts
+            </ButtonLink>
+          }
+        />
+      );
+    } else {
+      errorPanelContent = (
+        <EmptyState
+          mark="!"
+          title="Could not load this post"
+          description={loadError.message}
+          action={
+            <Button
+              variant="secondary"
+              onClick={() => setReloadKey((k) => k + 1)}
+            >
+              Try again
+            </Button>
+          }
+        />
+      );
+    }
+
     return (
       <>
         <header className="je-header">
@@ -153,41 +225,7 @@ function EditPostContent({ postId }: EditPostViewProps) {
         </header>
 
         <div className="je-state-panel" role="alert">
-          {loadError.kind === "not-found" ? (
-            <EmptyState
-              title="This post doesn't exist"
-              description="It may have been deleted or the link may be incorrect."
-              action={
-                <ButtonLink href={ROUTES.myJournal} variant="secondary">
-                  Back to My posts
-                </ButtonLink>
-              }
-            />
-          ) : loadError.kind === "forbidden" ? (
-            <EmptyState
-              title="You can only edit your own posts"
-              description="This post belongs to another author and cannot be edited from your account."
-              action={
-                <ButtonLink href={ROUTES.myJournal} variant="secondary">
-                  Back to My posts
-                </ButtonLink>
-              }
-            />
-          ) : (
-            <EmptyState
-              mark="!"
-              title="Could not load this post"
-              description={loadError.message}
-              action={
-                <Button
-                  variant="secondary"
-                  onClick={() => setReloadKey((k) => k + 1)}
-                >
-                  Try again
-                </Button>
-              }
-            />
-          )}
+          {errorPanelContent}
         </div>
       </>
     );
@@ -235,7 +273,6 @@ function EditPostContent({ postId }: EditPostViewProps) {
         onPostChange={handlePostChange}
       />
 
-      {/* BLG-04, GEN-03: quiet destructive section separated from editor actions */}
       <section
         className="je-danger-zone"
         aria-labelledby="delete-post-heading"
@@ -269,9 +306,6 @@ function EditPostContent({ postId }: EditPostViewProps) {
   );
 }
 
-/**
- * Authenticated view for /journal/[id]/edit (ACC-10, BLG-04, GEN-03).
- */
 export function EditPostView({ postId }: EditPostViewProps) {
   return (
     <AuthenticatedShell allowedRoles={["user"]} mainLabel="Edit journal post">

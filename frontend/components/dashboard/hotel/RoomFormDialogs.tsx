@@ -18,9 +18,6 @@ export interface AddRoomDialogProps {
   onCreated: () => void;
 }
 
-/**
- * Add Hotel Room Dialog (HTL-03) with inline field-level validation.
- */
 export function AddRoomDialog({
   open,
   onOpenChange,
@@ -46,7 +43,9 @@ export function AddRoomDialog({
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen) resetForm();
+    if (!nextOpen) {
+      resetForm();
+    }
     onOpenChange(nextOpen);
   };
 
@@ -92,11 +91,20 @@ export function AddRoomDialog({
       handleOpenChange(false);
       onCreated();
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : "Could not create room.");
+      let message = "Could not create room.";
+      if (err instanceof ApiError) {
+        message = err.message;
+      }
+      toast(message);
     } finally {
       setSubmitting(false);
     }
   };
+
+  let submitButtonStatus: "pending" | "idle" = "idle";
+  if (submitting) {
+    submitButtonStatus = "pending";
+  }
 
   return (
     <Dialog
@@ -174,7 +182,7 @@ export function AddRoomDialog({
           <Button
             type="submit"
             variant="primary"
-            status={submitting ? "pending" : "idle"}
+            status={submitButtonStatus}
             pendingLabel="Adding…"
           >
             Add room
@@ -192,9 +200,6 @@ export interface EditRoomDialogProps {
   onSaved: () => void;
 }
 
-/**
- * Edit Hotel Room Dialog (HTL-05, HTL-06) with inline field-level validation.
- */
 export function EditRoomDialog({
   room,
   hotelId,
@@ -210,7 +215,9 @@ export function EditRoomDialog({
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!room) return;
+    if (!room) {
+      return;
+    }
     void Promise.resolve().then(() => {
       setBeds(String(room.bedCount));
       setOcc(String(room.maxOccupancy));
@@ -222,7 +229,9 @@ export function EditRoomDialog({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!room) return;
+    if (!room) {
+      return;
+    }
 
     const errs: Record<string, string> = {};
     const parsedBeds = Number(beds);
@@ -257,17 +266,28 @@ export function EditRoomDialog({
       onClose();
       onSaved();
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : "Could not update room.");
+      let message = "Could not update room.";
+      if (err instanceof ApiError) {
+        message = err.message;
+      }
+      toast(message);
     } finally {
       setSubmitting(false);
     }
   };
 
+  let submitButtonStatus: "pending" | "idle" = "idle";
+  if (submitting) {
+    submitButtonStatus = "pending";
+  }
+
   return (
     <Dialog
       open={Boolean(room)}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) {
+          onClose();
+        }
       }}
       label="Edit Room"
       title={`Edit Room #${room?.number ?? ""}`}
@@ -335,7 +355,7 @@ export function EditRoomDialog({
           <Button
             type="submit"
             variant="primary"
-            status={submitting ? "pending" : "idle"}
+            status={submitButtonStatus}
             pendingLabel="Saving…"
           >
             Save changes

@@ -1,7 +1,7 @@
 "use client";
 
 import "@/styles/role-workspace.css";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   DataTable,
@@ -32,9 +32,6 @@ import {
   syncUrlQueryParams,
 } from "../shared";
 
-/**
- * Hotel Moderator Reservations Ledger (HTL-22, GEN-04, GEN-05).
- */
 export function HotelReservationsView() {
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState("");
@@ -58,7 +55,9 @@ export function HotelReservationsView() {
   }, []);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated) {
+      return;
+    }
     syncUrlQueryParams({ page, status: statusFilter });
   }, [hydrated, page, statusFilter]);
 
@@ -75,26 +74,34 @@ export function HotelReservationsView() {
           },
           { signal },
         );
-        if (signal?.aborted) return;
+        if (signal?.aborted) {
+          return;
+        }
         setReservations(res.items);
         setTotal(res.total);
         setError(null);
       } catch (err) {
-        if (signal?.aborted) return;
-        setError(
-          err instanceof ApiError
-            ? err.message
-            : "Could not load hotel reservations.",
-        );
+        if (signal?.aborted) {
+          return;
+        }
+        let message = "Could not load hotel reservations.";
+        if (err instanceof ApiError) {
+          message = err.message;
+        }
+        setError(message);
       } finally {
-        if (!signal?.aborted) setLoading(false);
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
       }
     },
     [page, statusFilter],
   );
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated) {
+      return;
+    }
     const controller = new AbortController();
     void Promise.resolve().then(() => loadReservations(controller.signal));
     return () => controller.abort();
@@ -133,7 +140,15 @@ export function HotelReservationsView() {
       tabular: true,
       render: (r) => {
         const totalGuests = r.rooms.reduce((s, rm) => s + rm.guests, 0);
-        return `${r.rooms.length} room${r.rooms.length === 1 ? "" : "s"} · ${totalGuests} guest${totalGuests === 1 ? "" : "s"}`;
+        let roomSuffix = "s";
+        if (r.rooms.length === 1) {
+          roomSuffix = "";
+        }
+        let guestSuffix = "s";
+        if (totalGuests === 1) {
+          guestSuffix = "";
+        }
+        return `${r.rooms.length} room${roomSuffix} · ${totalGuests} guest${guestSuffix}`;
       },
     },
     {
@@ -161,60 +176,67 @@ export function HotelReservationsView() {
       allowedRoles={["hotel moderator"]}
       mainLabel="Hotel reservations"
     >
-      {() => (
-        <div className="role-shell">
-          <RolePageHeader
-            kicker="Hotel Operations · Reservations"
-            title="Guest Reservations"
-            subtitle="Inspect all guest reservations for your assigned hotel, filtered by booking status."
-          />
+      {() => {
+        let bodyContent: ReactNode;
+        if (loading) {
+          bodyContent = <SkeletonBlock className="role-skeleton-md" />;
+        } else if (error) {
+          bodyContent = <ErrorPanel message={error} onRetry={handleRetry} />;
+        } else {
+          bodyContent = (
+            <>
+              <DataTable
+                columns={columns}
+                rows={reservations}
+                getRowKey={(r) => r.id}
+                ariaLabel="Hotel reservations table"
+                emptyState={
+                  <EmptyState
+                    title="No reservations found"
+                    description="Guest reservations matching this status will appear here."
+                  />
+                }
+              />
+              <Pagination
+                page={page}
+                totalItems={total}
+                onPageChange={setPage}
+                ariaLabel="Reservations pagination"
+              />
+            </>
+          );
+        }
 
-          <div className="role-workspace">
-            <div className="app-container role-stack">
-              <div className="role-filter-bar">
-                <DropdownSelect
-                  label="Reservation status"
-                  options={BOOKING_STATUS_OPTIONS}
-                  value={statusFilter}
-                  onChange={(val) => {
-                    setLoading(true);
-                    setStatusFilter(val);
-                    setPage(1);
-                  }}
-                  fieldClassName="role-filter-field-sm"
-                />
+        return (
+          <div className="role-shell">
+            <RolePageHeader
+              kicker="Hotel Operations · Reservations"
+              title="Guest Reservations"
+              subtitle="Inspect all guest reservations for your assigned hotel, filtered by booking status."
+            />
+
+            <div className="role-workspace">
+              <div className="app-container role-stack">
+                <div className="role-filter-bar">
+                  <DropdownSelect
+                    label="Reservation status"
+                    options={BOOKING_STATUS_OPTIONS}
+                    value={statusFilter}
+                    onChange={(val) => {
+                      setLoading(true);
+                      setStatusFilter(val);
+                      setPage(1);
+                    }}
+                    fieldClassName="role-filter-field-sm"
+                  />
+                </div>
+
+                {bodyContent}
               </div>
-
-              {loading ? (
-                <SkeletonBlock className="role-skeleton-md" />
-              ) : error ? (
-                <ErrorPanel message={error} onRetry={handleRetry} />
-              ) : (
-                <>
-                  <DataTable
-                    columns={columns}
-                    rows={reservations}
-                    getRowKey={(r) => r.id}
-                    ariaLabel="Hotel reservations table"
-                    emptyState={
-                      <EmptyState
-                        title="No reservations found"
-                        description="Guest reservations matching this status will appear here."
-                      />
-                    }
-                  />
-                  <Pagination
-                    page={page}
-                    totalItems={total}
-                    onPageChange={setPage}
-                    ariaLabel="Reservations pagination"
-                  />
-                </>
-              )}
             </div>
           </div>
-        </div>
-      )}
+        );
+      }}
     </AuthenticatedShell>
   );
 }

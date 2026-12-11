@@ -18,7 +18,7 @@ export interface UpdateAirlinePayload {
   logoUrl?: string;
 }
 
-export interface ModeratorFlightStop {
+interface ModeratorFlightStop {
   airportId: string;
   iataCode: string;
   airportName: string;
@@ -93,7 +93,7 @@ export interface UpdateCabinPayload {
   lastRow?: number;
 }
 
-export interface FlightManifestPassenger {
+interface FlightManifestPassenger {
   fullName: string;
   type: string;
   seat: string | null;
@@ -108,9 +108,15 @@ export interface FlightManifestBooking {
   passengers: FlightManifestPassenger[];
 }
 
+interface FlightBookingsReportCabin {
+  name: CabinType;
+  seatCount: number;
+  availableSeats: number;
+}
+
 export interface FlightBookingsReport {
   flightId: string;
-  cabins: { name: CabinType; seatCount: number; availableSeats: number }[];
+  cabins: FlightBookingsReportCabin[];
   items: FlightManifestBooking[];
   page: number;
   pageSize: number;
@@ -133,7 +139,6 @@ export interface AirlineCancellationPolicy {
   tiers: AirlineCancellationTier[];
 }
 
-// FLT-01, ACC-11
 export function getMyAirline(
   options?: Pick<ApiFetchOptions, "signal">,
 ): Promise<MyAirlineProfile> {
@@ -142,7 +147,6 @@ export function getMyAirline(
   });
 }
 
-// FLT-01
 export function updateAirlineProfile(
   airlineId: string,
   payload: UpdateAirlinePayload,
@@ -153,18 +157,21 @@ export function updateAirlineProfile(
   });
 }
 
-// FLT-03, FLT-30, GEN-05
+export interface ListMyFlightsParams {
+  page?: number;
+  status?: FlightStatus;
+}
+
 export function listMyFlights(
-  params?: { page?: number; status?: FlightStatus },
+  params?: ListMyFlightsParams,
   options?: Pick<ApiFetchOptions, "signal">,
 ): Promise<ModeratorFlightsPage> {
   return apiFetch<ModeratorFlightsPage>("/flights/mine", {
-    params,
+    params: params as ApiFetchOptions["params"],
     signal: options?.signal,
   });
 }
 
-// FLT-05, FLT-29, FLT-30
 export function getMyFlightById(
   flightId: string,
   options?: Pick<ApiFetchOptions, "signal">,
@@ -174,7 +181,6 @@ export function getMyFlightById(
   });
 }
 
-// FLT-03, FLT-04
 export function createFlight(payload: CreateFlightPayload) {
   return apiFetch<ModeratorFlightItem>("/flights", {
     method: "POST",
@@ -182,7 +188,6 @@ export function createFlight(payload: CreateFlightPayload) {
   });
 }
 
-// FLT-05
 export function updateFlightSchedule(
   flightId: string,
   payload: UpdateFlightPayload,
@@ -193,14 +198,12 @@ export function updateFlightSchedule(
   });
 }
 
-// FLT-06
 export function cancelFlight(flightId: string) {
   return apiFetch<ModeratorFlightItem>(`/flights/${flightId}/cancel`, {
     method: "POST",
   });
 }
 
-// FLT-04
 export function addFlightCabin(flightId: string, payload: CreateCabinPayload) {
   return apiFetch<ModeratorFlightItem>(`/flights/${flightId}/cabins`, {
     method: "POST",
@@ -208,7 +211,6 @@ export function addFlightCabin(flightId: string, payload: CreateCabinPayload) {
   });
 }
 
-// FLT-05
 export function updateFlightCabin(
   flightId: string,
   cabinName: CabinType,
@@ -223,7 +225,6 @@ export function updateFlightCabin(
   );
 }
 
-// FLT-29
 export function listFlightBookings(
   flightId: string,
   page = 1,
@@ -235,12 +236,10 @@ export function listFlightBookings(
   });
 }
 
-// FLT-29
 export function getFlightPassengersExportUrl(flightId: string): string {
   return `/api/flights/${flightId}/passengers/export`;
 }
 
-// FLT-08
 export function getAirlineBaggagePolicy(
   airlineId: string,
   options?: Pick<ApiFetchOptions, "signal">,
@@ -251,10 +250,14 @@ export function getAirlineBaggagePolicy(
   );
 }
 
-// FLT-08
+export interface UpdateAirlineBaggagePolicyPayload {
+  priceExtraBag: number;
+  maxExtraBagCount: number;
+}
+
 export function updateAirlineBaggagePolicy(
   airlineId: string,
-  payload: { priceExtraBag: number; maxExtraBagCount: number },
+  payload: UpdateAirlineBaggagePolicyPayload,
 ): Promise<AirlineBaggagePolicy> {
   return apiFetch<AirlineBaggagePolicy>(
     `/airlines/${airlineId}/baggage-policy`,
@@ -265,7 +268,6 @@ export function updateAirlineBaggagePolicy(
   );
 }
 
-// FLT-09
 export function getAirlineCancellationPolicy(
   airlineId: string,
   options?: Pick<ApiFetchOptions, "signal">,
@@ -276,7 +278,6 @@ export function getAirlineCancellationPolicy(
   );
 }
 
-// FLT-09
 export function updateAirlineCancellationPolicy(
   airlineId: string,
   tiers: AirlineCancellationTier[],

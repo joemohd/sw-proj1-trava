@@ -1,7 +1,13 @@
 "use client";
 
 import "@/styles/role-workspace.css";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Button,
@@ -47,9 +53,6 @@ const TARGET_TYPE_OPTIONS = [
   { value: "report", label: "Report" },
 ];
 
-/**
- * Administrator Audit Logs Trail (GEN-07, GEN-04, GEN-05).
- */
 export function AdminAuditLogsView() {
   const [page, setPage] = useState(1);
   const [actionFilter, setActionFilter] = useState("");
@@ -78,19 +81,25 @@ export function AdminAuditLogsView() {
           },
           { signal },
         );
-        if (signal?.aborted) return;
+        if (signal?.aborted) {
+          return;
+        }
         setEntries(res.items);
         setTotal(res.total);
         setError(null);
       } catch (err) {
-        if (signal?.aborted) return;
-        setError(
-          err instanceof ApiError
-            ? err.message
-            : "Could not load audit log entries.",
-        );
+        if (signal?.aborted) {
+          return;
+        }
+        let errorMessage = "Could not load audit log entries.";
+        if (err instanceof ApiError) {
+          errorMessage = err.message;
+        }
+        setError(errorMessage);
       } finally {
-        if (!signal?.aborted) setLoading(false);
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
       }
     },
     [page, actionFilter, targetTypeFilter, appliedFrom, appliedTo],
@@ -131,15 +140,17 @@ export function AdminAuditLogsView() {
     {
       key: "actor",
       header: "Administrator",
-      render: (e) =>
-        e.admin ? (
-          <div>
-            <div className="text-sm text-text-primary">{e.admin.fullName}</div>
-            <div className="text-xs text-text-muted">{e.admin.email}</div>
-          </div>
-        ) : (
-          <span className="code-mono">{e.adminId.slice(-8)}</span>
-        ),
+      render: (e) => {
+        if (e.admin) {
+          return (
+            <div>
+              <div className="text-sm text-text-primary">{e.admin.fullName}</div>
+              <div className="text-xs text-text-muted">{e.admin.email}</div>
+            </div>
+          );
+        }
+        return <span className="code-mono">{e.adminId.slice(-8)}</span>;
+      },
     },
     {
       key: "action",
@@ -165,14 +176,44 @@ export function AdminAuditLogsView() {
     {
       key: "reason",
       header: "Reason / Note",
-      render: (e) =>
-        e.reason ? (
-          <span className="text-sm text-text-secondary">{e.reason}</span>
-        ) : (
-          <span className="text-xs text-text-muted">—</span>
-        ),
+      render: (e) => {
+        if (e.reason) {
+          return <span className="text-sm text-text-secondary">{e.reason}</span>;
+        }
+        return <span className="text-xs text-text-muted">—</span>;
+      },
     },
   ];
+
+  let logsContent: ReactNode;
+  if (loading) {
+    logsContent = <SkeletonBlock className="role-skeleton-md" />;
+  } else if (error) {
+    logsContent = <ErrorPanel message={error} onRetry={handleRetry} />;
+  } else {
+    logsContent = (
+      <>
+        <DataTable
+          columns={columns}
+          rows={entries}
+          getRowKey={(e) => e.id}
+          ariaLabel="Administrator audit log table"
+          emptyState={
+            <EmptyState
+              title="No audit entries found"
+              description="Administrative actions matching your filters will appear here."
+            />
+          }
+        />
+        <Pagination
+          page={page}
+          totalItems={total}
+          onPageChange={setPage}
+          ariaLabel="Audit logs pagination"
+        />
+      </>
+    );
+  }
 
   return (
     <AuthenticatedShell allowedRoles={["admin"]} mainLabel="Audit logs">
@@ -216,7 +257,9 @@ export function AdminAuditLogsView() {
                   placeholder="Start date"
                   onChange={(val) => {
                     setFromInput(val);
-                    if (dateError) setDateError(undefined);
+                    if (dateError) {
+                      setDateError(undefined);
+                    }
                   }}
                   fieldClassName="role-filter-field-sm"
                 />
@@ -230,7 +273,9 @@ export function AdminAuditLogsView() {
                   placeholder="End date"
                   onChange={(val) => {
                     setToInput(val);
-                    if (dateError) setDateError(undefined);
+                    if (dateError) {
+                      setDateError(undefined);
+                    }
                   }}
                   fieldClassName="role-filter-field-sm"
                 />
@@ -259,32 +304,7 @@ export function AdminAuditLogsView() {
               </form>
               <FieldError message={dateError} />
 
-              {loading ? (
-                <SkeletonBlock className="role-skeleton-md" />
-              ) : error ? (
-                <ErrorPanel message={error} onRetry={handleRetry} />
-              ) : (
-                <>
-                  <DataTable
-                    columns={columns}
-                    rows={entries}
-                    getRowKey={(e) => e.id}
-                    ariaLabel="Administrator audit log table"
-                    emptyState={
-                      <EmptyState
-                        title="No audit entries found"
-                        description="Administrative actions matching your filters will appear here."
-                      />
-                    }
-                  />
-                  <Pagination
-                    page={page}
-                    totalItems={total}
-                    onPageChange={setPage}
-                    ariaLabel="Audit logs pagination"
-                  />
-                </>
-              )}
+              {logsContent}
             </div>
           </div>
         </div>

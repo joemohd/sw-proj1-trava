@@ -4,10 +4,8 @@ import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { UserActivityStatus, UserRole } from '../database/schemas/user.schema.js';
 import { FlightBookingsController } from './flight-bookings.controller.js';
 
-// FLT-19: only registered users book flights; the real RolesGuard reads the real @Roles() metadata of the handler
 describe('FlightBookingsController roles', () => {
   const guard = new RolesGuard(new Reflector());
-  // The handler function itself (the guard only reads its metadata), taken without calling it unbound
   const handler = (name: string) => Object.getOwnPropertyDescriptor(FlightBookingsController.prototype, name)?.value as () => unknown;
   const contextFor = (role: UserRole, isVerified = true, method = 'create') =>
     ({
@@ -27,13 +25,11 @@ describe('FlightBookingsController roles', () => {
     expect(() => guard.canActivate(contextFor(role))).toThrow(ForbiddenException);
   });
 
-  // FLT-25: listing and details are for registered users too
   it.each(['list', 'findOne'])('%s: lets a user in and rejects a moderator with 403', (method) => {
     expect(guard.canActivate(contextFor(UserRole.USER, false, method))).toBe(true);
     expect(() => guard.canActivate(contextFor(UserRole.AIRLINE_MODERATOR, true, method))).toThrow(ForbiddenException);
   });
 
-  // ACC-02: booking creation is blocked until the user's email is verified
   it.each(['create', 'hold'] as const)('%s: rejects unverified users with 403 and allows verified users', async (method) => {
     const service = { create: vi.fn().mockResolvedValue({ id: 'booking-1' }) };
     const controller = new FlightBookingsController(service as never);

@@ -1,7 +1,7 @@
 "use client";
 
 import "@/styles/role-workspace.css";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Button,
@@ -32,9 +32,6 @@ import {
 import { AddRoomDialog, EditRoomDialog } from "./RoomFormDialogs";
 import { RoomScheduleDrawer } from "./RoomScheduleDrawer";
 
-/**
- * Hotel Moderator Rooms, Bookable Windows & Blocked Dates (HTL-03, HTL-04, HTL-05, HTL-06).
- */
 export function HotelRoomsView() {
   const { toast } = useToast();
   const [hotel, setHotel] = useState<MyHotelProfile | null>(null);
@@ -61,7 +58,9 @@ export function HotelRoomsView() {
   }, []);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated) {
+      return;
+    }
     syncUrlQueryParams({ page });
   }, [hydrated, page]);
 
@@ -70,28 +69,41 @@ export function HotelRoomsView() {
       try {
         const myHotel = await getMyHotel({ signal });
         const roomsRes = await listHotelRooms(myHotel.id, page, { signal });
-        if (signal?.aborted) return;
+        if (signal?.aborted) {
+          return;
+        }
         setHotel(myHotel);
         setRooms(roomsRes.items);
         setTotal(roomsRes.total);
         setError(null);
-        setAvailTarget((prev) =>
-          prev ? roomsRes.items.find((r) => r.id === prev.id) ?? prev : null,
-        );
+        setAvailTarget((prev) => {
+          if (!prev) {
+            return null;
+          }
+          return roomsRes.items.find((r) => r.id === prev.id) ?? prev;
+        });
       } catch (err) {
-        if (signal?.aborted) return;
-        setError(
-          err instanceof ApiError ? err.message : "Could not load hotel rooms.",
-        );
+        if (signal?.aborted) {
+          return;
+        }
+        let message = "Could not load hotel rooms.";
+        if (err instanceof ApiError) {
+          message = err.message;
+        }
+        setError(message);
       } finally {
-        if (!signal?.aborted) setLoading(false);
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
       }
     },
     [page],
   );
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated) {
+      return;
+    }
     const controller = new AbortController();
     void Promise.resolve().then(() => loadRooms(controller.signal));
     return () => controller.abort();
@@ -104,7 +116,9 @@ export function HotelRoomsView() {
   };
 
   const handleConfirmDeleteRoom = async () => {
-    if (!hotel || !deleteTarget) return;
+    if (!hotel || !deleteTarget) {
+      return;
+    }
     await deleteHotelRoom(hotel.id, deleteTarget.id);
     toast(`Room ${deleteTarget.number} deleted.`);
     void loadRooms();
@@ -126,8 +140,13 @@ export function HotelRoomsView() {
       key: "capacity",
       header: "Beds / Max Guests",
       tabular: true,
-      render: (r) =>
-        `${r.bedCount} bed${r.bedCount > 1 ? "s" : ""} · ${r.maxOccupancy} max`,
+      render: (r) => {
+        let bedSuffix = "";
+        if (r.bedCount > 1) {
+          bedSuffix = "s";
+        }
+        return `${r.bedCount} bed${bedSuffix} · ${r.maxOccupancy} max`;
+      },
     },
     {
       key: "price",
@@ -139,8 +158,13 @@ export function HotelRoomsView() {
       key: "windows",
       header: "Bookable / Blocked",
       tabular: true,
-      render: (r) =>
-        `${r.availability.length} window${r.availability.length === 1 ? "" : "s"} · ${r.blockedDates.length} blocked`,
+      render: (r) => {
+        let windowSuffix = "s";
+        if (r.availability.length === 1) {
+          windowSuffix = "";
+        }
+        return `${r.availability.length} window${windowSuffix} · ${r.blockedDates.length} blocked`;
+      },
     },
     {
       key: "status",
@@ -184,101 +208,108 @@ export function HotelRoomsView() {
       allowedRoles={["hotel moderator"]}
       mainLabel="Hotel room inventory"
     >
-      {() => (
-        <div className="role-shell">
-          <RolePageHeader
-            kicker="Hotel Operations · Rooms"
-            title="Rooms & Bookable Windows"
-            subtitle="Manage room inventory, nightly rates, bookable availability windows, and blocked dates."
-            actions={
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={!hotel}
-                onClick={() => setAddOpen(true)}
-              >
-                Add room
-              </Button>
-            }
-          />
-
-          <div className="role-workspace">
-            <div className="app-container role-stack">
-              {loading ? (
-                <SkeletonBlock className="role-skeleton-md" />
-              ) : error ? (
-                <ErrorPanel message={error} onRetry={handleRetry} />
-              ) : (
-                <>
-                  <DataTable
-                    columns={columns}
-                    rows={rooms}
-                    getRowKey={(r) => r.id}
-                    ariaLabel="Hotel room inventory table"
-                    emptyState={
-                      <EmptyState
-                        title="No rooms configured yet"
-                        description="Add your first room and define bookable date ranges so guests can reserve stays."
-                      />
-                    }
-                  />
-                  <Pagination
-                    page={page}
-                    totalItems={total}
-                    onPageChange={(nextPage) => {
-                      setLoading(true);
-                      setPage(nextPage);
-                    }}
-                    ariaLabel="Rooms pagination"
-                  />
-                </>
-              )}
-            </div>
-          </div>
-
-          {hotel && (
+      {() => {
+        let bodyContent: ReactNode;
+        if (loading) {
+          bodyContent = <SkeletonBlock className="role-skeleton-md" />;
+        } else if (error) {
+          bodyContent = <ErrorPanel message={error} onRetry={handleRetry} />;
+        } else {
+          bodyContent = (
             <>
-              <AddRoomDialog
-                open={addOpen}
-                onOpenChange={setAddOpen}
-                hotelId={hotel.id}
-                onCreated={() => {
-                  setPage(1);
-                  void loadRooms();
-                }}
+              <DataTable
+                columns={columns}
+                rows={rooms}
+                getRowKey={(r) => r.id}
+                ariaLabel="Hotel room inventory table"
+                emptyState={
+                  <EmptyState
+                    title="No rooms configured yet"
+                    description="Add your first room and define bookable date ranges so guests can reserve stays."
+                  />
+                }
               />
-              <EditRoomDialog
-                room={editTarget}
-                hotelId={hotel.id}
-                onClose={() => setEditTarget(null)}
-                onSaved={() => void loadRooms()}
-              />
-              <RoomScheduleDrawer
-                room={availTarget}
-                hotelId={hotel.id}
-                onClose={() => setAvailTarget(null)}
-                onUpdated={(updated) => {
-                  setAvailTarget(updated);
-                  void loadRooms();
+              <Pagination
+                page={page}
+                totalItems={total}
+                onPageChange={(nextPage) => {
+                  setLoading(true);
+                  setPage(nextPage);
                 }}
+                ariaLabel="Rooms pagination"
               />
             </>
-          )}
+          );
+        }
 
-          <ConfirmActionDialog
-            open={Boolean(deleteTarget)}
-            onOpenChange={(open) => {
-              if (!open) setDeleteTarget(null);
-            }}
-            label="Delete Room"
-            title={`Delete Room #${deleteTarget?.number ?? ""}?`}
-            description="Deletion is only permitted for rooms that have never been reserved. If this room has past or active reservations, deactivate it from the Edit dialog instead."
-            confirmLabel="Delete room"
-            destructive
-            onConfirm={handleConfirmDeleteRoom}
-          />
-        </div>
-      )}
+        return (
+          <div className="role-shell">
+            <RolePageHeader
+              kicker="Hotel Operations · Rooms"
+              title="Rooms & Bookable Windows"
+              subtitle="Manage room inventory, nightly rates, bookable availability windows, and blocked dates."
+              actions={
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={!hotel}
+                  onClick={() => setAddOpen(true)}
+                >
+                  Add room
+                </Button>
+              }
+            />
+
+            <div className="role-workspace">
+              <div className="app-container role-stack">{bodyContent}</div>
+            </div>
+
+            {hotel && (
+              <>
+                <AddRoomDialog
+                  open={addOpen}
+                  onOpenChange={setAddOpen}
+                  hotelId={hotel.id}
+                  onCreated={() => {
+                    setPage(1);
+                    void loadRooms();
+                  }}
+                />
+                <EditRoomDialog
+                  room={editTarget}
+                  hotelId={hotel.id}
+                  onClose={() => setEditTarget(null)}
+                  onSaved={() => void loadRooms()}
+                />
+                <RoomScheduleDrawer
+                  room={availTarget}
+                  hotelId={hotel.id}
+                  onClose={() => setAvailTarget(null)}
+                  onUpdated={(updated) => {
+                    setAvailTarget(updated);
+                    void loadRooms();
+                  }}
+                />
+              </>
+            )}
+
+            <ConfirmActionDialog
+              open={Boolean(deleteTarget)}
+              onOpenChange={(open) => {
+                if (!open) {
+                  setDeleteTarget(null);
+                }
+              }}
+              label="Delete Room"
+              title={`Delete Room #${deleteTarget?.number ?? ""}?`}
+              description="Deletion is only permitted for rooms that have never been reserved. If this room has past or active reservations, deactivate it from the Edit dialog instead."
+              confirmLabel="Delete room"
+              destructive
+              onConfirm={handleConfirmDeleteRoom}
+            />
+          </div>
+        );
+      }}
     </AuthenticatedShell>
   );
 }

@@ -25,7 +25,6 @@ export enum AuditTargetType {
     ITINERARY = 'itinerary'
 }
 
-// GEN-07: audit log of admin actions (suspensions, deletions, report resolutions, password resets).
 @Schema({
     collection: 'audit_logs',
     timestamps: true,
@@ -79,7 +78,7 @@ export class AuditLog {
     metadata: Record<string, unknown>;
 }
 
-export type AuditLogDocument = HydratedDocument<AuditLog>;
+type AuditLogDocument = HydratedDocument<AuditLog>;
 export const AuditLogSchema = SchemaFactory.createForClass(AuditLog);
 
 AuditLogSchema.index({ createdAt: -1, _id: -1 });

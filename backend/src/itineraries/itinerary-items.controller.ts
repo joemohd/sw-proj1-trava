@@ -30,15 +30,11 @@ import { UpdateTransportCostDto } from './dto/transport-cost.dto.js';
 import { ItinerariesService } from './itineraries.service.js';
 import { TravelerOnly } from './itinerary.decorators.js';
 
-// Flat routes for parts of an itinerary. Each one finds the parent itinerary owned by the
-// current user, so another user's activity / entry answers 404 (ACC-11).
-
 @ApiTags('Itineraries')
 @Controller('activities')
 export class ActivitiesController {
   constructor(private readonly itinerariesService: ItinerariesService) {}
 
-  // PATCH /api/activities/:id (ITN-10)
   @Patch(':id')
   @TravelerOnly()
   @ApiOperation({ summary: 'Edit an activity (ITN-10)' })
@@ -54,7 +50,6 @@ export class ActivitiesController {
     return this.itinerariesService.updateActivity(userId, activityId, dto);
   }
 
-  // DELETE /api/activities/:id (ITN-10)
   @Delete(':id')
   @TravelerOnly()
   @ApiOperation({ summary: 'Delete an activity (ITN-10)' })
@@ -65,7 +60,6 @@ export class ActivitiesController {
     return this.itinerariesService.deleteActivity(userId, activityId);
   }
 
-  // POST /api/activities/:id/images (ITN-12, GEN-08)
   @Post(':id/images')
   @TravelerOnly()
   @UseInterceptors(FileInterceptor('file', imageUploadOptions))
@@ -87,11 +81,12 @@ export class ActivitiesController {
     @Param('id') activityId: string,
     @UploadedFile() file: Express.Multer.File,
   ): Promise<ItineraryDetailDto> {
-    if (!file) throw new BadRequestException('Image file is required.');
+    if (!file) {
+      throw new BadRequestException('Image file is required.');
+    }
     return this.itinerariesService.addActivityImage(userId, activityId, file);
   }
 
-  // DELETE /api/activities/:id/images/:imageId (ITN-12)
   @Delete(':id/images/:imageId')
   @TravelerOnly()
   @ApiOperation({ summary: 'Remove an image from an activity (ITN-12)' })
@@ -113,7 +108,6 @@ export class ActivitiesController {
 export class BudgetsController {
   constructor(private readonly itinerariesService: ItinerariesService) {}
 
-  // PATCH /api/budgets/:id (ITN-14)
   @Patch(':id')
   @TravelerOnly()
   @ApiOperation({ summary: 'Edit a budget entry (ITN-14)' })
@@ -129,7 +123,6 @@ export class BudgetsController {
     return this.itinerariesService.updateBudget(userId, budgetId, dto);
   }
 
-  // DELETE /api/budgets/:id (ITN-14)
   @Delete(':id')
   @TravelerOnly()
   @ApiOperation({ summary: 'Delete a budget entry (ITN-14)' })
@@ -146,7 +139,6 @@ export class BudgetsController {
 export class TransportCostsController {
   constructor(private readonly itinerariesService: ItinerariesService) {}
 
-  // PATCH /api/transport-costs/:id (ITN-16)
   @Patch(':id')
   @TravelerOnly()
   @ApiOperation({ summary: 'Edit a transport cost (ITN-16)' })
@@ -162,7 +154,6 @@ export class TransportCostsController {
     return this.itinerariesService.updateTransportCost(userId, transportId, dto);
   }
 
-  // DELETE /api/transport-costs/:id (ITN-16)
   @Delete(':id')
   @TravelerOnly()
   @ApiOperation({ summary: 'Delete a transport cost (ITN-16)' })

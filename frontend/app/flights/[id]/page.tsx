@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { cache, Suspense } from "react";
+import { cache, Suspense, type ReactNode } from "react";
 import { ApiError, getFlightDetails } from "@/lib/api";
 import type { FlightDetailsResponse } from "@/lib/api";
 import { PublicShell } from "@/components/layout/PublicShell";
@@ -11,6 +11,7 @@ import {
   EmptyState,
   FlightRoute,
   Heading,
+  SkeletonBlock,
   SkeletonLine,
 } from "@/components/ui";
 import { formatCents, formatDuration } from "@/lib/format";
@@ -22,8 +23,12 @@ import {
   type FlightSearchQuery,
 } from "@/components/flights/flight-search-helpers";
 
+interface FlightRouteParams {
+  id: string;
+}
+
 interface FlightDetailsPageProps {
-  params: Promise<{ id: string }>;
+  params: Promise<FlightRouteParams>;
   searchParams: Promise<FlightSearchQuery>;
 }
 
@@ -32,7 +37,9 @@ const getFlight = cache(
     try {
       return await getFlightDetails(id);
     } catch (error) {
-      if (error instanceof ApiError && error.status === 404) return null;
+      if (error instanceof ApiError && error.status === 404) {
+        return null;
+      }
       throw error;
     }
   },
@@ -43,25 +50,35 @@ export async function generateMetadata({
 }: Pick<FlightDetailsPageProps, "params">): Promise<Metadata> {
   const { id } = await params;
   const flight = await getFlight(id);
-  return flight
-    ? {
-        title: `${flight.airline.name} ${flight.number} — Trava flights`,
-        description: `${flight.departure.iataCode} to ${flight.arrival.iataCode}, with airport-local times and available cabin options.`,
-      }
-    : { title: "Flight not found — Trava" };
+  if (flight) {
+    return {
+      title: `${flight.airline.name} ${flight.number} — Flights — Trava`,
+      description: `${flight.departure.iataCode} to ${flight.arrival.iataCode}, with airport-local times and available cabin options.`,
+    };
+  }
+  return { title: "Flight not found — Trava" };
 }
 
 function FlightDetailSkeleton() {
   return (
-    <div className="app-container flights-page">
+    <div
+      className="app-container flights-page"
+      role="status"
+      aria-busy="true"
+      aria-label="Loading flight"
+    >
       <SkeletonLine variant="short" />
       <SkeletonLine variant="title" />
-      <div className="flight-panel-skeleton" />
+      <SkeletonBlock className="flight-panel-skeleton" />
     </div>
   );
 }
 
-function FlightLocalRoute({ flight }: { flight: FlightDetailsResponse }) {
+interface FlightLocalRouteProps {
+  flight: FlightDetailsResponse;
+}
+
+function FlightLocalRoute({ flight }: FlightLocalRouteProps) {
   return (
     <FlightRoute
       className="flight-detail-route"
@@ -84,13 +101,96 @@ async function FlightDetailsContent({
 }: FlightDetailsPageProps) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const flight = await getFlight(id);
-  if (!flight) notFound();
+  if (!flight) {
+    notFound();
+  }
 
   const search = readFlightSearchValues(query);
-  const flightsHref =
-    search.departureAirportId && search.arrivalAirportId && search.departureDate
-      ? `${ROUTES.flights}?${serializeFlightSearchValues(search).toString()}`
-      : ROUTES.flights;
+  let flightsHref: string = ROUTES.flights;
+  if (search.departureAirportId && search.arrivalAirportId && search.departureDate) {
+    flightsHref = `${ROUTES.flights}?${serializeFlightSearchValues(search).toString()}`;
+  }
+
+  let statusTone: "success" | "warning" = "warning";
+  if (flight.status.toLowerCase() === "scheduled") {
+    statusTone = "success";
+  }
+
+  let cabinsContent: ReactNode;
+  if (flight.cabins.length) {
+    cabinsContent = (
+      <div className="flight-detail-cabins">
+        {flight.cabins.map((cabin) => {
+          let effectiveBagWeight = flight.maxBagWeight;
+          if (cabin.freeBagWeight > 0) {
+            effectiveBagWeight = cabin.freeBagWeight;
+          }
+          let bagUnit = "bags";
+          if (cabin.freeBagCount === 1) {
+            bagUnit = "bag";
+          }
+          let cabinActions: ReactNode;
+          if (flight.status.toLowerCase() === "scheduled") {
+            cabinActions = (
+              <FlightDetailActions
+                flightId={flight.id}
+                cabins={[cabin.name]}
+                search={search}
+              />
+            );
+          } else {
+            cabinActions = <p className="meta-text">This flight is not currently bookable.</p>;
+          }
+
+          return (
+            <article className="flight-detail-cabin" key={cabin.name}>
+              <div className="flight-cabin-heading">
+                <Heading as="h3" scale="h3">{cabin.name}</Heading>
+                <strong className="flight-fare tabular-val">{formatCents(cabin.seatPrice)}</strong>
+              </div>
+              <dl className="flight-detail-specs">
+                <div>
+                  <dt>Seats remaining</dt>
+                  <dd className="tabular-val">{cabin.availableSeats} of {cabin.seatCount}</dd>
+                </div>
+                <div>
+                  <dt>Checked baggage included</dt>
+                  <dd>
+                    {cabin.freeBagCount} {bagUnit} · up to {effectiveBagWeight} kg each
+                  </dd>
+                </div>
+              </dl>
+              {cabinActions}
+            </article>
+          );
+        })}
+      </div>
+    );
+  } else {
+    cabinsContent = (
+      <EmptyState
+        title="No cabins are available"
+        description="This flight cannot be booked at the moment."
+        action={<ButtonLink href={ROUTES.flights} variant="secondary">Back to search</ButtonLink>}
+      />
+    );
+  }
+
+  let cancellationPolicyContent: ReactNode;
+  if (flight.cancellationPolicy.length) {
+    cancellationPolicyContent = (
+      <ul className="flight-policy-list">
+        {flight.cancellationPolicy.map((tier) => (
+          <li key={tier.daysBeforeDeparture}>
+            <span>At least {tier.daysBeforeDeparture} days before departure</span>
+            <strong className="tabular-val">{tier.refundPercentage}% refund</strong>
+          </li>
+        ))}
+      </ul>
+    );
+  } else {
+    cancellationPolicyContent = <p>No cancellation refunds are available under the current policy.</p>;
+  }
 
   return (
     <div className="app-container flights-page flight-details-page">
@@ -109,7 +209,7 @@ async function FlightDetailsContent({
           </p>
         </div>
         <Badge
-          tone={flight.status.toLowerCase() === "scheduled" ? "success" : "warning"}
+          tone={statusTone}
         >
           {flight.status.charAt(0).toUpperCase() + flight.status.slice(1)}
         </Badge>
@@ -141,51 +241,7 @@ async function FlightDetailsContent({
             Seat fares are in USD; infants pay 10% of the cabin fare
           </span>
         </div>
-        {flight.cabins.length ? (
-          <div className="flight-detail-cabins">
-            {flight.cabins.map((cabin) => {
-              const effectiveBagWeight =
-                cabin.freeBagWeight > 0
-                  ? cabin.freeBagWeight
-                  : flight.maxBagWeight;
-              return (
-                <article className="flight-detail-cabin" key={cabin.name}>
-                  <div className="flight-cabin-heading">
-                    <Heading as="h3" scale="h3">{cabin.name}</Heading>
-                    <strong className="flight-fare tabular-val">{formatCents(cabin.seatPrice)}</strong>
-                  </div>
-                  <dl className="flight-detail-specs">
-                    <div>
-                      <dt>Seats remaining</dt>
-                      <dd className="tabular-val">{cabin.availableSeats} of {cabin.seatCount}</dd>
-                    </div>
-                    <div>
-                      <dt>Checked baggage included</dt>
-                      <dd>
-                        {cabin.freeBagCount} {cabin.freeBagCount === 1 ? "bag" : "bags"} · up to {effectiveBagWeight} kg each
-                      </dd>
-                    </div>
-                  </dl>
-                  {flight.status.toLowerCase() === "scheduled" ? (
-                    <FlightDetailActions
-                      flightId={flight.id}
-                      cabins={[cabin.name]}
-                      search={search}
-                    />
-                  ) : (
-                    <p className="meta-text">This flight is not currently bookable.</p>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        ) : (
-          <EmptyState
-            title="No cabins are available"
-            description="This flight cannot be booked at the moment."
-            action={<ButtonLink href={ROUTES.flights} variant="secondary">Back to search</ButtonLink>}
-          />
-        )}
+        {cabinsContent}
       </section>
 
       <section className="flight-detail-policies" aria-labelledby="baggage-policy-heading">
@@ -201,18 +257,7 @@ async function FlightDetailsContent({
         <div>
           <p className="eyebrow">Refund terms</p>
           <Heading as="h2" scale="h3">Cancellation policy</Heading>
-          {flight.cancellationPolicy.length ? (
-            <ul className="flight-policy-list">
-              {flight.cancellationPolicy.map((tier) => (
-                <li key={tier.daysBeforeDeparture}>
-                  <span>At least {tier.daysBeforeDeparture} days before departure</span>
-                  <strong className="tabular-val">{tier.refundPercentage}% refund</strong>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>No cancellation refunds are available under the current policy.</p>
-          )}
+          {cancellationPolicyContent}
           <p className="meta-text">
             The highest matching threshold applies; if none applies, the refund is 0%.
           </p>

@@ -16,21 +16,34 @@ import {
   TAG_MAX_LENGTH,
 } from '../blog.constants.js';
 
-// Authors may only choose Draft or Published (BLG-01); "archived" is not set through this API
-export const EDITABLE_POST_STATUSES = [
+const EDITABLE_POST_STATUSES = [
   PostStatus.DRAFT,
   PostStatus.PUBLISHED,
 ] as const;
 export type EditablePostStatus = (typeof EDITABLE_POST_STATUSES)[number];
 
-const trim = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim() : value;
-const trimEach = ({ value }: { value: unknown }) =>
-  Array.isArray(value)
-    ? value.map((item) => (typeof item === 'string' ? item.trim() : item))
-    : value;
+interface TransformValueParams {
+  value: unknown;
+}
 
-// BLG-01, BLG-08
+const trim = ({ value }: TransformValueParams) => {
+  if (typeof value === 'string') {
+    return value.trim();
+  }
+  return value;
+};
+const trimEach = ({ value }: TransformValueParams) => {
+  if (!Array.isArray(value)) {
+    return value;
+  }
+  return value.map((item) => {
+    if (typeof item === 'string') {
+      return item.trim();
+    }
+    return item;
+  });
+};
+
 export class CreatePostDto {
   @ApiProperty({
     example: 'Three days in Cairo',

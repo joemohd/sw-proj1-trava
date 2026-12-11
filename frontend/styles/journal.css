@@ -1,13 +1,4 @@
-/* ==========================================================================
-   TRAVA JOURNAL — PUBLIC EDITORIAL STYLES (frontend/styles/journal.css)
-   Consumes canonical tokens from styles/tokens.css.
-   Paper-first layering, hairline separators, quiet chrome, tabular figures.
-   ========================================================================== */
-
 @layer components {
-  /* ------------------------------------------------------------------------
-     1. PAGE HEADER & EDITORIAL BANDS
-     ------------------------------------------------------------------------ */
   .journal-page-header {
     padding-block: clamp(2.5rem, 5vw, 4rem) clamp(1.75rem, 3.5vw, 2.5rem);
     border-block-end: 1px solid var(--border-subtle);
@@ -47,9 +38,6 @@
     border-block-start: 1px solid var(--border-subtle);
   }
 
-  /* ------------------------------------------------------------------------
-     2. SEARCH BAR & ACTIVE FILTER CHIPS (BLG-09)
-     ------------------------------------------------------------------------ */
   .journal-search-bar {
     display: grid;
     gap: var(--space-3);
@@ -107,7 +95,7 @@
     color: var(--accent);
     text-decoration: none;
     font-size: var(--text-caption);
-    transition: color var(--duration-hover) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm);
   }
 
   .journal-chip-clear::after {
@@ -129,9 +117,6 @@
     margin: 0;
   }
 
-  /* ------------------------------------------------------------------------
-     3. POST LIST & EDITORIAL POST CARD (BLG-02, BLG-08, BLG-12)
-     ------------------------------------------------------------------------ */
   .journal-post-list {
     list-style: none;
     margin: 0;
@@ -146,7 +131,9 @@
   .journal-post-card {
     display: grid;
     gap: var(--space-3);
-    padding-block: clamp(1.5rem, 3vw, 2.25rem);
+    padding: var(--card-padding);
+    background-color: var(--bg-primary);
+    border-block-start: 2px solid var(--border-default);
   }
 
   .journal-post-meta {
@@ -158,11 +145,18 @@
     color: var(--text-muted);
   }
 
+  .journal-post-date {
+    margin-inline-start: auto;
+    padding: var(--space-1) var(--space-2);
+    border: 1px dashed var(--border-strong);
+    color: var(--text-secondary);
+  }
+
   .journal-author-link {
     color: var(--text-primary);
     font-weight: 500;
     text-decoration: none;
-    transition: color var(--duration-hover) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm);
   }
 
   .journal-author-link:hover {
@@ -188,7 +182,7 @@
   .journal-post-title-link {
     color: inherit;
     text-decoration: none;
-    transition: color var(--duration-hover) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm);
   }
 
   .journal-post-title-link:hover {
@@ -213,6 +207,8 @@
     justify-content: space-between;
     gap: var(--space-3) var(--space-5);
     margin-block-start: var(--space-1);
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--border-subtle);
   }
 
   .journal-tag-list {
@@ -236,9 +232,9 @@
     background-color: var(--bg-primary);
     color: var(--text-secondary);
     text-decoration: none;
-    transition: border-color var(--duration-hover) ease-out,
-      background-color var(--duration-hover) ease-out,
-      color var(--duration-hover) ease-out;
+    transition: border-color var(--duration-hover) var(--ease-calm),
+      background-color var(--duration-hover) var(--ease-calm),
+      color var(--duration-hover) var(--ease-calm);
   }
 
   .journal-tag-link:hover {
@@ -260,13 +256,11 @@
     margin-block-start: var(--space-6);
   }
 
-  /* ------------------------------------------------------------------------
-     4. ERROR PANEL & SKELETONS (GEN-04)
-     ------------------------------------------------------------------------ */
   .journal-error-panel {
     padding: var(--card-padding);
-    border: 1px solid var(--border-default);
-    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+    border-inline-start: 3px solid var(--status-error);
+    background-color: var(--bg-elevated);
     display: grid;
     gap: var(--space-3);
     justify-items: start;
@@ -288,8 +282,7 @@
   }
 
   .journal-skeleton-item {
-    padding-block: clamp(1.5rem, 3vw, 2.25rem);
-    border-block-end: 1px solid var(--border-subtle);
+    padding: var(--card-padding);
     display: grid;
     gap: var(--space-3);
   }
@@ -298,9 +291,6 @@
     block-size: 16rem;
   }
 
-  /* ------------------------------------------------------------------------
-     5. ARTICLE DETAIL PAGE (/journal/[id])
-     ------------------------------------------------------------------------ */
   .journal-article-shell {
     padding-block: clamp(2rem, 4vw, 3.25rem) clamp(3.5rem, 6vw, 5.5rem);
   }
@@ -341,7 +331,6 @@
     overflow-wrap: anywhere;
   }
 
-  /* Photo Gallery (BLG-10, up to 5 images) */
   .journal-gallery {
     container-type: inline-size;
     display: grid;
@@ -389,8 +378,8 @@
     object-fit: cover;
   }
 
-  /* Attached Itinerary Callout (BLG-13) */
   .journal-itinerary-callout {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -399,7 +388,19 @@
     padding: var(--card-padding);
     background-color: var(--bg-secondary);
     border: 1px solid var(--border-subtle);
+    padding-inline-start: calc(var(--card-padding) + var(--space-1));
     margin-block-end: var(--space-8);
+  }
+
+  .journal-itinerary-callout::before {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: var(--space-1);
+    background: repeating-linear-gradient(
+      -45deg, var(--accent) 0 5px, transparent 5px 12px
+    );
+    content: "";
   }
 
   .journal-itinerary-copy {
@@ -415,7 +416,6 @@
     color: var(--text-primary);
   }
 
-  /* Engagement Bar (Like + Report) */
   .journal-engagement-bar {
     display: flex;
     flex-wrap: wrap;
@@ -452,9 +452,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* ------------------------------------------------------------------------
-     6. COMMENTS SECTION (BLG-05, BLG-07, GEN-09)
-     ------------------------------------------------------------------------ */
   .journal-comments {
     display: grid;
     gap: var(--space-6);
@@ -548,9 +545,6 @@
     margin-block-start: var(--space-2);
   }
 
-  /* ------------------------------------------------------------------------
-     7. AUTHOR PROFILE PAGE (/authors/[id], BLG-12, ITN-20)
-     ------------------------------------------------------------------------ */
   .author-header-meta {
     display: flex;
     flex-wrap: wrap;
@@ -602,7 +596,7 @@
     margin-inline: calc(var(--space-3) * -1);
     text-decoration: none;
     color: inherit;
-    transition: background-color var(--duration-hover) ease-out;
+    transition: background-color var(--duration-hover) var(--ease-calm);
   }
 
   .author-itinerary-link:hover {
@@ -615,7 +609,7 @@
     font-weight: 400;
     color: var(--text-primary);
     overflow-wrap: anywhere;
-    transition: color var(--duration-hover) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm);
   }
 
   .author-itinerary-link:hover .author-itinerary-title {
@@ -633,9 +627,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* ------------------------------------------------------------------------
-     8. DIALOG FORM SPACING
-     ------------------------------------------------------------------------ */
   .journal-dialog-form {
     display: grid;
     gap: var(--space-4);

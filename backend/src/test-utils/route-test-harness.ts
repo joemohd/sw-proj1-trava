@@ -58,22 +58,33 @@ const actorMap = new Map<string, TestActor>(
   Object.values(ACTORS).map((actor) => [actor.id, actor]),
 );
 
-export const TEST_JWT_SECRET = 'unit-test-jwt-secret';
+const TEST_JWT_SECRET = 'unit-test-jwt-secret';
+
+export interface RouteTestCookieOverrides {
+  type?: string;
+  sessionVersion?: number;
+  expiresIn?: number;
+  secret?: string;
+}
 
 export interface RouteTestHarness {
   app: INestApplication;
   jwt: JwtService;
   cookieFor: (
     actor: TestActor,
-    overrides?: { type?: string; sessionVersion?: number; expiresIn?: number; secret?: string },
+    overrides?: RouteTestCookieOverrides,
   ) => Promise<string>;
 }
 
-export async function createRouteTestApp(options: {
+export interface CreateRouteTestAppOptions {
   controllers: Type<unknown>[];
   providers: Provider[];
   rawBody?: boolean;
-}): Promise<RouteTestHarness> {
+}
+
+export async function createRouteTestApp(
+  options: CreateRouteTestAppOptions,
+): Promise<RouteTestHarness> {
   const jwt = new JwtService({ secret: TEST_JWT_SECRET });
 
   const moduleRef = await Test.createTestingModule({
@@ -112,7 +123,16 @@ export async function createRouteTestApp(options: {
   await app.init();
 
   const cookieFor: RouteTestHarness['cookieFor'] = async (actor, overrides = {}) => {
-    const signer = overrides.secret ? new JwtService({ secret: overrides.secret }) : jwt;
+    let signer: JwtService;
+    if (overrides.secret) {
+      signer = new JwtService({ secret: overrides.secret });
+    } else {
+      signer = jwt;
+    }
+    let signOptions: Parameters<JwtService['signAsync']>[1];
+    if (overrides.expiresIn !== undefined) {
+      signOptions = { expiresIn: overrides.expiresIn };
+    }
     const token = await signer.signAsync(
       {
         sub: actor.id,
@@ -120,7 +140,7 @@ export async function createRouteTestApp(options: {
         type: overrides.type ?? 'access',
         sessionVersion: overrides.sessionVersion ?? actor.sessionVersion ?? 0,
       },
-      overrides.expiresIn !== undefined ? { expiresIn: overrides.expiresIn } : undefined,
+      signOptions,
     );
     return `${ACCESS_TOKEN_COOKIE}=${token}`;
   };

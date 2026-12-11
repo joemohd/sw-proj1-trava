@@ -23,24 +23,31 @@ import { CurrencySelect } from "../CurrencySelect";
 import { BUDGET_CATEGORY_LABELS, describeApiError, formatDayDate } from "../itinerary-helpers";
 import { CitySelect } from "./CitySelect";
 
-/*
- * Inline planner forms (ITN-05, ITN-10, ITN-14, ITN-16). They check what the
- * backend checks so mistakes show next to the field, and they surface the
- * backend's own messages when it still says no (GEN-13, GEN-16).
- */
-
 const AMOUNT_PATTERN = /^\d+(\.\d{1,2})?$/;
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-/** Parses a non-negative money amount with up to 2 decimals (ITN-14). */
 function parseAmount(raw: string): number | null | "invalid" {
   const trimmed = raw.trim();
-  if (!trimmed) return null;
-  if (!AMOUNT_PATTERN.test(trimmed)) return "invalid";
+  if (!trimmed) {
+    return null;
+  }
+  if (!AMOUNT_PATTERN.test(trimmed)) {
+    return "invalid";
+  }
   return Number(trimmed);
 }
 
 const AMOUNT_MESSAGE = "Enter an amount of 0 or more, with at most 2 decimals.";
+
+interface FormShellProps {
+  title: string;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onCancel: () => void;
+  submitLabel: string;
+  pending: boolean;
+  formError: string | null;
+  children: ReactNode;
+}
 
 function FormShell({
   title,
@@ -50,16 +57,14 @@ function FormShell({
   pending,
   formError,
   children,
-}: {
-  title: string;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  onCancel: () => void;
-  submitLabel: string;
-  pending: boolean;
-  formError: string | null;
-  children: ReactNode;
-}) {
+}: FormShellProps) {
   const headingId = useId();
+  let submitStatus: "pending" | "idle";
+  if (pending) {
+    submitStatus = "pending";
+  } else {
+    submitStatus = "idle";
+  }
   return (
     <form className="itn-inline-form" onSubmit={onSubmit} noValidate aria-labelledby={headingId}>
       <h5 id={headingId} className="itn-block-title">
@@ -76,7 +81,7 @@ function FormShell({
           type="submit"
           size="sm"
           disabled={pending}
-          status={pending ? "pending" : "idle"}
+          status={submitStatus}
           pendingLabel="Saving…"
         >
           {submitLabel}
@@ -89,13 +94,14 @@ function FormShell({
   );
 }
 
-/** Runs a save, keeping the form open with the backend's message if it fails. */
 function useSubmit(fallback: string) {
   const [pending, setPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const submit = async (action: () => Promise<void>) => {
-    if (pending) return;
+    if (pending) {
+      return;
+    }
     setPending(true);
     setFormError(null);
     try {
@@ -110,11 +116,18 @@ function useSubmit(fallback: string) {
   return { pending, formError, submit };
 }
 
-// ---------------------------------------------------------------- days (ITN-05)
-
 export interface DayFormValues {
   cityId: string;
   notes: string;
+}
+
+export interface DayFormProps {
+  title: string;
+  submitLabel: string;
+  initial: DayFormValues;
+  preferredCountries: string[];
+  onSubmit: (values: DayFormValues) => Promise<void>;
+  onCancel: () => void;
 }
 
 export function DayForm({
@@ -124,14 +137,7 @@ export function DayForm({
   preferredCountries,
   onSubmit,
   onCancel,
-}: {
-  title: string;
-  submitLabel: string;
-  initial: DayFormValues;
-  preferredCountries: string[];
-  onSubmit: (values: DayFormValues) => Promise<void>;
-  onCancel: () => void;
-}) {
+}: DayFormProps) {
   const [values, setValues] = useState(initial);
   const [cityError, setCityError] = useState<string | undefined>(undefined);
   const { pending, formError, submit } = useSubmit("The day could not be saved. Try again.");
@@ -179,9 +185,15 @@ export function DayForm({
   );
 }
 
-// ---------------------------------------------------------------- activities (ITN-10)
-
 type ActivityErrors = Partial<Record<"name" | "time" | "cost" | "currency", string>>;
+
+export interface ActivityFormProps {
+  activity?: ItineraryActivity;
+  defaultCurrency: string;
+  onCreate?: (payload: CreateActivityPayload) => Promise<void>;
+  onUpdate?: (payload: UpdateActivityPayload) => Promise<void>;
+  onCancel: () => void;
+}
 
 export function ActivityForm({
   activity,
@@ -189,17 +201,16 @@ export function ActivityForm({
   onCreate,
   onUpdate,
   onCancel,
-}: {
-  activity?: ItineraryActivity;
-  defaultCurrency: string;
-  onCreate?: (payload: CreateActivityPayload) => Promise<void>;
-  onUpdate?: (payload: UpdateActivityPayload) => Promise<void>;
-  onCancel: () => void;
-}) {
+}: ActivityFormProps) {
   const [name, setName] = useState(activity?.name ?? "");
   const [description, setDescription] = useState(activity?.description ?? "");
   const [time, setTime] = useState(activity?.time ?? "");
-  const [cost, setCost] = useState(activity?.cost !== null && activity?.cost !== undefined ? String(activity.cost) : "");
+  const [cost, setCost] = useState(() => {
+    if (activity?.cost !== null && activity?.cost !== undefined) {
+      return String(activity.cost);
+    }
+    return "";
+  });
   const [currency, setCurrency] = useState(activity?.currency ?? defaultCurrency);
   const [errors, setErrors] = useState<ActivityErrors>({});
   const { pending, formError, submit } = useSubmit("The activity could not be saved. Try again.");
@@ -208,44 +219,73 @@ export function ActivityForm({
     event.preventDefault();
     const nextErrors: ActivityErrors = {};
     const trimmedName = name.trim();
-    if (!trimmedName) nextErrors.name = "Name the activity.";
-    if (time && !TIME_PATTERN.test(time)) nextErrors.time = "Use a 24-hour time such as 09:30.";
+    if (!trimmedName) {
+      nextErrors.name = "Name the activity.";
+    }
+    if (time && !TIME_PATTERN.test(time)) {
+      nextErrors.time = "Use a 24-hour time such as 09:30.";
+    }
     const amount = parseAmount(cost);
-    if (amount === "invalid") nextErrors.cost = AMOUNT_MESSAGE;
+    if (amount === "invalid") {
+      nextErrors.cost = AMOUNT_MESSAGE;
+    }
     if (typeof amount === "number" && !/^[A-Z]{3}$/.test(currency)) {
       nextErrors.currency = "Choose the currency of the cost.";
     }
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0 || amount === "invalid") return;
+    if (Object.keys(nextErrors).length > 0 || amount === "invalid") {
+      return;
+    }
 
-    const hasCost = typeof amount === "number";
     if (activity && onUpdate) {
+      let resolvedCost: number | null = null;
+      let resolvedCurrency: string | null = null;
+      if (typeof amount === "number") {
+        resolvedCost = amount;
+        resolvedCurrency = currency;
+      }
       void submit(() =>
         onUpdate({
           name: trimmedName,
           description: description.trim(),
           time: time || null,
-          cost: hasCost ? amount : null,
-          currency: hasCost ? currency : null,
+          cost: resolvedCost,
+          currency: resolvedCurrency,
         }),
       );
     } else if (onCreate) {
+      let resolvedCost: number | undefined;
+      let resolvedCurrency: string | undefined;
+      if (typeof amount === "number") {
+        resolvedCost = amount;
+        resolvedCurrency = currency;
+      }
       void submit(() =>
         onCreate({
           name: trimmedName,
           description: description.trim() || undefined,
           time: time || undefined,
-          cost: hasCost ? amount : undefined,
-          currency: hasCost ? currency : undefined,
+          cost: resolvedCost,
+          currency: resolvedCurrency,
         }),
       );
     }
   };
 
+  let formTitle: string;
+  let submitLabel: string;
+  if (activity) {
+    formTitle = "Edit activity";
+    submitLabel = "Save activity";
+  } else {
+    formTitle = "New activity";
+    submitLabel = "Add activity";
+  }
+
   return (
     <FormShell
-      title={activity ? "Edit activity" : "New activity"}
-      submitLabel={activity ? "Save activity" : "Add activity"}
+      title={formTitle}
+      submitLabel={submitLabel}
       onSubmit={handleSubmit}
       onCancel={onCancel}
       pending={pending}
@@ -307,23 +347,28 @@ export function ActivityForm({
   );
 }
 
-// ---------------------------------------------------------------- budget entries (ITN-14)
-
 type BudgetErrors = Partial<Record<"amount" | "currency", string>>;
+
+export interface BudgetEntryFormProps {
+  entry?: ItineraryBudgetEntry;
+  defaultCurrency: string;
+  onSubmit: (payload: CreateBudgetPayload) => Promise<void>;
+  onCancel: () => void;
+}
 
 export function BudgetEntryForm({
   entry,
   defaultCurrency,
   onSubmit,
   onCancel,
-}: {
-  entry?: ItineraryBudgetEntry;
-  defaultCurrency: string;
-  onSubmit: (payload: CreateBudgetPayload) => Promise<void>;
-  onCancel: () => void;
-}) {
+}: BudgetEntryFormProps) {
   const [category, setCategory] = useState<BudgetCategory>(entry?.category ?? "food");
-  const [amount, setAmount] = useState(entry ? String(entry.amount) : "");
+  const [amount, setAmount] = useState(() => {
+    if (entry) {
+      return String(entry.amount);
+    }
+    return "";
+  });
   const [currency, setCurrency] = useState(entry?.currency ?? defaultCurrency);
   const [note, setNote] = useState(entry?.note ?? "");
   const [errors, setErrors] = useState<BudgetErrors>({});
@@ -333,20 +378,36 @@ export function BudgetEntryForm({
     event.preventDefault();
     const nextErrors: BudgetErrors = {};
     const parsed = parseAmount(amount);
-    if (parsed === null || parsed === "invalid") nextErrors.amount = AMOUNT_MESSAGE;
-    if (!/^[A-Z]{3}$/.test(currency)) nextErrors.currency = "Choose a currency.";
+    if (parsed === null || parsed === "invalid") {
+      nextErrors.amount = AMOUNT_MESSAGE;
+    }
+    if (!/^[A-Z]{3}$/.test(currency)) {
+      nextErrors.currency = "Choose a currency.";
+    }
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0 || typeof parsed !== "number") return;
+    if (Object.keys(nextErrors).length > 0 || typeof parsed !== "number") {
+      return;
+    }
 
     void submit(() =>
       onSubmit({ category, amount: parsed, currency, note: note.trim() }),
     );
   };
 
+  let formTitle: string;
+  let submitLabel: string;
+  if (entry) {
+    formTitle = "Edit budget entry";
+    submitLabel = "Save entry";
+  } else {
+    formTitle = "New budget entry";
+    submitLabel = "Add entry";
+  }
+
   return (
     <FormShell
-      title={entry ? "Edit budget entry" : "New budget entry"}
-      submitLabel={entry ? "Save entry" : "Add entry"}
+      title={formTitle}
+      submitLabel={submitLabel}
       onSubmit={handleSubmit}
       onCancel={onCancel}
       pending={pending}
@@ -396,11 +457,20 @@ export function BudgetEntryForm({
   );
 }
 
-// ---------------------------------------------------------------- transport costs (ITN-16)
-
 type TransportErrors = Partial<
   Record<"mode" | "fromCityId" | "toCityId" | "amount" | "currency" | "dayId", string>
 >;
+
+export interface TransportCostFormProps {
+  cost?: ItineraryTransportCost;
+  dayId: string;
+  days: ItineraryDay[];
+  preferredCountries: string[];
+  defaultFromCityId: string;
+  defaultCurrency: string;
+  onSubmit: (payload: CreateTransportCostPayload) => Promise<void>;
+  onCancel: () => void;
+}
 
 export function TransportCostForm({
   cost,
@@ -411,20 +481,16 @@ export function TransportCostForm({
   defaultCurrency,
   onSubmit,
   onCancel,
-}: {
-  cost?: ItineraryTransportCost;
-  dayId: string;
-  days: ItineraryDay[];
-  preferredCountries: string[];
-  defaultFromCityId: string;
-  defaultCurrency: string;
-  onSubmit: (payload: CreateTransportCostPayload) => Promise<void>;
-  onCancel: () => void;
-}) {
+}: TransportCostFormProps) {
   const [mode, setMode] = useState(cost?.mode ?? "");
   const [fromCityId, setFromCityId] = useState(cost?.fromCity.id ?? defaultFromCityId);
   const [toCityId, setToCityId] = useState(cost?.toCity.id ?? "");
-  const [amount, setAmount] = useState(cost ? String(cost.amount) : "");
+  const [amount, setAmount] = useState(() => {
+    if (cost) {
+      return String(cost.amount);
+    }
+    return "";
+  });
   const [currency, setCurrency] = useState(cost?.currency ?? defaultCurrency);
   const [selectedDayId, setSelectedDayId] = useState(cost?.dayId ?? dayId);
   const [errors, setErrors] = useState<TransportErrors>({});
@@ -434,14 +500,28 @@ export function TransportCostForm({
     event.preventDefault();
     const nextErrors: TransportErrors = {};
     const parsed = parseAmount(amount);
-    if (!mode.trim()) nextErrors.mode = "Say how you travel, for example train or ferry.";
-    if (!fromCityId) nextErrors.fromCityId = "Choose where you leave from.";
-    if (!toCityId) nextErrors.toCityId = "Choose where you arrive.";
-    if (parsed === null || parsed === "invalid") nextErrors.amount = AMOUNT_MESSAGE;
-    if (!/^[A-Z]{3}$/.test(currency)) nextErrors.currency = "Choose a currency.";
-    if (!selectedDayId) nextErrors.dayId = "Choose the day of travel.";
+    if (!mode.trim()) {
+      nextErrors.mode = "Say how you travel, for example train or ferry.";
+    }
+    if (!fromCityId) {
+      nextErrors.fromCityId = "Choose where you leave from.";
+    }
+    if (!toCityId) {
+      nextErrors.toCityId = "Choose where you arrive.";
+    }
+    if (parsed === null || parsed === "invalid") {
+      nextErrors.amount = AMOUNT_MESSAGE;
+    }
+    if (!/^[A-Z]{3}$/.test(currency)) {
+      nextErrors.currency = "Choose a currency.";
+    }
+    if (!selectedDayId) {
+      nextErrors.dayId = "Choose the day of travel.";
+    }
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0 || typeof parsed !== "number") return;
+    if (Object.keys(nextErrors).length > 0 || typeof parsed !== "number") {
+      return;
+    }
 
     void submit(() =>
       onSubmit({
@@ -455,10 +535,20 @@ export function TransportCostForm({
     );
   };
 
+  let formTitle: string;
+  let submitLabel: string;
+  if (cost) {
+    formTitle = "Edit transport cost";
+    submitLabel = "Save transport";
+  } else {
+    formTitle = "New transport cost";
+    submitLabel = "Add transport";
+  }
+
   return (
     <FormShell
-      title={cost ? "Edit transport cost" : "New transport cost"}
-      submitLabel={cost ? "Save transport" : "Add transport"}
+      title={formTitle}
+      submitLabel={submitLabel}
       onSubmit={handleSubmit}
       onCancel={onCancel}
       pending={pending}

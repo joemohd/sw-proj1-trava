@@ -1,389 +1,186 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
-import {
-  ArrowRightIcon,
-  Button,
-  ButtonLink,
-  DatePicker,
-  HotelIcon,
-  MapIcon,
-  PenLineIcon,
-  PlaneIcon,
-  SearchCombobox,
-  SearchIcon,
-  SwapIcon,
-} from "@/components/ui";
-import type { CabinType } from "@/lib/api";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { FlightSearchForm } from "@/components/flights/FlightSearchForm";
+import { readFlightSearchValues } from "@/components/flights/flight-search-helpers";
+import { HotelSearchForm } from "@/components/hotels/HotelSearchForm";
+import { ArrowRightIcon, Button, ButtonLink, HotelIcon, MapIcon, PenLineIcon, PlaneIcon, SkeletonBlock } from "@/components/ui";
+import { ApiError, listAllAirports, type AirportItem } from "@/lib/api";
+import { parseHotelSearchParams } from "@/lib/hotels/search-params";
 import { ROUTES } from "@/lib/routes";
+import { readUiState, writeUiState } from "@/lib/session-cache";
 import { usePersistedState } from "@/lib/use-persisted-state";
-import {
-  fetchAirportSuggestions,
-  fetchHotelDestinationSuggestions,
-  getCachedAirportMatches,
-  getRecentSearches,
-  saveRecentSearch,
-  warmSearchCaches,
-  type SearchSuggestion,
-} from "@/lib/search-suggestions";
 
 type SearchMode = "flights" | "hotels" | "itineraries";
 
-const CABIN_OPTIONS: readonly CabinType[] = [
-  "Economy",
-  "Premium Economy",
-  "Business",
-  "First",
-];
+const DRAFT_PREFIX = "dashboard:search";
+const INITIAL_FLIGHT_SEARCH = readFlightSearchValues({});
+const INITIAL_HOTEL_SEARCH = parseHotelSearchParams({});
 
-const SEARCH_MODES: readonly {
-  value: SearchMode;
-  label: string;
-  hint: string;
-  Icon: typeof PlaneIcon;
-}[] = [
-  {
-    value: "flights",
-    label: "Flights",
-    hint: "Schedules shown in airport-local time",
-    Icon: PlaneIcon,
-  },
-  {
-    value: "hotels",
-    label: "Hotels",
-    hint: "Full stay totals & upfront policies",
-    Icon: HotelIcon,
-  },
-  {
-    value: "itineraries",
-    label: "Itineraries",
-    hint: "Day-by-day plans ready to clone",
-    Icon: MapIcon,
-  },
-];
+const SEARCH_MODES = [
+  { value: "flights", label: "Flights", hint: "Schedules shown in airport-local time", Icon: PlaneIcon },
+  { value: "hotels", label: "Hotels", hint: "Full stay totals & upfront policies", Icon: HotelIcon },
+  { value: "itineraries", label: "Itineraries", hint: "Day-by-day plans ready to clone", Icon: MapIcon },
+] as const;
 
-function getTodayIsoDate(): string {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+interface AirportResultSuccess {
+  airports: AirportItem[];
+  error?: never;
 }
 
-interface StepperRowProps {
-  label: string;
-  sublabel?: string;
-  value: number;
-  min: number;
-  max: number;
-  onChange: (next: number) => void;
+interface AirportResultError {
+  airports?: never;
+  error: string;
 }
 
-function StepperRow({
-  label,
-  sublabel,
-  value,
-  min,
-  max,
-  onChange,
-}: StepperRowProps) {
+type AirportResult = AirportResultSuccess | AirportResultError;
+
+function carryFlightIntoHotelDraft(airports: AirportItem[]) {
+  const arrivalId = readUiState(`${DRAFT_PREFIX}:destinationId`, "");
+  const place = airports.find((airport) => airport.id === arrivalId)?.city?.name;
+  const departure = readUiState(`${DRAFT_PREFIX}:flightDate`, "");
+  const returnDate = readUiState(`${DRAFT_PREFIX}:returnDate`, "");
+  const checkIn = readUiState(`${DRAFT_PREFIX}:checkIn`, "") || departure;
+
+  if (place && !readUiState(`${DRAFT_PREFIX}:hotelPlace`, "")) {
+    writeUiState(`${DRAFT_PREFIX}:hotelPlace`, place);
+  }
+  if (checkIn) {
+    writeUiState(`${DRAFT_PREFIX}:checkIn`, checkIn);
+  }
+  if (returnDate > checkIn && !readUiState(`${DRAFT_PREFIX}:checkOut`, "")) {
+    writeUiState(`${DRAFT_PREFIX}:checkOut`, returnDate);
+  }
+}
+
+interface SearchFormLoadingProps {
+  label: string;
+}
+
+function SearchFormLoading({ label }: SearchFormLoadingProps) {
   return (
-    <div className="dash-stepper-row">
-      <div>
-        <div className="dash-stepper-label">{label}</div>
-        {sublabel && <div className="dash-stepper-sublabel">{sublabel}</div>}
-      </div>
-      <div className="dash-stepper-controls">
-        <button
-          type="button"
-          className="dash-stepper-btn"
-          aria-label={`Decrease ${label.toLowerCase()}`}
-          disabled={value <= min}
-          onClick={() => onChange(Math.max(min, value - 1))}
-        >
-          −
-        </button>
-        <span className="dash-stepper-value tabular-val">{value}</span>
-        <button
-          type="button"
-          className="dash-stepper-btn"
-          aria-label={`Increase ${label.toLowerCase()}`}
-          disabled={value >= max}
-          onClick={() => onChange(Math.min(max, value + 1))}
-        >
-          +
-        </button>
-      </div>
+    <div role="status" aria-busy="true">
+      <span className="visually-hidden">{label}</span>
+      <SkeletonBlock className="skeleton-block-md" />
     </div>
   );
 }
 
 export function CustomerSearchDesk() {
-  const router = useRouter();
   const idPrefix = useId();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const popoverRef = useRef<HTMLDivElement>(null);
+  const [mode, setMode] = usePersistedState<SearchMode>(`${DRAFT_PREFIX}:mode`, "flights");
+  const [airportResult, setAirportResult] = useState<AirportResult | null>(null);
+  const loadAirports = mode === "flights" && !airportResult;
 
-  const [todayIso] = useState(getTodayIsoDate);
-  const [mode, setMode] = usePersistedState<SearchMode>(
-    "dashboard:search:mode",
-    "flights",
-  );
-  const [popoverOpen, setPopoverOpen] = useState(false);
-
-  // Flights state (persisted across Back/Forward navigation)
-  const [origin, setOrigin] = usePersistedState("dashboard:search:origin", "");
-  const [originId, setOriginId] = usePersistedState<string | undefined>(
-    "dashboard:search:originId",
-    undefined,
-  );
-  const [destination, setDestination] = usePersistedState(
-    "dashboard:search:destination",
-    "",
-  );
-  const [destinationId, setDestinationId] = usePersistedState<
-    string | undefined
-  >("dashboard:search:destinationId", undefined);
-  const [destinationCity, setDestinationCity] = usePersistedState(
-    "dashboard:search:destinationCity",
-    "",
-  );
-  const [flightDate, setFlightDate] = usePersistedState(
-    "dashboard:search:flightDate",
-    "",
-  );
-  const [returnDate, setReturnDate] = usePersistedState(
-    "dashboard:search:returnDate",
-    "",
-  );
-  const [adults, setAdults] = usePersistedState("dashboard:search:adults", 1);
-  const [children, setChildren] = usePersistedState(
-    "dashboard:search:children",
-    0,
-  );
-  const [cabin, setCabin] = usePersistedState<CabinType>(
-    "dashboard:search:cabin",
-    "Economy",
-  );
-
-  // Hotels state (persisted across Back/Forward navigation)
-  const [hotelPlace, setHotelPlace] = usePersistedState(
-    "dashboard:search:hotelPlace",
-    "",
-  );
-  const [checkIn, setCheckIn] = usePersistedState(
-    "dashboard:search:checkIn",
-    "",
-  );
-  const [checkOut, setCheckOut] = usePersistedState(
-    "dashboard:search:checkOut",
-    "",
-  );
-  const [guests, setGuests] = usePersistedState("dashboard:search:guests", 2);
-  const [rooms, setRooms] = usePersistedState("dashboard:search:rooms", 1);
-
-  // Recent searches loaded lazily from localStorage on client
-  const [recentByMode, setRecentByMode] = useState<{
-    flights: SearchSuggestion[];
-    hotels: SearchSuggestion[];
-  }>(() => ({
-    flights: getRecentSearches("flights"),
-    hotels: getRecentSearches("hotels"),
-  }));
-
-  // Warm airport & country reference caches quietly after mount
   useEffect(() => {
-    warmSearchCaches();
-  }, []);
+    if (!loadAirports) {
+      return;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
 
-  // Dismiss guest/traveler stepper popover on outside click or Escape
-  useEffect(() => {
-    if (!popoverOpen) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      if (
-        popoverRef.current &&
-        !popoverRef.current.contains(event.target as Node)
-      ) {
-        setPopoverOpen(false);
-      }
-    };
-    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") setPopoverOpen(false);
-    };
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [popoverOpen]);
+    listAllAirports({ signal })
+      .then((airports) => {
+        if (!signal.aborted) {
+          setAirportResult({ airports });
+        }
+      })
+      .catch((error: unknown) => {
+        if (signal.aborted) {
+          return;
+        }
+        let message: string | undefined;
+        if (error instanceof ApiError) {
+          message = error.messages[0];
+        }
+        setAirportResult({ error: message || "Airport choices could not be loaded." });
+      });
 
-  const activeConfig =
-    SEARCH_MODES.find((item) => item.value === mode) ?? SEARCH_MODES[0];
+    return () => controller.abort();
+  }, [loadAirports]);
 
-  /**
-   * Carries destination and dates seamlessly across mode switches
-   * (Shneiderman #8: Reduce short-term memory load).
-   */
+  const activeConfig = SEARCH_MODES.find((item) => item.value === mode) ?? SEARCH_MODES[0];
+
   const switchMode = (nextMode: SearchMode) => {
     if (nextMode === "hotels" && mode === "flights") {
-      if (!hotelPlace.trim() && (destinationCity || destination.trim())) {
-        setHotelPlace(destinationCity || destination.trim());
-      }
-      if (!checkIn && flightDate) setCheckIn(flightDate);
-      if (!checkOut && returnDate) setCheckOut(returnDate);
+      carryFlightIntoHotelDraft(airportResult?.airports ?? []);
     }
-    setPopoverOpen(false);
     setMode(nextMode);
   };
 
-  const handleSwapAirports = () => {
-    setOrigin(destination);
-    setDestination(origin);
-    setOriginId(destinationId);
-    setDestinationId(originId);
-    setDestinationCity("");
-  };
-
-  const handleFlightDateChange = (value: string) => {
-    setFlightDate(value);
-    if (returnDate && value && returnDate < value) {
-      setReturnDate("");
-    }
-  };
-
-  const handleCheckInChange = (value: string) => {
-    setCheckIn(value);
-    if (checkOut && value && checkOut < value) {
-      setCheckOut("");
-    }
-  };
-
-  const handleTabKeyDown = (
-    event: KeyboardEvent<HTMLButtonElement>,
-    index: number,
-  ) => {
-    let nextIndex: number | null = null;
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex: number;
     if (event.key === "ArrowRight") {
       nextIndex = (index + 1) % SEARCH_MODES.length;
-    } else if (event.key === "ArrowLeft") {
+    }
+    else if (event.key === "ArrowLeft") {
       nextIndex = (index - 1 + SEARCH_MODES.length) % SEARCH_MODES.length;
-    } else if (event.key === "Home") {
+    }
+    else if (event.key === "Home") {
       nextIndex = 0;
-    } else if (event.key === "End") {
+    }
+    else if (event.key === "End") {
       nextIndex = SEARCH_MODES.length - 1;
     }
-
-    if (nextIndex !== null) {
-      event.preventDefault();
-      const nextMode = SEARCH_MODES[nextIndex];
-      if (nextMode) {
-        switchMode(nextMode.value);
-        tabRefs.current[nextIndex]?.focus();
-      }
-    }
-  };
-
-  const recordRecent = (
-    scope: "flights" | "hotels",
-    entry: Omit<SearchSuggestion, "group">,
-  ) => {
-    saveRecentSearch(scope, entry);
-    setRecentByMode((prev) => ({
-      ...prev,
-      [scope]: getRecentSearches(scope),
-    }));
-  };
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
-    if (mode === "flights") {
-      const params = new URLSearchParams();
-      if (origin.trim()) params.set("origin", origin.trim());
-      if (originId) params.set("departureAirportId", originId);
-      if (destination.trim()) {
-        params.set("destination", destination.trim());
-        recordRecent("flights", {
-          id: destinationId ?? destination.trim(),
-          label: destinationCity || destination.trim(),
-          code: destination.trim().length <= 4 ? destination.trim().toUpperCase() : undefined,
-          value: destination.trim(),
-          cityName: destinationCity || destination.trim(),
-          entityId: destinationId,
-        });
-      }
-      if (destinationId) params.set("arrivalAirportId", destinationId);
-      if (flightDate) params.set("date", flightDate);
-      if (returnDate) params.set("returnDate", returnDate);
-      if (adults > 1 || children > 0) {
-        params.set("adults", String(adults));
-        if (children > 0) params.set("children", String(children));
-      }
-      if (cabin !== "Economy") params.set("cabin", cabin);
-      const query = params.toString();
-      router.push(query ? `${ROUTES.flights}?${query}` : ROUTES.flights);
+    else {
       return;
     }
 
-    if (mode === "hotels") {
-      const params = new URLSearchParams();
-      if (hotelPlace.trim()) {
-        params.set("q", hotelPlace.trim());
-        recordRecent("hotels", {
-          id: hotelPlace.trim().toLowerCase(),
-          label: hotelPlace.trim(),
-          sublabel: "Destination",
-          value: hotelPlace.trim(),
-          cityName: hotelPlace.trim(),
-        });
-      }
-      if (checkIn) params.set("checkIn", checkIn);
-      if (checkOut) params.set("checkOut", checkOut);
-      params.set("guests", String(guests));
-      if (rooms > 1) params.set("rooms", String(rooms));
-      const query = params.toString();
-      router.push(query ? `${ROUTES.hotels}?${query}` : ROUTES.hotels);
-    }
+    event.preventDefault();
+    switchMode(SEARCH_MODES[nextIndex].value);
+    tabRefs.current[nextIndex]?.focus();
   };
 
-  const totalTravelers = adults + children;
-  const flightSummary = `${totalTravelers} ${totalTravelers === 1 ? "traveler" : "travelers"} · ${cabin}`;
-  const hotelSummary = `${guests} ${guests === 1 ? "guest" : "guests"} · ${rooms} ${rooms === 1 ? "room" : "rooms"}`;
+  const tabId = (value: SearchMode) => `${idPrefix}-tab-${value}`;
+  const panelId = (value: SearchMode) => `${idPrefix}-panel-${value}`;
+
+  let flightPanelContent: ReactNode = null;
+  if (mode === "flights") {
+    if (airportResult?.airports) {
+      flightPanelContent = (
+        <FlightSearchForm
+          airports={airportResult.airports}
+          initial={INITIAL_FLIGHT_SEARCH}
+          draftPrefix={DRAFT_PREFIX}
+        />
+      );
+    } else if (airportResult?.error) {
+      flightPanelContent = (
+        <div className="dash-search-notice" role="alert">
+          <p>{airportResult.error}</p>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setAirportResult(null)}>
+            Try again
+          </Button>
+        </div>
+      );
+    } else {
+      flightPanelContent = <SearchFormLoading label="Loading airport choices" />;
+    }
+  }
 
   return (
     <div className="dash-search-card">
       <div className="dash-search-header">
-        <div
-          className="dash-search-tabs"
-          role="tablist"
-          aria-label="Search category"
-        >
+        <div className="dash-search-tabs" role="tablist" aria-label="Search category">
           {SEARCH_MODES.map(({ value, label, Icon }, index) => {
-            const isSelected = mode === value;
+            let tabIndex = -1;
+            if (mode === value) {
+              tabIndex = 0;
+            }
             return (
               <button
                 key={value}
-                ref={(el) => {
-                  tabRefs.current[index] = el;
-                }}
-                id={`${idPrefix}-tab-${value}`}
+                ref={(element) => { tabRefs.current[index] = element; }}
+                id={tabId(value)}
                 type="button"
                 role="tab"
-                tabIndex={isSelected ? 0 : -1}
-                aria-selected={isSelected}
-                aria-controls={`${idPrefix}-panel`}
+                tabIndex={tabIndex}
+                aria-selected={mode === value}
+                aria-controls={panelId(value)}
                 className="dash-search-tab"
                 onClick={() => switchMode(value)}
-                onKeyDown={(e) => handleTabKeyDown(e, index)}
+                onKeyDown={(event) => handleTabKeyDown(event, index)}
               >
                 <Icon size={16} />
                 <span>{label}</span>
@@ -391,27 +188,42 @@ export function CustomerSearchDesk() {
             );
           })}
         </div>
-
         <span className="dash-search-hint">{activeConfig.hint}</span>
       </div>
 
       <div
-        id={`${idPrefix}-panel`}
+        id={panelId("flights")}
         role="tabpanel"
-        aria-labelledby={`${idPrefix}-tab-${mode}`}
+        aria-labelledby={tabId("flights")}
         className="dash-search-body"
+        hidden={mode !== "flights"}
       >
-        {mode === "itineraries" ? (
+        {flightPanelContent}
+      </div>
+      <div
+        id={panelId("hotels")}
+        role="tabpanel"
+        aria-labelledby={tabId("hotels")}
+        className="dash-search-body"
+        hidden={mode !== "hotels"}
+      >
+        {mode === "hotels" && <HotelSearchForm criteria={INITIAL_HOTEL_SEARCH} draftPrefix={DRAFT_PREFIX} />}
+      </div>
+      <div
+        id={panelId("itineraries")}
+        role="tabpanel"
+        aria-labelledby={tabId("itineraries")}
+        className="dash-search-body"
+        hidden={mode !== "itineraries"}
+      >
+        {mode === "itineraries" && (
           <div className="dash-itinerary-desk">
-            <div className="dash-itinerary-copy">
-              <p className="dash-itinerary-lead">
-                Plan a trip day by day with automatic currency conversion, or
-                explore public itineraries ready to clone.
-              </p>
-            </div>
-
+            <p className="dash-itinerary-lead">
+              Plan a trip day by day with automatic currency conversion, or explore public
+              itineraries ready to clone.
+            </p>
             <div className="dash-itinerary-actions">
-              <ButtonLink href={ROUTES.myItineraries} variant="primary">
+              <ButtonLink href={ROUTES.newItinerary} variant="primary">
                 <PenLineIcon size={15} />
                 Create new itinerary
               </ButtonLink>
@@ -421,224 +233,6 @@ export function CustomerSearchDesk() {
               </ButtonLink>
             </div>
           </div>
-        ) : (
-        <form
-          role="search"
-          aria-label={`Search ${mode}`}
-          onSubmit={handleSubmit}
-        >
-          <div className="dash-search-fields" data-mode={mode}>
-            {mode === "flights" && (
-              <>
-                <SearchCombobox
-                  label="From"
-                  placeholder="City or IATA (e.g. CAI)"
-                  value={origin}
-                  onValueChange={(val) => {
-                    setOrigin(val);
-                    setOriginId(undefined);
-                  }}
-                  onSelectSuggestion={(item) => {
-                    setOriginId(item.entityId);
-                  }}
-                  getInstantSuggestions={getCachedAirportMatches}
-                  loadSuggestions={fetchAirportSuggestions}
-                  recentSuggestions={recentByMode.flights}
-                />
-
-                <Button
-                  variant="icon"
-                  className="dash-swap-btn"
-                  aria-label="Swap departure and arrival"
-                  title="Swap origin and destination"
-                  onClick={handleSwapAirports}
-                >
-                  <SwapIcon size={15} />
-                </Button>
-
-                <SearchCombobox
-                  label="To"
-                  placeholder="City or IATA (e.g. LIS)"
-                  value={destination}
-                  onValueChange={(val) => {
-                    setDestination(val);
-                    setDestinationId(undefined);
-                    setDestinationCity("");
-                  }}
-                  onSelectSuggestion={(item) => {
-                    setDestinationId(item.entityId);
-                    setDestinationCity(item.cityName ?? item.label);
-                  }}
-                  getInstantSuggestions={getCachedAirportMatches}
-                  loadSuggestions={fetchAirportSuggestions}
-                  recentSuggestions={recentByMode.flights}
-                />
-
-                <DatePicker
-                  label="Departure"
-                  placeholder="Departure date"
-                  min={todayIso}
-                  value={flightDate}
-                  rangeStart={flightDate}
-                  rangeEnd={returnDate}
-                  onChange={handleFlightDateChange}
-                />
-
-                <DatePicker
-                  label="Return (optional)"
-                  placeholder="One-way"
-                  min={flightDate || todayIso}
-                  value={returnDate}
-                  rangeStart={flightDate}
-                  rangeEnd={returnDate}
-                  onChange={setReturnDate}
-                />
-
-                <div ref={popoverRef} className="dash-stepper-anchor">
-                  <span className="field-label">Travelers &amp; cabin</span>
-                  <button
-                    type="button"
-                    className="input dash-stepper-trigger"
-                    aria-expanded={popoverOpen}
-                    aria-haspopup="dialog"
-                    onClick={() => setPopoverOpen((prev) => !prev)}
-                  >
-                    <span className="truncate">{flightSummary}</span>
-                  </button>
-
-                  {popoverOpen && (
-                    <div
-                      role="dialog"
-                      aria-label="Travelers and cabin options"
-                      className="dash-stepper-popover"
-                    >
-                      <StepperRow
-                        label="Adults"
-                        sublabel="Age 12+"
-                        value={adults}
-                        min={1}
-                        max={9}
-                        onChange={setAdults}
-                      />
-                      <StepperRow
-                        label="Children"
-                        sublabel="Ages 2–11"
-                        value={children}
-                        min={0}
-                        max={8}
-                        onChange={setChildren}
-                      />
-                      <div className="dash-cabin-group">
-                        <span className="dash-stepper-label">Cabin</span>
-                        <div className="dash-cabin-pills">
-                          {CABIN_OPTIONS.map((option) => (
-                            <button
-                              key={option}
-                              type="button"
-                              aria-pressed={cabin === option}
-                              className="dash-cabin-pill"
-                              onClick={() => setCabin(option)}
-                            >
-                              {option}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <Button
-                  type="submit"
-                  variant="primary"
-                  className="dash-search-cta"
-                >
-                  <SearchIcon size={15} />
-                  Search flights
-                </Button>
-              </>
-            )}
-
-            {mode === "hotels" && (
-              <>
-                <SearchCombobox
-                  label="Destination"
-                  placeholder="City or country (e.g. Santorini)"
-                  value={hotelPlace}
-                  onValueChange={setHotelPlace}
-                  loadSuggestions={fetchHotelDestinationSuggestions}
-                  recentSuggestions={recentByMode.hotels}
-                />
-
-                <DatePicker
-                  label="Check-in"
-                  placeholder="Check-in date"
-                  min={todayIso}
-                  value={checkIn}
-                  rangeStart={checkIn}
-                  rangeEnd={checkOut}
-                  onChange={handleCheckInChange}
-                />
-
-                <DatePicker
-                  label="Check-out"
-                  placeholder="Check-out date"
-                  min={checkIn || todayIso}
-                  value={checkOut}
-                  rangeStart={checkIn}
-                  rangeEnd={checkOut}
-                  onChange={setCheckOut}
-                />
-
-                <div ref={popoverRef} className="dash-stepper-anchor">
-                  <span className="field-label">Guests &amp; rooms</span>
-                  <button
-                    type="button"
-                    className="input dash-stepper-trigger"
-                    aria-expanded={popoverOpen}
-                    aria-haspopup="dialog"
-                    onClick={() => setPopoverOpen((prev) => !prev)}
-                  >
-                    <span className="truncate">{hotelSummary}</span>
-                  </button>
-
-                  {popoverOpen && (
-                    <div
-                      role="dialog"
-                      aria-label="Guests and rooms"
-                      className="dash-stepper-popover"
-                    >
-                      <StepperRow
-                        label="Guests"
-                        value={guests}
-                        min={1}
-                        max={10}
-                        onChange={setGuests}
-                      />
-                      <StepperRow
-                        label="Rooms"
-                        value={rooms}
-                        min={1}
-                        max={5}
-                        onChange={setRooms}
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <Button
-                  type="submit"
-                  variant="primary"
-                  className="dash-search-cta"
-                >
-                  <SearchIcon size={15} />
-                  Browse stays
-                </Button>
-              </>
-            )}
-
-          </div>
-        </form>
         )}
       </div>
     </div>

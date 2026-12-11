@@ -81,7 +81,6 @@ export class HotelsController {
     return this.hotelsService.update(user, params.id, dto);
   }
 
-  // NOTE: `mine`, `cities`, and `search` must be declared before `:id` so they are not captured by `:id`.
   @Get('mine')
   @Roles(UserRole.HOTEL_MODERATOR)
   @ApiCookieAuth()

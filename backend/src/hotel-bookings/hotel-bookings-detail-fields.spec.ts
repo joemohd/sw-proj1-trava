@@ -3,8 +3,6 @@ import { Types, type Model } from 'mongoose';
 import { BookingStatus } from '../database/schemas/expense.schema.js';
 import { HotelBookingsService } from './hotel-bookings.service.js';
 
-// HTL-18, HTL-20, PAY-03: additive reservation fields (per-room details, holdExpiresAt, refund, pendingPayment)
-
 const userId = new Types.ObjectId();
 const hotelId = new Types.ObjectId();
 const roomA = new Types.ObjectId();

@@ -1,34 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { readUiState, writeUiState } from "./session-cache";
 
-/**
- * Drop-in replacement for `useState` that persists UI state (active tabs,
- * filters, draft form inputs) in `sessionStorage` for the current tab so
- * returning via Back/Forward restores the exact UI state.
- */
 export function usePersistedState<T>(
-  key: string,
+  key: string | undefined,
   initialValue: T,
 ): [T, (next: T | ((prev: T) => T)) => void] {
-  const [value, setValue] = useState<T>(() => readUiState(key, initialValue));
-
-  const setPersistedValue = useCallback(
-    (next: T | ((prev: T) => T)) => {
-      setValue((prev) => {
-        const resolved =
-          typeof next === "function" ? (next as (p: T) => T)(prev) : next;
-        writeUiState(key, resolved);
-        return resolved;
-      });
-    },
-    [key],
-  );
+  const [value, setValue] = useState<T>(() => {
+    if (key) {
+      return readUiState(key, initialValue);
+    }
+    return initialValue;
+  });
 
   useEffect(() => {
-    writeUiState(key, value);
+    if (key) {
+      writeUiState(key, value);
+    }
   }, [key, value]);
 
-  return [value, setPersistedValue];
+  return [value, setValue];
 }

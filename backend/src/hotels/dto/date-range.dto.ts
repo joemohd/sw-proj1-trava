@@ -1,7 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsDateString, Matches } from 'class-validator';
 
-/** A date-only, half-open range: the end date is the checkout/first free day. */
 export class DateRangeDto {
   @ApiProperty({ example: '2026-12-20', format: 'date' })
   @IsDateString()

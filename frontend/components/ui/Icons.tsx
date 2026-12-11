@@ -1,7 +1,7 @@
 import type { HTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
-export type IconName =
+type IconName =
   | "plane"
   | "hotel"
   | "map"
@@ -16,22 +16,19 @@ export type IconName =
   | "arrow-right"
   | "swap"
   | "check"
-  | "menu";
+  | "menu"
+  | "eye-open"
+  | "eye-closed";
 
 export interface IconProps extends HTMLAttributes<HTMLSpanElement> {
   size?: number;
 }
 
-export interface SvgIconProps extends IconProps {
+interface SvgIconProps extends IconProps {
   name: IconName;
 }
 
-/**
- * Renders a standalone SVG asset from `public/icons/<name>.svg` using CSS
- * masking so it inherits `currentColor` across buttons, links, hover states,
- * and high-contrast modes without embedding `<svg>` markup in TSX.
- */
-export function SvgIcon({
+function SvgIcon({
   name,
   size = 16,
   className,
@@ -113,4 +110,12 @@ export function CheckIcon({ size = 16, ...props }: IconProps) {
 
 export function MenuIcon({ size = 18, ...props }: IconProps) {
   return <SvgIcon name="menu" size={size} {...props} />;
+}
+
+export function EyeOpenIcon({ size = 18, ...props }: IconProps) {
+  return <SvgIcon name="eye-open" size={size} {...props} />;
+}
+
+export function EyeClosedIcon({ size = 18, ...props }: IconProps) {
+  return <SvgIcon name="eye-closed" size={size} {...props} />;
 }

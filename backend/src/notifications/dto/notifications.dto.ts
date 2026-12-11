@@ -3,14 +3,23 @@ import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsEnum, IsInt, IsMongoId, IsOptional, Min } from 'class-validator';
 import { NotificationType } from '../../database/schemas/notification.schema.js';
 
-const toBoolean = ({ value }: { value: unknown }) => {
-  if (typeof value === 'boolean') return value;
-  if (value === 'true') return true;
-  if (value === 'false') return false;
+interface TransformValueInput {
+  value: unknown;
+}
+
+const toBoolean = ({ value }: TransformValueInput) => {
+  if (typeof value === 'boolean') {
+    return value;
+  }
+  if (value === 'true') {
+    return true;
+  }
+  if (value === 'false') {
+    return false;
+  }
   return value;
 };
 
-// GEN-01, GEN-05: query parameters for GET /api/notifications
 export class ListNotificationsQueryDto {
   @ApiPropertyOptional({
     description: 'Page number (10 notifications per page, GEN-05)',
@@ -41,14 +50,12 @@ export class ListNotificationsQueryDto {
   type?: NotificationType;
 }
 
-// GEN-01: route param for PATCH /api/notifications/:id/read
 export class NotificationIdParamDto {
   @ApiProperty({ description: 'Notification id', example: '665f1c2e9b1e8a0012345690' })
   @IsMongoId()
   id: string;
 }
 
-// GEN-01: one in-app notification entry
 export class NotificationItemDto {
   @ApiProperty({ example: '665f1c2e9b1e8a0012345690' })
   id: string;
@@ -82,7 +89,6 @@ export class NotificationItemDto {
   createdAt: string;
 }
 
-// GEN-01, GEN-05: paginated list of notifications (10 per page) with unread count
 export class NotificationsPageDto {
   @ApiProperty({ type: [NotificationItemDto] })
   items: NotificationItemDto[];
@@ -103,13 +109,11 @@ export class NotificationsPageDto {
   unreadCount: number;
 }
 
-// GEN-01: unread notification count response
 export class UnreadNotificationCountDto {
   @ApiProperty({ description: 'Number of unread notifications (GEN-01)', example: 3 })
   unreadCount: number;
 }
 
-// GEN-01: mark all notifications read response
 export class MarkAllNotificationsReadDto {
   @ApiProperty({ description: 'Number of notifications marked as read', example: 3 })
   markedReadCount: number;

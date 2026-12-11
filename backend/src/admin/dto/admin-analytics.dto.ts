@@ -3,7 +3,6 @@ import { IsOptional, IsString, Matches } from 'class-validator';
 
 const ISO_DATE_OR_DATETIME = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})?)?$/;
 
-// BON-01: query for GET /api/admin/analytics
 export class AdminAnalyticsQueryDto {
   @ApiPropertyOptional({ description: 'Inclusive start date (YYYY-MM-DD or ISO-8601)', example: '2026-01-01' })
   @IsOptional()

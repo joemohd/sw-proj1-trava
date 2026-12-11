@@ -2,7 +2,6 @@ import { ApiProperty, PartialType } from '@nestjs/swagger';
 import { IsMongoId, IsNotEmpty, IsNumber, IsString, Matches, MaxLength, Min } from 'class-validator';
 import { TrimString, UpperCode } from './transforms.js';
 
-// ITN-16: mode, from-city, to-city, amount, currency, day
 export class CreateTransportCostDto {
   @ApiProperty({ example: 'train', maxLength: 50 })
   @TrimString()
@@ -34,5 +33,4 @@ export class CreateTransportCostDto {
   dayId: string;
 }
 
-// ITN-16
 export class UpdateTransportCostDto extends PartialType(CreateTransportCostDto) {}

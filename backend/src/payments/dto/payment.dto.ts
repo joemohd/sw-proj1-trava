@@ -2,15 +2,12 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Equals, IsBoolean, IsIn, IsMongoId, IsOptional, Matches } from 'class-validator';
 import { BookingStatus, PaymentIntentStatus } from '../../database/schemas/expense.schema.js';
 
-export const BOOKING_TYPES = ['flight', 'hotel'] as const;
+const BOOKING_TYPES = ['flight', 'hotel'] as const;
 export type BookingType = (typeof BOOKING_TYPES)[number];
 
-// Stripe test-mode payment methods, so the whole flow can be tried from Swagger without a frontend.
-// These are Stripe's public test tokens, not card numbers: card details never reach the backend (PAY-01).
-export const TEST_PAYMENT_METHODS = ['pm_card_visa', 'pm_card_mastercard', 'pm_card_chargeDeclined', 'pm_card_chargeDeclinedInsufficientFunds'] as const;
+const TEST_PAYMENT_METHODS = ['pm_card_visa', 'pm_card_mastercard', 'pm_card_chargeDeclined', 'pm_card_chargeDeclinedInsufficientFunds'] as const;
 export type TestPaymentMethod = (typeof TEST_PAYMENT_METHODS)[number];
 
-// :type/:id in /api/bookings/:type/:id/...
 export class BookingParamsDto {
   @ApiProperty({ enum: BOOKING_TYPES, example: 'flight' })
   @IsIn(BOOKING_TYPES)
@@ -21,7 +18,6 @@ export class BookingParamsDto {
   id: string;
 }
 
-// PAY-02: the "I accept the policies" checkbox
 export class AcceptPoliciesDto {
   @ApiProperty({ example: true, description: 'Must be true' })
   @IsBoolean()
@@ -47,7 +43,6 @@ export class TestPaymentMethodDto {
   testPaymentMethod?: TestPaymentMethod;
 }
 
-// PAY-01: start paying for a Pending Payment booking
 export class CreatePaymentDto extends TestPaymentMethodDto {
   @ApiProperty({ enum: BOOKING_TYPES, example: 'flight' })
   @IsIn(BOOKING_TYPES)
@@ -76,7 +71,6 @@ export class PaymentResponseDto {
 
 export class RefundTierDto {
   @ApiProperty({ description: 'Applies when at least this many days are left', example: 7 }) daysBefore: number;
-  // HTL-10: hotels only, same value as daysBefore (the name GET /api/hotels/:id uses)
   @ApiPropertyOptional({ description: 'Hotels only: same value as daysBefore, named as in GET /api/hotels/:id', example: 7 })
   daysBeforeCheckIn?: number;
   @ApiProperty({ example: 50 }) refundPercentage: number;
@@ -88,7 +82,6 @@ export class BaggagePolicyDto {
   @ApiProperty({ nullable: true, type: Number, example: 23 }) maxBagWeightKg: number | null;
 }
 
-// PAY-02: one provider's policies (airline: cancellation + baggage; hotel: cancellation + check-in/out times)
 export class ProviderPoliciesDto {
   @ApiProperty({ enum: ['airline', 'hotel'] }) providerType: 'airline' | 'hotel';
   @ApiProperty() providerId: string;
@@ -114,7 +107,6 @@ export class RefundIdParamDto {
   id: string;
 }
 
-// PAY-03
 export class RefundResponseDto {
   @ApiProperty() id: string;
   @ApiProperty({ enum: BOOKING_TYPES }) bookingType: BookingType;

@@ -4,7 +4,6 @@ import { IsInt, IsOptional, Min } from 'class-validator';
 import { BookingStatus, PassengerType } from '../../database/schemas/expense.schema.js';
 import { CabinType } from '../../database/schemas/flight.schema.js';
 
-// FLT-29: query for GET /api/flights/:id/bookings
 export class FlightBookingsQueryDto {
   @ApiPropertyOptional({ description: 'Page number, starting at 1', default: 1, minimum: 1 })
   @IsOptional()
@@ -21,7 +20,6 @@ export class ManifestPassengerDto {
   @ApiProperty({ type: [Number], description: 'Extra bag weights in kg' }) extraBagWeights: number[];
 }
 
-// FLT-29: one booking on the flight (no passport numbers)
 export class FlightBookingEntryDto {
   @ApiProperty() id: string;
   @ApiProperty({ example: 'K7M2QX' }) reference: string;
@@ -36,7 +34,6 @@ export class CabinSeatsDto {
   @ApiProperty({ description: 'Seats still available to book', example: 120 }) availableSeats: number;
 }
 
-// FLT-29: the flight's Confirmed and Cancelled bookings, 10 per page, newest first, plus seats remaining per cabin
 export class FlightBookingsReportDto {
   @ApiProperty() flightId: string;
   @ApiProperty({ type: [CabinSeatsDto] }) cabins: CabinSeatsDto[];

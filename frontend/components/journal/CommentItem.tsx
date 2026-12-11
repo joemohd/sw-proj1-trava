@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import {
   ApiError,
   COMMENT_MAX_LENGTH,
@@ -30,10 +30,6 @@ export interface CommentItemProps {
   onReport: (commentId: string) => void;
 }
 
-/**
- * Single comment row with inline editing, delete confirmation dialog,
- * and report action (BLG-05, BLG-07, GEN-03, GEN-09, ACC-12).
- */
 export function CommentItem({
   comment,
   currentUserId,
@@ -76,7 +72,9 @@ export function CommentItem({
 
   const handleSaveEdit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving) {
+      return;
+    }
 
     const trimmed = draftText.trim();
     if (!trimmed) {
@@ -115,7 +113,9 @@ export function CommentItem({
   };
 
   const handleConfirmDelete = async () => {
-    if (deleting) return;
+    if (deleting) {
+      return;
+    }
     setDeleting(true);
     try {
       await deleteComment(comment.id);
@@ -138,6 +138,72 @@ export function CommentItem({
       setDeleting(false);
     }
   };
+
+  let saveStatus: "pending" | "idle";
+  if (saving) {
+    saveStatus = "pending";
+  } else {
+    saveStatus = "idle";
+  }
+
+  let deleteStatus: "pending" | "idle";
+  if (deleting) {
+    deleteStatus = "pending";
+  } else {
+    deleteStatus = "idle";
+  }
+
+  let bodyContent: ReactNode;
+  if (editing) {
+    bodyContent = (
+      <form
+        onSubmit={handleSaveEdit}
+        noValidate
+        className="journal-comment-edit-form"
+        aria-label="Edit comment"
+      >
+        <Textarea
+          label="Edit comment"
+          rows={3}
+          maxLength={COMMENT_MAX_LENGTH}
+          showCounter
+          required
+          value={draftText}
+          onChange={(e) => {
+            setDraftText(e.target.value);
+            if (editError) {
+              setEditError(undefined);
+            }
+          }}
+          error={editError}
+          disabled={saving}
+        />
+        <div className="journal-comment-form-actions">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={saving}
+            onClick={handleCancelEdit}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            size="sm"
+            disabled={saving}
+            status={saveStatus}
+            pendingLabel="Saving…"
+          >
+            Save changes
+          </Button>
+        </div>
+      </form>
+    );
+  } else {
+    bodyContent = <p className="journal-comment-text">{comment.text}</p>;
+  }
 
   return (
     <li className="journal-comment-item">
@@ -191,58 +257,14 @@ export function CommentItem({
         )}
       </div>
 
-      {editing ? (
-        <form
-          onSubmit={handleSaveEdit}
-          noValidate
-          className="journal-comment-edit-form"
-          aria-label="Edit comment"
-        >
-          <Textarea
-            label="Edit comment"
-            rows={3}
-            maxLength={COMMENT_MAX_LENGTH}
-            showCounter
-            required
-            value={draftText}
-            onChange={(e) => {
-              setDraftText(e.target.value);
-              if (editError) setEditError(undefined);
-            }}
-            error={editError}
-            disabled={saving}
-          />
-          <div className="journal-comment-form-actions">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={saving}
-              onClick={handleCancelEdit}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              disabled={saving}
-              status={saving ? "pending" : "idle"}
-              pendingLabel="Saving…"
-            >
-              Save changes
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <p className="journal-comment-text">{comment.text}</p>
-      )}
+      {bodyContent}
 
-      {/* GEN-03: confirmation dialog for destructive comment deletion */}
       <Dialog
         open={confirmDeleteOpen}
         onOpenChange={(nextOpen) => {
-          if (deleting && !nextOpen) return;
+          if (deleting && !nextOpen) {
+            return;
+          }
           setConfirmDeleteOpen(nextOpen);
         }}
         label="Confirm deletion"
@@ -264,7 +286,7 @@ export function CommentItem({
               variant="destructive"
               size="sm"
               disabled={deleting}
-              status={deleting ? "pending" : "idle"}
+              status={deleteStatus}
               pendingLabel="Deleting…"
               onClick={handleConfirmDelete}
             >

@@ -8,33 +8,29 @@ import {
   type UserProfile,
   type UserRole,
 } from "@/lib/api";
-import { Navbar, SkeletonBlock, SkeletonLine, useToast } from "@/components/ui";
-import {
-  setAuthCacheSnapshot,
-  useCachedAuthUser,
-} from "@/lib/auth/session-store";
+import { Button, ButtonLink, EmptyState, Navbar, SkeletonBlock, SkeletonLine, useToast } from "@/components/ui";
+import { setAuthCacheSnapshot, useCachedAuthUser } from "@/lib/auth/session-store";
+import { MAIN_CONTENT_ID, SkipToMain } from "./SkipToMain";
 import { getNavLinksForRole, loginWithNext, ROUTES } from "@/lib/routes";
 import { AppFooter } from "./AppFooter";
 
+interface VerifiedSessionResult {
+  userId: string;
+}
+
+interface AuthSessionState {
+  key: string;
+  result: VerifiedSessionResult | "unavailable";
+}
+
 export interface AuthenticatedShellProps {
-  /** Optional role allow-list for role-restricted pages. */
   allowedRoles?: readonly UserRole[];
-  /** Accessible label for the `<main>` landmark. */
   mainLabel?: string;
-  /** Optional className for `<main>`. */
   mainClassName?: string;
-  /** Optional complete in-app return path, including query parameters. */
   loginNextPath?: string;
-  /** Render prop receiving the verified current user. */
   children: (user: UserProfile) => ReactNode;
 }
 
-/**
- * Shared client shell for authenticated and role-aware pages.
- * Hydrates the cached session user synchronously on the client (avoiding
- * skeleton flashes on Back/Forward navigation) while revalidating the session
- * in the background.
- */
 export function AuthenticatedShell({
   allowedRoles,
   mainLabel,
@@ -45,52 +41,72 @@ export function AuthenticatedShell({
   const router = useRouter();
   const pathname = usePathname();
   const { toast } = useToast();
-  const user = useCachedAuthUser();
+  const cachedUser = useCachedAuthUser();
+  const [attempt, retry] = useState(0);
+  const [session, setSession] = useState<AuthSessionState | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
   const allowedRolesKey = allowedRoles?.join("\0") ?? "";
 
+  const nextPath = loginNextPath || pathname || ROUTES.dashboard;
+  const sessionKey = JSON.stringify([pathname, nextPath, allowedRolesKey, attempt]);
+  let result: VerifiedSessionResult | "unavailable" | null;
+  if (session?.key === sessionKey) {
+    result = session.result;
+  } else {
+    result = null;
+  }
+  let user: UserProfile | null;
+  if (result && result !== "unavailable" && result.userId === cachedUser?.id) {
+    user = cachedUser;
+  } else {
+    user = null;
+  }
+  const denied = user && allowedRoles && !allowedRoles.includes(user.role);
+
+  let resolvedMainClassName: string;
+  if (mainClassName) {
+    resolvedMainClassName = `app-main-offset flex-1 ${mainClassName}`;
+  } else {
+    resolvedMainClassName = "app-main-offset flex-1";
+  }
+
   useEffect(() => {
     let active = true;
-    const nextPath = loginNextPath || pathname || ROUTES.dashboard;
-    const loginTarget = loginWithNext(nextPath);
-    const allowedSet = allowedRolesKey
-      ? new Set(allowedRolesKey.split("\0"))
-      : null;
 
     getCurrentUser()
       .then((profile) => {
-        if (!active) return;
-        if (!profile) {
-          setAuthCacheSnapshot(null);
-          router.replace(loginTarget);
+        if (!active) {
           return;
         }
-        if (allowedSet && !allowedSet.has(profile.role)) {
-          setAuthCacheSnapshot(profile);
-          router.replace(ROUTES.dashboard);
+        if (!profile) {
+          setAuthCacheSnapshot(null);
+          router.replace(loginWithNext(nextPath));
           return;
         }
         setAuthCacheSnapshot(profile);
+        setSession({ key: sessionKey, result: { userId: profile.id } });
       })
       .catch(() => {
         if (active) {
-          setAuthCacheSnapshot(null);
-          router.replace(loginTarget);
+          setSession({ key: sessionKey, result: "unavailable" });
         }
       });
 
     return () => {
       active = false;
     };
-  }, [allowedRolesKey, loginNextPath, pathname, router]);
+  }, [nextPath, router, sessionKey]);
 
   const handleSignOut = async () => {
-    if (signingOut) return;
+    if (signingOut) {
+      return;
+    }
     setSigningOut(true);
     try {
       await logout();
       setAuthCacheSnapshot(null);
+      setSession(null);
       toast("You have been signed out.");
       router.replace(ROUTES.login);
     } catch {
@@ -99,32 +115,56 @@ export function AuthenticatedShell({
     }
   };
 
-  if (!user) {
+  if (!user || denied) {
+    let fallbackContent: ReactNode;
+    if (denied) {
+      fallbackContent = (
+        <EmptyState
+          title="This page isn’t available to your role"
+          description="Return to your dashboard to continue in your workspace."
+          action={<ButtonLink href={ROUTES.dashboard}>Go to dashboard</ButtonLink>}
+        />
+      );
+    } else if (result === "unavailable") {
+      fallbackContent = (
+        <EmptyState
+          title="We couldn’t check your session"
+          description="Try again to reopen this page without signing in again."
+          action={<Button onClick={() => retry((value) => value + 1)}>Try again</Button>}
+        />
+      );
+    } else {
+      fallbackContent = (
+        <div className="grid gap-4">
+          <SkeletonLine variant="short" />
+          <SkeletonBlock className="skeleton-block-md" />
+        </div>
+      );
+    }
+
     return (
-      <div className="flex min-h-dvh flex-col">
+      <div className="flex min-h-dvh flex-col bg-bg-primary text-text-primary">
+        <SkipToMain />
         <Navbar brandHref={ROUTES.dashboard} links={[]} authReady={false} />
         <main
-          className={
-            mainClassName
-              ? `app-main-offset flex-1 ${mainClassName}`
-              : "app-main-offset flex-1"
-          }
+          id={MAIN_CONTENT_ID}
+          tabIndex={-1}
+          className={resolvedMainClassName}
           aria-label={mainLabel}
-          aria-busy="true"
+          aria-busy={result === null}
         >
           <div className="app-container py-10">
-            <div className="grid gap-4">
-              <SkeletonLine variant="short" />
-              <SkeletonBlock style={{ height: "7.5rem" }} />
-            </div>
+            {fallbackContent}
           </div>
         </main>
+        <AppFooter />
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col bg-bg-primary text-text-primary">
+      <SkipToMain />
       <Navbar
         brandHref={ROUTES.dashboard}
         links={getNavLinksForRole(user.role, pathname)}
@@ -134,11 +174,9 @@ export function AuthenticatedShell({
         onSignOut={handleSignOut}
       />
       <main
-        className={
-          mainClassName
-            ? `app-main-offset flex-1 ${mainClassName}`
-            : "app-main-offset flex-1"
-        }
+        id={MAIN_CONTENT_ID}
+        tabIndex={-1}
+        className={resolvedMainClassName}
         aria-label={mainLabel}
       >
         {children(user)}

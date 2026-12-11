@@ -1,23 +1,47 @@
-import { SkeletonLine } from "@/components/ui";
+import { Card, SkeletonLine } from "@/components/ui";
 
-/** Calm loading rows matching the itinerary list rhythm (GEN-04). */
+export interface ItineraryListSkeletonProps {
+  count?: number;
+  label?: string;
+  cards?: boolean;
+}
+
 export function ItineraryListSkeleton({
   count = 4,
   label = "Loading itineraries",
-}: {
-  count?: number;
-  label?: string;
-}) {
+  cards = false,
+}: ItineraryListSkeletonProps) {
+  let listClassName: string;
+  if (cards) {
+    listClassName = "search-results-list";
+  } else {
+    listClassName = "itn-list";
+  }
+
   return (
     <div role="status" aria-busy="true" aria-label={label}>
-      <div className="itn-list">
-        {Array.from({ length: count }, (_, index) => (
-          <div key={index} className="itn-skeleton-row">
-            <SkeletonLine variant="short" />
-            <SkeletonLine variant="title" />
-            <SkeletonLine />
-          </div>
-        ))}
+      <div className={listClassName}>
+        {Array.from({ length: count }, (_, index) => {
+          const lines = (
+            <>
+              <SkeletonLine variant="short" />
+              <SkeletonLine variant="title" />
+              <SkeletonLine />
+            </>
+          );
+
+          if (cards) {
+            return (
+              <Card as="div" key={index} className="search-result-card itn-result-card itn-row-main">
+                {lines}
+              </Card>
+            );
+          }
+
+          return (
+            <div key={index} className="itn-skeleton-row">{lines}</div>
+          );
+        })}
       </div>
     </div>
   );

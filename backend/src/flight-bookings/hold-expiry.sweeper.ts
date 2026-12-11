@@ -2,10 +2,6 @@ import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } fro
 import { HOLD_SWEEP_INTERVAL_MS } from './flight-bookings.constants.js';
 import { FlightBookingsService } from './flight-bookings.service.js';
 
-/**
- * FLT-19/FLT-21: every minute, expires Pending Payment bookings whose 10-minute hold ran out and releases their seats.
- * Holds are also expired lazily before creating and listing bookings, so this only bounds how long a seat stays held.
- */
 @Injectable()
 export class HoldExpirySweeper implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger(HoldExpirySweeper.name);
@@ -16,7 +12,6 @@ export class HoldExpirySweeper implements OnApplicationBootstrap, OnApplicationS
 
   onApplicationBootstrap(): void {
     this.timer = setInterval(() => void this.sweep(), HOLD_SWEEP_INTERVAL_MS);
-    // Don't keep the process alive just for this timer
     this.timer.unref();
   }
 
@@ -24,16 +19,25 @@ export class HoldExpirySweeper implements OnApplicationBootstrap, OnApplicationS
     clearInterval(this.timer);
   }
 
-  /** One run; skipped if the previous run is still going. Errors are logged, and the next run tries again. */
   async sweep(): Promise<number> {
-    if (this.running) return 0;
+    if (this.running) {
+      return 0;
+    }
     this.running = true;
     try {
       const expired = await this.flightBookingsService.expireOverdueHolds();
-      if (expired) this.logger.log(`Expired ${expired} flight booking hold(s).`);
+      if (expired) {
+        this.logger.log(`Expired ${expired} flight booking hold(s).`);
+      }
       return expired;
     } catch (error) {
-      this.logger.error('Flight booking hold sweep failed', error instanceof Error ? error.stack : String(error));
+      let errorDetail: string | undefined;
+      if (error instanceof Error) {
+        errorDetail = error.stack;
+      } else {
+        errorDetail = String(error);
+      }
+      this.logger.error('Flight booking hold sweep failed', errorDetail);
       return 0;
     } finally {
       this.running = false;

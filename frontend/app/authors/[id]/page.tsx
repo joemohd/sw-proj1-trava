@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cacheLife, cacheTag } from "next/cache";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import "@/styles/journal.css";
 import { PostList } from "@/components/journal/PostList";
 import { PostListSkeleton } from "@/components/journal/PostListSkeleton";
@@ -11,7 +11,6 @@ import {
   formatCompactDateUtc,
   formatJoinedMonthYear,
   JOURNAL_CACHE_TAGS,
-  parsePositivePage,
 } from "@/components/journal/journal-helpers";
 import { PublicShell } from "@/components/layout/PublicShell";
 import {
@@ -24,19 +23,22 @@ import {
 } from "@/components/ui";
 import { ApiError, getAuthor, type AuthorPage } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
+import { parsePositivePage } from "@/lib/query";
 
-interface AuthorProfilePageProps {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{
-    postsPage?: string | string[];
-    itinerariesPage?: string | string[];
-  }>;
+interface AuthorRouteParams {
+  id: string;
 }
 
-/**
- * Cached public author profile loader (ISR / static rendering via `'use cache'`).
- * Returns `null` on 404 (nonexistent or deactivated author per ACC-12); rethrows others.
- */
+interface AuthorProfileSearchParams {
+  postsPage?: string | string[];
+  itinerariesPage?: string | string[];
+}
+
+interface AuthorProfilePageProps {
+  params: Promise<AuthorRouteParams>;
+  searchParams: Promise<AuthorProfileSearchParams>;
+}
+
 async function getCachedAuthor(
   authorId: string,
   postsPage: number,
@@ -76,9 +78,9 @@ export async function generateMetadata({
 
 function AuthorProfileSkeleton() {
   return (
-    <>
+    <div role="status" aria-busy="true" aria-label="Loading author profile">
       <section className="journal-page-header journal-page-header-linen">
-        <div className="app-container grid max-w-[28rem] gap-3">
+        <div className="app-container grid measure-narrow gap-3">
           <SkeletonLine variant="short" />
           <SkeletonLine variant="title" />
           <SkeletonLine variant="short" />
@@ -86,16 +88,13 @@ function AuthorProfileSkeleton() {
       </section>
       <section className="journal-section">
         <div className="app-container">
-          <PostListSkeleton count={3} label="Loading author profile" />
+          <PostListSkeleton count={3} label="Loading author posts" />
         </div>
       </section>
-    </>
+    </div>
   );
 }
 
-/**
- * Public author profile content (BLG-12, ITN-20, GEN-04, GEN-05, ACC-12).
- */
 async function AuthorProfileContent({
   params,
   searchParams,
@@ -112,12 +111,93 @@ async function AuthorProfileContent({
 
   const authorBasePath = ROUTES.author(author.id);
   const joinedLabel = formatJoinedMonthYear(author.joinedAt);
-  const postsCountLabel =
-    author.posts.total === 1 ? "1 story" : `${author.posts.total} stories`;
-  const itinerariesCountLabel =
-    author.itineraries.total === 1
-      ? "1 itinerary"
-      : `${author.itineraries.total} itineraries`;
+  let postsCountLabel = `${author.posts.total} stories`;
+  if (author.posts.total === 1) {
+    postsCountLabel = "1 story";
+  }
+  let itinerariesCountLabel = `${author.itineraries.total} itineraries`;
+  if (author.itineraries.total === 1) {
+    itinerariesCountLabel = "1 itinerary";
+  }
+
+  let preservedItinerariesPage: number | undefined;
+  if (itinerariesPage > 1) {
+    preservedItinerariesPage = itinerariesPage;
+  }
+
+  let preservedPostsPage: number | undefined;
+  if (postsPage > 1) {
+    preservedPostsPage = postsPage;
+  }
+
+  let itinerariesContent: ReactNode;
+  if (author.itineraries.items.length === 0) {
+    itinerariesContent = (
+      <EmptyState
+        title="No public itineraries yet"
+        description={`${author.name} has not shared any public itineraries yet.`}
+      />
+    );
+  } else {
+    itinerariesContent = (
+      <div>
+        <ul className="author-itinerary-list">
+          {author.itineraries.items.map((itinerary) => {
+            const startDateLabel = formatCompactDateUtc(
+              itinerary.startDate,
+            );
+            let daysLabel = `${itinerary.dayCount} days`;
+            if (itinerary.dayCount === 1) {
+              daysLabel = "1 day";
+            }
+
+            return (
+              <li
+                key={itinerary.id}
+                className="author-itinerary-item"
+              >
+                <Link
+                  href={ROUTES.itinerary(itinerary.id)}
+                  className="author-itinerary-link"
+                >
+                  <span className="author-itinerary-title">
+                    {itinerary.title}
+                  </span>
+                  <span className="author-itinerary-meta">
+                    {startDateLabel && (
+                      <>
+                        <time dateTime={itinerary.startDate}>
+                          {startDateLabel}
+                        </time>
+                        <span className="meta-sep" aria-hidden="true">
+                          ·
+                        </span>
+                      </>
+                    )}
+                    <span>{daysLabel}</span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+
+        {author.itineraries.total > author.itineraries.pageSize && (
+          <UrlPagination
+            basePath={authorBasePath}
+            pageParam="itinerariesPage"
+            preservedParams={{
+              postsPage: preservedPostsPage,
+            }}
+            page={author.itineraries.page}
+            totalItems={author.itineraries.total}
+            pageSize={author.itineraries.pageSize}
+            ariaLabel="Author public itineraries pagination"
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
     <>
@@ -144,7 +224,7 @@ async function AuthorProfileContent({
               {joinedLabel && (
                 <>
                   <span className="meta-sep" aria-hidden="true">
-                    /
+                    ·
                   </span>
                   <span className="tabular-val">Joined {joinedLabel}</span>
                 </>
@@ -155,7 +235,6 @@ async function AuthorProfileContent({
       </section>
 
       <div className="app-container journal-section author-sections">
-        {/* Section 1: Published posts (BLG-12) */}
         <section aria-labelledby="author-posts-heading">
           <div className="author-section-head">
             <Heading as="h2" scale="h2" id="author-posts-heading">
@@ -169,8 +248,7 @@ async function AuthorProfileContent({
             basePath={authorBasePath}
             pageParam="postsPage"
             preservedParams={{
-              itinerariesPage:
-                itinerariesPage > 1 ? itinerariesPage : undefined,
+              itinerariesPage: preservedItinerariesPage,
             }}
             headingLevel="h3"
             emptyTitle="No published posts yet"
@@ -179,7 +257,6 @@ async function AuthorProfileContent({
           />
         </section>
 
-        {/* Section 2: Public itineraries (ITN-20) */}
         <section
           className="journal-section-bordered pt-8"
           aria-labelledby="author-itineraries-heading"
@@ -191,69 +268,7 @@ async function AuthorProfileContent({
             <MetaText tabular>{itinerariesCountLabel}</MetaText>
           </div>
 
-          {author.itineraries.items.length === 0 ? (
-            <EmptyState
-              title="No public itineraries yet"
-              description={`${author.name} has not shared any public itineraries yet.`}
-            />
-          ) : (
-            <div>
-              <ul className="author-itinerary-list">
-                {author.itineraries.items.map((itinerary) => {
-                  const startDateLabel = formatCompactDateUtc(
-                    itinerary.startDate,
-                  );
-                  const daysLabel =
-                    itinerary.dayCount === 1
-                      ? "1 day"
-                      : `${itinerary.dayCount} days`;
-
-                  return (
-                    <li
-                      key={itinerary.id}
-                      className="author-itinerary-item"
-                    >
-                      <Link
-                        href={ROUTES.itinerary(itinerary.id)}
-                        className="author-itinerary-link"
-                      >
-                        <span className="author-itinerary-title">
-                          {itinerary.title}
-                        </span>
-                        <span className="author-itinerary-meta">
-                          {startDateLabel && (
-                            <>
-                              <time dateTime={itinerary.startDate}>
-                                {startDateLabel}
-                              </time>
-                              <span className="meta-sep" aria-hidden="true">
-                                ·
-                              </span>
-                            </>
-                          )}
-                          <span>{daysLabel}</span>
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-
-              {author.itineraries.total > 0 && (
-                <UrlPagination
-                  basePath={authorBasePath}
-                  pageParam="itinerariesPage"
-                  preservedParams={{
-                    postsPage: postsPage > 1 ? postsPage : undefined,
-                  }}
-                  page={author.itineraries.page}
-                  totalItems={author.itineraries.total}
-                  pageSize={author.itineraries.pageSize}
-                  ariaLabel="Author public itineraries pagination"
-                />
-              )}
-            </div>
-          )}
+          {itinerariesContent}
         </section>
       </div>
     </>

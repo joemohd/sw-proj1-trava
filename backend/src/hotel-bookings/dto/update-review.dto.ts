@@ -2,7 +2,6 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
-/** Body for PATCH /api/reviews/:id (HTL-23 edit). At least one field required (checked in the service). */
 export class UpdateReviewDto {
   @ApiPropertyOptional({ minimum: 1, maximum: 5, example: 4 })
   @IsOptional()

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button, Dialog } from "@/components/ui";
 import {
   ApiError,
@@ -19,18 +19,11 @@ export interface CancelReservationDialogProps {
   bookingId: string;
   hotelName: string;
   checkIn: string;
-  /** Integer cents */
   total: number;
-  /** The hotel's tiers; null while they load or if they couldn't be loaded. */
   tiers: HotelDetailsCancellationTier[] | null;
   onCancelled: (result: CancelHotelBookingResponse) => void;
 }
 
-/**
- * Confirm cancelling the whole reservation (HTL-21, GEN-03). Shows the tier
- * that applies, the refund percentage and the refund amount before the user
- * confirms (PAY-03). The backend computes the actual refund.
- */
 export function CancelReservationDialog({
   open,
   onOpenChange,
@@ -44,13 +37,23 @@ export function CancelReservationDialog({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const preview = tiers ? previewRefund(tiers, checkIn, total) : null;
-  const tierLine = tiers
-    ? describeCancellationTiers(tiers).find((line) => line.startDay === (preview?.tierStartDay ?? null))
-    : null;
+  let preview: ReturnType<typeof previewRefund> | null;
+  let tierLine: ReturnType<typeof describeCancellationTiers>[number] | null | undefined;
+  if (tiers) {
+    preview = previewRefund(tiers, checkIn, total);
+    tierLine = describeCancellationTiers(tiers).find((line) => line.startDay === (preview?.tierStartDay ?? null));
+  } else {
+    preview = null;
+    tierLine = null;
+  }
 
   const handleOpenChange = (next: boolean) => {
-    if (!next) setError(null);
+    if (submitting && !next) {
+      return;
+    }
+    if (!next) {
+      setError(null);
+    }
     onOpenChange(next);
   };
 
@@ -64,13 +67,54 @@ export function CancelReservationDialog({
       onOpenChange(false);
     } catch (err) {
       setSubmitting(false);
-      setError(
-        err instanceof ApiError && err.status < 500
-          ? (err.messages.join(" ") || "This reservation can't be cancelled.")
-          : "We couldn't cancel the reservation. Please try again.",
-      );
+      if (err instanceof ApiError && err.status < 500) {
+        setError(err.messages.join(" ") || "This reservation can't be cancelled.");
+      } else {
+        setError("We couldn't cancel the reservation. Please try again.");
+      }
     }
   };
+
+  let submitStatus: "pending" | "idle";
+  if (submitting) {
+    submitStatus = "pending";
+  } else {
+    submitStatus = "idle";
+  }
+
+  let previewContent: ReactNode;
+  if (preview) {
+    previewContent = (
+      <dl className="hotel-cancel-preview">
+        <div>
+          <dt>Check-in</dt>
+          <dd>
+            {formatShortDateUtc(checkIn)} · in {plural(preview.daysBefore, "day", "days")}
+          </dd>
+        </div>
+        <div>
+          <dt>Policy that applies</dt>
+          <dd>{tierLine?.label ?? "No tier applies"}</dd>
+        </div>
+        <div>
+          <dt>Refund</dt>
+          <dd>{preview.percent}%</dd>
+        </div>
+        <div className="hotel-cancel-preview-amount">
+          <dt>You get back</dt>
+          <dd>
+            {formatCents(preview.amount)} <span className="hotel-cancel-of">of {formatCents(total)}</span>
+          </dd>
+        </div>
+      </dl>
+    );
+  } else {
+    previewContent = (
+      <p className="hotel-dialog-copy" role="status">
+        Loading the hotel&apos;s cancellation policy…
+      </p>
+    );
+  }
 
   return (
     <Dialog
@@ -89,7 +133,7 @@ export function CancelReservationDialog({
             variant="destructive"
             size="sm"
             disabled={!preview}
-            status={submitting ? "pending" : "idle"}
+            status={submitStatus}
             pendingLabel="Cancelling…"
             onClick={confirm}
           >
@@ -104,34 +148,7 @@ export function CancelReservationDialog({
           possible.
         </p>
 
-        {preview ? (
-          <dl className="hotel-cancel-preview">
-            <div>
-              <dt>Check-in</dt>
-              <dd>
-                {formatShortDateUtc(checkIn)} · in {plural(preview.daysBefore, "day", "days")}
-              </dd>
-            </div>
-            <div>
-              <dt>Policy that applies</dt>
-              <dd>{tierLine?.label ?? "No tier applies"}</dd>
-            </div>
-            <div>
-              <dt>Refund</dt>
-              <dd>{preview.percent}%</dd>
-            </div>
-            <div className="hotel-cancel-preview-amount">
-              <dt>You get back</dt>
-              <dd>
-                {formatCents(preview.amount)} <span className="hotel-cancel-of">of {formatCents(total)}</span>
-              </dd>
-            </div>
-          </dl>
-        ) : (
-          <p className="hotel-dialog-copy" role="status">
-            Loading the hotel&apos;s cancellation policy…
-          </p>
-        )}
+        {previewContent}
 
         <p className="hotel-policies-note">
           Refunds go back to your original payment method. The final amount is calculated when you confirm.

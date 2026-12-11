@@ -11,16 +11,29 @@ export interface MyPostRowProps {
   onRequestDelete: (post: MyPostSummary) => void;
 }
 
-/**
- * Single row on /journal/mine displaying status, dates, tags, engagement counts,
- * and View/Edit/Delete actions (BLG-03, BLG-04).
- */
 export function MyPostRow({ post, onRequestDelete }: MyPostRowProps) {
   const statusMeta = POST_STATUS_BADGE[post.status] ?? POST_STATUS_BADGE.draft;
   const isPublished = post.status === "published";
-  const primaryHref = isPublished
-    ? ROUTES.journalPost(post.id)
-    : ROUTES.journalEdit(post.id);
+  let primaryHref: string;
+  if (isPublished) {
+    primaryHref = ROUTES.journalPost(post.id);
+  } else {
+    primaryHref = ROUTES.journalEdit(post.id);
+  }
+
+  let likeLabel: string;
+  if (post.likeCount === 1) {
+    likeLabel = "like";
+  } else {
+    likeLabel = "likes";
+  }
+
+  let commentLabel: string;
+  if (post.commentCount === 1) {
+    commentLabel = "comment";
+  } else {
+    commentLabel = "comments";
+  }
 
   const createdLabel = formatCompactDateUtc(post.createdAt);
   const updatedLabel = formatCompactDateUtc(post.updatedAt);
@@ -52,19 +65,18 @@ export function MyPostRow({ post, onRequestDelete }: MyPostRowProps) {
             ·
           </span>
           <span>
-            {post.likeCount} {post.likeCount === 1 ? "like" : "likes"}
+            {post.likeCount} {likeLabel}
           </span>
           <span className="meta-sep" aria-hidden="true">
             ·
           </span>
           <span>
-            {post.commentCount}{" "}
-            {post.commentCount === 1 ? "comment" : "comments"}
+            {post.commentCount} {commentLabel}
           </span>
         </div>
 
         {post.tags.length > 0 && (
-          <div className="jm-row-tags" aria-label="Post tags">
+          <div className="jm-row-tags" role="group" aria-label="Post tags">
             {post.tags.map((tag) => (
               <Tag key={tag} variant="muted">
                 {tag}

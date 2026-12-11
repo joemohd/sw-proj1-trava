@@ -29,8 +29,6 @@ import { ListFlightBookingsQueryDto } from './dto/list-flight-bookings.dto.js';
 import { SelectSeatDto } from './dto/select-seat.dto.js';
 import { FlightBookingsService } from './flight-bookings.service.js';
 
-// FLT-19, FLT-25: registered users book and see their own bookings (moderators and admins get 403);
-// ACC-02: booking creation is blocked until the user's email is verified.
 @ApiTags('Flight bookings')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ description: 'Not logged in' })
@@ -40,7 +38,6 @@ import { FlightBookingsService } from './flight-bookings.service.js';
 export class FlightBookingsController {
   constructor(private readonly flightBookingsService: FlightBookingsService) {}
 
-  // POST /api/flight-bookings (FLT-19, FLT-21)
   @Post()
   @ApiOperation({
     summary: 'Book a one-way or round-trip flight and hold the seats for 10 minutes',
@@ -69,7 +66,6 @@ export class FlightBookingsController {
     return this.flightBookingsService.create(user.id, dto);
   }
 
-  // POST /api/flight-bookings/hold (FLT-22): the name used in the project's endpoint table; same as POST /api/flight-bookings
   @Post('hold')
   @ApiOperation({
     summary: 'Hold seats for 10 minutes as a Pending Payment booking (FLT-22)',
@@ -88,7 +84,6 @@ export class FlightBookingsController {
     return this.flightBookingsService.create(user.id, dto);
   }
 
-  // GET /api/flight-bookings (FLT-25)
   @Get()
   @ApiOperation({
     summary: 'Your flight bookings, grouped as upcoming, past and cancelled',
@@ -102,7 +97,6 @@ export class FlightBookingsController {
     return this.flightBookingsService.listForUser(userId, query);
   }
 
-  // GET /api/flight-bookings/:id (FLT-25)
   @Get(':id')
   @ApiOperation({ summary: 'One of your flight bookings', description: 'Same summary as when booking. The reference is null until the booking is Confirmed.' })
   @ApiParam({ name: 'id', description: 'Booking id' })
@@ -112,7 +106,6 @@ export class FlightBookingsController {
     return this.flightBookingsService.findOneForUser(userId, bookingId);
   }
 
-  // GET /api/flight-bookings/:id/e-ticket (FLT-23)
   @Get(':id/e-ticket')
   @ApiOperation({ summary: 'Download the e-ticket (PDF) of a confirmed booking' })
   @ApiParam({ name: 'id', description: 'Booking id' })
@@ -125,7 +118,6 @@ export class FlightBookingsController {
     return new StreamableFile(pdf, { type: 'application/pdf', disposition: `attachment; filename="${fileName}"` });
   }
 
-  // GET /api/flight-bookings/:id/cancellation (FLT-26): shown before the user confirms
   @Get(':id/cancellation')
   @ApiOperation({
     summary: 'See the refund you would get if you cancelled now',
@@ -138,7 +130,6 @@ export class FlightBookingsController {
     return this.flightBookingsService.cancellationQuote(userId, bookingId);
   }
 
-  // POST /api/flight-bookings/:id/cancel (FLT-26, PAY-03)
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -155,7 +146,6 @@ export class FlightBookingsController {
     return this.flightBookingsService.cancel(userId, bookingId);
   }
 
-  // PATCH /api/flight-bookings/:id/change-flight (FLT-27, optional)
   @Patch(':id/change-flight')
   @ApiOperation({
     summary: 'Change the date or flight of your confirmed booking (same route, cabin and airline)',
@@ -188,7 +178,6 @@ export class FlightBookingsController {
     return this.flightBookingsService.changeFlight(userId, bookingId, dto);
   }
 
-  // PATCH /api/flight-bookings/:id/seat (FLT-28)
   @Patch(':id/seat')
   @ApiOperation({
     summary: 'Select or change seat assignments on your flight booking (FLT-28)',

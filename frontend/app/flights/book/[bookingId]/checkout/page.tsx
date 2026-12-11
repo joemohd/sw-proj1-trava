@@ -1,15 +1,25 @@
+import "@/styles/payments.css";
+import type { Metadata } from "next";
 import { Suspense } from "react";
-import { SkeletonLine } from "@/components/ui";
-import { FlightCheckoutScreen } from "@/components/flights/FlightCheckoutScreen";
+import { PaymentCheckoutView } from "@/components/payments/PaymentCheckoutView";
+import { PaymentPageFallback } from "@/components/payments/PaymentPageFallback";
 import {
-  queryStringValue,
   serializeFlightSearchQuery,
   type FlightSearchQuery,
 } from "@/components/flights/flight-search-helpers";
 import { ROUTES } from "@/lib/routes";
 
+export const metadata: Metadata = {
+  title: "Flight checkout — Trava",
+  robots: { index: false },
+};
+
+interface FlightCheckoutRouteParams {
+  bookingId: string;
+}
+
 interface FlightCheckoutPageProps {
-  params: Promise<{ bookingId: string }>;
+  params: Promise<FlightCheckoutRouteParams>;
   searchParams: Promise<FlightSearchQuery>;
 }
 
@@ -19,25 +29,22 @@ async function FlightCheckoutContent({
 }: FlightCheckoutPageProps) {
   const [{ bookingId }, query] = await Promise.all([params, searchParams]);
   const search = serializeFlightSearchQuery(query);
+  let loginNextPath = ROUTES.flightCheckout(bookingId);
+  if (search) {
+    loginNextPath = `${loginNextPath}?${search}`;
+  }
   return (
-    <FlightCheckoutScreen
+    <PaymentCheckoutView
+      type="flight"
       bookingId={bookingId}
-      initialPaymentId={queryStringValue(query.paymentId)}
-      loginNextPath={`${ROUTES.flightCheckout(bookingId)}${search ? `?${search}` : ""}`}
+      loginNextPath={loginNextPath}
     />
   );
 }
 
 export default function FlightCheckoutPage(props: FlightCheckoutPageProps) {
   return (
-    <Suspense
-      fallback={
-        <div className="app-container flights-page">
-          <SkeletonLine variant="title" />
-          <div className="flight-panel-skeleton" />
-        </div>
-      }
-    >
+    <Suspense fallback={<PaymentPageFallback label="Loading checkout" />}>
       <FlightCheckoutContent {...props} />
     </Suspense>
   );

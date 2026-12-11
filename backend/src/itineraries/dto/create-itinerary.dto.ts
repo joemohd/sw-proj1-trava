@@ -12,7 +12,6 @@ import {
 import { ITINERARY_TITLE_MAX_LENGTH } from '../itineraries.constants.js';
 import { TrimString, UpperCodes } from './transforms.js';
 
-// ITN-01
 export class CreateItineraryDto {
   @ApiProperty({ maxLength: ITINERARY_TITLE_MAX_LENGTH, example: 'Two weeks in Egypt and Dubai' })
   @TrimString()

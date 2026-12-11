@@ -1,18 +1,14 @@
 import Link from "next/link";
-import { Button, LinkButton } from "@/components/ui";
+import { Button, Input, LinkButton } from "@/components/ui";
 import { SEARCH_MAX_LENGTH } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
-import { buildQueryHref } from "./journal-helpers";
+import { buildQueryHref } from "@/lib/query";
 
 export interface JournalSearchFormProps {
   initialQuery?: string;
   activeTag?: string;
 }
 
-/**
- * URL-driven GET search form for `/journal` (BLG-09).
- * Preserves any active tag filter as a hidden input and shows a clearable tag chip.
- */
 export function JournalSearchForm({
   initialQuery = "",
   activeTag = "",
@@ -37,7 +33,7 @@ export function JournalSearchForm({
           <label htmlFor="journal-search-input" className="field-label">
             Search stories
           </label>
-          <input
+          <Input
             id="journal-search-input"
             key={initialQuery}
             name="q"
@@ -45,7 +41,6 @@ export function JournalSearchForm({
             defaultValue={initialQuery}
             maxLength={SEARCH_MAX_LENGTH}
             placeholder="Destination, city, or keyword"
-            className="input"
           />
         </div>
 
@@ -55,7 +50,7 @@ export function JournalSearchForm({
           </Button>
           {hasFilters && (
             <LinkButton href={ROUTES.journal} tone="quiet">
-              Reset filters
+              Clear filters
             </LinkButton>
           )}
         </div>
@@ -76,7 +71,6 @@ export function JournalSearchForm({
             </span>
           )}
 
-          {/* BLG-09: communicate engagement-based search ranking */}
           {initialQuery && (
             <p className="journal-ranking-note">
               Ranked by engagement — likes and comments, newest first on ties

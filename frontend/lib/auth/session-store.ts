@@ -31,9 +31,6 @@ function getAuthServerSnapshot(): UserProfile | null {
   return null;
 }
 
-/**
- * Updates the shared client-side auth user snapshot and notifies all subscribers.
- */
 export function setAuthCacheSnapshot(user: UserProfile | null): void {
   cachedUserLoaded = true;
   cachedUserSnapshot = user;
@@ -47,9 +44,6 @@ export function setAuthCacheSnapshot(user: UserProfile | null): void {
   }
 }
 
-/**
- * Subscribes to the shared cached auth user snapshot.
- */
 export function useCachedAuthUser(): UserProfile | null {
   return useSyncExternalStore(
     subscribeAuthCache,

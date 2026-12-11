@@ -12,7 +12,17 @@ import {
   ValidateNested,
 } from 'class-validator';
 
-// FLT-28: a single passenger seat selection on one segment
+interface TransformValueParams {
+  value: unknown;
+}
+
+const trimAndUpper = ({ value }: TransformValueParams) => {
+  if (typeof value === 'string') {
+    return value.trim().toUpperCase();
+  }
+  return value;
+};
+
 export class SeatAssignmentInputDto {
   @ApiPropertyOptional({
     description: 'Which flight segment: 0 = outbound (default), 1 = return',
@@ -40,7 +50,7 @@ export class SeatAssignmentInputDto {
     example: '12A',
   })
   @IsOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Transform(trimAndUpper)
   @IsString()
   @Matches(/^[1-9]\d*[A-Z]$/, { message: 'seat must be a row number followed by a seat letter (e.g. "12A").' })
   seat?: string;
@@ -59,13 +69,12 @@ export class SeatAssignmentInputDto {
     example: 'A',
   })
   @IsOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Transform(trimAndUpper)
   @IsString()
   @Matches(/^[A-Z]$/, { message: 'column must be a single uppercase letter (A-Z).' })
   column?: string;
 }
 
-// FLT-28: body for PATCH /api/flight-bookings/:id/seat
 export class SelectSeatDto extends SeatAssignmentInputDto {
   @ApiPropertyOptional({
     type: [SeatAssignmentInputDto],

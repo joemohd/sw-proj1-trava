@@ -1,6 +1,12 @@
 import { cacheLife, cacheTag } from "next/cache";
 import type { LedgerRow } from "@/components/ui/LedgerList";
-import { ROUTES } from "@/lib/routes";
+import {
+  formatCents,
+  formatDurationMinutes,
+  formatMoney,
+  parseLocalTime,
+} from "@/lib/format";
+import { ROUTES, type HotelStayQuery } from "@/lib/routes";
 import {
   listAirports,
   searchFlights,
@@ -23,7 +29,7 @@ export interface LandingListingRow {
   readonly href: string;
 }
 
-export type LandingBudgetRow = LedgerRow;
+type LandingBudgetRow = LedgerRow;
 
 export interface LandingListingShowcase {
   readonly items: readonly LandingListingRow[];
@@ -40,12 +46,18 @@ export interface LandingItineraryShowcase {
   readonly isSample: boolean;
 }
 
-export interface LandingStoryItem {
+interface LandingStoryItem {
   readonly id: string;
   readonly meta: string;
   readonly title: string;
   readonly excerpt: string;
   readonly href: string;
+}
+
+interface FeaturedFlightCorridor {
+  from: string;
+  to: string;
+  daysAhead: number;
 }
 
 export interface LandingJournalShowcase {
@@ -90,7 +102,7 @@ const FALLBACK_STAYS: readonly LandingListingRow[] = [
     id: "fallback-copenhagen",
     code: "Copenhagen",
     title: "Bredgade Courtyard Hotel",
-    meta: "2 nights · Check-in 15:00 · 4.9 guest rating",
+    meta: "2 nights · Check-in 15:00",
     href: ROUTES.hotels,
   },
   {
@@ -159,33 +171,6 @@ function formatIsoDateOffset(daysFromNow: number): string {
   return target.toISOString().slice(0, 10);
 }
 
-function formatCentsUsd(cents: number): string {
-  return `$${Math.round(cents / 100).toLocaleString("en-US")}`;
-}
-
-function formatAmount(amount: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 0,
-    }).format(amount);
-  } catch {
-    return `${currency} ${Math.round(amount).toLocaleString("en-US")}`;
-  }
-}
-
-function formatDuration(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return h > 0 ? `${h}h ${m}m` : `${m}m`;
-}
-
-function extractLocalClock(localTime: string): string {
-  const match = localTime.match(/T(\d{2}:\d{2})/);
-  return match ? match[1] : localTime;
-}
-
 function formatFlightRow(
   flight: FlightSearchItem,
   airportMap: Map<string, AirportItem>,
@@ -197,9 +182,9 @@ function formatFlightRow(
   const bagWeight = flight.cabins[0]?.freeBagWeight;
 
   const metaParts = [
-    `${extractLocalClock(flight.departure.localTime)} local`,
-    formatDuration(flight.durationMinutes),
-    `From ${formatCentsUsd(flight.lowestSeatPrice)}`,
+    `${parseLocalTime(flight.departure.localTime).time} local`,
+    formatDurationMinutes(flight.durationMinutes),
+    `From ${formatCents(Math.round(flight.lowestSeatPrice / 100) * 100)}`,
   ];
   if (bagWeight !== undefined) {
     metaParts.push(`${bagWeight}kg bag included`);
@@ -210,14 +195,14 @@ function formatFlightRow(
     code: `${flight.departure.iataCode} → ${flight.arrival.iataCode}`,
     title: `${fromLabel} to ${toLabel}`,
     meta: metaParts.join(" · "),
-    href: `/flights?from=${flight.departure.iataCode}&to=${flight.arrival.iataCode}`,
+    href: ROUTES.flightDetails(flight.id),
   };
 }
 
-function formatHotelRow(hotel: HotelSearchItem): LandingListingRow {
+function formatHotelRow(hotel: HotelSearchItem, stay: HotelStayQuery): LandingListingRow {
   const metaParts = [
     `${hotel.nights} nights`,
-    `${formatCentsUsd(hotel.totalStayPrice)} total`,
+    `${formatCents(hotel.totalStayPrice)} total`,
   ];
   if (hotel.averageRating > 0) {
     metaParts.push(`${hotel.averageRating.toFixed(1)} guest rating`);
@@ -228,7 +213,7 @@ function formatHotelRow(hotel: HotelSearchItem): LandingListingRow {
     code: hotel.city ?? hotel.country ?? "Featured",
     title: hotel.name,
     meta: metaParts.join(" · "),
-    href: `/hotels/${hotel.id}`,
+    href: ROUTES.hotel(hotel.id, stay),
   };
 }
 
@@ -243,43 +228,52 @@ function formatItineraryShowcase(
   if (byCategory.accommodation > 0) {
     rows.push({
       label: `Accommodation · ${itinerary.dayCount} days`,
-      value: formatAmount(byCategory.accommodation, budget.currency),
+      value: formatMoney(byCategory.accommodation, budget.currency),
     });
   }
   if (byCategory.food > 0) {
     rows.push({
       label: "Dining & cafés",
-      value: formatAmount(byCategory.food, budget.currency),
+      value: formatMoney(byCategory.food, budget.currency),
     });
   }
   if (byCategory.activities > 0) {
     rows.push({
       label: "Activities & entries",
-      value: formatAmount(byCategory.activities, budget.currency),
+      value: formatMoney(byCategory.activities, budget.currency),
     });
   }
   if (transportTotal > 0) {
     rows.push({
       label: "Local & intercity transport",
-      value: formatAmount(transportTotal, budget.currency),
+      value: formatMoney(transportTotal, budget.currency),
     });
   }
 
   rows.push({
     label: "Total estimate",
-    value: formatAmount(budget.total, budget.currency),
+    value: formatMoney(budget.total, budget.currency),
     tone: "total",
   });
 
   const cityNames = [...new Set(itinerary.cityGroups.map((group) => group.city.name))];
-  const placeLabel =
-    cityNames.length > 0
-      ? cityNames.slice(0, 2).join(" & ")
-      : itinerary.countries.join(", ");
+  let placeLabel: string;
+  if (cityNames.length > 0) {
+    placeLabel = cityNames.slice(0, 2).join(" & ");
+  } else {
+    placeLabel = itinerary.countries.join(", ");
+  }
+
+  let dayLabel: string;
+  if (itinerary.dayCount === 1) {
+    dayLabel = "day";
+  } else {
+    dayLabel = "days";
+  }
 
   return {
     id: itinerary.id,
-    headingMeta: `${placeLabel} · ${itinerary.dayCount} ${itinerary.dayCount === 1 ? "day" : "days"}`,
+    headingMeta: `${placeLabel} · ${itinerary.dayCount} ${dayLabel}`,
     currencyLabel: `Converted to ${budget.currency}`,
     title: itinerary.title,
     rows,
@@ -289,13 +283,25 @@ function formatItineraryShowcase(
 }
 
 function formatPostItem(post: PublicPostSummary): LandingStoryItem {
-  const primaryTag = post.tags[0]
-    ? post.tags[0].replace(/-/g, " ").replace(/^\w/, (c) => c.toUpperCase())
-    : "Journal";
-  const engagement =
-    post.likeCount > 0
-      ? `${post.likeCount} ${post.likeCount === 1 ? "like" : "likes"}`
-      : post.author.name;
+  let primaryTag: string;
+  if (post.tags[0]) {
+    primaryTag = post.tags[0].replace(/-/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+  } else {
+    primaryTag = "Journal";
+  }
+
+  let engagement: string;
+  if (post.likeCount > 0) {
+    let likeWord: string;
+    if (post.likeCount === 1) {
+      likeWord = "like";
+    } else {
+      likeWord = "likes";
+    }
+    engagement = `${post.likeCount} ${likeWord}`;
+  } else {
+    engagement = post.author.name;
+  }
 
   return {
     id: post.id,
@@ -306,10 +312,6 @@ function formatPostItem(post: PublicPostSummary): LandingStoryItem {
   };
 }
 
-/**
- * Featured upcoming flights across signature corridors, sorted by lowest fare.
- * Cached with Next.js `use cache` (`minutes` profile) so seat availability stays fresh.
- */
 export async function getLandingFlights(): Promise<LandingListingShowcase> {
   "use cache";
   cacheTag("landing-flights");
@@ -322,11 +324,7 @@ export async function getLandingFlights(): Promise<LandingListingShowcase> {
     const airports = [...page1.items, ...page2.items];
     const airportMap = new Map(airports.map((a) => [a.iataCode, a]));
 
-    const featuredCorridors: ReadonlyArray<{
-      from: string;
-      to: string;
-      daysAhead: number;
-    }> = [
+    const featuredCorridors: ReadonlyArray<FeaturedFlightCorridor> = [
       { from: "CPH", to: "LIS", daysAhead: 3 },
       { from: "NCE", to: "FCO", daysAhead: 4 },
       { from: "ATH", to: "JTR", daysAhead: 5 },
@@ -337,7 +335,9 @@ export async function getLandingFlights(): Promise<LandingListingShowcase> {
       featuredCorridors.map(async ({ from, to, daysAhead }) => {
         const dep = airportMap.get(from);
         const arr = airportMap.get(to);
-        if (!dep || !arr) return null;
+        if (!dep || !arr) {
+          return null;
+        }
         const result = await searchFlights({
           departureAirportId: dep.id,
           arrivalAirportId: arr.id,
@@ -369,20 +369,19 @@ export async function getLandingFlights(): Promise<LandingListingShowcase> {
   }
 }
 
-/**
- * Highest-rated available independent hotels for a 3-night stay next week.
- * Cached with `hours` profile since hotel ratings and catalogues change gradually.
- */
 export async function getLandingHotels(): Promise<LandingListingShowcase> {
   "use cache";
   cacheTag("landing-hotels");
 
   try {
-    const response = await searchHotels({
+    const stay = {
       checkIn: formatIsoDateOffset(7),
       checkOut: formatIsoDateOffset(10),
       guests: 2,
       rooms: 1,
+    };
+    const response = await searchHotels({
+      ...stay,
       sortBy: "rating",
       sortOrder: "desc",
       limit: 3,
@@ -395,17 +394,13 @@ export async function getLandingHotels(): Promise<LandingListingShowcase> {
     }
 
     cacheLife("hours");
-    return { items: response.items.slice(0, 3).map(formatHotelRow), isSample: false };
+    return { items: response.items.slice(0, 3).map((hotel) => formatHotelRow(hotel, stay)), isSample: false };
   } catch {
     cacheLife({ stale: 300, revalidate: 30, expire: 300 });
     return { items: FALLBACK_STAYS, isSample: true };
   }
 }
 
-/**
- * Most recently updated public itinerary with live converted USD budget breakdown.
- * Cached with `hours` profile to protect FXRatesAPI quota while staying current.
- */
 export async function getLandingItinerary(): Promise<LandingItineraryShowcase> {
   "use cache";
   cacheTag("landing-itinerary");
@@ -427,11 +422,6 @@ export async function getLandingItinerary(): Promise<LandingItineraryShowcase> {
   }
 }
 
-/**
- * Most-engaged published story as the lead postcard feature, plus the next 3
- * stories for the editorial reading list.
- * Cached with `minutes` profile so new posts and likes surface promptly.
- */
 export async function getLandingJournal(): Promise<LandingJournalShowcase> {
   "use cache";
   cacheTag("landing-journal");

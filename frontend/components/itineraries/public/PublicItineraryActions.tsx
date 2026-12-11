@@ -14,11 +14,6 @@ export interface PublicItineraryActionsProps {
   authorId: string;
 }
 
-/**
- * ITN-21, GEN-09, ACC-10: clone and report for travelers; guests are sent to
- * log in and brought back. The author sees links to their own planner instead.
- * Moderators and administrators cannot clone or report (backend: travelers only).
- */
 export function PublicItineraryActions({ itineraryId, authorId }: PublicItineraryActionsProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -49,7 +44,9 @@ export function PublicItineraryActions({ itineraryId, authorId }: PublicItinerar
       router.push(loginWithNext(currentPath));
       return;
     }
-    if (cloning) return;
+    if (cloning) {
+      return;
+    }
     setCloning(true);
     try {
       const copy = await cloneItinerary(itineraryId);
@@ -73,6 +70,20 @@ export function PublicItineraryActions({ itineraryId, authorId }: PublicItinerar
     setReportOpen(true);
   };
 
+  let cloneStatus: "pending" | "idle";
+  if (cloning) {
+    cloneStatus = "pending";
+  } else {
+    cloneStatus = "idle";
+  }
+
+  let cloneLabel: string;
+  if (user) {
+    cloneLabel = "Clone to my itineraries";
+  } else {
+    cloneLabel = "Sign in to clone";
+  }
+
   return (
     <div className="itn-actions">
       <Button
@@ -80,10 +91,10 @@ export function PublicItineraryActions({ itineraryId, authorId }: PublicItinerar
         size="sm"
         onClick={handleClone}
         disabled={cloning}
-        status={cloning ? "pending" : "idle"}
+        status={cloneStatus}
         pendingLabel="Cloning…"
       >
-        {user ? "Clone to my itineraries" : "Log in to clone"}
+        {cloneLabel}
       </Button>
       <LinkButton tone="quiet" onClick={handleReport}>
         Report itinerary

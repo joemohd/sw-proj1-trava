@@ -22,7 +22,6 @@ export enum ReportResolution {
     DELETE = 'delete'
 }
 
-// GEN-09, GEN-10: user reports on posts, comments, reviews or itineraries (at most one per user per item).
 @Schema({
     collection: 'reports',
     timestamps: true,
@@ -93,10 +92,9 @@ export class Report {
     resolutionNote: string | null;
 }
 
-export type ReportDocument = HydratedDocument<Report>;
+type ReportDocument = HydratedDocument<Report>;
 export const ReportSchema = SchemaFactory.createForClass(Report);
 
-// GEN-09: a registered user can report a post, comment, review or itinerary at most once per item
 ReportSchema.index({ reporterId: 1, targetType: 1, targetId: 1 }, { unique: true });
 ReportSchema.index({ status: 1, createdAt: -1, _id: -1 });
 ReportSchema.index({ targetType: 1, targetId: 1, status: 1 });

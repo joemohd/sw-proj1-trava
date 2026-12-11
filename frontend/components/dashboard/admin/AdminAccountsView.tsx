@@ -1,7 +1,7 @@
 "use client";
 
 import "@/styles/role-workspace.css";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Button,
@@ -51,9 +51,11 @@ const STATUS_OPTIONS = [
   { value: "deactivated", label: "Deactivated" },
 ];
 
-/**
- * Administrator Accounts & Moderators Management (ACC-13, ACC-14, ACC-15, ACC-16, ACC-07a).
- */
+interface AccountStatusTarget {
+  account: AdminAccount;
+  action: "suspend" | "reactivate";
+}
+
 export function AdminAccountsView() {
   const { toast } = useToast();
   const [page, setPage] = useState(1);
@@ -69,13 +71,10 @@ export function AdminAccountsView() {
   const [total, setTotal] = useState(0);
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [statusTarget, setStatusTarget] = useState<{
-    account: AdminAccount;
-    action: "suspend" | "reactivate";
-  } | null>(null);
+  const [statusTarget, setStatusTarget] =
+    useState<AccountStatusTarget | null>(null);
   const [resetTarget, setResetTarget] = useState<AdminAccount | null>(null);
 
-  // Hydrate filters from URL once on client mount
   useEffect(() => {
     const params = readUrlQueryParams();
     const initialPage = Math.max(1, Number(params.get("page") ?? 1) || 1);
@@ -92,9 +91,10 @@ export function AdminAccountsView() {
     });
   }, []);
 
-  // Keep URL synced with active filters
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated) {
+      return;
+    }
     syncUrlQueryParams({
       page,
       search: appliedSearch,
@@ -115,26 +115,34 @@ export function AdminAccountsView() {
           },
           { signal },
         );
-        if (signal?.aborted) return;
+        if (signal?.aborted) {
+          return;
+        }
         setAccounts(res.items);
         setTotal(res.total);
         setError(null);
       } catch (err) {
-        if (signal?.aborted) return;
-        setError(
-          err instanceof ApiError
-            ? err.message
-            : "Could not load accounts right now.",
-        );
+        if (signal?.aborted) {
+          return;
+        }
+        if (err instanceof ApiError) {
+          setError(err.message);
+        } else {
+          setError("Could not load accounts right now.");
+        }
       } finally {
-        if (!signal?.aborted) setLoading(false);
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
       }
     },
     [page, appliedSearch, roleFilter, statusFilter],
   );
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated) {
+      return;
+    }
     const controller = new AbortController();
     void Promise.resolve().then(() => loadAccounts(controller.signal));
     return () => controller.abort();
@@ -154,7 +162,9 @@ export function AdminAccountsView() {
   };
 
   const handleConfirmStatusChange = async (reason: string) => {
-    if (!statusTarget) return;
+    if (!statusTarget) {
+      return;
+    }
     if (statusTarget.action === "suspend") {
       await suspendAccount(statusTarget.account.id, reason || undefined);
       toast(`Suspended ${statusTarget.account.fullName}.`);
@@ -190,12 +200,12 @@ export function AdminAccountsView() {
     {
       key: "provider",
       header: "Assigned Provider",
-      render: (acc) =>
-        acc.providerId ? (
-          <span className="code-mono">{acc.providerId.slice(-8)}</span>
-        ) : (
-          <span className="text-xs text-text-muted">—</span>
-        ),
+      render: (acc) => {
+        if (acc.providerId) {
+          return <span className="code-mono">{acc.providerId.slice(-8)}</span>;
+        }
+        return <span className="text-xs text-text-muted">—</span>;
+      },
     },
     {
       key: "createdAt",
@@ -248,6 +258,53 @@ export function AdminAccountsView() {
       },
     },
   ];
+
+  let workspaceContent: ReactNode;
+  if (loading) {
+    workspaceContent = <SkeletonBlock className="role-skeleton-md" />;
+  } else if (error) {
+    workspaceContent = <ErrorPanel message={error} onRetry={handleRetry} />;
+  } else {
+    workspaceContent = (
+      <>
+        <DataTable
+          columns={columns}
+          rows={accounts}
+          getRowKey={(acc) => acc.id}
+          ariaLabel="Platform accounts table"
+          stackOnMobile
+          emptyState={
+            <EmptyState
+              title="No matching accounts"
+              description="Try broadening your search or clearing the role and status filters."
+            />
+          }
+        />
+        <Pagination
+          page={page}
+          totalItems={total}
+          onPageChange={(nextPage) => {
+            setLoading(true);
+            setPage(nextPage);
+          }}
+          ariaLabel="Accounts pagination"
+        />
+      </>
+    );
+  }
+
+  let confirmDialogLabel = "Reactivate Account";
+  let confirmDialogTitle = `Reactivate ${statusTarget?.account.fullName ?? "account"}?`;
+  let confirmDialogDescription =
+    "Reactivating restores sign-in access, clears any login lockout, and records the action in the audit log.";
+  let confirmDialogConfirmLabel = "Reactivate account";
+  if (statusTarget?.action === "suspend") {
+    confirmDialogLabel = "Suspend Account";
+    confirmDialogTitle = `Suspend ${statusTarget.account.fullName}?`;
+    confirmDialogDescription =
+      "Suspending this account immediately revokes active sessions and blocks sign-in. Existing Confirmed bookings remain valid, and the action is recorded in the audit log.";
+    confirmDialogConfirmLabel = "Suspend account";
+  }
 
   return (
     <AuthenticatedShell allowedRoles={["admin"]} mainLabel="Account management">
@@ -322,35 +379,7 @@ export function AdminAccountsView() {
                 )}
               </form>
 
-              {loading ? (
-                <SkeletonBlock className="role-skeleton-md" />
-              ) : error ? (
-                <ErrorPanel message={error} onRetry={handleRetry} />
-              ) : (
-                <>
-                  <DataTable
-                    columns={columns}
-                    rows={accounts}
-                    getRowKey={(acc) => acc.id}
-                    ariaLabel="Platform accounts table"
-                    emptyState={
-                      <EmptyState
-                        title="No matching accounts"
-                        description="Try broadening your search or clearing the role and status filters."
-                      />
-                    }
-                  />
-                  <Pagination
-                    page={page}
-                    totalItems={total}
-                    onPageChange={(nextPage) => {
-                      setLoading(true);
-                      setPage(nextPage);
-                    }}
-                    ariaLabel="Accounts pagination"
-                  />
-                </>
-              )}
+              {workspaceContent}
             </div>
           </div>
 
@@ -366,28 +395,14 @@ export function AdminAccountsView() {
           <ConfirmActionDialog
             open={Boolean(statusTarget)}
             onOpenChange={(open) => {
-              if (!open) setStatusTarget(null);
+              if (!open) {
+                setStatusTarget(null);
+              }
             }}
-            label={
-              statusTarget?.action === "suspend"
-                ? "Suspend Account"
-                : "Reactivate Account"
-            }
-            title={
-              statusTarget?.action === "suspend"
-                ? `Suspend ${statusTarget.account.fullName}?`
-                : `Reactivate ${statusTarget?.account.fullName ?? "account"}?`
-            }
-            description={
-              statusTarget?.action === "suspend"
-                ? "Suspending this account immediately revokes active sessions and blocks sign-in. Existing Confirmed bookings remain valid, and the action is recorded in the audit log."
-                : "Reactivating restores sign-in access, clears any login lockout, and records the action in the audit log."
-            }
-            confirmLabel={
-              statusTarget?.action === "suspend"
-                ? "Suspend account"
-                : "Reactivate account"
-            }
+            label={confirmDialogLabel}
+            title={confirmDialogTitle}
+            description={confirmDialogDescription}
+            confirmLabel={confirmDialogConfirmLabel}
             destructive={statusTarget?.action === "suspend"}
             showReasonField
             onConfirm={handleConfirmStatusChange}

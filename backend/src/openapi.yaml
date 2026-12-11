@@ -1032,6 +1032,48 @@ paths:
       tags:
         - Admin
   /api/admin/content/{type}/{id}:
+    get:
+      operationId: AdminModerationController_previewContent
+      parameters:
+        - name: type
+          required: true
+          in: path
+          description: Type of content (post, comment, review or itinerary)
+          schema:
+            example: post
+            type: string
+            enum:
+              - post
+              - comment
+              - review
+              - itinerary
+        - name: id
+          required: true
+          in: path
+          description: Id of the content item
+          schema:
+            example: 665f1c2e9b1e8a0012345682
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminContentPreviewDto'
+        '400':
+          description: Invalid content type or id
+        '401':
+          description: Not logged in
+        '403':
+          description: Administrator access required
+        '404':
+          description: Content item not found
+      security:
+        - cookie: []
+      summary: Preview a content item before direct removal (GEN-10)
+      tags:
+        - Admin
     delete:
       description: >-
         Permanently deletes the target content item, cleans up dependent records (or recalculates hotel average rating
@@ -2205,6 +2247,99 @@ paths:
             Invalid or identical airports; invalid date or returnDate < departureDate; infants > adults; minPrice >
             maxPrice
       summary: Search one-way or round-trip flights with passenger, cabin and price filters (FLT-11, FLT-12, FLT-15)
+      tags:
+        - Flights
+  /api/flights/upcoming:
+    get:
+      operationId: FlightSearchController_upcoming
+      parameters:
+        - name: adults
+          required: false
+          in: query
+          description: Number of adult passengers (age 12+, at least 1, FLT-12)
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+        - name: children
+          required: false
+          in: query
+          description: Number of child passengers (ages 2-11, occupy a seat and pay cabin fare, FLT-12)
+          schema:
+            minimum: 0
+            default: 0
+            type: number
+        - name: infants
+          required: false
+          in: query
+          description: Number of infant passengers (age <2, occupy no seat, pay 10% fare, at most adults, FLT-12)
+          schema:
+            minimum: 0
+            default: 0
+            type: number
+        - name: cabin
+          required: false
+          in: query
+          description: Optional cabin class filter (Economy, Premium Economy, Business, First, FLT-12)
+          schema:
+            type: string
+            enum:
+              - Economy
+              - Premium Economy
+              - Business
+              - First
+        - name: minPrice
+          required: false
+          in: query
+          description: Inclusive minimum cabin seat price in cents (FLT-15)
+          schema:
+            minimum: 0
+            example: 20000
+            type: number
+        - name: maxPrice
+          required: false
+          in: query
+          description: Inclusive maximum cabin seat price in cents (FLT-15)
+          schema:
+            minimum: 0
+            example: 150000
+            type: number
+        - name: sortBy
+          required: false
+          in: query
+          description: Sort results by price, duration or departureTime (FLT-15)
+          schema:
+            type: string
+            enum:
+              - price
+              - duration
+              - departureTime
+        - name: sortOrder
+          required: false
+          in: query
+          description: Sort direction (asc or desc)
+          schema:
+            default: asc
+            type: string
+            enum:
+              - asc
+              - desc
+        - name: page
+          required: false
+          in: query
+          description: Page number (10 results per page, GEN-05)
+          schema:
+            minimum: 1
+            default: 1
+            type: number
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchFlightsResponseDto'
+      summary: Browse available flights departing in the next 30 days (FLT-11, FLT-15)
       tags:
         - Flights
   /api/flights/{id}:
@@ -4145,6 +4280,23 @@ paths:
       summary: 'Refund status: Pending, Refunded or Failed'
       tags:
         - Payments
+  /api/itineraries/currencies:
+    get:
+      description: The seeded currency list (GEN-12), sorted by code. Other codes are rejected by the budget endpoints.
+      operationId: ItinerariesController_currencies
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CurrencyOptionDto'
+      summary: List the supported currencies for budget entries, costs and the display currency (ITN-14, ITN-16, ITN-18)
+      tags:
+        - Itineraries
   /api/itineraries/public/search:
     get:
       description: >-
@@ -4201,7 +4353,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ItineraryPageDto'
         '400':
-          description: Invalid query.
+          description: Invalid query, or minDays greater than maxDays.
       summary: Search public itineraries (ITN-21)
       tags:
         - Itineraries
@@ -6208,6 +6360,34 @@ components:
           example: Violates community guidelines.
       required:
         - action
+    AdminContentPreviewDto:
+      type: object
+      properties:
+        exists:
+          type: boolean
+          example: true
+        authorId:
+          type: string
+          nullable: true
+          example: 665f1c2e9b1e8a0012345675
+        summary:
+          type: string
+          nullable: true
+          example: My Trip to Cairo
+        isHidden:
+          type: boolean
+          example: false
+        author:
+          nullable: true
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/AuditActorDto'
+      required:
+        - exists
+        - authorId
+        - summary
+        - isHidden
+        - author
     DeleteContentResponseDto:
       type: object
       properties:
@@ -10141,6 +10321,18 @@ components:
           description: Must be true
       required:
         - accepted
+    CurrencyOptionDto:
+      type: object
+      properties:
+        code:
+          type: string
+          example: EGP
+        name:
+          type: string
+          example: Egyptian Pound
+      required:
+        - code
+        - name
     AuthorDto:
       type: object
       properties:

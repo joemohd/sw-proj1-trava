@@ -14,22 +14,33 @@ export interface RateTable {
   base: string;
   rates: Record<string, number>;
   rateDate: Date;
-  // 'live': today's rates; 'cached': the API failed, so the last cached rates were used
   source: 'live' | 'cached';
 }
 
-type ExchangeRateRecord = {
+interface ExchangeRateRecord {
   base: string;
   fetchedOn: string;
   rateDate: Date;
   rates: Record<string, number>;
-};
+}
 
-/**
- * ITN-18: exchange rates from FXRatesAPI, fetched by the backend at most once per day and
- * cached in MongoDB. If the API is unavailable the last cached rates are used.
- * The API key (FXRATES_API_KEY) is read from the environment and never sent to the client.
- */
+interface DuplicateKeyError {
+  code?: number;
+}
+
+interface FetchedExchangeRates {
+  rates: Record<string, number>;
+  rateDate: Date;
+}
+
+interface FxRatesApiResponse {
+  success?: boolean;
+  base?: string;
+  date?: string;
+  timestamp?: number;
+  rates?: Record<string, unknown>;
+}
+
 @Injectable()
 export class ExchangeRateService {
   private readonly logger = new Logger(ExchangeRateService.name);
@@ -45,7 +56,9 @@ export class ExchangeRateService {
       .findOne({ base: FX_BASE_CURRENCY, fetchedOn: today })
       .lean<ExchangeRateRecord>()
       .exec();
-    if (cachedToday) return this.toTable(cachedToday, 'live');
+    if (cachedToday) {
+      return this.toTable(cachedToday, 'live');
+    }
 
     try {
       const fetched = await this.fetchFromApi();
@@ -57,8 +70,9 @@ export class ExchangeRateService {
         )
         .exec()
         .catch((error: unknown) => {
-          // Two requests fetched at the same moment: the other one already stored today's rates
-          if ((error as { code?: number }).code !== 11000) throw error;
+          if ((error as DuplicateKeyError).code !== 11000) {
+            throw error;
+          }
         });
       return { base: FX_BASE_CURRENCY, ...fetched, source: 'live' };
     } catch (error) {
@@ -77,55 +91,66 @@ export class ExchangeRateService {
     }
   }
 
-  private async fetchFromApi(): Promise<{ rates: Record<string, number>; rateDate: Date }> {
+  private async fetchFromApi(): Promise<FetchedExchangeRates> {
     const url = new URL(this.config.get<string>('FXRATES_API_URL') || FX_DEFAULT_API_URL);
-    // USD is the provider's default base, so no paid base switching is needed
     const apiKey = this.config.get<string>('FXRATES_API_KEY');
 
+    const headers: Record<string, string> = {};
+    if (apiKey) {
+      headers.Authorization = `Bearer ${apiKey}`;
+    }
+
     const response = await fetch(url, {
-      headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
+      headers,
       signal: AbortSignal.timeout(FX_REQUEST_TIMEOUT_MS),
     });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
 
-    const body = (await response.json()) as {
-      success?: boolean;
-      base?: string;
-      date?: string;
-      timestamp?: number;
-      rates?: Record<string, unknown>;
-    };
+    const body = (await response.json()) as FxRatesApiResponse;
     if (body.success === false || !body.rates || typeof body.rates !== 'object') {
       throw new Error('Unexpected response from FXRatesAPI');
     }
 
     const raw: Record<string, number> = {};
     for (const [code, value] of Object.entries(body.rates)) {
-      if (/^[A-Z]{3}$/.test(code) && typeof value === 'number' && value > 0) raw[code] = value;
+      if (/^[A-Z]{3}$/.test(code) && typeof value === 'number' && value > 0) {
+        raw[code] = value;
+      }
     }
-    // Re-base to USD if the provider answered with another base
     const providerBase = (body.base ?? FX_BASE_CURRENCY).toUpperCase();
     raw[providerBase] = 1;
     const usdRate = raw[FX_BASE_CURRENCY];
-    if (!usdRate) throw new Error('FXRatesAPI response has no USD rate');
+    if (!usdRate) {
+      throw new Error('FXRatesAPI response has no USD rate');
+    }
     const rates = Object.fromEntries(
       Object.entries(raw).map(([code, value]) => [code, value / usdRate]),
     );
 
-    const rateDate = body.date
-      ? new Date(body.date)
-      : body.timestamp
-        ? new Date(body.timestamp * 1000)
-        : new Date();
-    return { rates, rateDate: Number.isNaN(rateDate.getTime()) ? new Date() : rateDate };
+    let rateDate: Date;
+    if (body.date) {
+      rateDate = new Date(body.date);
+    } else if (body.timestamp) {
+      rateDate = new Date(body.timestamp * 1000);
+    } else {
+      rateDate = new Date();
+    }
+    let validRateDate = rateDate;
+    if (Number.isNaN(rateDate.getTime())) {
+      validRateDate = new Date();
+    }
+    return { rates, rateDate: validRateDate };
   }
 
   private toTable(record: ExchangeRateRecord, source: RateTable['source']): RateTable {
-    // .lean() returns a Map field as a plain object
-    const rates =
-      record.rates instanceof Map
-        ? Object.fromEntries(record.rates as Map<string, number>)
-        : { ...record.rates };
+    let rates: Record<string, number>;
+    if (record.rates instanceof Map) {
+      rates = Object.fromEntries(record.rates as Map<string, number>);
+    } else {
+      rates = { ...record.rates };
+    }
     return { base: record.base, rates, rateDate: record.rateDate, source };
   }
 }

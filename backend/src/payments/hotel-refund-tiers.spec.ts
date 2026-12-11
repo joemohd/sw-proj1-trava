@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hotelRefundTiers } from './payments.service.js';
 
-// HTL-10, PAY-02: hotel policy tiers carry daysBeforeCheckIn next to daysBefore (additive)
-
 describe('hotelRefundTiers (HTL-10, PAY-02)', () => {
   it('adds daysBeforeCheckIn with the same value as daysBefore, sorted by start day', () => {
     expect(

@@ -21,18 +21,30 @@ export interface NotificationsPage {
   unreadCount: number;
 }
 
-/** GET /api/notifications (GEN-01) */
+export interface ListNotificationsParams {
+  page?: number;
+  unreadOnly?: boolean;
+  type?: string;
+}
+
+export interface MarkAllNotificationsReadResponse {
+  markedReadCount: number;
+}
+
 export function listNotifications(
-  params?: { page?: number; unreadOnly?: boolean; type?: string },
+  params?: ListNotificationsParams,
   options?: ApiFetchOptions,
 ) {
+  let queryParams: ApiFetchOptions["params"];
+  if (params) {
+    queryParams = { ...params };
+  }
   return apiFetch<NotificationsPage>("/notifications", {
     ...options,
-    params: params ? { ...params } : undefined,
+    params: queryParams,
   });
 }
 
-/** PATCH /api/notifications/:id/read (GEN-01) */
 export function markNotificationRead(id: string, options?: ApiFetchOptions) {
   return apiFetch<NotificationItem>(
     `/notifications/${encodeURIComponent(id)}/read`,
@@ -43,9 +55,8 @@ export function markNotificationRead(id: string, options?: ApiFetchOptions) {
   );
 }
 
-/** PATCH /api/notifications/read-all (GEN-01) */
 export function markAllNotificationsRead(options?: ApiFetchOptions) {
-  return apiFetch<{ markedReadCount: number }>("/notifications/read-all", {
+  return apiFetch<MarkAllNotificationsReadResponse>("/notifications/read-all", {
     ...options,
     method: "PATCH",
   });

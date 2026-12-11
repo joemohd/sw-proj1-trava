@@ -14,23 +14,19 @@ import type {
 } from './auth.types.js';
 import type { UserProfileDto } from './dto/auth-response.dto.js';
 
-/* ------------------------------------------------------------------ */
-/* Constants                                                          */
-/* ------------------------------------------------------------------ */
-
-export const BCRYPT_ROUNDS = 12;
-export const MAX_LOGIN_ATTEMPTS = 5; // ACC-05
-export const LOCKOUT_MS = 15 * 60_000; // ACC-05: 15 minutes
-export const PASSWORD_RESET_TTL_MS = 30 * 60_000; // ACC-07: 30 minutes
-export const EMAIL_VERIFICATION_TTL_SECONDS = 24 * 60 * 60; // ACC-02: 24 hours
-export const VERIFICATION_RESEND_COOLDOWN_MS = 60_000; // ACC-02: at most one resent link per account per minute
+const BCRYPT_ROUNDS = 12;
+const MAX_LOGIN_ATTEMPTS = 5;
+export const LOCKOUT_MS = 15 * 60_000;
+export const PASSWORD_RESET_TTL_MS = 30 * 60_000;
+export const EMAIL_VERIFICATION_TTL_SECONDS = 24 * 60 * 60;
+export const VERIFICATION_RESEND_COOLDOWN_MS = 60_000;
 
 export const ACCESS_TOKEN_COOKIE = 'access_token';
 export const REFRESH_TOKEN_COOKIE = 'refresh_token';
-const REFRESH_TOKEN_PATH = '/api/auth'; // the refresh cookie is only sent to the auth endpoints
+const REFRESH_TOKEN_PATH = '/api/auth';
 
 export const MESSAGES = {
-  invalidCredentials: 'Invalid email or password.', // ACC-04: generic on purpose
+  invalidCredentials: 'Invalid email or password.',
   sessionExpired: 'Your session has expired. Please log in again.',
   emailTaken: 'This email is already registered.',
   usernameTaken: 'This username is already taken.',
@@ -50,16 +46,11 @@ export const MESSAGES = {
   deactivated: 'This account has been deactivated.',
 } as const;
 
-/* ------------------------------------------------------------------ */
-/* Tokens & passwords                                                 */
-/* ------------------------------------------------------------------ */
-
-/** Random, unguessable token (256 bits). Only its hash is ever stored. */
 export const generateToken = (): string => randomBytes(32).toString('hex');
 
 export const hashToken = (token: string): string => createHash('sha256').update(token).digest('hex');
 
-export const hashPassword = (password: string): Promise<string> => bcrypt.hash(password, BCRYPT_ROUNDS);//12 rounds
+export const hashPassword = (password: string): Promise<string> => bcrypt.hash(password, BCRYPT_ROUNDS);
 
 export const passwordMatches = (password: string, hash: string): Promise<boolean> => bcrypt.compare(password, hash);
 
@@ -81,27 +72,17 @@ export const emailVerificationPayload = (userId: Types.ObjectId | string): Email
   type: 'verify-email',
 });
 
-/** Link the user clicks in an email, e.g. http://localhost:3001/reset-password?token=... */
 export const buildFrontendLink = (frontendUrl: string, path: string, token: string): string =>
   `${frontendUrl}/${path}?token=${encodeURIComponent(token)}`;
 
-/* ------------------------------------------------------------------ */
-/* Input normalisation & time                                         */
-/* ------------------------------------------------------------------ */
+export const normalizeEmail = (email: string): string => email.trim().toLowerCase();
 
-export const normalizeEmail = (email: string): string => email.trim().toLowerCase();// change the email to be lower case.
-
-export const normalizeUsername = (username: string): string => username.trim().toLowerCase();// change the username to be lower case.
+export const normalizeUsername = (username: string): string => username.trim().toLowerCase();
 
 export const expiryDate = (durationMs: number, now = Date.now()): Date => new Date(now + durationMs);
 
 export const isExpired = (date: Date | string, now = Date.now()): boolean => new Date(date).getTime() <= now;
 
-/* ------------------------------------------------------------------ */
-/* Users                                                              */
-/* ------------------------------------------------------------------ */
-
-/** Public view of an account; never includes the password hash. */
 export const toProfile = (user: UserRecord): UserProfileDto => ({
   id: user._id.toString(),
   fullName: user.fullName,
@@ -111,62 +92,87 @@ export const toProfile = (user: UserRecord): UserProfileDto => ({
   isVerified: user.isVerified,
 });
 
-/** Suspended (ACC-15, ACC-16) and deactivated (ACC-12) accounts can't log in or keep a session. */
 export const isBlocked = (status: UserActivityStatus): boolean =>
   status === UserActivityStatus.SUSPENDED || status === UserActivityStatus.INACTIVE;
 
-export const blockedStatusMessage = (status: UserActivityStatus): string =>
-  status === UserActivityStatus.SUSPENDED ? MESSAGES.suspended : MESSAGES.deactivated;
+export const blockedStatusMessage = (status: UserActivityStatus): string => {
+  if (status === UserActivityStatus.SUSPENDED) {
+    return MESSAGES.suspended;
+  }
+  return MESSAGES.deactivated;
+};
 
-/** MongoDB unique-index violation (e.g. two registrations racing for the same email). */
-export const isDuplicateKeyError = (error: unknown): error is { code: 11000; keyPattern?: Record<string, unknown> } =>
-  typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 11000;
+export interface DuplicateKeyError {
+  code: 11000;
+  keyPattern?: Record<string, unknown>;
+}
 
-export const duplicateKeyMessage = (error: { keyPattern?: Record<string, unknown> }): string =>
-  error.keyPattern?.username ? MESSAGES.usernameTaken : MESSAGES.emailTaken;
+interface ErrorWithCode {
+  code?: unknown;
+}
 
-/* ------------------------------------------------------------------ */
-/* Login lockout (ACC-05)                                             */
-/* loginAttemptsResetAt holds the end of the current lockout          */
-/* ------------------------------------------------------------------ */
+export interface DuplicateKeyPatternError {
+  keyPattern?: Record<string, unknown>;
+}
+
+export const isDuplicateKeyError = (error: unknown): error is DuplicateKeyError =>
+  typeof error === 'object' && error !== null && (error as ErrorWithCode).code === 11000;
+
+export const duplicateKeyMessage = (error: DuplicateKeyPatternError): string => {
+  if (error.keyPattern?.username) {
+    return MESSAGES.usernameTaken;
+  }
+  return MESSAGES.emailTaken;
+};
 
 type LockoutFields = Pick<UserRecord, 'loginAttempts' | 'loginAttemptsResetAt'>;
 
-/** Milliseconds left on the lockout, or 0 if the account isn't locked. */
-export const lockoutRemainingMs = (user: LockoutFields, now = Date.now()): number =>
-  user.loginAttemptsResetAt ? Math.max(0, new Date(user.loginAttemptsResetAt).getTime() - now) : 0;
-
-/** Fields to save after a wrong password. The 5th consecutive failure starts a 15-minute lockout. */
-export const failedLoginUpdate = (user: LockoutFields, now = Date.now()): LoginAttemptsUpdate => {
-  const previousFailures = user.loginAttemptsResetAt ? 0 : (user.loginAttempts ?? 0); // an expired lockout starts a fresh count
-  const loginAttempts = Math.min(previousFailures + 1, MAX_LOGIN_ATTEMPTS);
-  const locked = loginAttempts >= MAX_LOGIN_ATTEMPTS;
-  return { loginAttempts, loginAttemptsResetAt: locked ? expiryDate(LOCKOUT_MS, now) : null };
+export const lockoutRemainingMs = (user: LockoutFields, now = Date.now()): number => {
+  if (user.loginAttemptsResetAt) {
+    return Math.max(0, new Date(user.loginAttemptsResetAt).getTime() - now);
+  }
+  return 0;
 };
 
-/** Fields to save after a successful login or a password reset. */
+export const failedLoginUpdate = (user: LockoutFields, now = Date.now()): LoginAttemptsUpdate => {
+  let previousFailures: number;
+  if (user.loginAttemptsResetAt) {
+    previousFailures = 0;
+  } else {
+    previousFailures = user.loginAttempts ?? 0;
+  }
+  const loginAttempts = Math.min(previousFailures + 1, MAX_LOGIN_ATTEMPTS);
+  const locked = loginAttempts >= MAX_LOGIN_ATTEMPTS;
+  let loginAttemptsResetAt: Date | null;
+  if (locked) {
+    loginAttemptsResetAt = expiryDate(LOCKOUT_MS, now);
+  } else {
+    loginAttemptsResetAt = null;
+  }
+  return { loginAttempts, loginAttemptsResetAt };
+};
+
 export const clearedLoginAttempts = (): LoginAttemptsUpdate => ({ loginAttempts: 0, loginAttemptsResetAt: null });
 
-export const lockedMessage = (remainingMs: number): string => {
+const lockedMessage = (remainingMs: number): string => {
   const minutes = Math.ceil(remainingMs / 60_000);
-  return `Too many failed login attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`;
+  let suffix = 's';
+  if (minutes === 1) {
+    suffix = '';
+  }
+  return `Too many failed login attempts. Try again in ${minutes} minute${suffix}.`;
 };
 
 export const lockedException = (remainingMs: number): HttpException =>
   new HttpException(lockedMessage(remainingMs), HttpStatus.LOCKED);
 
-/* ------------------------------------------------------------------ */
-/* Cookies (ACC-19)                                                   */
-/* ------------------------------------------------------------------ */
-
 const cookieOptions = (secure: boolean, path: string): CookieOptions => ({
-  httpOnly: true, // not readable from JavaScript
+  httpOnly: true,
   secure,
   sameSite: 'lax',
   path,
 });
 
-/** Writes both auth cookies. Returns the response for chaining. */
 export const setAuthCookies = (res: Response, tokens: IssuedTokens, secure: boolean): Response =>
   res
     .cookie(ACCESS_TOKEN_COOKIE, tokens.accessToken, {
@@ -178,17 +184,11 @@ export const setAuthCookies = (res: Response, tokens: IssuedTokens, secure: bool
       maxAge: tokens.refreshTokenMaxAgeSeconds * 1000,
     });
 
-/** Removes both auth cookies (ACC-06). Returns the response for chaining. */
 export const clearAuthCookies = (res: Response, secure: boolean): Response =>
   res
     .clearCookie(ACCESS_TOKEN_COOKIE, cookieOptions(secure, '/'))
     .clearCookie(REFRESH_TOKEN_COOKIE, cookieOptions(secure, REFRESH_TOKEN_PATH));
 
-/* ------------------------------------------------------------------ */
-/* Emails (GEN-01-B)                                                  */
-/* ------------------------------------------------------------------ */
-
-/** Makes user-provided text (e.g. a name) safe to put inside HTML. */
 export const escapeHtml = (text: string): string =>
   text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 
@@ -201,7 +201,6 @@ const emailLayout = (greeting: string, paragraph: string, buttonText: string, li
     <p style="font-size: 13px; color: #555">${footnote}</p>
   </div>`;
 
-/** ACC-02: sent after registration. */
 export const verificationEmail = (to: string, fullName: string, link: string): MailMessage => ({
   to,
   subject: 'Verify your email address',
@@ -215,7 +214,6 @@ export const verificationEmail = (to: string, fullName: string, link: string): M
   ),
 });
 
-/** ACC-07: sent by forgot-password. */
 export const passwordResetEmail = (to: string, fullName: string, link: string): MailMessage => ({
   to,
   subject: 'Reset your password',

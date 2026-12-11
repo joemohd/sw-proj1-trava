@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import { RefundStatusCard } from "@/components/payments";
-import { FlightStripePaymentForm } from "@/components/payments/FlightStripePaymentForm";
+import { StripePaymentForm } from "@/components/payments/StripePaymentForm";
 import {
   Breadcrumbs,
   Button,
@@ -29,6 +29,7 @@ import {
 import { searchFlights, type FlightSearchItem } from "@/lib/api/flights";
 import { formatCents, formatDuration, formatShortDateUtc, parseLocalTime } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
+import { isStripeTestKey } from "@/lib/stripe";
 import { FlightBookingUnavailable, FlightBookingsSkeleton } from "./FlightBookingStates";
 import {
   bookingStatus,
@@ -50,7 +51,6 @@ export interface ChangeFlightViewProps {
   initialBooking: FlightBookingItem | null;
 }
 
-/** A same-route, same-airline, same-cabin alternative with its fare difference. */
 interface Alternative {
   flight: FlightSearchItem;
   newFare: number;
@@ -58,64 +58,107 @@ interface Alternative {
   seatsLeft: number;
 }
 
+interface SearchStateIdle {
+  kind: "idle";
+}
+
+interface SearchStateLoading {
+  kind: "loading";
+}
+
+interface SearchStateError {
+  kind: "error";
+  message: string;
+}
+
+interface SearchStateDone {
+  kind: "done";
+  date: string;
+  items: Alternative[];
+}
+
 type SearchState =
-  | { kind: "idle" }
-  | { kind: "loading" }
-  | { kind: "error"; message: string }
-  | { kind: "done"; date: string; items: Alternative[] };
+  | SearchStateIdle
+  | SearchStateLoading
+  | SearchStateError
+  | SearchStateDone;
 
 const MAX_RESULT_PAGES = 5;
 const VERIFY_ATTEMPTS = 10;
 const VERIFY_INTERVAL_MS = 1500;
 
 function differenceLabel(cents: number): string {
-  if (cents === 0) return "Even exchange";
-  return cents > 0 ? `+${formatCents(cents)} to pay` : `−${formatCents(-cents)} refund`;
+  if (cents === 0) {
+    return "Even exchange";
+  }
+  if (cents > 0) {
+    return `+${formatCents(cents)} to pay`;
+  }
+  return `−${formatCents(-cents)} refund`;
 }
 
 function stopEndpoints(flight: FlightSearchItem) {
   const dep = parseLocalTime(flight.departure.localTime);
   const arr = parseLocalTime(flight.arrival.localTime);
+  let dayOffset: string | undefined = undefined;
+  if (arr.date > dep.date) {
+    dayOffset = "+1";
+  }
   return {
     dateLabel: formatShortDateUtc(dep.date || flight.departure.timestamp),
     departure: { time: dep.time, label: `${flight.departure.iataCode} · ${flight.departure.timeZone}` },
     arrival: {
       time: arr.time,
       label: `${flight.arrival.iataCode} · ${flight.arrival.timeZone}`,
-      dayOffset: arr.date > dep.date ? "+1" : undefined,
+      dayOffset,
     },
   };
 }
 
-/** Changeable legs: not departed; outbound must be changed while it's still ahead (FLT-27). */
 function changeableSegments(booking: FlightBookingItem, now: number): number[] {
   return booking.segments
-    .map((segment, index) => (hasDeparted(segment, now) ? -1 : index))
+    .map((segment, index) => {
+      if (hasDeparted(segment, now)) {
+        return -1;
+      }
+      return index;
+    })
     .filter((index) => index >= 0);
 }
 
-/**
- * Change flight / date (FLT-27, PAY-01, PAY-03, GEN-03, GEN-06): search the
- * same route, airline and cabin on a new date, compare fares, confirm, then
- * either finish at once (even / lower fare, refund tracked) or pay the
- * difference with Stripe Elements while the new seats are held for 10 minutes.
- */
-/** Same format as booking segments ("NC 401"), so old and new flights read alike. */
-function altFlightNumber(flight: { airline: { iataCode: string }; number: string }): string {
-  return flight.number.startsWith(flight.airline.iataCode) ? flight.number : `${flight.airline.iataCode} ${flight.number}`;
+interface AltFlightAirline {
+  iataCode: string;
+}
+
+interface AltFlightLike {
+  airline: AltFlightAirline;
+  number: string;
+}
+
+function altFlightNumber(flight: AltFlightLike): string {
+  if (flight.number.startsWith(flight.airline.iataCode)) {
+    return flight.number;
+  }
+  return `${flight.airline.iataCode} ${flight.number}`;
 }
 
 export function ChangeFlightView({ bookingId, initialBooking }: ChangeFlightViewProps) {
   const router = useRouter();
   const [booking, setBooking] = useState<FlightBookingItem | null>(initialBooking);
-  const [loadState, setLoadState] = useState<"ready" | "loading" | "not-found" | "error">(
-    initialBooking ? "ready" : "loading",
-  );
+  const [loadState, setLoadState] = useState<"ready" | "loading" | "not-found" | "error">(() => {
+    if (initialBooking) {
+      return "ready";
+    }
+    return "loading";
+  });
   const [reloadKey, setReloadKey] = useState(0);
   const [now] = useState(() => Date.now());
-  const [segmentIndex, setSegmentIndex] = useState<number>(() =>
-    initialBooking ? (changeableSegments(initialBooking, Date.now())[0] ?? 0) : 0,
-  );
+  const [segmentIndex, setSegmentIndex] = useState<number>(() => {
+    if (initialBooking) {
+      return changeableSegments(initialBooking, Date.now())[0] ?? 0;
+    }
+    return 0;
+  });
   const [date, setDate] = useState("");
   const [dateError, setDateError] = useState<string | undefined>();
   const [search, setSearch] = useState<SearchState>({ kind: "idle" });
@@ -129,17 +172,27 @@ export function ChangeFlightView({ bookingId, initialBooking }: ChangeFlightView
   const resultRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (initialBooking && reloadKey === 0) return;
+    if (initialBooking && reloadKey === 0) {
+      return;
+    }
     let active = true;
     getMyFlightBooking(bookingId)
       .then((loaded) => {
-        if (!active) return;
+        if (!active) {
+          return;
+        }
         setBooking(loaded);
         setSegmentIndex(changeableSegments(loaded, Date.now())[0] ?? 0);
         setLoadState("ready");
       })
       .catch((err: unknown) => {
-        if (active) setLoadState(isNotFound(err) ? "not-found" : "error");
+        if (active) {
+          if (isNotFound(err)) {
+            setLoadState("not-found");
+          } else {
+            setLoadState("error");
+          }
+        }
       });
     return () => {
       active = false;
@@ -147,38 +200,47 @@ export function ChangeFlightView({ bookingId, initialBooking }: ChangeFlightView
   }, [bookingId, initialBooking, reloadKey]);
 
   useEffect(() => {
-    if (result) resultRef.current?.focus();
+    if (result) {
+      resultRef.current?.focus();
+    }
   }, [result]);
 
   const segment: BookingSegment | undefined = booking?.segments[segmentIndex];
 
-  /** Date bounds that keep a round trip in order (outbound before return). */
   const bounds = (() => {
     const today = todayIso();
-    if (!booking || !segment) return { min: today, max: undefined as string | undefined };
+    if (!booking || !segment) {
+      return { min: today, max: undefined as string | undefined };
+    }
     if (segmentIndex === 0 && booking.segments[1]) {
       return { min: today, max: parseLocalTime(booking.segments[1].departure.localTime).date };
     }
     if (segmentIndex === 1) {
       const outboundArrival = parseLocalTime(booking.segments[0].arrival.localTime).date;
-      return { min: outboundArrival > today ? outboundArrival : today, max: undefined };
+      let minDate = today;
+      if (outboundArrival > today) {
+        minDate = outboundArrival;
+      }
+      return { min: minDate, max: undefined };
     }
     return { min: today, max: undefined };
   })();
 
   const runSearch = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!booking || !segment) return;
+    if (!booking || !segment) {
+      return;
+    }
     if (!date) {
       setDateError("Choose the new travel date.");
       return;
     }
     if (date < bounds.min || (bounds.max && date > bounds.max)) {
-      setDateError(
-        segmentIndex === 0 && bounds.max
-          ? `Pick a date from today until your return on ${formatShortDateUtc(bounds.max)}.`
-          : `Pick a date on or after ${formatShortDateUtc(bounds.min)}.`,
-      );
+      if (segmentIndex === 0 && bounds.max) {
+        setDateError(`Pick a date from today until your return on ${formatShortDateUtc(bounds.max)}.`);
+      } else {
+        setDateError(`Pick a date on or after ${formatShortDateUtc(bounds.min)}.`);
+      }
       return;
     }
     setDateError(undefined);
@@ -202,17 +264,32 @@ export function ChangeFlightView({ bookingId, initialBooking }: ChangeFlightView
         ),
       );
       const flights = first.outbound.items.concat(...rest.map((r) => r.outbound.items));
-      const other = booking.segments[segmentIndex === 0 ? 1 : 0];
+      let otherSegmentIndex = 0;
+      if (segmentIndex === 0) {
+        otherSegmentIndex = 1;
+      }
+      const other = booking.segments[otherSegmentIndex];
       const items: Alternative[] = [];
       for (const flight of flights) {
-        if (flight.id === segment.flightId) continue;
-        if (flight.airline.name !== segment.airlineName) continue;
-        if (flight.status.toLowerCase() !== "scheduled") continue;
-        // Keep the round trip in order: outbound lands before the return leaves.
-        if (other && segmentIndex === 0 && Date.parse(flight.arrival.timestamp) >= Date.parse(other.departure.timestamp)) continue;
-        if (other && segmentIndex === 1 && Date.parse(flight.departure.timestamp) <= Date.parse(other.arrival.timestamp)) continue;
+        if (flight.id === segment.flightId) {
+          continue;
+        }
+        if (flight.airline.name !== segment.airlineName) {
+          continue;
+        }
+        if (flight.status.toLowerCase() !== "scheduled") {
+          continue;
+        }
+        if (other && segmentIndex === 0 && Date.parse(flight.arrival.timestamp) >= Date.parse(other.departure.timestamp)) {
+          continue;
+        }
+        if (other && segmentIndex === 1 && Date.parse(flight.departure.timestamp) <= Date.parse(other.arrival.timestamp)) {
+          continue;
+        }
         const cabin = flight.cabins.find((c) => c.name === segment.cabinName);
-        if (!cabin) continue;
+        if (!cabin) {
+          continue;
+        }
         items.push({
           flight,
           newFare: cabin.totalFare,
@@ -228,7 +305,9 @@ export function ChangeFlightView({ bookingId, initialBooking }: ChangeFlightView
   };
 
   const confirmChange = async () => {
-    if (!booking || !chosen) return;
+    if (!booking || !chosen) {
+      return;
+    }
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -246,9 +325,10 @@ export function ChangeFlightView({ bookingId, initialBooking }: ChangeFlightView
     }
   };
 
-  /** PAY-01: the backend applies the change once Stripe reports success; re-read until it has. */
   const verifyPayment = useCallback(async () => {
-    if (!booking || !result) return;
+    if (!booking || !result) {
+      return;
+    }
     setVerifying(true);
     const targetFlight = result.booking.pendingChange?.flightId;
     for (let attempt = 0; attempt < VERIFY_ATTEMPTS; attempt += 1) {
@@ -267,7 +347,6 @@ export function ChangeFlightView({ bookingId, initialBooking }: ChangeFlightView
           return;
         }
       } catch {
-        // Keep polling; a transient error shouldn't lose a successful payment.
       }
       await new Promise((resolve) => window.setTimeout(resolve, VERIFY_INTERVAL_MS));
     }
@@ -282,11 +361,17 @@ export function ChangeFlightView({ bookingId, initialBooking }: ChangeFlightView
   return (
     <AuthenticatedShell allowedRoles={["user"]} mainLabel="Change flight">
       {() => {
-        if (loadState === "loading") return <FlightBookingsSkeleton rows={2} />;
+        if (loadState === "loading") {
+          return <FlightBookingsSkeleton rows={2} />;
+        }
         if (loadState !== "ready" || !booking) {
+          let unavailableKind: "error" | "not-found" = "not-found";
+          if (loadState === "error") {
+            unavailableKind = "error";
+          }
           return (
             <FlightBookingUnavailable
-              kind={loadState === "error" ? "error" : "not-found"}
+              kind={unavailableKind}
               onRetry={() => {
                 setLoadState("loading");
                 setReloadKey((k) => k + 1);
@@ -311,16 +396,16 @@ export function ChangeFlightView({ bookingId, initialBooking }: ChangeFlightView
         );
 
         if (!eligible || !segment) {
+          let emptyDescription = "All flights on this booking have already departed.";
+          if (status !== "Confirmed") {
+            emptyDescription = `Only confirmed bookings can move to another flight. This one is ${status.toLowerCase()}.`;
+          }
           return (
             <div className="app-container bookings-page fb-page">
               {crumbs}
               <EmptyState
                 title="This booking can't be changed"
-                description={
-                  status !== "Confirmed"
-                    ? `Only confirmed bookings can move to another flight. This one is ${status.toLowerCase()}.`
-                    : "All flights on this booking have already departed."
-                }
+                description={emptyDescription}
                 action={
                   <ButtonLink href={detailHref} variant="secondary" size="sm">
                     Back to booking
@@ -352,6 +437,95 @@ export function ChangeFlightView({ bookingId, initialBooking }: ChangeFlightView
               </div>
             </div>
           );
+        }
+
+        let searchButtonStatus: "pending" | "idle" = "idle";
+        if (search.kind === "loading") {
+          searchButtonStatus = "pending";
+        }
+
+        let searchResultsContent: ReactNode = null;
+        if (search.kind === "loading") {
+          searchResultsContent = <SkeletonBlock className="fb-skeleton-card" />;
+        } else if (search.kind === "error") {
+          searchResultsContent = (
+            <p className="bookings-error-copy" role="alert">
+              {search.message}
+            </p>
+          );
+        } else if (search.kind === "done") {
+          if (search.items.length === 0) {
+            searchResultsContent = (
+              <EmptyState
+                title={`No other ${segment.airlineName} flights on ${formatShortDateUtc(search.date)}`}
+                description={`Nothing in ${segment.cabinName} with enough seats for your party on that date. Try another day.`}
+              />
+            );
+          } else {
+            searchResultsContent = (
+              <ol className="fb-alt-list">
+                {search.items.map((alt) => {
+                  const ends = stopEndpoints(alt.flight);
+                  return (
+                    <li key={alt.flight.id} className="fb-alt">
+                      <div className="fb-alt-main">
+                        <p className="fb-leg-meta">
+                          <span>{ends.dateLabel}</span>
+                          <span>
+                            {alt.flight.airline.name} {altFlightNumber(alt.flight)}
+                          </span>
+                          <span>{plural(alt.seatsLeft, "seat", "seats")} left</span>
+                        </p>
+                        <FlightRoute
+                          departure={ends.departure}
+                          arrival={ends.arrival}
+                          duration={formatDuration(alt.flight.departure.timestamp, alt.flight.arrival.timestamp)}
+                          stopsLabel="Direct"
+                        />
+                      </div>
+                      <div className="fb-alt-aside">
+                        <span className="booking-card-price-label">New fare {formatCents(alt.newFare)}</span>
+                        <span className="fb-diff" data-sign={Math.sign(alt.difference)}>
+                          {differenceLabel(alt.difference)}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            setSubmitError(null);
+                            setChosen(alt);
+                          }}
+                        >
+                          Choose this flight
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            );
+          }
+        }
+
+        let confirmButtonStatus: "pending" | "idle" = "idle";
+        if (submitting) {
+          confirmButtonStatus = "pending";
+        }
+
+        let confirmButtonLabel = "Confirm change";
+        if (chosen && chosen.difference > 0) {
+          confirmButtonLabel = "Hold seats and pay";
+        }
+
+        let chosenDifferenceNote = "No payment is needed.";
+        if (chosen) {
+          if (chosen.difference > 0) {
+            chosenDifferenceNote =
+              "The new seats are held for 10 minutes while you pay the difference. Your current flight stays booked until the payment goes through.";
+          } else if (chosen.difference < 0) {
+            chosenDifferenceNote = "The difference is refunded to the card you paid with, in USD.";
+          }
         }
 
         return (
@@ -434,7 +608,7 @@ export function ChangeFlightView({ bookingId, initialBooking }: ChangeFlightView
                 <Button
                   type="submit"
                   variant="primary"
-                  status={search.kind === "loading" ? "pending" : "idle"}
+                  status={searchButtonStatus}
                   pendingLabel="Searching…"
                 >
                   Search alternative flights
@@ -447,67 +621,16 @@ export function ChangeFlightView({ bookingId, initialBooking }: ChangeFlightView
                 <h2 id="alternatives-heading" className="booking-dossier-heading">
                   2. Compare and choose
                 </h2>
-                {search.kind === "loading" ? (
-                  <SkeletonBlock className="fb-skeleton-card" />
-                ) : search.kind === "error" ? (
-                  <p className="bookings-error-copy" role="alert">
-                    {search.message}
-                  </p>
-                ) : search.items.length === 0 ? (
-                  <EmptyState
-                    title={`No other ${segment.airlineName} flights on ${formatShortDateUtc(search.date)}`}
-                    description={`Nothing in ${segment.cabinName} with enough seats for your party on that date. Try another day.`}
-                  />
-                ) : (
-                  <ol className="fb-alt-list">
-                    {search.items.map((alt) => {
-                      const ends = stopEndpoints(alt.flight);
-                      return (
-                        <li key={alt.flight.id} className="fb-alt">
-                          <div className="fb-alt-main">
-                            <p className="fb-leg-meta">
-                              <span>{ends.dateLabel}</span>
-                              <span>
-                                {alt.flight.airline.name} {altFlightNumber(alt.flight)}
-                              </span>
-                              <span>{plural(alt.seatsLeft, "seat", "seats")} left</span>
-                            </p>
-                            <FlightRoute
-                              departure={ends.departure}
-                              arrival={ends.arrival}
-                              duration={formatDuration(alt.flight.departure.timestamp, alt.flight.arrival.timestamp)}
-                              stopsLabel="Direct"
-                            />
-                          </div>
-                          <div className="fb-alt-aside">
-                            <span className="booking-card-price-label">New fare {formatCents(alt.newFare)}</span>
-                            <span className="fb-diff" data-sign={Math.sign(alt.difference)}>
-                              {differenceLabel(alt.difference)}
-                            </span>
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => {
-                                setSubmitError(null);
-                                setChosen(alt);
-                              }}
-                            >
-                              Choose this flight
-                            </Button>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                )}
+                {searchResultsContent}
               </section>
             )}
 
             <Dialog
               open={chosen !== null}
               onOpenChange={(open) => {
-                if (!open && !submitting) setChosen(null);
+                if (!open && !submitting) {
+                  setChosen(null);
+                }
               }}
               label="3. Confirm change"
               title="Move to this flight?"
@@ -527,18 +650,18 @@ export function ChangeFlightView({ bookingId, initialBooking }: ChangeFlightView
                     type="button"
                     variant="primary"
                     size="sm"
-                    status={submitting ? "pending" : "idle"}
+                    status={confirmButtonStatus}
                     pendingLabel="Changing…"
                     onClick={() => void confirmChange()}
                   >
-                    {chosen && chosen.difference > 0 ? "Hold seats and pay" : "Confirm change"}
+                    {confirmButtonLabel}
                   </Button>
                 </>
               }
             >
               {chosen && (
-                <div className="grid gap-4">
-                  <dl className="booking-cancel-preview">
+                <div className="grid gap-4 p-4 receipt-paper">
+                  <dl className="booking-cancel-preview receipt-ledger">
                     <div>
                       <dt>From</dt>
                       <dd>
@@ -560,17 +683,13 @@ export function ChangeFlightView({ bookingId, initialBooking }: ChangeFlightView
                       <dt>New fare</dt>
                       <dd>{formatCents(chosen.newFare)}</dd>
                     </div>
-                    <div className="booking-cancel-preview-amount">
+                    <div className="booking-cancel-preview-amount receipt-total">
                       <dt>Fare difference</dt>
                       <dd>{differenceLabel(chosen.difference)}</dd>
                     </div>
                   </dl>
                   <p className="booking-card-meta">
-                    {chosen.difference > 0
-                      ? "The new seats are held for 10 minutes while you pay the difference. Your current flight stays booked until the payment goes through."
-                      : chosen.difference < 0
-                        ? "The difference is refunded to the card you paid with, in USD."
-                        : "No payment is needed."}{" "}
+                    {chosenDifferenceNote}{" "}
                     Seats on the new flight are assigned automatically; you can pick others afterwards.
                   </p>
                   {submitError && (
@@ -588,6 +707,18 @@ export function ChangeFlightView({ bookingId, initialBooking }: ChangeFlightView
   );
 }
 
+interface ChangeResultProps {
+  result: ChangeFlightResponse;
+  segmentIndex: number;
+  detailHref: string;
+  verifying: boolean;
+  payError: string;
+  holdExpired: boolean;
+  onHoldExpire: () => void;
+  onPaymentError: (message: string) => void;
+  onPaymentSubmitted: () => Promise<void>;
+}
+
 function ChangeResult({
   result,
   segmentIndex,
@@ -598,54 +729,53 @@ function ChangeResult({
   onHoldExpire,
   onPaymentError,
   onPaymentSubmitted,
-}: {
-  result: ChangeFlightResponse;
-  segmentIndex: number;
-  detailHref: string;
-  verifying: boolean;
-  payError: string;
-  holdExpired: boolean;
-  onHoldExpire: () => void;
-  onPaymentError: (message: string) => void;
-  onPaymentSubmitted: () => Promise<void>;
-}) {
+}: ChangeResultProps) {
   const payment = result.payment;
 
   if (result.outcome === "payment_required" && payment) {
     const secondsLeft = holdSecondsLeft(payment.holdExpiresAt) ?? 0;
     const expired = holdExpired || secondsLeft === 0;
+    let holdState: "expired" | undefined = undefined;
+    let holdDescription = `Seats on the new ${segmentLabel(segmentIndex).toLowerCase()} flight are held while you pay. Your original flight stays booked until Stripe confirms.`;
+    if (expired) {
+      holdState = "expired";
+      holdDescription =
+        "The hold on the new seats ended, so the change was dropped. Your original flight is still booked.";
+    }
+    let paymentFormContent: ReactNode = (
+      <Button type="button" variant="primary" onClick={() => void onPaymentSubmitted()}>
+        Check payment status
+      </Button>
+    );
+    if (payment.clientSecret && isStripeTestKey()) {
+      paymentFormContent = (
+        <StripePaymentForm
+          clientSecret={payment.clientSecret}
+          paymentId={payment.paymentIntentId}
+          amountLabel={formatCents(payment.amount)}
+          disabled={verifying}
+          onStripeSuccess={() => void onPaymentSubmitted()}
+          onError={onPaymentError}
+          onHoldExpired={onHoldExpire}
+        />
+      );
+    }
     return (
       <div className="grid gap-6">
         <Heading as="h1">Pay {formatCents(payment.amount)} to finish the change</Heading>
         <HoldBanner
           live={!expired}
           remainingSeconds={secondsLeft}
-          state={expired ? "expired" : undefined}
+          state={holdState}
           onExpire={onHoldExpire}
-          description={
-            expired
-              ? "The hold on the new seats ended, so the change was dropped. Your original flight is still booked."
-              : `Seats on the new ${segmentLabel(segmentIndex).toLowerCase()} flight are held while you pay. Your original flight stays booked until Stripe confirms.`
-          }
+          description={holdDescription}
         />
         {!expired && (
           <section className="booking-dossier-card" aria-labelledby="pay-heading">
             <h2 id="pay-heading" className="booking-dossier-heading">
               Card payment (test mode)
             </h2>
-            {payment.clientSecret ? (
-              <FlightStripePaymentForm
-                clientSecret={payment.clientSecret}
-                paymentId={payment.paymentIntentId}
-                disabled={verifying}
-                onPaymentSubmitted={onPaymentSubmitted}
-                onError={onPaymentError}
-              />
-            ) : (
-              <Button type="button" variant="primary" onClick={() => void onPaymentSubmitted()}>
-                Check payment status
-              </Button>
-            )}
+            {paymentFormContent}
             {verifying && (
               <p className="booking-card-meta" role="status">
                 Confirming your payment with Stripe…
@@ -670,16 +800,21 @@ function ChangeResult({
     .map((id) => `&refund=${encodeURIComponent(id)}`)
     .join("")}`;
 
+  let resultMessage = "It was an even exchange, so nothing to pay or refund.";
+  if (result.fareDifference < 0) {
+    if (result.refundError) {
+      resultMessage = `The new fare is ${formatCents(-result.fareDifference)} lower. That amount is owed back to you.`;
+    } else {
+      resultMessage = `The new fare is lower, so ${formatCents(-result.fareDifference)} is being refunded to your card.`;
+    }
+  }
+
   return (
     <div className="grid gap-6">
       <div className="booking-refund-box" data-tone="success" role="status">
         <p className="m-0 font-medium text-text-primary">Flight changed</p>
         <p className="m-0 text-sm text-text-secondary">
-          {result.fareDifference < 0
-            ? result.refundError
-              ? `The new fare is ${formatCents(-result.fareDifference)} lower. That amount is owed back to you.`
-              : `The new fare is lower, so ${formatCents(-result.fareDifference)} is being refunded to your card.`
-            : "It was an even exchange, so nothing to pay or refund."}
+          {resultMessage}
         </p>
       </div>
       {result.refundError && (

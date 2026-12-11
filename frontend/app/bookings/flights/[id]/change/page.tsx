@@ -9,11 +9,14 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-interface ChangePageProps {
-  params: Promise<{ id: string }>;
+interface FlightBookingRouteParams {
+  id: string;
 }
 
-/** Dynamic SSR + client search, compare and pay (FLT-27, PAY-01, ACC-11). */
+interface ChangePageProps {
+  params: Promise<FlightBookingRouteParams>;
+}
+
 async function ChangeLoader({ params }: ChangePageProps) {
   const { id } = await params;
   const booking = await loadFlightBooking(id);

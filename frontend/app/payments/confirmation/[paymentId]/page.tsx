@@ -7,11 +7,6 @@ import { PaymentConfirmationView } from "@/components/payments/PaymentConfirmati
 import { PaymentPageFallback } from "@/components/payments/PaymentPageFallback";
 import { isPaymentIntentId } from "@/lib/api/payments";
 
-/**
- * Rendering: Dynamic SSR + Client Components (docs/milestone-2.md).
- * Payment verification state is user-private and real-time, never cached.
- * PAY-01, PAY-04, FLT-23, HTL-17, GEN-11, ACC-11.
- */
 export const metadata: Metadata = {
   title: "Payment status — Trava",
   description: "Your verified payment and booking confirmation.",
@@ -23,7 +18,9 @@ type ConfirmationPageProps = PageProps<"/payments/confirmation/[paymentId]">;
 async function ConfirmationParamsBridge({ params }: Pick<ConfirmationPageProps, "params">) {
   await connection();
   const { paymentId } = await params;
-  if (!isPaymentIntentId(paymentId)) notFound();
+  if (!isPaymentIntentId(paymentId)) {
+    notFound();
+  }
   return <PaymentConfirmationView paymentId={paymentId} />;
 }
 

@@ -6,7 +6,6 @@ import { Button, type ButtonSize, type ButtonVariant } from "./Button";
 import { useNavigationHistory } from "./NavigationHistory";
 
 export interface BackButtonProps {
-  /** Destination used when the user opened the page directly with no in-app history. */
   fallbackHref?: string;
   variant?: Exclude<ButtonVariant, "icon">;
   size?: ButtonSize;
@@ -14,11 +13,6 @@ export interface BackButtonProps {
   children?: ReactNode;
 }
 
-/**
- * Reusable history-aware Back button.
- * Returns to the user's previous in-app page (preserving browser history and
- * scroll position), or falls back safely to `fallbackHref`.
- */
 export function BackButton({
   fallbackHref = ROUTES.home,
   variant = "primary",

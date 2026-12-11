@@ -3,12 +3,15 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
 import { cn } from "@/lib/cn";
+import { supportsAnchoredPopover, toAnchorName } from "@/lib/css-features";
 import type { SearchSuggestion } from "@/lib/search-suggestions";
 import { FormField } from "./FormField";
 
@@ -17,16 +20,15 @@ export interface SearchComboboxProps {
   value: string;
   onValueChange: (value: string) => void;
   onSelectSuggestion?: (suggestion: SearchSuggestion) => void;
-  /** Called to load suggestions for the current query. */
   loadSuggestions: (
     query: string,
     signal: AbortSignal,
   ) => Promise<SearchSuggestion[]>;
-  /** Optional synchronous cache lookup for instant (<10ms) suggestions before debounce. */
   getInstantSuggestions?: (query: string) => SearchSuggestion[];
-  /** Optional recent suggestions prepended when the input is empty. */
   recentSuggestions?: SearchSuggestion[];
   placeholder?: string;
+  error?: string;
+  requireSelection?: boolean;
   debounceMs?: number;
   className?: string;
   fieldClassName?: string;
@@ -34,9 +36,13 @@ export interface SearchComboboxProps {
 
 function highlightMatch(text: string, query: string): ReactNode {
   const trimmed = query.trim();
-  if (!trimmed) return text;
+  if (!trimmed) {
+    return text;
+  }
   const idx = text.toLowerCase().indexOf(trimmed.toLowerCase());
-  if (idx === -1) return text;
+  if (idx === -1) {
+    return text;
+  }
   return (
     <>
       {text.slice(0, idx)}
@@ -48,14 +54,6 @@ function highlightMatch(text: string, query: string): ReactNode {
   );
 }
 
-/**
- * Accessible typeahead combobox (`role="combobox"` + `role="listbox"`) with:
- * - Instant cached matches + debounced async lookup (Doherty Threshold <400ms)
- * - Empty-focus recent/curated suggestions (Nielsen #6)
- * - Substring match highlighting (Gestalt Figure-Ground)
- * - Keyboard navigation (ArrowUp/Down, Home/End, Enter, Escape)
- * - Zero-result recovery copy (Nielsen #9, Postel's Law)
- */
 export function SearchCombobox({
   label,
   value,
@@ -65,6 +63,8 @@ export function SearchCombobox({
   getInstantSuggestions,
   recentSuggestions = [],
   placeholder,
+  error,
+  requireSelection = false,
   debounceMs = 180,
   className,
   fieldClassName,
@@ -80,7 +80,6 @@ export function SearchCombobox({
   const [loading, setLoading] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
 
-  // Merge recent searches when input is empty (deduplicated against remote suggestions)
   const displayedSuggestions: SearchSuggestion[] = (() => {
     if (!value.trim() && recentSuggestions.length > 0) {
       const recentVals = new Set(
@@ -95,48 +94,65 @@ export function SearchCombobox({
   })();
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      return;
+    }
 
     const controller = new AbortController();
     const hasInstant = (getInstantSuggestions?.(value).length ?? 0) > 0;
 
-    // Delay loading indicator slightly so fast (<250ms) cached responses never flash
+    let delayMs = 0;
+    if (value.trim()) {
+      delayMs = debounceMs;
+    }
+
     let loadingTimer: number | null = null;
     const fetchTimer = window.setTimeout(() => {
       if (!hasInstant) {
         loadingTimer = window.setTimeout(() => {
-          if (!controller.signal.aborted) setLoading(true);
+          if (!controller.signal.aborted) {
+            setLoading(true);
+          }
         }, 220);
       }
 
       loadSuggestions(value, controller.signal)
         .then((items) => {
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted) {
+            return;
+          }
           setSuggestions(items);
           setHasLoaded(true);
           setLoading(false);
           setActiveIndex(-1);
         })
         .catch(() => {
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted) {
+            return;
+          }
           setLoading(false);
           setHasLoaded(true);
         })
         .finally(() => {
-          if (loadingTimer !== null) window.clearTimeout(loadingTimer);
+          if (loadingTimer !== null) {
+            window.clearTimeout(loadingTimer);
+          }
         });
-    }, value.trim() ? debounceMs : 0);
+    }, delayMs);
 
     return () => {
       controller.abort();
       window.clearTimeout(fetchTimer);
-      if (loadingTimer !== null) window.clearTimeout(loadingTimer);
+      if (loadingTimer !== null) {
+        window.clearTimeout(loadingTimer);
+      }
     };
   }, [debounceMs, getInstantSuggestions, loadSuggestions, open, value]);
 
-  // Dismiss on outside pointerdown
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      return;
+    }
     const handlePointerDown = (event: PointerEvent) => {
       if (
         containerRef.current &&
@@ -161,15 +177,21 @@ export function SearchCombobox({
       setOpen(true);
       return;
     }
-    if (!open) return;
+    if (!open) {
+      return;
+    }
 
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      if (displayedSuggestions.length === 0) return;
+      if (displayedSuggestions.length === 0) {
+        return;
+      }
       setActiveIndex((prev) => (prev + 1) % displayedSuggestions.length);
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
-      if (displayedSuggestions.length === 0) return;
+      if (displayedSuggestions.length === 0) {
+        return;
+      }
       setActiveIndex(
         (prev) =>
           (prev - 1 + displayedSuggestions.length) % displayedSuggestions.length,
@@ -195,23 +217,111 @@ export function SearchCombobox({
     }
   };
 
-  const activeOptionId =
-    activeIndex >= 0 && displayedSuggestions[activeIndex]
-      ? `${listboxId}-opt-${activeIndex}`
-      : undefined;
+  let activeOptionId: string | undefined;
+  if (activeIndex >= 0 && displayedSuggestions[activeIndex]) {
+    activeOptionId = `${listboxId}-opt-${activeIndex}`;
+  }
+
+  const listboxRef = useRef<HTMLDivElement>(null);
+  const anchorStyle = { "--popover-anchor": toAnchorName("cb", inputId) } as CSSProperties;
+  const nativePopover = open && supportsAnchoredPopover();
+
+  useLayoutEffect(() => {
+    const listbox = listboxRef.current;
+    if (!open || !listbox || !nativePopover) {
+      return;
+    }
+    try {
+      listbox.showPopover();
+    } catch {
+    }
+  }, [open, nativePopover]);
+
+  let ariaInvalid: true | undefined;
+  let ariaDescribedBy: string | undefined;
+  if (error) {
+    ariaInvalid = true;
+    ariaDescribedBy = `${inputId}-error`;
+  }
+
+  let popoverMode: "manual" | undefined;
+  if (nativePopover) {
+    popoverMode = "manual";
+  }
+
+  let popoverContent: ReactNode;
+  if (loading && displayedSuggestions.length === 0) {
+    popoverContent = <div className="combobox-empty">Searching…</div>;
+  } else if (displayedSuggestions.length === 0 && hasLoaded) {
+    let emptyMessage = "Start typing to see suggestions.";
+    if (value.trim()) {
+      let guidance = "Press Enter to search anyway.";
+      if (requireSelection) {
+        guidance = "Try another name or code.";
+      }
+      emptyMessage = `No matches for "${value.trim()}". ${guidance}`;
+    }
+    popoverContent = <div className="combobox-empty">{emptyMessage}</div>;
+  } else {
+    popoverContent = displayedSuggestions.map((item, index) => {
+      const showGroupHeader =
+        index === 0 ||
+        displayedSuggestions[index - 1]?.group !== item.group;
+      const isActive = index === activeIndex;
+
+      return (
+        <div key={item.id}>
+          {showGroupHeader && (
+            <div className="combobox-group" aria-hidden="true">
+              {item.group}
+            </div>
+          )}
+          <button
+            id={`${listboxId}-opt-${index}`}
+            type="button"
+            role="option"
+            aria-selected={isActive}
+            className={cn("combobox-option", isActive && "is-active")}
+            onMouseEnter={() => setActiveIndex(index)}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              handleSelect(item);
+            }}
+          >
+            {item.code && (
+              <span className="combobox-code">{item.code}</span>
+            )}
+            <span className="combobox-option-text">
+              <span className="combobox-option-label">
+                {highlightMatch(item.label, value)}
+              </span>
+              {item.sublabel && (
+                <span className="combobox-option-sublabel">
+                  {highlightMatch(item.sublabel, value)}
+                </span>
+              )}
+            </span>
+          </button>
+        </div>
+      );
+    });
+  }
 
   return (
     <div ref={containerRef} className={cn("combobox-root", fieldClassName)}>
-      <FormField label={label} htmlFor={inputId}>
+      <FormField label={label} htmlFor={inputId} error={error} errorId={`${inputId}-error`}>
         <input
           ref={inputRef}
           id={inputId}
+          style={anchorStyle}
           type="search"
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={open}
           aria-controls={listboxId}
           aria-activedescendant={activeOptionId}
+          aria-invalid={ariaInvalid}
+          aria-describedby={ariaDescribedBy}
           autoComplete="off"
           placeholder={placeholder}
           value={value}
@@ -231,74 +341,27 @@ export function SearchCombobox({
               setSuggestions(instant);
               setHasLoaded(true);
             }
-            if (!open) setOpen(true);
+            if (!open) {
+              setOpen(true);
+            }
             setActiveIndex(-1);
           }}
           onKeyDown={handleKeyDown}
-          className={cn("input", className)}
+          className={cn("input combobox-input", error && "is-invalid", className)}
         />
       </FormField>
 
       {open && (
         <div
+          ref={listboxRef}
           id={listboxId}
           role="listbox"
           aria-label={`${label} suggestions`}
+          popover={popoverMode}
+          style={anchorStyle}
           className="combobox-popover"
         >
-          {loading && displayedSuggestions.length === 0 ? (
-            <div className="combobox-empty">Searching…</div>
-          ) : displayedSuggestions.length === 0 && hasLoaded ? (
-            <div className="combobox-empty">
-              {value.trim()
-                ? `No matches for "${value.trim()}" — press Enter to search anyway.`
-                : "Start typing to see suggestions."}
-            </div>
-          ) : (
-            displayedSuggestions.map((item, index) => {
-              const showGroupHeader =
-                index === 0 ||
-                displayedSuggestions[index - 1]?.group !== item.group;
-              const isActive = index === activeIndex;
-
-              return (
-                <div key={item.id}>
-                  {showGroupHeader && (
-                    <div className="combobox-group" aria-hidden="true">
-                      {item.group}
-                    </div>
-                  )}
-                  <button
-                    id={`${listboxId}-opt-${index}`}
-                    type="button"
-                    role="option"
-                    aria-selected={isActive}
-                    className={cn("combobox-option", isActive && "is-active")}
-                    onMouseEnter={() => setActiveIndex(index)}
-                    onMouseDown={(e) => {
-                      // Keep focus from blurring before click fires
-                      e.preventDefault();
-                      handleSelect(item);
-                    }}
-                  >
-                    {item.code && (
-                      <span className="combobox-code">{item.code}</span>
-                    )}
-                    <span className="combobox-option-text">
-                      <span className="combobox-option-label">
-                        {highlightMatch(item.label, value)}
-                      </span>
-                      {item.sublabel && (
-                        <span className="combobox-option-sublabel">
-                          {highlightMatch(item.sublabel, value)}
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                </div>
-              );
-            })
-          )}
+          {popoverContent}
         </div>
       )}
     </div>

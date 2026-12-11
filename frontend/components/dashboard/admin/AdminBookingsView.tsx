@@ -1,7 +1,13 @@
 "use client";
 
 import "@/styles/role-workspace.css";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Button,
@@ -37,9 +43,6 @@ const TYPE_OPTIONS = [
   { value: "hotel", label: "Hotels" },
 ];
 
-/**
- * Administrator Read-Only Platform Bookings Ledger (ACC-17, GEN-04, GEN-05).
- */
 export function AdminBookingsView() {
   const [page, setPage] = useState(1);
   const [typeFilter, setTypeFilter] = useState("");
@@ -76,7 +79,9 @@ export function AdminBookingsView() {
   }, []);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated) {
+      return;
+    }
     syncUrlQueryParams({
       page,
       type: typeFilter,
@@ -99,28 +104,37 @@ export function AdminBookingsView() {
           },
           { signal },
         );
-        if (signal?.aborted) return;
+        if (signal?.aborted) {
+          return;
+        }
         setBookings(res.items);
         setTotal(res.total);
         setError(null);
       } catch (err) {
-        if (signal?.aborted) return;
-        setError(
-          err instanceof ApiError
-            ? err.message
-            : "Could not load platform bookings.",
-        );
+        if (signal?.aborted) {
+          return;
+        }
+        let errorMessage = "Could not load platform bookings.";
+        if (err instanceof ApiError) {
+          errorMessage = err.message;
+        }
+        setError(errorMessage);
       } finally {
-        if (!signal?.aborted) setLoading(false);
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
       }
     },
     [page, typeFilter, statusFilter, appliedFrom, appliedTo],
   );
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated) {
+      return;
+    }
     const controller = new AbortController();
     void Promise.resolve().then(() => loadBookings(controller.signal));
+
     return () => controller.abort();
   }, [hydrated, loadBookings]);
 
@@ -159,15 +173,17 @@ export function AdminBookingsView() {
     {
       key: "user",
       header: "Traveller",
-      render: (b) =>
-        b.user ? (
-          <div>
-            <div className="text-sm text-text-primary">{b.user.fullName}</div>
-            <div className="text-xs text-text-muted">{b.user.emailAddress}</div>
-          </div>
-        ) : (
-          <span className="text-xs text-text-muted">Deleted user</span>
-        ),
+      render: (b) => {
+        if (b.user) {
+          return (
+            <div>
+              <div className="text-sm text-text-primary">{b.user.fullName}</div>
+              <div className="text-xs text-text-muted">{b.user.emailAddress}</div>
+            </div>
+          );
+        }
+        return <span className="text-xs text-text-muted">Deleted user</span>;
+      },
     },
     {
       key: "provider",
@@ -179,11 +195,18 @@ export function AdminBookingsView() {
       header: "Travel / Stay Dates",
       tabular: true,
       render: (b) => {
-        const start = b.dates.startDate
-          ? formatShortDateUtc(b.dates.startDate)
-          : "—";
-        const end = b.dates.endDate ? formatShortDateUtc(b.dates.endDate) : "";
-        return end && end !== start ? `${start} → ${end}` : start;
+        let start = "—";
+        if (b.dates.startDate) {
+          start = formatShortDateUtc(b.dates.startDate);
+        }
+        let end = "";
+        if (b.dates.endDate) {
+          end = formatShortDateUtc(b.dates.endDate);
+        }
+        if (end && end !== start) {
+          return `${start} → ${end}`;
+        }
+        return start;
       },
     },
     {
@@ -198,6 +221,36 @@ export function AdminBookingsView() {
       render: (b) => <StatusBadge status={b.status} />,
     },
   ];
+
+  let bookingsContent: ReactNode;
+  if (loading) {
+    bookingsContent = <SkeletonBlock className="role-skeleton-md" />;
+  } else if (error) {
+    bookingsContent = <ErrorPanel message={error} onRetry={handleRetry} />;
+  } else {
+    bookingsContent = (
+      <>
+        <DataTable
+          columns={columns}
+          rows={bookings}
+          getRowKey={(b) => b.id}
+          ariaLabel="Platform bookings table"
+          emptyState={
+            <EmptyState
+              title="No bookings match these filters"
+              description="Adjust the type, status, or date range to inspect other bookings."
+            />
+          }
+        />
+        <Pagination
+          page={page}
+          totalItems={total}
+          onPageChange={setPage}
+          ariaLabel="Bookings pagination"
+        />
+      </>
+    );
+  }
 
   return (
     <AuthenticatedShell allowedRoles={["admin"]} mainLabel="Platform bookings">
@@ -243,7 +296,9 @@ export function AdminBookingsView() {
                   placeholder="Start date"
                   onChange={(val) => {
                     setFromInput(val);
-                    if (dateError) setDateError(undefined);
+                    if (dateError) {
+                      setDateError(undefined);
+                    }
                   }}
                   fieldClassName="role-filter-field-sm"
                 />
@@ -257,7 +312,9 @@ export function AdminBookingsView() {
                   placeholder="End date"
                   onChange={(val) => {
                     setToInput(val);
-                    if (dateError) setDateError(undefined);
+                    if (dateError) {
+                      setDateError(undefined);
+                    }
                   }}
                   fieldClassName="role-filter-field-sm"
                 />
@@ -286,32 +343,7 @@ export function AdminBookingsView() {
               </form>
               <FieldError message={dateError} />
 
-              {loading ? (
-                <SkeletonBlock className="role-skeleton-md" />
-              ) : error ? (
-                <ErrorPanel message={error} onRetry={handleRetry} />
-              ) : (
-                <>
-                  <DataTable
-                    columns={columns}
-                    rows={bookings}
-                    getRowKey={(b) => b.id}
-                    ariaLabel="Platform bookings table"
-                    emptyState={
-                      <EmptyState
-                        title="No bookings match these filters"
-                        description="Adjust the type, status, or date range to inspect other bookings."
-                      />
-                    }
-                  />
-                  <Pagination
-                    page={page}
-                    totalItems={total}
-                    onPageChange={setPage}
-                    ariaLabel="Bookings pagination"
-                  />
-                </>
-              )}
+              {bookingsContent}
             </div>
           </div>
         </div>

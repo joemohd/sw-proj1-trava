@@ -75,7 +75,6 @@ export class Cabin {
     })
     name: CabinType;
 
-    // TODO: Unit should be kilograms
     @Prop({
         type: Number,
         required: true,
@@ -104,7 +103,6 @@ export class Cabin {
     })
     seats: Seat[];
 
-    // TODO: Model monetary amounts as integers representing the smallest currency unit (USD)
     @Prop({
         type: Number,
         required: true,
@@ -116,7 +114,6 @@ export class Cabin {
 
 @Schema({ _id: false })
 export class FlightStop {
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: Airport.name,
@@ -146,7 +143,6 @@ export class Flight {
     })
     status: FlightStatus;
 
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: Airline.name,
@@ -154,7 +150,6 @@ export class Flight {
     })
     airlineId: Types.ObjectId;
 
-    // IATA Standard flight numbers
     @Prop({
         type: String,
         required: true,
@@ -193,7 +188,7 @@ export class Flight {
     maxBagWeight: number;
 }
 
-export type FlightDocument = HydratedDocument<Flight>;
+type FlightDocument = HydratedDocument<Flight>;
 export const FlightSchema = SchemaFactory.createForClass(Flight);
 
 FlightSchema.index(

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Button, Dialog, LinkButton, Textarea, useToast } from "@/components/ui";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Button, Dialog, LinkButton, StarRating, Textarea, useToast } from "@/components/ui";
 import {
   ApiError,
   deleteReview,
@@ -12,7 +12,7 @@ import {
 import { formatShortDateUtc } from "@/lib/format";
 import { StarRatingInput } from "./StarRatingInput";
 
-export const REVIEW_COMMENT_MAX = 1000;
+const REVIEW_COMMENT_MAX = 1000;
 
 export interface ReservationReviewProps {
   bookingId: string;
@@ -21,14 +21,12 @@ export interface ReservationReviewProps {
 }
 
 function errorText(err: unknown, fallback: string): string {
-  return err instanceof ApiError && err.status < 500 ? err.messages.join(" ") || fallback : fallback;
+  if (err instanceof ApiError && err.status < 500) {
+    return err.messages.join(" ") || fallback;
+  }
+  return fallback;
 }
 
-/**
- * Review for a completed stay (HTL-23): write one (1–5 stars, optional
- * comment up to 1000 characters), edit it, or delete it after confirming
- * (GEN-03). Shows the hotel's reply when there is one (HTL-26).
- */
 export function ReservationReview({ bookingId, review, onChange }: ReservationReviewProps) {
   const { toast } = useToast();
   const [editing, setEditing] = useState(false);
@@ -36,19 +34,20 @@ export function ReservationReview({ bookingId, review, onChange }: ReservationRe
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
-  /** Selector to focus after the next render (GEN-16). */
   const focusNext = useRef<string | null>(null);
 
-  // Switching between the form and the saved review removes the control that had
-  // focus, so each switch names where focus goes next.
   useEffect(() => {
-    if (!focusNext.current) return;
+    if (!focusNext.current) {
+      return;
+    }
     sectionRef.current?.querySelector<HTMLElement>(focusNext.current)?.focus();
     focusNext.current = null;
   }, [editing, review]);
 
   const handleDelete = async () => {
-    if (!review) return;
+    if (!review) {
+      return;
+    }
     setDeleting(true);
     setDeleteError(null);
     try {
@@ -64,77 +63,108 @@ export function ReservationReview({ bookingId, review, onChange }: ReservationRe
     }
   };
 
+  let bodyContent: ReactNode;
+  if (!review || editing) {
+    let existingReview: MyHotelReview | null = null;
+    if (editing) {
+      existingReview = review;
+    }
+
+    let handleCancel: (() => void) | undefined;
+    if (editing) {
+      handleCancel = () => {
+        focusNext.current = "button[data-edit-review]";
+        setEditing(false);
+      };
+    }
+
+    bodyContent = (
+      <ReviewForm
+        bookingId={bookingId}
+        existing={existingReview}
+        onSaved={(saved) => {
+          focusNext.current = "#review-heading";
+          onChange(saved);
+          setEditing(false);
+          if (editing) {
+            toast("Your review was updated.");
+          } else {
+            toast("Thanks for reviewing your stay.");
+          }
+        }}
+        onCancel={handleCancel}
+      />
+    );
+  } else {
+    let commentContent: ReactNode;
+    if (review.comment) {
+      commentContent = <p className="hotel-review-comment">{review.comment}</p>;
+    } else {
+      commentContent = <p className="hotel-filters-note">No written comment.</p>;
+    }
+
+    bodyContent = (
+      <div className="hotel-my-review">
+        <StarRating
+          value={review.rating}
+          label={`You rated ${review.rating} out of 5`}
+          className="hotel-review-rating"
+        />
+        {commentContent}
+        {review.reply && (
+          <div className="hotel-review-reply">
+            <p className="hotel-review-reply-label">
+              Response from the hotel · {formatShortDateUtc(review.reply.repliedAt)}
+            </p>
+            <p className="hotel-review-reply-text">{review.reply.text}</p>
+          </div>
+        )}
+        <div className="hotel-my-review-actions">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            data-edit-review
+            onClick={() => {
+              focusNext.current = ".hotel-star-option input:checked";
+              setEditing(true);
+            }}
+          >
+            Edit review
+          </Button>
+          <LinkButton tone="quiet" onClick={() => setConfirmDelete(true)}>
+            Delete review
+          </LinkButton>
+        </div>
+      </div>
+    );
+  }
+
+  let deleteButtonStatus: "pending" | "idle" = "idle";
+  if (deleting) {
+    deleteButtonStatus = "pending";
+  }
+
+  let replyRemovalNotice = "";
+  if (review?.reply) {
+    replyRemovalNotice = ", along with the hotel's reply";
+  }
+
   return (
     <section ref={sectionRef} className="hotel-detail-card" aria-labelledby="review-heading">
       <h2 id="review-heading" tabIndex={-1} className="hotel-section-title">
         Your review
       </h2>
 
-      {!review || editing ? (
-        <ReviewForm
-          bookingId={bookingId}
-          existing={editing ? review : null}
-          onSaved={(saved) => {
-            focusNext.current = "#review-heading";
-            onChange(saved);
-            setEditing(false);
-            toast(editing ? "Your review was updated." : "Thanks for reviewing your stay.");
-          }}
-          onCancel={
-            editing
-              ? () => {
-                  focusNext.current = "button[data-edit-review]";
-                  setEditing(false);
-                }
-              : undefined
-          }
-        />
-      ) : (
-        <div className="hotel-my-review">
-          <p className="hotel-review-rating" aria-label={`You rated ${review.rating} out of 5`}>
-            <span aria-hidden="true">{"★".repeat(review.rating)}</span>
-            <span aria-hidden="true" className="hotel-stars-empty">
-              {"★".repeat(5 - review.rating)}
-            </span>
-          </p>
-          {review.comment ? (
-            <p className="hotel-review-comment">{review.comment}</p>
-          ) : (
-            <p className="hotel-filters-note">No written comment.</p>
-          )}
-          {review.reply && (
-            <div className="hotel-review-reply">
-              <p className="hotel-review-reply-label">
-                Response from the hotel · {formatShortDateUtc(review.reply.repliedAt)}
-              </p>
-              <p className="hotel-review-reply-text">{review.reply.text}</p>
-            </div>
-          )}
-          <div className="hotel-my-review-actions">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              data-edit-review
-              onClick={() => {
-                focusNext.current = ".hotel-star-option input:checked";
-                setEditing(true);
-              }}
-            >
-              Edit review
-            </Button>
-            <LinkButton tone="quiet" onClick={() => setConfirmDelete(true)}>
-              Delete review
-            </LinkButton>
-          </div>
-        </div>
-      )}
+      {bodyContent}
 
       <Dialog
         open={confirmDelete}
         onOpenChange={(open) => {
           setConfirmDelete(open);
-          if (!open) setDeleteError(null);
+          if (!open) {
+            setDeleteError(null);
+          }
         }}
         label="Delete review"
         title="Delete your review?"
@@ -148,7 +178,7 @@ export function ReservationReview({ bookingId, review, onChange }: ReservationRe
               type="button"
               variant="destructive"
               size="sm"
-              status={deleting ? "pending" : "idle"}
+              status={deleteButtonStatus}
               pendingLabel="Deleting…"
               onClick={handleDelete}
             >
@@ -160,7 +190,7 @@ export function ReservationReview({ bookingId, review, onChange }: ReservationRe
         <div className="hotel-dialog-form">
           <p className="hotel-dialog-copy">
             Your rating and comment will be removed from the hotel&apos;s page
-            {review?.reply ? ", along with the hotel's reply" : ""}. You can write a new review afterwards.
+            {replyRemovalNotice}. You can write a new review afterwards.
           </p>
           {deleteError && (
             <p className="hotel-banner hotel-banner-error" role="alert">
@@ -190,21 +220,35 @@ function ReviewForm({ bookingId, existing, onSaved, onCancel }: ReviewFormProps)
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving) {
+      return;
+    }
     const trimmed = comment.trim();
-    const nextRatingError = rating === null ? "Choose a rating from 1 to 5 stars." : undefined;
-    const nextCommentError =
-      trimmed.length > REVIEW_COMMENT_MAX ? `Keep your comment to ${REVIEW_COMMENT_MAX} characters.` : undefined;
+    let nextRatingError: string | undefined;
+    if (rating === null) {
+      nextRatingError = "Choose a rating from 1 to 5 stars.";
+    }
+    let nextCommentError: string | undefined;
+    if (trimmed.length > REVIEW_COMMENT_MAX) {
+      nextCommentError = `Keep your comment to ${REVIEW_COMMENT_MAX} characters.`;
+    }
     setRatingError(nextRatingError);
     setCommentError(nextCommentError);
-    if (nextRatingError || nextCommentError || rating === null) return;
+    if (nextRatingError || nextCommentError || rating === null) {
+      return;
+    }
 
     setSaving(true);
     setFormError(null);
     try {
-      const saved = existing
-        ? await updateReview(existing.id, { rating, comment: trimmed })
-        : await submitHotelReview(bookingId, { rating, ...(trimmed ? { comment: trimmed } : {}) });
+      let saved: MyHotelReview;
+      if (existing) {
+        saved = await updateReview(existing.id, { rating, comment: trimmed });
+      } else if (trimmed) {
+        saved = await submitHotelReview(bookingId, { rating, comment: trimmed });
+      } else {
+        saved = await submitHotelReview(bookingId, { rating });
+      }
       setSaving(false);
       onSaved(saved);
     } catch (err) {
@@ -213,8 +257,20 @@ function ReviewForm({ bookingId, existing, onSaved, onCancel }: ReviewFormProps)
     }
   };
 
+  let formLabel = "Write a review";
+  let submitLabel = "Post review";
+  if (existing) {
+    formLabel = "Edit review";
+    submitLabel = "Save changes";
+  }
+
+  let submitStatus: "pending" | "idle" = "idle";
+  if (saving) {
+    submitStatus = "pending";
+  }
+
   return (
-    <form className="hotel-review-form" onSubmit={handleSubmit} noValidate aria-label={existing ? "Edit review" : "Write a review"}>
+    <form className="hotel-review-form" onSubmit={handleSubmit} noValidate aria-label={formLabel}>
       <StarRatingInput
         value={rating}
         onChange={(value) => {
@@ -248,10 +304,10 @@ function ReviewForm({ bookingId, existing, onSaved, onCancel }: ReviewFormProps)
           type="submit"
           variant="primary"
           size="sm"
-          status={saving ? "pending" : "idle"}
+          status={submitStatus}
           pendingLabel="Saving…"
         >
-          {existing ? "Save changes" : "Post review"}
+          {submitLabel}
         </Button>
         {onCancel && (
           <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={onCancel}>

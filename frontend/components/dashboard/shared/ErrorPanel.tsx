@@ -8,9 +8,6 @@ export interface ErrorPanelProps {
   retryLabel?: string;
 }
 
-/**
- * Single canonical error + retry panel used across role dashboards and tables (GEN-04).
- */
 export function ErrorPanel({
   message,
   onRetry,

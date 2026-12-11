@@ -39,11 +39,16 @@ export interface SearchHotelsResponse {
   items: HotelSearchItem[];
 }
 
+export interface HotelReviewReply {
+  text: string;
+  repliedAt: string;
+}
+
 export interface HotelReviewItem {
   id: string | null;
   rating: number;
   comment: string;
-  reply: { text: string; repliedAt: string } | null;
+  reply: HotelReviewReply | null;
   createdAt?: string | null;
   user?: unknown;
 }
@@ -58,7 +63,6 @@ export interface HotelReviewsPage {
   ratingsCount?: number;
 }
 
-/** GET /api/hotels/search (HTL-11, HTL-12) */
 export function searchHotels(
   params: SearchHotelsParams,
   options?: ApiFetchOptions,
@@ -69,48 +73,44 @@ export function searchHotels(
   });
 }
 
-/** GET /api/hotels/:id/reviews (HTL-24) */
+export interface ListHotelReviewsParams {
+  page?: number;
+  limit?: number;
+}
+
 export function listHotelReviews(
   hotelId: string,
-  params?: { page?: number; limit?: number },
+  params?: ListHotelReviewsParams,
   options?: ApiFetchOptions,
 ) {
+  let queryParams: ApiFetchOptions["params"];
+  if (params) {
+    queryParams = { ...params };
+  }
   return apiFetch<HotelReviewsPage>(
     `/hotels/${encodeURIComponent(hotelId)}/reviews`,
     {
       ...options,
-      params: params ? { ...params } : undefined,
+      params: queryParams,
     },
   );
 }
 
-/* ---------------------------------------------------------------------------
- * Guest hotel details, availability and cities (HTL-02, HTL-09, HTL-10, HTL-15)
- * Shapes mirror backend/src/hotels/hotels.service.ts (hotelDetails, roomResponse,
- * availableRooms, listCities). All prices are integer cents (PAY-04).
- * ------------------------------------------------------------------------- */
-
-/** Cancellation tier as returned by GET /api/hotels/:id (HTL-10). */
 export interface HotelDetailsCancellationTier {
-  /** Inclusive lower bound: days before check-in this tier starts applying. */
   daysBeforeCheckIn: number;
   refundPercentage: number;
 }
 
-/** A free room for the requested stay (HTL-15). */
-export interface AvailableHotelRoom {
+interface AvailableHotelRoom {
   id: string;
   number: number;
-  /** Room type name, e.g. "Deluxe King"; null when the type was removed. */
   type: string | null;
   bedCount: number;
   maxOccupancy: number;
-  /** Integer cents per night (PAY-04). */
   pricePerNight: number;
 }
 
 export interface AvailableHotelRoomWithTotal extends AvailableHotelRoom {
-  /** pricePerNight × nights, integer cents. */
   totalStayPrice: number;
 }
 
@@ -123,26 +123,20 @@ export interface HotelDetails {
   imageUrls: string[];
   starClass: number;
   amenities: string[];
-  /** "HH:mm" (HTL-09) */
   checkInTime: string | null;
   checkOutTime: string | null;
   cancellationTiers: HotelDetailsCancellationTier[];
-  /** 0 when the hotel has no ratings yet. */
   averageRating: number;
-  /** Present only when checkIn/checkOut were supplied (ISO datetimes). */
   checkIn?: string;
   checkOut?: string;
   availableRooms?: AvailableHotelRoom[];
-  /** Location names and visible review count (optional: backend PR #52). */
   city?: string | null;
   country?: string | null;
   reviewCount?: number;
 }
 
 export interface AvailableRoomsParams {
-  /** YYYY-MM-DD */
   checkIn: string;
-  /** YYYY-MM-DD */
   checkOut: string;
   guests?: number;
 }
@@ -162,19 +156,30 @@ export interface HotelCity {
   countryName: string;
 }
 
-/** GET /api/hotels/:id — 404 for missing or deactivated hotels (HTL-02) */
+export interface HotelDetailsStayParams {
+  checkIn: string;
+  checkOut: string;
+}
+
+export interface ListCitiesParams {
+  countryId?: string;
+}
+
 export function getHotelDetails(
   hotelId: string,
-  stay?: { checkIn: string; checkOut: string },
+  stay?: HotelDetailsStayParams,
   options?: ApiFetchOptions,
 ) {
+  let params: ApiFetchOptions["params"];
+  if (stay) {
+    params = { checkIn: stay.checkIn, checkOut: stay.checkOut };
+  }
   return apiFetch<HotelDetails>(`/hotels/${encodeURIComponent(hotelId)}`, {
     ...options,
-    params: stay ? { checkIn: stay.checkIn, checkOut: stay.checkOut } : undefined,
+    params,
   });
 }
 
-/** GET /api/hotels/:id/rooms/available (HTL-15) — `rooms: []` for deactivated hotels */
 export function getAvailableRooms(
   hotelId: string,
   params: AvailableRoomsParams,
@@ -186,13 +191,16 @@ export function getAvailableRooms(
   );
 }
 
-/** GET /api/hotels/cities (HTL-11) — unpaginated, sorted by name */
 export function listCities(
-  params?: { countryId?: string },
+  params?: ListCitiesParams,
   options?: ApiFetchOptions,
 ) {
+  let queryParams: ApiFetchOptions["params"];
+  if (params) {
+    queryParams = { ...params };
+  }
   return apiFetch<HotelCity[]>("/hotels/cities", {
     ...options,
-    params: params ? { ...params } : undefined,
+    params: queryParams,
   });
 }

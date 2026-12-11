@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
+import { FlightTicket, hasIssuedFlightTicket } from "@/components/flight-bookings/FlightTicket";
+import { HotelStayCard } from "./hotels/HotelStayCard";
 import {
   ArrowRightIcon,
   Badge,
@@ -19,7 +21,6 @@ import {
   PlaneIcon,
   Prose,
   SegmentedControl,
-  type BadgeTone,
 } from "@/components/ui";
 import {
   ApiError,
@@ -33,56 +34,46 @@ import {
   type HotelReservationGroupsResponse,
   type HotelReservationSummary,
 } from "@/lib/api";
+import { DESIGN_TOKENS } from "@/lib/design-tokens";
 import {
+  bookingStatusTone,
   formatCents,
   formatDuration,
   formatShortDateUtc,
   parseLocalTime,
+  plural,
 } from "@/lib/format";
-import { hotelCheckoutHref } from "@/lib/hotels/booking";
-import { formatTime, guestsLabel, plural } from "@/lib/hotels/reservations";
+import { formatTime, guestsLabel } from "@/lib/hotels/reservations";
 import { ROUTES } from "@/lib/routes";
 import { BookingsSkeleton } from "./BookingsSkeleton";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = DESIGN_TOKENS.DEFAULT_PAGE_SIZE;
 
 type TypeFilter = "all" | "flights" | "hotels";
 
-type UnifiedBooking =
-  | {
-      kind: "flight";
-      id: string;
-      status: BookingStatus;
-      isOld: boolean;
-      sortMs: number;
-      item: FlightBookingItem;
-    }
-  | {
-      kind: "hotel";
-      id: string;
-      status: BookingStatus;
-      isOld: boolean;
-      sortMs: number;
-      item: HotelReservationSummary;
-    };
+interface UnifiedFlightBooking {
+  kind: "flight";
+  id: string;
+  status: BookingStatus;
+  isOld: boolean;
+  sortMs: number;
+  item: FlightBookingItem;
+}
+
+interface UnifiedHotelBooking {
+  kind: "hotel";
+  id: string;
+  status: BookingStatus;
+  isOld: boolean;
+  sortMs: number;
+  item: HotelReservationSummary;
+}
+
+type UnifiedBooking = UnifiedFlightBooking | UnifiedHotelBooking;
 
 export interface MyBookingsViewProps {
   initialFlights: FlightBookingListResponse | null;
   initialHotels: HotelReservationGroupsResponse | null;
-}
-
-function statusBadgeTone(status: BookingStatus): BadgeTone {
-  switch (status) {
-    case "Confirmed":
-      return "success";
-    case "Pending Payment":
-      return "warning";
-    case "Cancelled":
-    case "Expired":
-      return "error";
-    default:
-      return "accent";
-  }
 }
 
 function toSafeStatus(raw: string): BookingStatus {
@@ -91,56 +82,97 @@ function toSafeStatus(raw: string): BookingStatus {
 
 function flightSortTimestamp(booking: FlightBookingItem): number {
   const iso = booking.segments[0]?.departure.timestamp;
-  const parsed = iso ? Date.parse(iso) : Number.NaN;
-  return Number.isNaN(parsed) ? 0 : parsed;
+  let parsed = Number.NaN;
+  if (iso) {
+    parsed = Date.parse(iso);
+  }
+  if (Number.isNaN(parsed)) {
+    return 0;
+  }
+  return parsed;
 }
 
 function hotelSortTimestamp(reservation: HotelReservationSummary): number {
   const parsed = Date.parse(reservation.checkIn);
-  return Number.isNaN(parsed) ? 0 : parsed;
+  if (Number.isNaN(parsed)) {
+    return 0;
+  }
+  return parsed;
 }
 
 function parseTypeFilter(value: string | null): TypeFilter {
-  if (value === "flights" || value === "hotels") return value;
+  if (value === "flights" || value === "hotels") {
+    return value;
+  }
   return "all";
 }
 
 function loadErrorMessage(err: unknown): string {
-  return err instanceof ApiError && err.status < 500
-    ? (err.messages[0] ?? "We couldn't load your bookings.")
-    : "We couldn't load your bookings. Please try again.";
+  if (err instanceof ApiError && err.status < 500) {
+    return err.messages[0] ?? "We couldn't load your bookings.";
+  }
+  return "We couldn't load your bookings. Please try again.";
+}
+
+interface FlightLedgerCardProps {
+  booking: FlightBookingItem;
+  status: BookingStatus;
+  archived: boolean;
 }
 
 function FlightLedgerCard({
   booking,
   status,
   archived,
-}: {
-  booking: FlightBookingItem;
-  status: BookingStatus;
-  archived: boolean;
-}) {
+}: FlightLedgerCardProps) {
   const outbound = booking.segments[0];
   const returnLeg = booking.segments[1];
   const detailHref = ROUTES.flightBookingDetails(booking.id);
   const pending = status === "Pending Payment";
   const confirmed = status === "Confirmed";
+  const ticketIssued = hasIssuedFlightTicket(status);
 
-  const dep = outbound ? parseLocalTime(outbound.departure.localTime) : null;
-  const arr = outbound ? parseLocalTime(outbound.arrival.localTime) : null;
-  const dayOffset =
-    dep?.date && arr?.date && arr.date > dep.date ? "+1" : undefined;
+  let dep: ReturnType<typeof parseLocalTime> | null = null;
+  let arr: ReturnType<typeof parseLocalTime> | null = null;
+  if (outbound) {
+    dep = parseLocalTime(outbound.departure.localTime);
+    arr = parseLocalTime(outbound.arrival.localTime);
+  }
 
-  const routeHeading = outbound
-    ? `${outbound.departure.iataCode} ${returnLeg ? "↔" : "→"} ${outbound.arrival.iataCode}`
-    : "Flight booking";
+  let dayOffset: string | undefined;
+  if (dep?.date && arr?.date && arr.date > dep.date) {
+    dayOffset = "+1";
+  }
+
+  let routeHeading = "Flight booking";
+  if (outbound) {
+    let routeArrow = "→";
+    if (returnLeg) {
+      routeArrow = "↔";
+    }
+    routeHeading = `${outbound.departure.iataCode} ${routeArrow} ${outbound.arrival.iataCode}`;
+  }
+
+  let archivedAttr: string | undefined;
+  if (archived) {
+    archivedAttr = "true";
+  }
+
+  let returnFlightText = "";
+  let returnDateText = "";
+  let stopsLabel = "One way";
+  if (returnLeg) {
+    returnFlightText = ` & ${returnLeg.flightNumber}`;
+    returnDateText = ` – ${formatShortDateUtc(parseLocalTime(returnLeg.departure.localTime).date || returnLeg.departure.timestamp)}`;
+    stopsLabel = "Round trip";
+  }
 
   const passengerCount = booking.passengers.length;
 
   return (
     <article
       className="booking-card"
-      data-archived={archived ? "true" : undefined}
+      data-archived={archivedAttr}
       aria-labelledby={`booking-flight-${booking.id}`}
     >
       <div className="booking-card-top">
@@ -149,11 +181,11 @@ function FlightLedgerCard({
             <PlaneIcon size={14} aria-hidden="true" />
             Flight
           </span>
-          {booking.reference && (
+          {booking.reference && (!ticketIssued || !outbound) && (
             <span className="booking-ref">Ref. {booking.reference}</span>
           )}
         </div>
-        <Badge tone={statusBadgeTone(status)} dot>
+        <Badge tone={bookingStatusTone(status)} dot>
           {status}
         </Badge>
       </div>
@@ -166,18 +198,25 @@ function FlightLedgerCard({
             </Link>
           </h3>
 
-          {outbound && (
+          {outbound && !ticketIssued && (
             <p className="booking-card-subtitle">
               {outbound.airlineName} · {outbound.flightNumber}
-              {returnLeg ? ` & ${returnLeg.flightNumber}` : ""} ·{" "}
+              {returnFlightText} ·{" "}
               {formatShortDateUtc(dep?.date ?? outbound.departure.timestamp)}
-              {returnLeg
-                ? ` – ${formatShortDateUtc(parseLocalTime(returnLeg.departure.localTime).date || returnLeg.departure.timestamp)}`
-                : ""}
+              {returnDateText}
             </p>
           )}
 
-          {outbound && dep && arr && (
+          {ticketIssued && booking.segments.map((segment, index) => (
+            <FlightTicket
+              key={`${segment.flightId}-${index}`}
+              segment={segment}
+              segmentIndex={index}
+              reference={booking.reference}
+            />
+          ))}
+
+          {!ticketIssued && outbound && dep && arr && (
             <div className="booking-card-route">
               <FlightRoute
                 departure={{
@@ -193,7 +232,7 @@ function FlightLedgerCard({
                   outbound.departure.timestamp,
                   outbound.arrival.timestamp,
                 )}
-                stopsLabel={returnLeg ? "Round trip" : "One way"}
+                stopsLabel={stopsLabel}
               />
             </div>
           )}
@@ -248,23 +287,31 @@ function FlightLedgerCard({
   );
 }
 
+interface HotelLedgerCardProps {
+  reservation: HotelReservationSummary;
+  status: BookingStatus;
+  archived: boolean;
+}
+
 function HotelLedgerCard({
   reservation,
   status,
   archived,
-}: {
-  reservation: HotelReservationSummary;
-  status: BookingStatus;
-  archived: boolean;
-}) {
+}: HotelLedgerCardProps) {
   const detailHref = ROUTES.hotelBooking(reservation.id);
   const hotelName = reservation.hotel?.name ?? "Hotel no longer listed";
   const pending = status === "Pending Payment";
+  const booked = status === "Confirmed" || status === "Completed";
+
+  let archivedAttr: string | undefined;
+  if (archived) {
+    archivedAttr = "true";
+  }
 
   return (
     <article
       className="booking-card"
-      data-archived={archived ? "true" : undefined}
+      data-archived={archivedAttr}
       aria-labelledby={`booking-hotel-${reservation.id}`}
     >
       <div className="booking-card-top">
@@ -273,11 +320,11 @@ function HotelLedgerCard({
             <HotelIcon size={14} aria-hidden="true" />
             Hotel
           </span>
-          {reservation.reference && (
+          {reservation.reference && !booked && (
             <span className="booking-ref">Ref. {reservation.reference}</span>
           )}
         </div>
-        <Badge tone={statusBadgeTone(status)} dot>
+        <Badge tone={bookingStatusTone(status)} dot>
           {status}
         </Badge>
       </div>
@@ -290,11 +337,14 @@ function HotelLedgerCard({
             </Link>
           </h3>
 
-          <p className="booking-card-subtitle">
-            {formatShortDateUtc(reservation.checkIn)} –{" "}
-            {formatShortDateUtc(reservation.checkOut)} ·{" "}
-            {plural(reservation.nights, "night", "nights")}
-          </p>
+          {booked && <HotelStayCard reservation={reservation} showHotelName={false} />}
+          {!booked && (
+            <p className="booking-card-subtitle">
+              {formatShortDateUtc(reservation.checkIn)} –{" "}
+              {formatShortDateUtc(reservation.checkOut)} ·{" "}
+              {plural(reservation.nights, "night", "nights")}
+            </p>
+          )}
 
           <p className="booking-card-meta">
             {plural(reservation.rooms.length, "room", "rooms")} ·{" "}
@@ -318,7 +368,7 @@ function HotelLedgerCard({
           {pending && (
             <>
               <ButtonLink
-                href={hotelCheckoutHref(reservation.id)}
+                href={ROUTES.hotelBookingPay(reservation.id)}
                 variant="primary"
                 size="sm"
               >
@@ -342,11 +392,6 @@ function HotelLedgerCard({
   );
 }
 
-/**
- * Unified "My bookings" page (FLT-25, HTL-20): shows active & upcoming flight
- * and hotel bookings by default, with an optional toggle button to reveal old
- * (past & cancelled/expired) bookings.
- */
 export function MyBookingsView({
   initialFlights,
   initialHotels,
@@ -378,21 +423,25 @@ export function MyBookingsView({
       listMyHotelBookings({ cache: "no-store" }),
     ]);
 
-    const nextFlights =
-      flightsRes.status === "fulfilled" ? flightsRes.value : null;
-    const nextHotels =
-      hotelsRes.status === "fulfilled" ? hotelsRes.value : null;
+    let nextFlights: FlightBookingListResponse | null = null;
+    if (flightsRes.status === "fulfilled") {
+      nextFlights = flightsRes.value;
+    }
+    let nextHotels: HotelReservationGroupsResponse | null = null;
+    if (hotelsRes.status === "fulfilled") {
+      nextHotels = hotelsRes.value;
+    }
 
     setFlightsData(nextFlights);
     setHotelsData(nextHotels);
 
     if (!nextFlights && !nextHotels) {
-      const reason =
-        flightsRes.status === "rejected"
-          ? flightsRes.reason
-          : hotelsRes.status === "rejected"
-            ? hotelsRes.reason
-            : null;
+      let reason: unknown = null;
+      if (flightsRes.status === "rejected") {
+        reason = flightsRes.reason;
+      } else if (hotelsRes.status === "rejected") {
+        reason = hotelsRes.reason;
+      }
       setError(loadErrorMessage(reason));
     } else if (!nextFlights) {
       setPartialError("Flight bookings could not be loaded right now.");
@@ -404,29 +453,37 @@ export function MyBookingsView({
   };
 
   useEffect(() => {
-    if (initialFlights || initialHotels) return;
+    if (initialFlights || initialHotels) {
+      return;
+    }
     let active = true;
 
     Promise.allSettled([
       listMyFlightBookings(undefined, { cache: "no-store" }),
       listMyHotelBookings({ cache: "no-store" }),
     ]).then(([flightsRes, hotelsRes]) => {
-      if (!active) return;
-      const nextFlights =
-        flightsRes.status === "fulfilled" ? flightsRes.value : null;
-      const nextHotels =
-        hotelsRes.status === "fulfilled" ? hotelsRes.value : null;
+      if (!active) {
+        return;
+      }
+      let nextFlights: FlightBookingListResponse | null = null;
+      if (flightsRes.status === "fulfilled") {
+        nextFlights = flightsRes.value;
+      }
+      let nextHotels: HotelReservationGroupsResponse | null = null;
+      if (hotelsRes.status === "fulfilled") {
+        nextHotels = hotelsRes.value;
+      }
 
       setFlightsData(nextFlights);
       setHotelsData(nextHotels);
 
       if (!nextFlights && !nextHotels) {
-        const reason =
-          flightsRes.status === "rejected"
-            ? flightsRes.reason
-            : hotelsRes.status === "rejected"
-              ? hotelsRes.reason
-              : null;
+        let reason: unknown = null;
+        if (flightsRes.status === "rejected") {
+          reason = flightsRes.reason;
+        } else if (hotelsRes.status === "rejected") {
+          reason = hotelsRes.reason;
+        }
         setError(loadErrorMessage(reason));
       } else if (!nextFlights) {
         setPartialError("Flight bookings could not be loaded right now.");
@@ -477,7 +534,9 @@ export function MyBookingsView({
         ...(hotelsData.pendingPayment ?? []),
         ...hotelsData.upcoming,
       ]) {
-        if (seenHotelIds.has(item.id)) continue;
+        if (seenHotelIds.has(item.id)) {
+          continue;
+        }
         seenHotelIds.add(item.id);
         activeList.push({
           kind: "hotel",
@@ -489,7 +548,9 @@ export function MyBookingsView({
         });
       }
       for (const item of [...hotelsData.past, ...hotelsData.cancelled]) {
-        if (seenHotelIds.has(item.id)) continue;
+        if (seenHotelIds.has(item.id)) {
+          continue;
+        }
         seenHotelIds.add(item.id);
         oldList.push({
           kind: "hotel",
@@ -502,15 +563,21 @@ export function MyBookingsView({
       }
     }
 
-    // Active bookings: Pending Payment holds first, then soonest departure/check-in first.
     activeList.sort((a, b) => {
-      const aPending = a.status === "Pending Payment" ? 0 : 1;
-      const bPending = b.status === "Pending Payment" ? 0 : 1;
-      if (aPending !== bPending) return aPending - bPending;
+      let aPending = 1;
+      if (a.status === "Pending Payment") {
+        aPending = 0;
+      }
+      let bPending = 1;
+      if (b.status === "Pending Payment") {
+        bPending = 0;
+      }
+      if (aPending !== bPending) {
+        return aPending - bPending;
+      }
       return a.sortMs - b.sortMs;
     });
 
-    // Old bookings: most recent first.
     oldList.sort((a, b) => b.sortMs - a.sortMs);
 
     const matchesFilter = (entry: UnifiedBooking) =>
@@ -539,8 +606,12 @@ export function MyBookingsView({
     setActivePage(1);
     setOldPage(1);
     const url = new URL(window.location.href);
-    if (next === "all") url.searchParams.delete("type");
-    else url.searchParams.set("type", next);
+    if (next === "all") {
+      url.searchParams.delete("type");
+    }
+    else {
+      url.searchParams.set("type", next);
+    }
     window.history.replaceState(null, "", url);
   };
 
@@ -549,8 +620,12 @@ export function MyBookingsView({
       const next = !prev;
       setOldPage(1);
       const url = new URL(window.location.href);
-      if (next) url.searchParams.set("old", "1");
-      else url.searchParams.delete("old");
+      if (next) {
+        url.searchParams.set("old", "1");
+      }
+      else {
+        url.searchParams.delete("old");
+      }
       window.history.replaceState(null, "", url);
       return next;
     });
@@ -564,6 +639,236 @@ export function MyBookingsView({
     (oldPage - 1) * PAGE_SIZE,
     oldPage * PAGE_SIZE,
   );
+
+  const renderBookingListItem = (
+    entry: UnifiedBooking,
+    archived: boolean,
+  ): ReactNode => {
+    let card: ReactNode;
+    if (entry.kind === "flight") {
+      card = (
+        <FlightLedgerCard
+          booking={entry.item}
+          status={entry.status}
+          archived={archived}
+        />
+      );
+    } else {
+      card = (
+        <HotelLedgerCard
+          reservation={entry.item}
+          status={entry.status}
+          archived={archived}
+        />
+      );
+    }
+
+    return <li key={`${entry.kind}-${entry.id}`}>{card}</li>;
+  };
+
+  let archiveToggleLabel = "Show old bookings";
+  if (showOldBookings) {
+    archiveToggleLabel = "Hide old bookings";
+  }
+
+  let emptyTitle = "No upcoming bookings";
+  if (typeFilter === "flights") {
+    emptyTitle = "No upcoming flights";
+  } else if (typeFilter === "hotels") {
+    emptyTitle = "No upcoming hotel stays";
+  }
+
+  let emptyDescription =
+    "Search for flights or browse hotels to plan your next trip.";
+  if (oldBookings.length > 0 && !showOldBookings) {
+    emptyDescription =
+      "Your next flight or hotel stay will appear here. You can also view your past and cancelled bookings.";
+  }
+
+  let activeSectionBody: ReactNode;
+  if (visibleActive.length === 0) {
+    activeSectionBody = (
+      <EmptyState
+        title={emptyTitle}
+        description={emptyDescription}
+        action={
+          <div className="flex flex-wrap justify-center gap-3">
+            {typeFilter !== "hotels" && (
+              <ButtonLink href={ROUTES.flights} variant="primary" size="sm">
+                Search flights
+              </ButtonLink>
+            )}
+            {typeFilter !== "flights" && (
+              <ButtonLink href={ROUTES.hotels} variant="secondary" size="sm">
+                Browse hotels
+              </ButtonLink>
+            )}
+            {oldBookings.length > 0 && !showOldBookings && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={toggleOldBookings}
+              >
+                Show old bookings ({oldBookings.length})
+              </Button>
+            )}
+          </div>
+        }
+      />
+    );
+  } else {
+    activeSectionBody = (
+      <ul className="bookings-list">
+        {visibleActive.map((entry) => renderBookingListItem(entry, false))}
+      </ul>
+    );
+  }
+
+  let oldSectionBody: ReactNode;
+  if (visibleOld.length === 0) {
+    oldSectionBody = (
+      <EmptyState
+        title="No old bookings"
+        description="Completed trips, cancelled bookings, and expired holds will be archived here."
+      />
+    );
+  } else {
+    oldSectionBody = (
+      <ul className="bookings-list">
+        {visibleOld.map((entry) => renderBookingListItem(entry, true))}
+      </ul>
+    );
+  }
+
+  let mainContent: ReactNode;
+  if (loading) {
+    mainContent = <BookingsSkeleton rows={3} inline />;
+  } else if (error) {
+    mainContent = (
+      <div className="bookings-error-panel" role="alert">
+        <p className="bookings-error-title">Bookings unavailable</p>
+        <p className="bookings-error-copy">{error}</p>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => void loadAll()}
+        >
+          Try again
+        </Button>
+      </div>
+    );
+  } else {
+    mainContent = (
+      <>
+        {partialError && (
+          <p className="bookings-partial-notice" role="status">
+            {partialError}
+          </p>
+        )}
+
+        <div className="bookings-toolbar">
+          <SegmentedControl<TypeFilter>
+            label="Filter bookings by type"
+            name="booking-type-filter"
+            className="bookings-type-filter"
+            options={[
+              {
+                value: "all",
+                label: `All (${counts.allActive + counts.allOld})`,
+              },
+              { value: "flights", label: `Flights (${counts.flights})` },
+              { value: "hotels", label: `Hotels (${counts.hotels})` },
+            ]}
+            value={typeFilter}
+            onChange={handleTypeChange}
+          />
+
+          <button
+            type="button"
+            className="bookings-archive-toggle"
+            aria-pressed={showOldBookings}
+            aria-expanded={showOldBookings}
+            aria-controls="old-bookings-section"
+            onClick={toggleOldBookings}
+          >
+            <span>{archiveToggleLabel}</span>
+            <span className="bookings-archive-count">
+              {oldBookings.length}
+            </span>
+          </button>
+        </div>
+
+        <section
+          className="bookings-section"
+          aria-labelledby="upcoming-bookings-heading"
+          aria-live="polite"
+        >
+          <div className="bookings-section-head">
+            <h2
+              id="upcoming-bookings-heading"
+              className="bookings-section-title"
+            >
+              Upcoming &amp; active
+            </h2>
+            <p className="bookings-section-note">
+              {plural(activeBookings.length, "booking", "bookings")}
+            </p>
+          </div>
+
+          {activeSectionBody}
+
+          {activeBookings.length > PAGE_SIZE && (
+            <div className="bookings-pagination">
+              <Pagination
+                page={activePage}
+                totalItems={activeBookings.length}
+                pageSize={PAGE_SIZE}
+                onPageChange={setActivePage}
+                ariaLabel="Upcoming bookings pages"
+              />
+            </div>
+          )}
+        </section>
+
+        {showOldBookings && (
+          <section
+            id="old-bookings-section"
+            className="bookings-archive-band"
+            aria-labelledby="old-bookings-heading"
+            aria-live="polite"
+          >
+            <div className="bookings-section-head">
+              <h2
+                id="old-bookings-heading"
+                className="bookings-section-title"
+              >
+                Past &amp; cancelled
+              </h2>
+              <p className="bookings-section-note">
+                {plural(oldBookings.length, "archived booking", "archived bookings")}
+              </p>
+            </div>
+
+            {oldSectionBody}
+
+            {oldBookings.length > PAGE_SIZE && (
+              <div className="bookings-pagination">
+                <Pagination
+                  page={oldPage}
+                  totalItems={oldBookings.length}
+                  pageSize={PAGE_SIZE}
+                  onPageChange={setOldPage}
+                  ariaLabel="Past and cancelled bookings pages"
+                />
+              </div>
+            )}
+          </section>
+        )}
+      </>
+    );
+  }
 
   return (
     <AuthenticatedShell allowedRoles={["user"]} mainLabel="My bookings">
@@ -579,7 +884,7 @@ export function MyBookingsView({
             </div>
 
             {!loading && !error && (
-              <div className="bookings-masthead-stats" aria-label="Booking counts">
+              <div className="bookings-masthead-stats" role="group" aria-label="Booking counts">
                 <span>
                   {plural(counts.allActive, "upcoming booking", "upcoming bookings")}
                 </span>
@@ -595,223 +900,7 @@ export function MyBookingsView({
             )}
           </header>
 
-          {loading ? (
-            <BookingsSkeleton rows={3} />
-          ) : error ? (
-            <div className="bookings-error-panel" role="alert">
-              <p className="bookings-error-title">Bookings unavailable</p>
-              <p className="bookings-error-copy">{error}</p>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => void loadAll()}
-              >
-                Try again
-              </Button>
-            </div>
-          ) : (
-            <>
-              {partialError && (
-                <p className="bookings-partial-notice" role="status">
-                  {partialError}
-                </p>
-              )}
-
-              <div className="bookings-toolbar">
-                <SegmentedControl<TypeFilter>
-                  label="Filter bookings by type"
-                  name="booking-type-filter"
-                  className="bookings-type-filter"
-                  options={[
-                    {
-                      value: "all",
-                      label: `All (${counts.allActive + counts.allOld})`,
-                    },
-                    { value: "flights", label: `Flights (${counts.flights})` },
-                    { value: "hotels", label: `Hotels (${counts.hotels})` },
-                  ]}
-                  value={typeFilter}
-                  onChange={handleTypeChange}
-                />
-
-                <button
-                  type="button"
-                  className="bookings-archive-toggle"
-                  aria-pressed={showOldBookings}
-                  aria-expanded={showOldBookings}
-                  aria-controls="old-bookings-section"
-                  onClick={toggleOldBookings}
-                >
-                  <span>
-                    {showOldBookings ? "Hide old bookings" : "Show old bookings"}
-                  </span>
-                  <span className="bookings-archive-count">
-                    {oldBookings.length}
-                  </span>
-                </button>
-              </div>
-
-              <section
-                className="bookings-section"
-                aria-labelledby="upcoming-bookings-heading"
-                aria-live="polite"
-              >
-                <div className="bookings-section-head">
-                  <h2
-                    id="upcoming-bookings-heading"
-                    className="bookings-section-title"
-                  >
-                    Upcoming &amp; active
-                  </h2>
-                  <p className="bookings-section-note">
-                    {plural(activeBookings.length, "booking", "bookings")}
-                  </p>
-                </div>
-
-                {visibleActive.length === 0 ? (
-                  <EmptyState
-                    title={
-                      typeFilter === "flights"
-                        ? "No upcoming flights"
-                        : typeFilter === "hotels"
-                          ? "No upcoming hotel stays"
-                          : "No upcoming bookings"
-                    }
-                    description={
-                      oldBookings.length > 0 && !showOldBookings
-                        ? "Your next flight or hotel stay will appear here. You can also view your past and cancelled bookings."
-                        : "Search for flights or browse hotels to plan your next trip."
-                    }
-                    action={
-                      <div className="flex flex-wrap justify-center gap-3">
-                        {typeFilter !== "hotels" && (
-                          <ButtonLink
-                            href={ROUTES.flights}
-                            variant="primary"
-                            size="sm"
-                          >
-                            Search flights
-                          </ButtonLink>
-                        )}
-                        {typeFilter !== "flights" && (
-                          <ButtonLink
-                            href={ROUTES.hotels}
-                            variant="secondary"
-                            size="sm"
-                          >
-                            Browse hotels
-                          </ButtonLink>
-                        )}
-                        {oldBookings.length > 0 && !showOldBookings && (
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            onClick={toggleOldBookings}
-                          >
-                            Show old bookings ({oldBookings.length})
-                          </Button>
-                        )}
-                      </div>
-                    }
-                  />
-                ) : (
-                  <ul className="bookings-list">
-                    {visibleActive.map((entry) => (
-                      <li key={`${entry.kind}-${entry.id}`}>
-                        {entry.kind === "flight" ? (
-                          <FlightLedgerCard
-                            booking={entry.item}
-                            status={entry.status}
-                            archived={false}
-                          />
-                        ) : (
-                          <HotelLedgerCard
-                            reservation={entry.item}
-                            status={entry.status}
-                            archived={false}
-                          />
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                {activeBookings.length > PAGE_SIZE && (
-                  <div className="bookings-pagination">
-                    <Pagination
-                      page={activePage}
-                      totalItems={activeBookings.length}
-                      pageSize={PAGE_SIZE}
-                      onPageChange={setActivePage}
-                      ariaLabel="Upcoming bookings pages"
-                    />
-                  </div>
-                )}
-              </section>
-
-              {showOldBookings && (
-                <section
-                  id="old-bookings-section"
-                  className="bookings-archive-band"
-                  aria-labelledby="old-bookings-heading"
-                  aria-live="polite"
-                >
-                  <div className="bookings-section-head">
-                    <h2
-                      id="old-bookings-heading"
-                      className="bookings-section-title"
-                    >
-                      Past &amp; cancelled
-                    </h2>
-                    <p className="bookings-section-note">
-                      {plural(oldBookings.length, "archived booking", "archived bookings")}
-                    </p>
-                  </div>
-
-                  {visibleOld.length === 0 ? (
-                    <EmptyState
-                      title="No old bookings"
-                      description="Completed trips, cancelled bookings, and expired holds will be archived here."
-                    />
-                  ) : (
-                    <ul className="bookings-list">
-                      {visibleOld.map((entry) => (
-                        <li key={`${entry.kind}-${entry.id}`}>
-                          {entry.kind === "flight" ? (
-                            <FlightLedgerCard
-                              booking={entry.item}
-                              status={entry.status}
-                              archived
-                            />
-                          ) : (
-                            <HotelLedgerCard
-                              reservation={entry.item}
-                              status={entry.status}
-                              archived
-                            />
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-
-                  {oldBookings.length > PAGE_SIZE && (
-                    <div className="bookings-pagination">
-                      <Pagination
-                        page={oldPage}
-                        totalItems={oldBookings.length}
-                        pageSize={PAGE_SIZE}
-                        onPageChange={setOldPage}
-                        ariaLabel="Past and cancelled bookings pages"
-                      />
-                    </div>
-                  )}
-                </section>
-              )}
-            </>
-          )}
+          {mainContent}
         </div>
       )}
     </AuthenticatedShell>

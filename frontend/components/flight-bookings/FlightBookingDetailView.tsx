@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import { RefundStatusCard } from "@/components/payments";
 import {
@@ -29,6 +29,7 @@ import {
   FlightBookingUnavailable,
   FlightBookingsSkeleton,
 } from "./FlightBookingStates";
+import { FlightTicket, hasIssuedFlightTicket } from "./FlightTicket";
 import {
   bookingStatus,
   formatDateOnly,
@@ -47,7 +48,6 @@ import {
   statusTone,
 } from "./flight-booking-helpers";
 
-/** One-off confirmations carried in the URL from the seat and change pages. */
 export type FlightBookingNotice = "seats-saved" | "flight-changed" | null;
 
 const NOTICE_COPY: Record<Exclude<FlightBookingNotice, null>, string> = {
@@ -58,7 +58,6 @@ const NOTICE_COPY: Record<Exclude<FlightBookingNotice, null>, string> = {
 export interface FlightBookingDetailViewProps {
   bookingId: string;
   initialBooking: FlightBookingItem | null;
-  /** PAY-03: refunds to track, e.g. from a lower-fare change (?refund=…). */
   refundIds: string[];
   notice: FlightBookingNotice;
 }
@@ -69,15 +68,12 @@ function setRefundsInUrl(refundIds: string[]) {
   const url = new URL(window.location.href);
   url.searchParams.delete("refund");
   url.searchParams.delete("notice");
-  for (const id of refundIds) url.searchParams.append("refund", id);
+  for (const id of refundIds) {
+    url.searchParams.append("refund", id);
+  }
   window.history.replaceState(null, "", `${url.pathname}${url.search}`);
 }
 
-/**
- * Flight booking dossier (FLT-23, FLT-25, FLT-26, FLT-27, FLT-28, PAY-03):
- * segments in airport-local time (GEN-06), passengers and seats, fare summary
- * in USD (PAY-04), e-ticket, cancellation with a refund quote, and refund status.
- */
 export function FlightBookingDetailView({
   bookingId,
   initialBooking,
@@ -86,7 +82,11 @@ export function FlightBookingDetailView({
 }: FlightBookingDetailViewProps) {
   const { toast } = useToast();
   const [booking, setBooking] = useState<FlightBookingItem | null>(initialBooking);
-  const [loadState, setLoadState] = useState<LoadState>(initialBooking ? "ready" : "loading");
+  let initialLoadState: LoadState = "loading";
+  if (initialBooking) {
+    initialLoadState = "ready";
+  }
+  const [loadState, setLoadState] = useState<LoadState>(initialLoadState);
   const [reloadKey, setReloadKey] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [holdExpired, setHoldExpired] = useState(false);
@@ -96,17 +96,27 @@ export function FlightBookingDetailView({
   const statusRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (initialBooking && reloadKey === 0) return;
+    if (initialBooking && reloadKey === 0) {
+      return;
+    }
     let active = true;
     getMyFlightBooking(bookingId)
       .then((result) => {
-        if (!active) return;
+        if (!active) {
+          return;
+        }
         setBooking(result);
         setNow(Date.now());
         setLoadState("ready");
       })
       .catch((err: unknown) => {
-        if (active) setLoadState(isNotFound(err) ? "not-found" : "error");
+        if (active) {
+          if (isNotFound(err)) {
+            setLoadState("not-found");
+          } else {
+            setLoadState("error");
+          }
+        }
       });
     return () => {
       active = false;
@@ -128,22 +138,28 @@ export function FlightBookingDetailView({
       setRefundIds(next);
       setRefundsInUrl(next);
     }
-    toast(
-      result.refundAmount > 0
-        ? `Booking cancelled. ${formatCents(result.refundAmount)} is on its way back to your card.`
-        : "Booking cancelled.",
-    );
+    let cancelToastMessage = "Booking cancelled.";
+    if (result.refundAmount > 0) {
+      cancelToastMessage = `Booking cancelled. ${formatCents(result.refundAmount)} is on its way back to your card.`;
+    }
+    toast(cancelToastMessage);
     window.requestAnimationFrame(() => statusRef.current?.focus());
   };
 
   return (
     <AuthenticatedShell allowedRoles={["user"]} mainLabel="Flight booking">
       {() => {
-        if (loadState === "loading") return <FlightBookingsSkeleton rows={2} />;
+        if (loadState === "loading") {
+          return <FlightBookingsSkeleton rows={2} />;
+        }
         if (loadState !== "ready" || !booking) {
+          let unavailableKind: "error" | "not-found" = "not-found";
+          if (loadState === "error") {
+            unavailableKind = "error";
+          }
           return (
             <FlightBookingUnavailable
-              kind={loadState === "error" ? "error" : "not-found"}
+              kind={unavailableKind}
               onRetry={retry}
             />
           );
@@ -165,11 +181,34 @@ export function FlightBookingDetailView({
         const title = routeTitle(booking);
         const refLabel = referenceLabel(booking);
         const outbound = booking.segments[0];
+        let tripTypeLabel = "One way";
+        if (booking.segments.length > 1) {
+          tripTypeLabel = "Round trip";
+        }
+        let holdBannerState: "expired" | undefined = undefined;
+        let holdBannerDescription =
+          "Your seats are held while you pay. Your e-ticket is issued once Stripe confirms the payment.";
+        let holdBannerAction = (
+          <ButtonLink href={ROUTES.flightCheckout(booking.id)} variant="primary" size="sm">
+            Complete payment
+          </ButtonLink>
+        );
+        if (holdGone) {
+          holdBannerState = "expired";
+          holdBannerDescription =
+            "The 10-minute seat hold has ended and the seats were released. Search again to rebook.";
+          holdBannerAction = (
+            <ButtonLink href={ROUTES.flights} variant="secondary" size="sm">
+              Search flights
+            </ButtonLink>
+          );
+        }
 
         return (
           <div className="app-container bookings-page fb-page">
             <Breadcrumbs
               items={[
+                { label: "My bookings", href: ROUTES.bookings },
                 { label: "My flights", href: ROUTES.myFlightBookings },
                 { label: refLabel },
               ]}
@@ -182,7 +221,7 @@ export function FlightBookingDetailView({
                 {outbound && (
                   <p className="booking-card-subtitle">
                     {outbound.airlineName} ·{" "}
-                    {booking.segments.length > 1 ? "Round trip" : "One way"} ·{" "}
+                    {tripTypeLabel} ·{" "}
                     {outbound.cabinName} ·{" "}
                     {plural(booking.passengers.length, "passenger", "passengers")}
                   </p>
@@ -203,24 +242,10 @@ export function FlightBookingDetailView({
               <HoldBanner
                 live={canPay}
                 remainingSeconds={holdLeft ?? 0}
-                state={holdGone ? "expired" : undefined}
+                state={holdBannerState}
                 onExpire={onHoldExpire}
-                description={
-                  holdGone
-                    ? "The 10-minute seat hold has ended and the seats were released. Search again to rebook."
-                    : "Your seats are held while you pay. Your e-ticket is issued once Stripe confirms the payment."
-                }
-                action={
-                  holdGone ? (
-                    <ButtonLink href={ROUTES.flights} variant="secondary" size="sm">
-                      Search flights
-                    </ButtonLink>
-                  ) : (
-                    <ButtonLink href={ROUTES.flightCheckout(booking.id)} variant="primary" size="sm">
-                      Complete payment
-                    </ButtonLink>
-                  )
-                }
+                description={holdBannerDescription}
+                action={holdBannerAction}
               />
             )}
 
@@ -272,9 +297,33 @@ export function FlightBookingDetailView({
                   </h2>
                   <ol className="flight-segment-list">
                     {booking.segments.map((segment, index) => {
+                      const key = `${segment.flightId}-${index}`;
+                      let infantFareNote = "";
+                      if (segment.infants > 0) {
+                        infantFareNote = ` + ${plural(segment.infants, "infant", "infants")} × ${formatCents(segment.infantPrice)}`;
+                      }
+                      const fareNote = (
+                        <p className="fb-leg-fare-note">
+                          {plural(segment.seatedPassengers, "seat", "seats")} ×{" "}
+                          {formatCents(segment.seatPrice)}
+                          {infantFareNote}
+                        </p>
+                      );
+                      if (hasIssuedFlightTicket(status)) {
+                        return (
+                          <li key={key} className="flight-segment-item">
+                            <FlightTicket
+                              segment={segment}
+                              segmentIndex={index}
+                              reference={booking.reference}
+                            />
+                            {fareNote}
+                          </li>
+                        );
+                      }
                       const ends = segmentEndpoints(segment);
                       return (
-                        <li key={`${segment.flightId}-${index}`} className="flight-segment-item">
+                        <li key={key} className="flight-segment-item">
                           <div className="flight-segment-top">
                             <div className="flight-segment-meta">
                               <span className="font-medium text-text-primary">
@@ -300,13 +349,7 @@ export function FlightBookingDetailView({
                             )}
                             stopsLabel="Direct"
                           />
-                          <p className="fb-leg-fare-note">
-                            {plural(segment.seatedPassengers, "seat", "seats")} ×{" "}
-                            {formatCents(segment.seatPrice)}
-                            {segment.infants > 0
-                              ? ` + ${plural(segment.infants, "infant", "infants")} × ${formatCents(segment.infantPrice)}`
-                              : ""}
-                          </p>
+                          {fareNote}
                         </li>
                       );
                     })}
@@ -340,16 +383,30 @@ export function FlightBookingDetailView({
                           <th scope="col" className="fb-num">
                             Extra bags
                           </th>
-                          {booking.segments.map((_, index) => (
-                            <th scope="col" key={index}>
-                              {booking.segments.length > 1 ? `${segmentLabel(index)} seat` : "Seat"}
-                            </th>
-                          ))}
+                          {booking.segments.map((_, index) => {
+                            let seatColumnHeader = "Seat";
+                            if (booking.segments.length > 1) {
+                              seatColumnHeader = `${segmentLabel(index)} seat`;
+                            }
+                            return (
+                              <th scope="col" key={index}>
+                                {seatColumnHeader}
+                              </th>
+                            );
+                          })}
                         </tr>
                       </thead>
                       <tbody>
                         {booking.passengers.map((passenger, pIndex) => {
                           const bagKg = passenger.extraBagWeights.reduce((sum, w) => sum + w, 0);
+                          let extraBagsLabel: ReactNode = "—";
+                          if (passenger.extraBagWeights.length > 0) {
+                            extraBagsLabel = (
+                              <span className="fb-bag-tag">
+                                {passenger.extraBagWeights.length} · {bagKg} kg
+                              </span>
+                            );
+                          }
                           return (
                             <tr key={`${passenger.passportNumber}-${pIndex}`}>
                               <th scope="row">
@@ -361,21 +418,24 @@ export function FlightBookingDetailView({
                               <td className="fb-num">{formatDateOnly(passenger.dateOfBirth)}</td>
                               <td className="fb-mono">{passenger.passportNumber}</td>
                               <td className="fb-num">
-                                {passenger.extraBagWeights.length > 0
-                                  ? `${passenger.extraBagWeights.length} · ${bagKg} kg`
-                                  : "—"}
+                                {extraBagsLabel}
                               </td>
-                              {booking.segments.map((_, sIndex) => (
-                                <td key={sIndex}>
-                                  {isInfant(passenger) ? (
+                              {booking.segments.map((_, sIndex) => {
+                                let seatCell = (
+                                  <span className="flight-passenger-meta">Unassigned</span>
+                                );
+                                const assignedSeat = seatFor(passenger, sIndex);
+                                if (isInfant(passenger)) {
+                                  seatCell = (
                                     <span className="flight-passenger-meta">Lap infant</span>
-                                  ) : seatFor(passenger, sIndex) ? (
-                                    <span className="flight-seat-chip">{seatFor(passenger, sIndex)}</span>
-                                  ) : (
-                                    <span className="flight-passenger-meta">Unassigned</span>
-                                  )}
-                                </td>
-                              ))}
+                                  );
+                                } else if (assignedSeat) {
+                                  seatCell = (
+                                    <span className="flight-seat-chip">{assignedSeat}</span>
+                                  );
+                                }
+                                return <td key={sIndex}>{seatCell}</td>;
+                              })}
                             </tr>
                           );
                         })}
@@ -416,13 +476,13 @@ export function FlightBookingDetailView({
 
               <aside className="flight-detail-rail" aria-label="Fare summary and actions">
                 <section
-                  className="booking-dossier-card booking-dossier-card--tinted"
+                  className="booking-dossier-card receipt-paper"
                   aria-labelledby="fare-heading"
                 >
                   <h2 id="fare-heading" className="booking-dossier-heading">
                     Fare summary
                   </h2>
-                  <dl className="booking-fare-list">
+                  <dl className="booking-fare-list receipt-ledger">
                     <div className="booking-fare-row">
                       <dt>Base fare ({plural(booking.segments.length, "flight", "flights")})</dt>
                       <dd>{formatCents(booking.fareTotal)}</dd>
@@ -432,12 +492,12 @@ export function FlightBookingDetailView({
                       <dd>{formatCents(booking.baggageFee)}</dd>
                     </div>
                   </dl>
-                  <p className="booking-fare-total">
+                  <p className="booking-fare-total receipt-total">
                     <span>Total (USD)</span>
                     <span className="booking-fare-total-amount">{formatCents(booking.total)}</span>
                   </p>
 
-                  <div className="booking-rail-actions">
+                  <div className="booking-rail-actions receipt-actions">
                     {confirmed && (
                       <ButtonLink
                         href={getFlightETicketUrl(booking.id)}

@@ -3,7 +3,6 @@ import { IsEnum, IsNumber, IsOptional, IsString, Matches, MaxLength, Min } from 
 import { BudgetCategory } from '../../database/schemas/itinerary.schema.js';
 import { TrimString, UpperCode } from './transforms.js';
 
-// ITN-14: non-negative budget entry for a day, in a selected currency
 export class CreateBudgetDto {
   @ApiProperty({ enum: BudgetCategory, example: BudgetCategory.FOOD })
   @IsEnum(BudgetCategory)
@@ -27,5 +26,4 @@ export class CreateBudgetDto {
   note?: string;
 }
 
-// ITN-14
 export class UpdateBudgetDto extends PartialType(CreateBudgetDto) {}

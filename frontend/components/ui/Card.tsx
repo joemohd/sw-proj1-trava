@@ -3,22 +3,16 @@ import type { AnchorHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 export type CardSurface = "elevated" | "linen" | "frosted";
-export type CardElement = "article" | "section" | "aside" | "div";
+type CardElement = "article" | "section" | "aside" | "div";
 
 export interface CardProps extends HTMLAttributes<HTMLElement> {
   as?: CardElement;
   surface?: CardSurface;
-  /** Removes the 1px hairline border on recessed Warm Linen cards. */
   borderless?: boolean;
-  /** Enables hover lift, focus-visible ring via `:has()`, and stretched-link affordance. */
   interactive?: boolean;
   children: ReactNode;
 }
 
-/**
- * Editorial surface container supporting hairline containment, recessed Warm Linen
- * tonal offset, and accessible stretched-link interactivity.
- */
 export function Card({
   as: Tag = "article",
   surface = "elevated",
@@ -45,17 +39,14 @@ export function Card({
   );
 }
 
-export interface CardHeaderProps extends Omit<HTMLAttributes<HTMLElement>, "title"> {
-  /** Optional small label displayed above the title. */
+interface CardHeaderProps extends Omit<HTMLAttributes<HTMLElement>, "title"> {
   label?: ReactNode;
-  /** Optional display title inside the header. */
   title?: ReactNode;
-  /** Optional right-aligned accessory (e.g. Tag, Badge, or action button). */
   accessory?: ReactNode;
   children?: ReactNode;
 }
 
-export function CardHeader({
+function CardHeader({
   label,
   title,
   accessory,
@@ -78,13 +69,12 @@ export function CardHeader({
   );
 }
 
-export interface CardMediaProps extends HTMLAttributes<HTMLDivElement> {
-  /** Removes internal padding when rendering full-bleed photography (`<img>` / `<Image>`). */
+interface CardMediaProps extends HTMLAttributes<HTMLDivElement> {
   bleed?: boolean;
   children?: ReactNode;
 }
 
-export function CardMedia({
+function CardMedia({
   bleed = false,
   className,
   children,
@@ -97,7 +87,7 @@ export function CardMedia({
   );
 }
 
-export function CardBody({
+function CardBody({
   className,
   children,
   ...props
@@ -109,7 +99,7 @@ export function CardBody({
   );
 }
 
-export function CardTitle({
+function CardTitle({
   className,
   children,
   ...props
@@ -121,7 +111,7 @@ export function CardTitle({
   );
 }
 
-export function CardFooter({
+function CardFooter({
   className,
   children,
   ...props
@@ -139,10 +129,6 @@ export interface CardStretchedLinkProps
   children: ReactNode;
 }
 
-/**
- * Stretched-link anchor placed inside a `CardTitle` within an `interactive` `Card`.
- * Expands the click target to the entire card while keeping valid HTML semantics.
- */
 export function CardStretchedLink({
   className,
   children,
@@ -155,7 +141,11 @@ export function CardStretchedLink({
   );
 }
 
-export function CardArrow({ className }: { className?: string }) {
+interface CardArrowProps {
+  className?: string;
+}
+
+function CardArrow({ className }: CardArrowProps) {
   return (
     <span className={cn("card-arrow", className)} aria-hidden="true">
       →

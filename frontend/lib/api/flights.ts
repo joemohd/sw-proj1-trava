@@ -8,7 +8,6 @@ export const CABIN_TYPES = [
   "First",
 ] as const;
 
-/** Mirrors the backend booking request bounds (FLT-19). */
 export const MAX_PASSENGERS_PER_BOOKING = 9;
 export const MAX_EXTRA_BAGS_PER_PASSENGER = 10;
 
@@ -16,12 +15,23 @@ export type CabinType = (typeof CABIN_TYPES)[number];
 export type FlightSortBy = "price" | "duration" | "departureTime";
 export type SortOrder = "asc" | "desc";
 
+interface AirportCity {
+  id: string;
+  name: string;
+}
+
+interface AirportCountry {
+  id: string;
+  code: string;
+  name: string;
+}
+
 export interface AirportItem {
   id: string;
   iataCode: string;
   name: string;
-  city: { id: string; name: string } | null;
-  country: { id: string; code: string; name: string } | null;
+  city: AirportCity | null;
+  country: AirportCountry | null;
   timeZone: string | null;
 }
 
@@ -54,7 +64,7 @@ export interface SearchFlightsParams {
   page?: number;
 }
 
-export interface FlightStop {
+interface FlightStop {
   airportId: string;
   iataCode: string;
   airportName: string;
@@ -63,7 +73,7 @@ export interface FlightStop {
   timeZone: string;
 }
 
-export interface FlightCabinSummary {
+interface FlightCabinSummary {
   name: CabinType;
   seatPrice: number;
   freeBagWeight: number;
@@ -72,14 +82,16 @@ export interface FlightCabinSummary {
   totalFare: number;
 }
 
+interface FlightAirlineSummary {
+  id: string;
+  name: string;
+  iataCode: string;
+  logoUrl: string | null;
+}
+
 export interface FlightSearchItem {
   id: string;
-  airline: {
-    id: string;
-    name: string;
-    iataCode: string;
-    logoUrl: string | null;
-  };
+  airline: FlightAirlineSummary;
   number: string;
   status: string;
   departure: FlightStop;
@@ -98,7 +110,7 @@ export interface FlightDetailsSeat {
   availability: "available" | "held" | "booked" | "blocked";
 }
 
-export interface FlightDetailsCabin {
+interface FlightDetailsCabin {
   name: CabinType;
   seatPrice: number;
   freeBagCount: number;
@@ -108,9 +120,14 @@ export interface FlightDetailsCabin {
   seats: FlightDetailsSeat[];
 }
 
-export interface FlightCancellationTier {
+interface FlightCancellationTier {
   daysBeforeDeparture: number;
   refundPercentage: number;
+}
+
+interface FlightBaggagePolicy {
+  priceExtraBag: number;
+  maxExtraBagCount: number;
 }
 
 export interface FlightDetailsResponse {
@@ -123,24 +140,28 @@ export interface FlightDetailsResponse {
   durationMinutes: number;
   maxBagWeight: number;
   cabins: FlightDetailsCabin[];
-  baggagePolicy: {
-    priceExtraBag: number;
-    maxExtraBagCount: number;
-  };
+  baggagePolicy: FlightBaggagePolicy;
   cancellationPolicy: FlightCancellationTier[];
 }
 
-export interface CreateFlightBookingPayload {
-  segments: { flightId: string; cabinName: CabinType }[];
-  passengers: {
-    fullName: string;
-    dateOfBirth: string;
-    passportNumber: string;
-    extraBagWeights: number[];
-  }[];
+interface CreateFlightBookingSegment {
+  flightId: string;
+  cabinName: CabinType;
 }
 
-export interface FlightLegPage {
+interface CreateFlightBookingPassenger {
+  fullName: string;
+  dateOfBirth: string;
+  passportNumber: string;
+  extraBagWeights: number[];
+}
+
+export interface CreateFlightBookingPayload {
+  segments: CreateFlightBookingSegment[];
+  passengers: CreateFlightBookingPassenger[];
+}
+
+interface FlightLegPage {
   items: FlightSearchItem[];
   page: number;
   pageSize: number;
@@ -148,31 +169,35 @@ export interface FlightLegPage {
   totalPages: number;
 }
 
+interface SearchFlightsPassengers {
+  adults: number;
+  children: number;
+  infants: number;
+  seatsRequired: number;
+}
+
 export interface SearchFlightsResponse {
   tripType: "one-way" | "round-trip";
-  passengers: {
-    adults: number;
-    children: number;
-    infants: number;
-    seatsRequired: number;
-  };
+  passengers: SearchFlightsPassengers;
   outbound: FlightLegPage;
   return: FlightLegPage | null;
   message: string | null;
 }
 
-/** GET /api/airports (FLT-02) */
 export function listAirports(
   params?: ListAirportsParams,
   options?: ApiFetchOptions,
 ) {
+  let queryParams: ApiFetchOptions["params"];
+  if (params) {
+    queryParams = { ...params };
+  }
   return apiFetch<AirportListResponse>("/airports", {
     ...options,
-    params: params ? { ...params } : undefined,
+    params: queryParams,
   });
 }
 
-/** Fetches all predefined airports across paginated responses (FLT-02). */
 export async function listAllAirports(
   options?: ApiFetchOptions,
 ): Promise<AirportItem[]> {
@@ -181,7 +206,9 @@ export async function listAllAirports(
     Math.max(1, Math.ceil(first.total / Math.max(1, first.pageSize))),
     20,
   );
-  if (totalPages <= 1) return first.items;
+  if (totalPages <= 1) {
+    return first.items;
+  }
 
   const rest = await Promise.all(
     Array.from({ length: totalPages - 1 }, (_, i) =>
@@ -191,7 +218,13 @@ export async function listAllAirports(
   return first.items.concat(...rest.map((r) => r.items));
 }
 
-/** GET /api/flights/search (FLT-11, FLT-12, FLT-15) */
+export function listUpcomingFlights(
+  params: Omit<SearchFlightsParams, "departureAirportId" | "arrivalAirportId" | "departureDate" | "returnDate" | "passengers">,
+  options?: ApiFetchOptions,
+) {
+  return apiFetch<SearchFlightsResponse>("/flights/upcoming", { ...options, params });
+}
+
 export function searchFlights(
   params: SearchFlightsParams,
   options?: ApiFetchOptions,
@@ -202,7 +235,6 @@ export function searchFlights(
   });
 }
 
-/** GET /api/flights/:id (FLT-17) */
 export function getFlightDetails(flightId: string, options?: ApiFetchOptions) {
   return apiFetch<FlightDetailsResponse>(
     `/flights/${encodeURIComponent(flightId)}`,
@@ -210,7 +242,6 @@ export function getFlightDetails(flightId: string, options?: ApiFetchOptions) {
   );
 }
 
-/** POST /api/flight-bookings (FLT-19, FLT-21, FLT-22) */
 export function createFlightBooking(
   body: CreateFlightBookingPayload,
   options?: ApiFetchOptions,
@@ -222,8 +253,7 @@ export function createFlightBooking(
   });
 }
 
-/** GET /api/flight-bookings/:id (FLT-21, PAY-01) */
-export function getFlightBooking(
+function getFlightBooking(
   bookingId: string,
   options?: ApiFetchOptions,
 ) {

@@ -21,7 +21,9 @@ import { RefreshToken, RefreshTokenSchema } from './schemas/refresh-token.schema
       imports: [ConfigModule.forFeature(authConfig)],
       inject: [authConfig.KEY],
       useFactory: (config: ConfigType<typeof authConfig>) => {
-        if (!config.jwtSecret) throw new Error('JWT_SECRET environment variable is not set.');
+        if (!config.jwtSecret) {
+          throw new Error('JWT_SECRET environment variable is not set.');
+        }
         return {
           secret: config.jwtSecret,
           signOptions: { expiresIn: config.jwtExpiresInSeconds },
@@ -32,7 +34,6 @@ import { RefreshToken, RefreshTokenSchema } from './schemas/refresh-token.schema
   providers: [
     AuthService,
     MailService,
-    // Global guards run in registration order: authenticate first, then check roles.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],

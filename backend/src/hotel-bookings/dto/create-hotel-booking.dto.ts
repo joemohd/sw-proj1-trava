@@ -20,7 +20,6 @@ import {
   MAX_ROOMS_PER_BOOKING,
 } from '../hotel-booking.constants.js';
 
-// HTL-16: one selected room and the guests assigned to it
 export class HotelBookingRoomDto {
   @ApiProperty({ description: 'Room id (from the hotel\'s available rooms)', example: '6740c0ffee0000000000c001' })
   @IsMongoId()
@@ -42,7 +41,6 @@ export class HotelBookingRoomDto {
   childAges?: number[];
 }
 
-// HTL-16, HTL-18: book one or more rooms of one hotel for the same dates, held for 10 minutes while paying
 export class CreateHotelBookingDto {
   @ApiProperty({ description: 'Hotel id; every room must belong to it', example: '6740c0ffee0000000000d001' })
   @IsMongoId()

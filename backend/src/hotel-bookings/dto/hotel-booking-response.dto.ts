@@ -2,7 +2,6 @@ import { ApiProperty } from '@nestjs/swagger';
 import { BookingStatus, Payment } from '../../database/schemas/expense.schema.js';
 import { RefundResponseDto } from '../../payments/dto/payment.dto.js';
 
-// HTL-16: one booked room with its guests and price
 export class HotelBookingRoomResponseDto {
   @ApiProperty() roomId: string;
   @ApiProperty({ example: 101 }) number: number;
@@ -18,7 +17,6 @@ export class HotelBookingHotelDto {
   @ApiProperty({ example: 'Nile View Hotel' }) name: string;
 }
 
-// HTL-16, HTL-18: the booking held for payment
 export class HotelBookingResponseDto {
   @ApiProperty() id: string;
   @ApiProperty({ enum: BookingStatus, example: BookingStatus.PENDING_PAYMENT }) status: BookingStatus;
@@ -41,7 +39,6 @@ export class HotelReservationRoomSummaryDto {
   @ApiProperty({ example: 2 })
   guests: number;
 
-  // HTL-20: per-room details (additive)
   @ApiProperty({ type: Number, nullable: true, example: 101 })
   number: number | null;
 
@@ -103,13 +100,11 @@ export class HotelReservationSummaryDto {
   @ApiProperty({ example: BookingStatus.CONFIRMED })
   status: string;
 
-  // HTL-18 (additive): when an unpaid hold lapses; null once confirmed
   @ApiProperty({ type: Date, nullable: true })
   holdExpiresAt: Date | null;
 }
 
 export class HotelReservationGroupsResponseDto {
-  // HTL-18 (additive): holds still inside their 10 minutes, so the user can finish paying
   @ApiProperty({ type: [HotelReservationSummaryDto] })
   pendingPayment: HotelReservationSummaryDto[];
 
@@ -161,7 +156,6 @@ export class HotelReservationDetailDto extends HotelReservationSummaryDto {
   @ApiProperty({ type: ReviewResponseDto, nullable: true })
   review: ReviewResponseDto | null;
 
-  // PAY-03 (additive): the cancellation refund, if one was issued
   @ApiProperty({ type: RefundResponseDto, nullable: true })
   refund: RefundResponseDto | null;
 }

@@ -26,7 +26,9 @@ export function FlightDetailActions({
   const [error, setError] = useState<string | null>(null);
 
   const handleBook = async (cabin: CabinType) => {
-    if (pendingCabin) return;
+    if (pendingCabin) {
+      return;
+    }
     setPendingCabin(cabin);
     setError(null);
     const target = new URLSearchParams({
@@ -63,31 +65,39 @@ export function FlightDetailActions({
         router.push(nextPath);
       }
     } catch (caught) {
-      setError(
-        caught instanceof ApiError
-          ? (caught.messages[0] ?? "We could not confirm your account.")
-          : "We could not confirm your account. Try again.",
-      );
+      if (caught instanceof ApiError) {
+        setError(caught.messages[0] ?? "We could not confirm your account.");
+      } else {
+        setError("We could not confirm your account. Try again.");
+      }
       setPendingCabin(null);
     }
   };
 
   return (
     <div className="flight-detail-actions">
-      {cabins.map((cabin) => (
-        <Button
-          key={cabin}
-          variant="primary"
-          onClick={() => void handleBook(cabin)}
-          disabled={pendingCabin !== null}
-        >
-          {pendingCabin === cabin
-            ? "Continuing"
-            : search.returnDate && !search.selectedOutboundId
-              ? `Choose ${cabin} outbound`
-              : `Select ${cabin} & book`}
-        </Button>
-      ))}
+      {cabins.map((cabin) => {
+        let status: "pending" | "idle" = "idle";
+        if (pendingCabin === cabin) {
+          status = "pending";
+        }
+        let buttonLabel = `Select ${cabin} & book`;
+        if (search.returnDate && !search.selectedOutboundId) {
+          buttonLabel = `Choose ${cabin} outbound`;
+        }
+        return (
+          <Button
+            key={cabin}
+            variant="primary"
+            onClick={() => void handleBook(cabin)}
+            disabled={pendingCabin !== null}
+            status={status}
+            pendingLabel="Continuing…"
+          >
+            {buttonLabel}
+          </Button>
+        );
+      })}
       {error && <p className="flight-field-error" role="alert">{error}</p>}
     </div>
   );

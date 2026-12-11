@@ -1,9 +1,8 @@
 "use client";
 
-import "@/styles/customer-dashboard.css";
 import "@/styles/role-workspace.css";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   ButtonLink,
   CalendarIcon,
@@ -22,12 +21,14 @@ import {
 import { formatShortDateUtc, parseLocalTime } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
 import { DashboardCard } from "../DashboardCard";
-import { ErrorPanel, RolePageHeader, StatusBadge } from "../shared";
+import {
+  ErrorPanel,
+  ProviderDeactivatedBanner,
+  RolePageHeader,
+  StatusBadge,
+} from "../shared";
 import type { RoleDashboardProps } from "./types";
 
-/**
- * Airline Moderator Overview Dashboard (FLT-01, FLT-03, FLT-30).
- */
 export function AirlineModeratorDashboard({ user }: RoleDashboardProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +45,9 @@ export function AirlineModeratorDashboard({ user }: RoleDashboardProps) {
         getMyAirline({ signal }),
         listMyFlights({ page: 1, status: "scheduled" }, { signal }),
       ]);
-      if (signal?.aborted) return;
+      if (signal?.aborted) {
+        return;
+      }
       const nowMs = Date.now();
       setAirline(airlineRes);
       setScheduledFlights(flightsRes.items);
@@ -56,14 +59,18 @@ export function AirlineModeratorDashboard({ user }: RoleDashboardProps) {
       );
       setError(null);
     } catch (err) {
-      if (signal?.aborted) return;
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Could not load your airline overview.",
-      );
+      if (signal?.aborted) {
+        return;
+      }
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError("Could not load your airline overview.");
+      }
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -85,22 +92,164 @@ export function AirlineModeratorDashboard({ user }: RoleDashboardProps) {
     0,
   );
 
+  let headerTitle = "Airline Desk";
+  let headerSubtitle = `Signed in as ${user.fullName}`;
+  let statusBadge: ReactNode = null;
+  if (airline) {
+    headerTitle = airline.name;
+    headerSubtitle = `IATA / Code ${airline.iataCode} · Managed by ${user.fullName}`;
+    statusBadge = <StatusBadge status={airline.status} />;
+  }
+
+  let deactivatedBanner: ReactNode = null;
+  if (airline?.status === "deactivated") {
+    deactivatedBanner = <ProviderDeactivatedBanner provider="airline" />;
+  }
+
+  let flightsContent: ReactNode;
+  if (scheduledFlights.length === 0) {
+    flightsContent = (
+      <p className="dash-card-copy">
+        No scheduled flights yet. Create your first flight to open
+        cabins and seat inventory for travellers.
+      </p>
+    );
+  } else {
+    flightsContent = (
+      <ul className="role-mini-list">
+        {scheduledFlights.slice(0, 6).map((flight) => {
+          const dep = parseLocalTime(flight.departure.localTime);
+          const arr = parseLocalTime(flight.arrival.localTime);
+          const remaining = flight.cabins.reduce(
+            (s, c) => s + c.availableSeats,
+            0,
+          );
+          return (
+            <li key={flight.id} className="role-mini-item">
+              <div className="min-w-0 flex-1">
+                <Link
+                  href={`${ROUTES.airlineFlights}/${flight.id}`}
+                  className="dash-card-title-link font-medium"
+                >
+                  {airline?.iataCode}
+                  {flight.number} · {flight.departure.iataCode} →{" "}
+                  {flight.arrival.iataCode}
+                </Link>
+                <div className="role-mini-meta">
+                  {formatShortDateUtc(flight.departure.localTime)}{" "}
+                  {dep.time} ({flight.departure.timeZone}) →{" "}
+                  {arr.time} ({flight.arrival.timeZone})
+                </div>
+              </div>
+              <div className="text-right shrink-0">
+                <div className="text-xs font-medium tabular-val text-text-primary">
+                  {remaining} seats left
+                </div>
+                <StatusBadge status={flight.status} />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
+  let workspaceContent: ReactNode;
+  if (loading) {
+    workspaceContent = <SkeletonBlock className="role-skeleton-sm" />;
+  } else if (error) {
+    workspaceContent = <ErrorPanel message={error} onRetry={handleRetry} />;
+  } else {
+    workspaceContent = (
+      <>
+        <KpiDeck
+          ariaLabel="Airline operational metrics"
+          items={[
+            {
+              label: "Scheduled Flights",
+              value: scheduledTotal.toLocaleString(),
+              delta: "Active departures on schedule",
+            },
+            {
+              label: "Upcoming Departures",
+              value: upcomingCount.toLocaleString(),
+              delta: "On current page",
+            },
+            {
+              label: "Seats Remaining",
+              value: totalSeatsRemaining.toLocaleString(),
+              delta: "Across listed scheduled flights",
+            },
+          ]}
+        />
+
+        <div className="role-split-asymmetric">
+          <DashboardCard
+            kicker="Upcoming Flights"
+            icon={<PlaneIcon size={15} />}
+            headerLink={{
+              href: ROUTES.airlineFlights,
+              label: "All flights",
+            }}
+            footer={
+              <Link
+                href={ROUTES.airlineFlights}
+                className="dash-card-link-quiet"
+              >
+                Create a new flight or filter by status
+              </Link>
+            }
+          >
+            {flightsContent}
+          </DashboardCard>
+
+          <div className="role-stack">
+            <DashboardCard
+              kicker="Airline Profile"
+              icon={<CalendarIcon size={15} />}
+              headerLink={{
+                href: ROUTES.airlineProfile,
+                label: "Edit profile",
+              }}
+            >
+              <p className="dash-card-copy">
+                Keep your airline display name, IATA code, and carrier logo
+                up to date for flight search and passenger e-tickets.
+              </p>
+            </DashboardCard>
+
+            <DashboardCard
+              kicker="Baggage & Cancellation"
+              icon={<WalletIcon size={15} />}
+              headerLink={{
+                href: ROUTES.airlinePolicies,
+                label: "Configure policies",
+              }}
+            >
+              <p className="dash-card-copy">
+                Set extra baggage fees, per-passenger baggage limits, and
+                day-threshold cancellation refund tiers.
+              </p>
+            </DashboardCard>
+          </div>
+        </div>
+      </>
+    );
+  }
+
   return (
     <div
       className="role-shell"
+      role="region"
       aria-label={`Airline moderator dashboard for ${user.username}`}
     >
       <RolePageHeader
         kicker="Airline Operations"
-        title={airline ? airline.name : "Airline Desk"}
-        subtitle={
-          airline
-            ? `IATA / Code ${airline.iataCode} · Managed by ${user.fullName}`
-            : `Signed in as ${user.fullName}`
-        }
+        title={headerTitle}
+        subtitle={headerSubtitle}
         logoUrl={airline?.logoUrl}
         logoAlt={airline?.name}
-        statusBadge={airline ? <StatusBadge status={airline.status} /> : null}
+        statusBadge={statusBadge}
         actions={
           <>
             <ButtonLink href={ROUTES.airlinePolicies} variant="secondary" size="sm">
@@ -114,142 +263,11 @@ export function AirlineModeratorDashboard({ user }: RoleDashboardProps) {
             </ButtonLink>
           </>
         }
-        banner={
-          airline?.status === "deactivated" ? (
-            <div className="role-banner" data-tone="warning" role="alert">
-              <span>
-                <strong>This airline is currently deactivated by an administrator.</strong>{" "}
-                Listings are hidden from public search and new flight creation is
-                disabled. Existing Confirmed bookings remain valid.
-              </span>
-            </div>
-          ) : null
-        }
+        banner={deactivatedBanner}
       />
 
       <div className="role-workspace">
-        <div className="app-container role-stack">
-          {loading ? (
-            <SkeletonBlock className="role-skeleton-sm" />
-          ) : error ? (
-            <ErrorPanel message={error} onRetry={handleRetry} />
-          ) : (
-            <>
-              <KpiDeck
-                ariaLabel="Airline operational metrics"
-                items={[
-                  {
-                    label: "Scheduled Flights",
-                    value: scheduledTotal.toLocaleString(),
-                    delta: "Active departures on schedule",
-                  },
-                  {
-                    label: "Upcoming Departures",
-                    value: upcomingCount.toLocaleString(),
-                    delta: "On current page",
-                  },
-                  {
-                    label: "Seats Remaining",
-                    value: totalSeatsRemaining.toLocaleString(),
-                    delta: "Across listed scheduled flights",
-                  },
-                ]}
-              />
-
-              <div className="role-split-asymmetric">
-                <DashboardCard
-                  kicker="Upcoming Flights"
-                  icon={<PlaneIcon size={15} />}
-                  headerLink={{
-                    href: ROUTES.airlineFlights,
-                    label: "All flights",
-                  }}
-                  footer={
-                    <Link
-                      href={ROUTES.airlineFlights}
-                      className="dash-card-link-quiet"
-                    >
-                      Create a new flight or filter by status
-                    </Link>
-                  }
-                >
-                  {scheduledFlights.length === 0 ? (
-                    <p className="dash-card-copy">
-                      No scheduled flights yet. Create your first flight to open
-                      cabins and seat inventory for travellers.
-                    </p>
-                  ) : (
-                    <ul className="role-mini-list">
-                      {scheduledFlights.slice(0, 6).map((flight) => {
-                        const dep = parseLocalTime(flight.departure.localTime);
-                        const arr = parseLocalTime(flight.arrival.localTime);
-                        const remaining = flight.cabins.reduce(
-                          (s, c) => s + c.availableSeats,
-                          0,
-                        );
-                        return (
-                          <li key={flight.id} className="role-mini-item">
-                            <div className="min-w-0 flex-1">
-                              <Link
-                                href={`${ROUTES.airlineFlights}/${flight.id}`}
-                                className="dash-card-title-link font-medium"
-                              >
-                                {airline?.iataCode}
-                                {flight.number} · {flight.departure.iataCode} →{" "}
-                                {flight.arrival.iataCode}
-                              </Link>
-                              <div className="role-mini-meta">
-                                {formatShortDateUtc(flight.departure.localTime)}{" "}
-                                {dep.time} ({flight.departure.timeZone}) →{" "}
-                                {arr.time} ({flight.arrival.timeZone})
-                              </div>
-                            </div>
-                            <div className="text-right shrink-0">
-                              <div className="text-xs font-medium tabular-val text-text-primary">
-                                {remaining} seats left
-                              </div>
-                              <StatusBadge status={flight.status} />
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </DashboardCard>
-
-                <div className="role-stack">
-                  <DashboardCard
-                    kicker="Airline Profile"
-                    icon={<CalendarIcon size={15} />}
-                    headerLink={{
-                      href: ROUTES.airlineProfile,
-                      label: "Edit profile",
-                    }}
-                  >
-                    <p className="dash-card-copy">
-                      Keep your airline display name, IATA code, and carrier logo
-                      up to date for flight search and passenger e-tickets.
-                    </p>
-                  </DashboardCard>
-
-                  <DashboardCard
-                    kicker="Baggage & Cancellation"
-                    icon={<WalletIcon size={15} />}
-                    headerLink={{
-                      href: ROUTES.airlinePolicies,
-                      label: "Configure policies",
-                    }}
-                  >
-                    <p className="dash-card-copy">
-                      Set extra baggage fees, per-passenger baggage limits, and
-                      day-threshold cancellation refund tiers.
-                    </p>
-                  </DashboardCard>
-                </div>
-              </div>
-            </>
-          )}
-        </div>
+        <div className="app-container role-stack">{workspaceContent}</div>
       </div>
     </div>
   );

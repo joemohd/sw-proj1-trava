@@ -25,7 +25,6 @@ function sameCodes(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((code, index) => code === b[index]);
 }
 
-/** ITN-01, ITN-07, ITN-20, ITN-28: trip metadata, visibility, PDF and delete. */
 export function TripDetailsPanel({ itinerary, run, onApply, onRequestDelete }: TripDetailsPanelProps) {
   const [title, setTitle] = useState(itinerary.title);
   const [countries, setCountries] = useState(itinerary.countries);
@@ -35,24 +34,40 @@ export function TripDetailsPanel({ itinerary, run, onApply, onRequestDelete }: T
   const [pending, setPending] = useState(false);
 
   const changes: UpdateItineraryPayload = {};
-  if (title.trim() !== itinerary.title) changes.title = title.trim();
-  if (!sameCodes(countries, itinerary.countries)) changes.countries = countries;
-  if (startDate !== itinerary.startDate) changes.startDate = startDate;
+  if (title.trim() !== itinerary.title) {
+    changes.title = title.trim();
+  }
+  if (!sameCodes(countries, itinerary.countries)) {
+    changes.countries = countries;
+  }
+  if (startDate !== itinerary.startDate) {
+    changes.startDate = startDate;
+  }
   const dirty = Object.keys(changes).length > 0;
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (pending || !dirty) return;
+    if (pending || !dirty) {
+      return;
+    }
     const nextErrors = validateTripFields({ title, countries, startDate });
     setErrors(nextErrors);
     setFormError(null);
-    if (Object.keys(nextErrors).length > 0) return;
+    if (Object.keys(nextErrors).length > 0) {
+      return;
+    }
 
     setPending(true);
     try {
+      let savedMessage: string;
+      if (changes.startDate) {
+        savedMessage = "Trip details saved. Day dates moved with the new start date.";
+      } else {
+        savedMessage = "Trip details saved";
+      }
       const updated = await run(
         () => updateItinerary(itinerary.id, changes),
-        changes.startDate ? "Trip details saved. Day dates moved with the new start date." : "Trip details saved",
+        savedMessage,
       );
       setTitle(updated.title);
       setCountries(updated.countries);
@@ -71,6 +86,13 @@ export function TripDetailsPanel({ itinerary, run, onApply, onRequestDelete }: T
     setErrors({});
     setFormError(null);
   };
+
+  let submitStatus: "pending" | "idle";
+  if (pending) {
+    submitStatus = "pending";
+  } else {
+    submitStatus = "idle";
+  }
 
   return (
     <section className="itn-panel" aria-labelledby="itn-trip-details">
@@ -127,7 +149,7 @@ export function TripDetailsPanel({ itinerary, run, onApply, onRequestDelete }: T
             type="submit"
             size="sm"
             disabled={pending || !dirty}
-            status={pending ? "pending" : "idle"}
+            status={submitStatus}
             pendingLabel="Saving…"
           >
             Save details

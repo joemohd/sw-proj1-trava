@@ -5,7 +5,6 @@ import { Button, FieldError, Select } from "@/components/ui";
 import { useCountries } from "./use-reference-data";
 
 export interface CountryPickerProps {
-  /** ISO 3166-1 alpha-2 codes, unique. */
   value: string[];
   onChange: (codes: string[]) => void;
   error?: string;
@@ -13,10 +12,6 @@ export interface CountryPickerProps {
   label?: string;
 }
 
-/**
- * ITN-01: one or more countries from the seeded list. A select adds a country
- * and each chosen country has a remove button, so the list stays unique.
- */
 export function CountryPicker({
   value,
   onChange,
@@ -45,6 +40,15 @@ export function CountryPicker({
     );
   }
 
+  let selectPlaceholder = "Add a country";
+  if (countries.loading) {
+    selectPlaceholder = "Loading countries…";
+  }
+  let describedBy: string | undefined;
+  if (error) {
+    describedBy = errorId;
+  }
+
   return (
     <div className="grid gap-2">
       <Select
@@ -52,12 +56,14 @@ export function CountryPicker({
         value=""
         onChange={(event) => {
           const code = event.target.value;
-          if (code && !value.includes(code)) onChange([...value, code]);
+          if (code && !value.includes(code)) {
+            onChange([...value, code]);
+          }
         }}
-        placeholder={countries.loading ? "Loading countries…" : "Add a country"}
+        placeholder={selectPlaceholder}
         hint="Pick every country the trip visits."
         disabled={disabled || countries.loading}
-        aria-describedby={error ? errorId : undefined}
+        aria-describedby={describedBy}
         invalid={Boolean(error)}
       >
         {available.map((country) => (

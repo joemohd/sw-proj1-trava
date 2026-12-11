@@ -31,7 +31,10 @@ import {
 import { PaymentsService } from './payments.service.js';
 import { RefundsService } from './refunds.service.js';
 
-// PAY-01: registered users pay for their own bookings
+interface WebhookReceivedResponse {
+  received: true;
+}
+
 @ApiTags('Payments')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ description: 'Not logged in' })
@@ -41,7 +44,6 @@ import { RefundsService } from './refunds.service.js';
 export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
-  // POST /api/payments (PAY-01)
   @Post()
   @ApiOperation({
     summary: 'Pay for a Pending Payment booking (Stripe test mode)',
@@ -59,7 +61,6 @@ export class PaymentsController {
     return this.paymentsService.create(userId, dto);
   }
 
-  // POST /api/payments/:id/retry (PAY-01)
   @Post(':id/retry')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Retry a failed payment while the 10-minute hold lasts' })
@@ -70,7 +71,6 @@ export class PaymentsController {
     return this.paymentsService.retry(userId, params.id, dto);
   }
 
-  // GET /api/payments/:id (PAY-01)
   @Get(':id')
   @ApiOperation({ summary: 'Payment status (read back from Stripe) and the booking status' })
   @ApiOkResponse({ type: PaymentResponseDto })
@@ -80,9 +80,6 @@ export class PaymentsController {
   }
 }
 
-// POST /api/payments/webhook (PAY-01): called by Stripe, not by users, so it has no login and no role check.
-// The Stripe signature proves where the request came from. Kept in its own controller because PaymentsController
-// requires the user role.
 @ApiTags('Payments')
 @Controller('payments')
 export class PaymentsWebhookController {
@@ -98,12 +95,11 @@ export class PaymentsWebhookController {
   })
   @ApiOkResponse({ description: 'Webhook event verified and processed' })
   @ApiBadRequestResponse({ description: 'Missing or invalid Stripe signature' })
-  webhook(@Req() request: RawBodyRequest<Request>, @Headers('stripe-signature') signature?: string): Promise<{ received: true }> {
+  webhook(@Req() request: RawBodyRequest<Request>, @Headers('stripe-signature') signature?: string): Promise<WebhookReceivedResponse> {
     return this.paymentsService.handleWebhook(request.rawBody, signature);
   }
 }
 
-// PAY-02: policies shown and accepted before payment
 @ApiTags('Payments')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ description: 'Not logged in' })
@@ -113,7 +109,6 @@ export class PaymentsWebhookController {
 export class BookingPoliciesController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
-  // GET /api/bookings/:type/:id/policies (PAY-02)
   @Get(':type/:id/policies')
   @ApiOperation({
     summary: "The provider's policies for your booking",
@@ -125,7 +120,6 @@ export class BookingPoliciesController {
     return this.paymentsService.getPolicies(userId, params.type, params.id);
   }
 
-  // POST /api/bookings/:type/:id/accept-policies (PAY-02)
   @Post(':type/:id/accept-policies')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Accept the policies (required before paying); the time of acceptance is stored' })
@@ -142,7 +136,6 @@ export class BookingPoliciesController {
   }
 }
 
-// PAY-03: refund status
 @ApiTags('Payments')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ description: 'Not logged in' })
@@ -152,7 +145,6 @@ export class BookingPoliciesController {
 export class RefundsController {
   constructor(private readonly refundsService: RefundsService) {}
 
-  // GET /api/refunds/:id (PAY-03)
   @Get(':id')
   @ApiOperation({ summary: 'Refund status: Pending, Refunded or Failed' })
   @ApiOkResponse({ type: RefundResponseDto })

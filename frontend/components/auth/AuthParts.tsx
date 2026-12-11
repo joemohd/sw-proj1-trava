@@ -1,10 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type FormEvent, type Ref } from "react";
-import eyeClosedIcon from "@/public/login/eye-closed.svg";
-import eyeOpenIcon from "@/public/login/eye-open.svg";
+import { useEffect, useState, type FormEvent, type ReactNode, type Ref } from "react";
 import { resendVerification } from "@/lib/api";
 import { describeAuthError, type AlertTone } from "@/lib/auth/errors";
 import {
@@ -14,6 +11,8 @@ import {
 } from "@/lib/auth/validation";
 import {
   Button,
+  EyeClosedIcon,
+  EyeOpenIcon,
   Input,
   LinkButton,
   Navbar,
@@ -44,16 +43,24 @@ const ALERT_SYMBOL: Record<AlertTone, string> = {
   success: "✓",
 };
 
-export function AuthAlert({ tone, messages }: { tone: AlertTone; messages: string[]; }) {
+export interface AuthAlertProps {
+  tone: AlertTone;
+  messages: string[];
+}
+
+export function AuthAlert({ tone, messages }: AuthAlertProps) {
   if (messages.length === 0) {
     return null;
   } else {
+    let alertRole: "alert" | "status" = "status";
+    if (tone === "error" || tone === "warning") {
+      alertRole = "alert";
+    }
+
     return (
-      <div
-        role={tone === "error" || tone === "warning" ? "alert" : "status"}
-        className={cn("auth-alert", `auth-alert-${tone}`)}
-      >
+      <div role={alertRole} className={cn("auth-alert", `auth-alert-${tone}`)}>
         <span className="auth-alert-icon" aria-hidden="true">{ALERT_SYMBOL[tone]}</span>
+
         <ul className="auth-alert-list">
           {messages.map((msg) => (
             <li key={msg}>{msg}</li>
@@ -64,19 +71,30 @@ export function AuthAlert({ tone, messages }: { tone: AlertTone; messages: strin
   }
 }
 
-export function PasswordChecklist({ password }: { password: string }) {
+interface PasswordChecklistProps {
+  password: string;
+}
+
+function PasswordChecklist({ password }: PasswordChecklistProps) {
   const rules = passwordRules(password);
 
   return (
     <ul className="auth-rules" aria-label="Password requirements">
-      {rules.map((rule) => (
-        <li key={rule.label} className={cn(rule.ok && "is-met")}>
-          <span className="auth-rule-mark" aria-hidden="true">
-            {rule.ok ? "✓" : "·"}
-          </span>
-          <span>{rule.label}</span>
-        </li>
-      ))}
+      {rules.map((rule) => {
+        let ruleMark = "·";
+        if (rule.ok) {
+          ruleMark = "✓";
+        }
+        return (
+          <li key={rule.label} className={cn(rule.ok && "is-met")}>
+            <span className="auth-rule-mark" aria-hidden="true">
+              {ruleMark}
+            </span>
+
+            <span>{rule.label}</span>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -110,11 +128,23 @@ export function PasswordField({
 }: PasswordFieldProps) {
   const [visible, setVisible] = useState(false);
 
+  let inputType = "password";
+  let toggleLabel = "Show password";
+  if (visible) {
+    inputType = "text";
+    toggleLabel = "Hide password";
+  }
+
+  let afterInput: ReactNode;
+  if (showRules) {
+    afterInput = <PasswordChecklist password={value} />;
+  }
+
   return (
     <Input
       ref={inputRef}
       label={label}
-      type={visible ? "text" : "password"}
+      type={inputType}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       onBlur={onBlur}
@@ -129,7 +159,7 @@ export function PasswordField({
         <button
           type="button"
           className="auth-password-toggle"
-          aria-label={visible ? "Hide password" : "Show password"}
+          aria-label={toggleLabel}
           aria-pressed={visible}
           onClick={() => setVisible((prev) => !prev)}
         >
@@ -137,32 +167,30 @@ export function PasswordField({
             className={cn("auth-password-icon-stack", visible && "is-visible")}
             aria-hidden="true"
           >
-            <Image
-              src={eyeOpenIcon}
-              alt=""
-              width={18}
-              height={18}
+            <EyeOpenIcon
+              size={18}
               className="auth-password-icon is-open"
             />
-            <Image
-              src={eyeClosedIcon}
-              alt=""
-              width={18}
-              height={18}
+            <EyeClosedIcon
+              size={18}
               className="auth-password-icon is-closed"
             />
           </span>
         </button>
       }
-      afterInput={showRules ? <PasswordChecklist password={value} /> : undefined}
+      afterInput={afterInput}
     />
   );
 }
 
-export function ResendVerificationForm({ emailAddress }: { emailAddress?: string; }) {
+export interface ResendVerificationFormProps {
+  emailAddress?: string;
+}
+
+export function ResendVerificationForm({ emailAddress }: ResendVerificationFormProps) {
   const [typedEmail, setTypedEmail] = useState("");
   const [emailError, setEmailError] = useState<string | undefined>();
-  const [notice, setNotice] = useState<{ tone: AlertTone; messages: string[] } | null>(null);
+  const [notice, setNotice] = useState<AuthAlertProps | null>(null);
   const [busy, setBusy] = useState(false);
   const [cooldown, setCooldown] = useState(0);
 
@@ -171,7 +199,12 @@ export function ResendVerificationForm({ emailAddress }: { emailAddress?: string
       return;
     } else {
       const timer = window.setInterval(() => {
-        setCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+        setCooldown((prev) => {
+          if (prev <= 1) {
+            return 0;
+          }
+          return prev - 1;
+        });
       }, 1000);
 
       return () => window.clearInterval(timer);
@@ -191,31 +224,41 @@ export function ResendVerificationForm({ emailAddress }: { emailAddress?: string
 
       if (err) {
         return;
-      }
+      } else {
+        setBusy(true);
+        setNotice(null);
 
-      setBusy(true);
-      setNotice(null);
-
-      try {
-        const { message } = await resendVerification(target);
-        setCooldown(DESIGN_TOKENS.RESEND_COOLDOWN_SECONDS);
-        setNotice({
-          tone: "info",
-          messages: [
-            message,
-            "It can take a minute or two. Check your spam folder if it does not arrive.",
-          ],
-        });
-      } catch (caught) {
-        setNotice({
-          tone: "error",
-          messages: describeAuthError(caught),
-        });
-      } finally {
-        setBusy(false);
+        try {
+          const { message } = await resendVerification(target);
+          setCooldown(DESIGN_TOKENS.RESEND_COOLDOWN_SECONDS);
+          setNotice({
+            tone: "info",
+            messages: [
+              message,
+              "It can take a minute or two. Check your spam folder if it does not arrive.",
+            ],
+          });
+        } catch (caught) {
+          setNotice({
+            tone: "error",
+            messages: describeAuthError(caught),
+          });
+        } finally {
+          setBusy(false);
+        }
       }
     }
   };
+
+  let buttonStatus: "pending" | "idle" = "idle";
+  if (busy) {
+    buttonStatus = "pending";
+  }
+
+  let buttonLabel = "Resend verification email";
+  if (cooldown > 0) {
+    buttonLabel = `Resend available in ${cooldown}s`;
+  }
 
   return (
     <form className="auth-form w-full" onSubmit={handleSubmit} noValidate>
@@ -235,7 +278,9 @@ export function ResendVerificationForm({ emailAddress }: { emailAddress?: string
           }}
           onChange={(e) => {
             setTypedEmail(e.target.value);
-            if (emailError) setEmailError(undefined);
+            if (emailError) {
+              setEmailError(undefined);
+            }
           }}
         />
       )}
@@ -247,10 +292,10 @@ export function ResendVerificationForm({ emailAddress }: { emailAddress?: string
         variant="secondary"
         fullWidth
         disabled={cooldown > 0}
-        status={busy ? "pending" : "idle"}
+        status={buttonStatus}
         pendingLabel="Sending…"
       >
-        {cooldown > 0 ? `Resend available in ${cooldown}s` : "Resend verification email"}
+        {buttonLabel}
       </Button>
     </form>
   );
@@ -259,34 +304,31 @@ export function ResendVerificationForm({ emailAddress }: { emailAddress?: string
 export function AuthTopbar() {
   const pathname = usePathname();
   const isLogin = pathname === ROUTES.login;
-  const isRegister = pathname === ROUTES.register;
+
+  let topbarAction: ReactNode;
+  if (isLogin) {
+    topbarAction = <LinkButton href={ROUTES.register} className="px-0">Create account</LinkButton>;
+  } else {
+    topbarAction = <LinkButton href={ROUTES.login} className="px-0">Sign in</LinkButton>;
+  }
 
   return (
     <Navbar
       links={[]}
-      actions={
-        isLogin ? (
-          <LinkButton href={ROUTES.register} className="px-0">
-            Create account
-          </LinkButton>
-        ) : isRegister ? (
-          <LinkButton href={ROUTES.login} className="px-0">
-            Sign in
-          </LinkButton>
-        ) : undefined
-      }
+      actions={topbarAction}
     />
   );
 }
 
 export function AuthCardSkeleton() {
   return (
-    <div className="flex flex-col gap-5" role="status" aria-label="Loading form">
+    <div className="flex flex-col gap-5" role="status" aria-busy="true" aria-label="Loading form">
       <div className="flex flex-col gap-2">
         <SkeletonLine variant="short" />
         <SkeletonLine variant="title" />
         <SkeletonLine />
       </div>
+      
       <div className="flex flex-col gap-4">
         <SkeletonBlock className="h-11 w-full" />
         <SkeletonBlock className="h-11 w-full" />

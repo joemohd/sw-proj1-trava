@@ -1,12 +1,5 @@
-/* ==========================================================================
-   TRAVA AUTHENTICATION — EDITORIAL STATIONERY LAYOUT
-   Consumes canonical tokens from styles/tokens.css and primitives from
-   styles/components.css. Zero hardcoded colors.
-   ========================================================================== */
-
 @layer components {
   .auth-shell {
-    --auth-header-height: 68px;
     position: relative;
     block-size: 100dvh;
     background-color: var(--bg-primary);
@@ -14,24 +7,14 @@
     overflow: hidden;
   }
 
-  /* Stationary full-height sky photo flowing behind the form and fading right to left */
   .auth-sky-backdrop {
+    --auth-sky-mask: linear-gradient(to left, black 58%, transparent 100%);
     position: fixed;
     inset: 0;
     pointer-events: none;
     overflow: hidden;
-    -webkit-mask-image: linear-gradient(
-      to left,
-      #000 0%,
-      #000 58%,
-      transparent 100%
-    );
-    mask-image: linear-gradient(
-      to left,
-      #000 0%,
-      #000 58%,
-      transparent 100%
-    );
+    -webkit-mask-image: var(--auth-sky-mask);
+    mask-image: var(--auth-sky-mask);
   }
 
   .auth-sky-image {
@@ -121,14 +104,13 @@
     overflow-y: auto;
     overscroll-behavior-y: contain;
     scroll-padding-block: calc(
-        var(--auth-header-height) + env(safe-area-inset-top, 0px) + var(--space-5)
+        var(--nav-offset) + var(--space-5)
       )
       var(--space-6);
     background-color: var(--bg-frosted);
     backdrop-filter: var(--blur-frosted);
-    -webkit-backdrop-filter: var(--blur-frosted);
     padding-block-start: calc(
-      var(--auth-header-height) + env(safe-area-inset-top, 0px) + var(--space-6)
+      var(--nav-offset) + var(--space-6)
     );
     padding-block-end: clamp(2.5rem, 6vw, 4rem);
     padding-inline: clamp(1.25rem, 5vw, 4rem);
@@ -152,7 +134,7 @@
       flex-direction: column;
       justify-content: space-between;
       padding-block-start: calc(
-        var(--auth-header-height) + env(safe-area-inset-top, 0px) + var(--space-5)
+        var(--nav-offset) + var(--space-5)
       );
       padding-block-end: clamp(2rem, 4vw, 3.25rem);
       padding-inline: clamp(2rem, 4vw, 3.25rem);
@@ -183,7 +165,6 @@
     gap: var(--space-5);
   }
 
-  /* Inline banner for auth status / errors / lockout / verification notices */
   .auth-alert {
     display: flex;
     align-items: flex-start;
@@ -239,7 +220,6 @@
     gap: var(--space-1);
   }
 
-  /* Password field with accessible 44px visibility toggle */
   .auth-password-wrap {
     position: relative;
     display: flex;
@@ -264,7 +244,7 @@
     color: var(--text-secondary);
     cursor: pointer;
     opacity: 0.82;
-    transition: opacity var(--duration-hover) ease-out;
+    transition: opacity var(--duration-hover) var(--ease-calm);
   }
 
   .auth-password-toggle:hover {
@@ -311,7 +291,6 @@
     }
   }
 
-  /* ACC-01 password rule checklist (non-color ✓ / · signifiers) */
   .auth-rules {
     list-style: none;
     margin: var(--space-2) 0 0;
@@ -339,7 +318,6 @@
     font-weight: 600;
   }
 
-  /* Accessible checkbox row with >= 44px hit height */
   .auth-checkbox-label {
     display: flex;
     align-items: flex-start;
@@ -372,7 +350,7 @@
     text-decoration-thickness: 1px;
     text-underline-offset: 0.22em;
     cursor: pointer;
-    transition: color var(--duration-hover) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm);
   }
 
   .auth-inline-link:hover {

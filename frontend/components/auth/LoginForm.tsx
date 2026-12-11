@@ -21,6 +21,17 @@ import {
 import { ROUTES } from "@/lib/routes";
 import { AuthAlert, focusFirstError, PasswordField } from "./AuthParts";
 
+interface LoginBanner {
+  tone: AlertTone;
+  messages: string[];
+}
+
+interface LoginDraft {
+  emailAddress: string;
+  password: string;
+  newPassword?: string;
+}
+
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -34,17 +45,14 @@ export function LoginForm() {
   const [newPassword, setNewPassword] = useState("");
   const [needsNewPassword, setNeedsNewPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors<LoginField>>({});
-  const [banner, setBanner] = useState<{
-    tone: AlertTone;
-    messages: string[];
-  } | null>(
-    justRegistered
-      ? {
-          tone: "success",
-          messages: ["Account created. Sign in with your email and password."],
-        }
-      : null,
-  );
+  let initialBanner: LoginBanner | null = null;
+  if (justRegistered) {
+    initialBanner = {
+      tone: "success",
+      messages: ["Account created. Sign in with your email and password."],
+    };
+  }
+  const [banner, setBanner] = useState<LoginBanner | null>(initialBanner);
   const [submitting, setSubmitting] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
 
@@ -61,7 +69,6 @@ export function LoginForm() {
         }
       })
       .catch(() => {
-        // Stay on login page when session check fails
       });
     return () => {
       active = false;
@@ -75,14 +82,14 @@ export function LoginForm() {
   };
 
   const validateSingleField = (field: LoginField) => {
-    const errors = validateLogin(
-      {
-        emailAddress: emailAddress.trim(),
-        password,
-        ...(needsNewPassword ? { newPassword } : {}),
-      },
-      needsNewPassword,
-    );
+    const draft: LoginDraft = {
+      emailAddress: emailAddress.trim(),
+      password,
+    };
+    if (needsNewPassword) {
+      draft.newPassword = newPassword;
+    }
+    const errors = validateLogin(draft, needsNewPassword);
     setFieldErrors((prev) => ({ ...prev, [field]: errors[field] }));
   };
 
@@ -96,11 +103,13 @@ export function LoginForm() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const payload = {
+    const payload: LoginDraft = {
       emailAddress: emailAddress.trim(),
       password,
-      ...(needsNewPassword ? { newPassword } : {}),
     };
+    if (needsNewPassword) {
+      payload.newPassword = newPassword;
+    }
 
     const errors = validateLogin(payload, needsNewPassword);
     setFieldErrors(errors);
@@ -128,11 +137,23 @@ export function LoginForm() {
     }
   };
 
+  let passwordLabel = "Password";
+  let submitLabel = "Sign in";
+  if (needsNewPassword) {
+    passwordLabel = "Temporary password";
+    submitLabel = "Save new password & sign in";
+  }
+
+  let submitStatus: "pending" | "idle" = "idle";
+  if (submitting) {
+    submitStatus = "pending";
+  }
+
   return (
     <>
       <header className="auth-header">
         <Heading as="h1" scale="h2">
-          Log in
+          Sign in
         </Heading>
       </header>
 
@@ -158,7 +179,7 @@ export function LoginForm() {
 
         <PasswordField
           inputRef={passwordRef}
-          label={needsNewPassword ? "Temporary password" : "Password"}
+          label={passwordLabel}
           value={password}
           error={fieldErrors.password}
           autoComplete="current-password"
@@ -201,10 +222,10 @@ export function LoginForm() {
           type="submit"
           variant="primary"
           fullWidth
-          status={submitting ? "pending" : "idle"}
+          status={submitStatus}
           pendingLabel="Signing in…"
         >
-          {needsNewPassword ? "Save new password & sign in" : "Sign in"}
+          {submitLabel}
         </Button>
       </form>
 

@@ -1,6 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-// HTL-01
 export class HotelProfileDto {
   @ApiProperty()
   id: string;

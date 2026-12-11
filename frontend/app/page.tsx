@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { AppFooter } from "@/components/layout/AppFooter";
+import { MAIN_CONTENT_ID, SkipToMain } from "@/components/layout/SkipToMain";
 import "@/styles/landing.css";
 import { LandingHeader } from "@/components/landing/LandingHeader";
 import {
@@ -11,7 +14,6 @@ import {
   LinkButton,
   MetaText,
   Prose,
-  Wordmark,
 } from "@/components/ui";
 import {
   getLandingFlights,
@@ -43,39 +45,46 @@ const PRINCIPLES = [
   },
 ] as const;
 
-function ListingRows({
-  rows,
-  label,
-  isSample,
-}: {
+interface ListingRowsProps {
   rows: readonly LandingListingRow[];
   label: string;
   isSample?: boolean;
-}) {
+}
+
+function ListingRows({ rows, label, isSample }: ListingRowsProps) {
+  let listLabel = label;
+  if (isSample) {
+    listLabel = "Illustrative examples";
+  }
+
   return (
     <>
-      <ul className="route-list" aria-label={label}>
-        {rows.map((row) => (
-          <li key={row.id}>
-            <Link href={row.href} className="route-row">
+      {isSample && (
+        <MetaText className="mb-3 block">Illustrative examples, not live offers.</MetaText>
+      )}
+      <ul className="route-list" aria-label={listLabel}>
+        {rows.map((row) => {
+          const details = (
+            <>
               <span className="route-code">{row.code}</span>
               <span className="route-title">{row.title}</span>
-              <MetaText tabular className="route-meta">
-                {row.meta}
-              </MetaText>
-              <span className="route-arrow" aria-hidden="true">
-                →
-              </span>
-            </Link>
-          </li>
-        ))}
+              <MetaText tabular className="route-meta">{row.meta}</MetaText>
+            </>
+          );
+          let rowContent: ReactNode;
+          if (isSample) {
+            rowContent = <div className="route-row">{details}</div>;
+          } else {
+            rowContent = (
+              <Link href={row.href} className="route-row">
+                {details}
+                <span className="route-arrow" aria-hidden="true">→</span>
+              </Link>
+            );
+          }
+          return <li key={row.id}>{rowContent}</li>;
+        })}
       </ul>
-      {isSample && (
-        <MetaText className="mt-3 block">
-          Illustrative examples shown — live schedules and fares load when
-          connected.
-        </MetaText>
-      )}
     </>
   );
 }
@@ -88,16 +97,18 @@ export default async function HomePage() {
     getLandingJournal(),
   ]);
 
+  let itineraryCtaLabel = "View this itinerary";
+  if (itinerary.isSample) {
+    itineraryCtaLabel = "Browse public itineraries";
+  }
+
   return (
     <div className="landing-shell flex min-h-dvh flex-col">
-      <a href="#main-content" className="skip-link">
-        Skip to main content
-      </a>
+      <SkipToMain />
 
       <LandingHeader />
 
-      <main id="main-content" className="flex-1">
-        {/* Split magazine cover hero */}
+      <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1">
         <section className="magazine-hero" aria-labelledby="hero-heading">
           <div className="hero-photo-panel">
             <Image
@@ -140,7 +151,6 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Flights spread */}
         <section
           id="flights"
           className="editorial-band"
@@ -188,7 +198,6 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Hotels spread */}
         <section
           id="hotels"
           className="editorial-band editorial-band-linen"
@@ -230,13 +239,12 @@ export default async function HomePage() {
 
             <ListingRows
               rows={stays.items}
-              label="Highest-rated independent stays"
+              label="Featured independent stays"
               isSample={stays.isSample}
             />
           </div>
         </section>
 
-        {/* Itineraries spread */}
         <section
           id="itineraries"
           className="editorial-band"
@@ -271,7 +279,8 @@ export default async function HomePage() {
                 </Prose>
 
                 <div
-                  className="budget-ledger"
+                  className="budget-ledger receipt-paper"
+                  role="region"
                   aria-label={`Trip budget for ${itinerary.title}`}
                 >
                   <div className="budget-ledger-head">
@@ -279,7 +288,7 @@ export default async function HomePage() {
                     <span>{itinerary.currencyLabel}</span>
                   </div>
 
-                  <LedgerList rows={itinerary.rows} />
+                  <LedgerList className="receipt-ledger" rows={itinerary.rows} />
                   {itinerary.isSample && (
                     <MetaText className="mt-3 block">
                       Illustrative trip budget — live public itineraries load
@@ -290,7 +299,7 @@ export default async function HomePage() {
 
                 <div className="mt-6">
                   <LinkButton href={itinerary.href} className="px-0">
-                    Browse public itineraries
+                    {itineraryCtaLabel}
                   </LinkButton>
                 </div>
               </div>
@@ -298,7 +307,6 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Journal spread */}
         <section
           id="journal"
           className="editorial-band editorial-band-linen"
@@ -371,7 +379,6 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Principles band */}
         <section
           id="principles"
           className="editorial-band"
@@ -399,7 +406,6 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Closing invitation */}
         <section className="closing-band" aria-labelledby="closing-heading">
           <div className="app-container closing-inner">
             <div>
@@ -423,71 +429,7 @@ export default async function HomePage() {
         </section>
       </main>
 
-      <footer className="landing-footer">
-        <div className="app-container">
-          <div className="landing-footer-grid">
-            <div>
-              <Link href={ROUTES.home} className="no-underline" aria-label="Trava home">
-                <Wordmark showMark markSize={24} />
-              </Link>
-              <p className="mt-4 max-w-[30ch] text-sm leading-relaxed text-text-secondary">
-                Flights, stays, itineraries, and travel stories in one calm
-                workspace.
-              </p>
-            </div>
-
-            <div>
-              <h3 className="footer-col-title">Search</h3>
-              <ul className="footer-links">
-                <li>
-                  <Link href={ROUTES.flights}>Search flights</Link>
-                </li>
-                <li>
-                  <Link href={ROUTES.hotels}>Browse hotels</Link>
-                </li>
-                <li>
-                  <Link href={ROUTES.itineraries}>Public itineraries</Link>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <h3 className="footer-col-title">Community</h3>
-              <ul className="footer-links">
-                <li>
-                  <Link href={ROUTES.journal}>Travel journal</Link>
-                </li>
-                <li>
-                  <Link href={ROUTES.login}>Sign in</Link>
-                </li>
-                <li>
-                  <Link href={ROUTES.register}>Create account</Link>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <h3 className="footer-col-title">On this page</h3>
-              <ul className="footer-links">
-                <li>
-                  <a href="#flights">Local airport schedules</a>
-                </li>
-                <li>
-                  <a href="#hotels">Upfront stay policies</a>
-                </li>
-                <li>
-                  <a href="#itineraries">Automatic budget conversion</a>
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <div className="footer-bottom">
-            <span>Trava</span>
-            <span>Travel planning and booking</span>
-          </div>
-        </div>
-      </footer>
+      <AppFooter />
     </div>
   );
 }

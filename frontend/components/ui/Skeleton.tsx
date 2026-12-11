@@ -31,7 +31,7 @@ export function SkeletonBlock({
   return <div aria-hidden="true" className={cn("skeleton-block", className)} {...props} />;
 }
 
-export function SkeletonFooter({
+function SkeletonFooter({
   className,
   children,
   ...props
@@ -43,20 +43,14 @@ export function SkeletonFooter({
   );
 }
 
-export interface SkeletonStageProps extends HTMLAttributes<HTMLDivElement> {
-  /** When true, crossfades to the loaded children with 0px layout shift (`grid-area: 1 / 1`). */
+interface SkeletonStageProps extends HTMLAttributes<HTMLDivElement> {
   loaded: boolean;
-  /** Skeleton placeholder layer (defaults to a standard 3-line + footer card skeleton). */
   skeleton?: ReactNode;
   loadingLabel?: string;
   children: ReactNode;
 }
 
-/**
- * Zero-CLS Skeleton Parity container stacking skeleton and loaded content in the
- * exact same `grid-area: 1 / 1` cell.
- */
-export function SkeletonStage({
+function SkeletonStage({
   loaded,
   skeleton,
   loadingLabel = "Loading content",
@@ -64,17 +58,34 @@ export function SkeletonStage({
   children,
   ...props
 }: SkeletonStageProps) {
+  let dataLoaded: "true" | "false" = "false";
+  let skeletonRole: "status" | undefined = "status";
+  let skeletonAriaBusy: "true" | undefined = "true";
+  let skeletonAriaLabel: string | undefined = loadingLabel;
+  let skeletonAriaHidden: "true" | undefined;
+  let loadedAriaHidden: "true" | undefined = "true";
+
+  if (loaded) {
+    dataLoaded = "true";
+    skeletonRole = undefined;
+    skeletonAriaBusy = undefined;
+    skeletonAriaLabel = undefined;
+    skeletonAriaHidden = "true";
+    loadedAriaHidden = undefined;
+  }
+
   return (
     <div
-      data-loaded={loaded ? "true" : "false"}
+      data-loaded={dataLoaded}
       className={cn("skeleton-stage", className)}
       {...props}
     >
       <div
         className="skeleton-card is-skeleton-layer"
-        aria-busy={!loaded ? "true" : undefined}
-        aria-label={!loaded ? loadingLabel : undefined}
-        aria-hidden={loaded ? "true" : undefined}
+        role={skeletonRole}
+        aria-busy={skeletonAriaBusy}
+        aria-label={skeletonAriaLabel}
+        aria-hidden={skeletonAriaHidden}
       >
         {skeleton ?? (
           <>
@@ -91,7 +102,7 @@ export function SkeletonStage({
 
       <div
         className="skeleton-card is-loaded-layer"
-        aria-hidden={!loaded ? "true" : undefined}
+        aria-hidden={loadedAriaHidden}
       >
         {children}
       </div>

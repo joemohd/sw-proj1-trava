@@ -18,8 +18,6 @@ import { CreateHotelBookingDto } from './dto/create-hotel-booking.dto.js';
 import { HotelBookingResponseDto } from './dto/hotel-booking-response.dto.js';
 import { HotelBookingService } from './hotel-booking.service.js';
 
-// HTL-16, HTL-18: registered users reserve hotel rooms (moderators and admins get 403).
-// Booking creation route, hosted by the consolidated hotel-bookings module.
 @ApiTags('Hotel bookings')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ description: 'Not logged in' })
@@ -29,7 +27,6 @@ import { HotelBookingService } from './hotel-booking.service.js';
 export class HotelBookingController {
   constructor(private readonly hotelBookingService: HotelBookingService) {}
 
-  // POST /api/hotel-bookings (HTL-16, HTL-18)
   @Post()
   @ApiOperation({
     summary: 'Reserve one or more rooms of a hotel and hold them for 10 minutes',

@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { HotelStayCard } from "@/components/bookings/hotels/HotelStayCard";
+import { FlightTicket, hasIssuedFlightTicket } from "@/components/flight-bookings/FlightTicket";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Badge,
@@ -23,7 +25,12 @@ import {
   ApiError,
   RETRYABLE_INTENT_STATUSES,
   getFlightETicketUrl,
+  getMyFlightBooking,
+  getMyHotelBooking,
   getPayment,
+  normalizeHotelStatus,
+  type FlightBookingItem,
+  type HotelReservationDetail,
   type Payment,
 } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
@@ -41,10 +48,6 @@ export interface PaymentConfirmationViewProps {
   paymentId: string;
 }
 
-/**
- * PAY-01, PAY-04, FLT-23, HTL-17: the backend-verified result of a payment —
- * confirmation, verification in progress, retry while the hold lasts, or expiry.
- */
 export function PaymentConfirmationView({ paymentId }: PaymentConfirmationViewProps) {
   return (
     <AuthenticatedShell allowedRoles={["user"]} mainLabel="Payment status">
@@ -54,6 +57,66 @@ export function PaymentConfirmationView({ paymentId }: PaymentConfirmationViewPr
 }
 
 type View = "confirmed" | "verifying" | "retry" | "expired" | "cancelled";
+
+interface ConfirmedBookingDocumentProps {
+  bookingId: string;
+  bookingType: Payment["bookingType"];
+}
+
+function ConfirmedBookingDocument({ bookingId, bookingType }: ConfirmedBookingDocumentProps) {
+  const [booking, setBooking] = useState<FlightBookingItem | HotelReservationDetail | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    let request: Promise<FlightBookingItem | HotelReservationDetail>;
+    if (bookingType === "flight") {
+      request = getMyFlightBooking(bookingId, options);
+    } else {
+      request = getMyHotelBooking(bookingId, options);
+    }
+    request.then((result) => {
+      if (!controller.signal.aborted) {
+        setBooking(result);
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) {
+        setUnavailable(true);
+      }
+    });
+    return () => controller.abort();
+  }, [bookingId, bookingType]);
+
+  if (unavailable) {
+    return <p className="pay-note" role="status">Booking details couldn’t load here. They’re available from your booking.</p>;
+  }
+  if (!booking) {
+    return <p className="pay-note" role="status">Loading booking details…</p>;
+  }
+  if ("segments" in booking) {
+    if (!hasIssuedFlightTicket(booking.status)) {
+      return null;
+    }
+    return (
+      <section className="grid min-w-0 gap-3" aria-label="Flight tickets">
+        {booking.segments.map((segment, index) => (
+          <FlightTicket
+            key={`${segment.flightId}-${index}`}
+            segment={segment}
+            segmentIndex={index}
+            reference={booking.reference}
+          />
+        ))}
+      </section>
+    );
+  }
+  const status = normalizeHotelStatus(booking.status);
+  if (status !== "Confirmed" && status !== "Completed") {
+    return null;
+  }
+  return <HotelStayCard reservation={booking} />;
+}
 
 function deriveView(payment: Payment, holdExpired: boolean): View {
   switch (payment.bookingStatus) {
@@ -67,19 +130,35 @@ function deriveView(payment: Payment, holdExpired: boolean): View {
     default:
       break;
   }
-  if (payment.status === "succeeded" || payment.status === "processing") return "verifying";
-  if (holdExpired || payment.status === "canceled") return "expired";
-  if (RETRYABLE_INTENT_STATUSES.includes(payment.status)) return "retry";
+  if (payment.status === "succeeded" || payment.status === "processing") {
+    return "verifying";
+  }
+  if (holdExpired || payment.status === "canceled") {
+    return "expired";
+  }
+  if (RETRYABLE_INTENT_STATUSES.includes(payment.status)) {
+    return "retry";
+  }
   return "verifying";
 }
 
-type FetchState = {
+interface PaymentNotFoundError {
+  kind: "not-found";
+}
+
+interface PaymentOtherError {
+  kind: "other";
+  message: string;
+}
+
+type PaymentFetchError = PaymentNotFoundError | PaymentOtherError;
+
+interface FetchState {
   key: string | null;
   payment: Payment | null;
-  /** Hold seconds left, computed when the response arrived. */
   holdRemaining: number | null;
-  error: { kind: "not-found" } | { kind: "other"; message: string } | null;
-};
+  error: PaymentFetchError | null;
+}
 
 function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
   const [reloadKey, setReloadKey] = useState(0);
@@ -97,19 +176,25 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
     const controller = new AbortController();
     getPayment(paymentId, { signal: controller.signal })
       .then((payment) => {
-        if (controller.signal.aborted) return;
-        const holdRemaining = payment.holdExpiresAt
-          ? secondsUntil(payment.holdExpiresAt, Date.now())
-          : null;
+        if (controller.signal.aborted) {
+          return;
+        }
+        let holdRemaining: number | null = null;
+        if (payment.holdExpiresAt) {
+          holdRemaining = secondsUntil(payment.holdExpiresAt, Date.now());
+        }
         setState({ key: requestKey, payment, holdRemaining, error: null });
       })
       .catch((err: unknown) => {
-        if (controller.signal.aborted || isAbortError(err)) return;
-        // ACC-11: another user's payment is a plain 404
-        const error: FetchState["error"] =
-          err instanceof ApiError && (err.status === 404 || err.status === 400 || err.status === 403)
-            ? { kind: "not-found" }
-            : { kind: "other", message: errorMessage(err, "We couldn't check this payment right now.") };
+        if (controller.signal.aborted || isAbortError(err)) {
+          return;
+        }
+        let error: FetchState["error"];
+        if (err instanceof ApiError && (err.status === 404 || err.status === 400 || err.status === 403)) {
+          error = { kind: "not-found" };
+        } else {
+          error = { kind: "other", message: errorMessage(err, "We couldn't check this payment right now.") };
+        }
         setState((prev) => ({ ...prev, key: requestKey, error }));
       });
     return () => controller.abort();
@@ -117,11 +202,15 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
 
   const loading = state.key !== requestKey;
   const payment = state.payment;
-  const view = payment ? deriveView(payment, holdExpired || state.holdRemaining === 0) : null;
+  let view: View | null = null;
+  if (payment) {
+    view = deriveView(payment, holdExpired || state.holdRemaining === 0);
+  }
 
-  // Calm automatic polling while the backend verifies with Stripe (PAY-01)
   useEffect(() => {
-    if (loading || view !== "verifying" || pollCount >= VERIFY_POLL_MAX_ATTEMPTS) return;
+    if (loading || view !== "verifying" || pollCount >= VERIFY_POLL_MAX_ATTEMPTS) {
+      return;
+    }
     const timer = window.setTimeout(() => {
       setPollCount((count) => count + 1);
       setReloadKey((key) => key + 1);
@@ -156,7 +245,7 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
       return (
         <div className="app-container pay-page pay-page-narrow">
           {header("Checking your payment", "Payment")}
-          <div className="pay-panel" aria-busy="true" aria-label="Loading payment">
+          <div className="pay-panel" role="status" aria-busy="true" aria-label="Loading payment">
             <SkeletonLine variant="short" />
             <SkeletonLine variant="title" />
             <SkeletonBlock className="pay-skeleton-ledger" />
@@ -164,32 +253,42 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
         </div>
       );
     }
+    let errorContent: ReactNode;
+    if (state.error?.kind === "not-found") {
+      errorContent = (
+        <EmptyState
+          title="Payment not found"
+          description="This payment doesn't exist or isn't linked to your account."
+          action={
+            <ButtonLink href={ROUTES.bookings} variant="secondary">
+              View my bookings
+            </ButtonLink>
+          }
+        />
+      );
+    } else {
+      let errorDescription: string | undefined;
+      if (state.error?.kind === "other") {
+        errorDescription = state.error.message;
+      }
+      errorContent = (
+        <EmptyState
+          mark="!"
+          title="Couldn't check this payment"
+          description={errorDescription}
+          action={
+            <Button variant="secondary" onClick={refresh}>
+              Try again
+            </Button>
+          }
+        />
+      );
+    }
     return (
       <div className="app-container pay-page pay-page-narrow">
         {header("Payment", "Payment")}
         <div className="pay-panel" role="alert">
-          {state.error?.kind === "not-found" ? (
-            <EmptyState
-              title="Payment not found"
-              description="This payment doesn't exist or isn't linked to your account."
-              action={
-                <ButtonLink href={ROUTES.bookings} variant="secondary">
-                  View my bookings
-                </ButtonLink>
-              }
-            />
-          ) : (
-            <EmptyState
-              mark="!"
-              title="Couldn't check this payment"
-              description={state.error?.kind === "other" ? state.error.message : undefined}
-              action={
-                <Button variant="secondary" onClick={refresh}>
-                  Try again
-                </Button>
-              }
-            />
-          )}
+          {errorContent}
         </div>
       </div>
     );
@@ -198,18 +297,28 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
   const typeLabel = BOOKING_TYPE_LABEL[payment.bookingType];
   const amount = formatPaymentAmount(payment.amount, payment.currency);
   const checkoutHref = ROUTES.paymentCheckout(payment.bookingType, payment.bookingId);
-  const searchHref = payment.bookingType === "flight" ? ROUTES.flights : ROUTES.hotels;
-  const refreshError = !loading && state.error?.kind === "other" ? state.error.message : null;
+  let searchHref: string = ROUTES.hotels;
+  if (payment.bookingType === "flight") {
+    searchHref = ROUTES.flights;
+  }
+  let refreshError: string | null = null;
+  if (!loading && state.error?.kind === "other") {
+    refreshError = state.error.message;
+  }
+  let amountLabel = "Amount";
+  if (view === "confirmed") {
+    amountLabel = "Amount paid";
+  }
 
   const ledger = (
     <LedgerList
-      className="pay-ledger"
+      className="pay-ledger receipt-ledger"
       rows={[
         { label: "Booking", value: typeLabel },
         { label: "Booking ID", value: <span className="pay-mono">{payment.bookingId}</span> },
         { label: "Stripe payment ID", value: <span className="pay-mono">{payment.id}</span> },
         {
-          label: view === "confirmed" ? "Amount paid" : "Amount",
+          label: amountLabel,
           value: amount,
           tone: "total",
         },
@@ -218,19 +327,63 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
   );
 
   if (view === "confirmed") {
+    let confirmedTitle = "Your stay is reserved";
+    let confirmedActions: ReactNode;
+    if (payment.bookingType === "flight") {
+      confirmedTitle = "Your flight is booked";
+      confirmedActions = (
+        <>
+          <ButtonLink
+            variant="primary"
+            href={getFlightETicketUrl(payment.bookingId)}
+            download
+          >
+            <DownloadIcon aria-hidden="true" />
+            Download e-ticket (PDF)
+          </ButtonLink>
+          <ButtonLink
+            href={ROUTES.flightBookingSeats(payment.bookingId)}
+            variant="secondary"
+          >
+            Choose seats
+          </ButtonLink>
+          <ButtonLink
+            href={ROUTES.flightBookingDetails(payment.bookingId)}
+            variant="secondary"
+          >
+            View booking
+          </ButtonLink>
+        </>
+      );
+    } else {
+      confirmedActions = (
+        <>
+          <ButtonLink
+            href={ROUTES.hotelBooking(payment.bookingId)}
+            variant="primary"
+          >
+            View reservation
+          </ButtonLink>
+          <ButtonLink href={ROUTES.bookings} variant="secondary">
+            View my bookings
+          </ButtonLink>
+        </>
+      );
+    }
     return (
       <div className="app-container pay-page pay-page-narrow">
-        {header(
-          payment.bookingType === "flight" ? "Your flight is booked" : "Your stay is reserved",
-          "Payment confirmed",
-        )}
-        <article className="pay-panel pay-receipt" aria-labelledby="pay-receipt-title">
+        {header(confirmedTitle, "Payment confirmed")}
+        <ConfirmedBookingDocument
+          key={`${payment.bookingType}:${payment.bookingId}`}
+          bookingId={payment.bookingId}
+          bookingType={payment.bookingType}
+        />
+        <article className="pay-panel receipt-paper" aria-labelledby="pay-receipt-title">
           <header className="pay-refund-head">
             <div>
               <h2 className="card-label" id="pay-receipt-title">
                 Receipt
               </h2>
-              <p className="pay-amount">{amount}</p>
             </div>
             <Badge tone="success">Confirmed</Badge>
           </header>
@@ -243,23 +396,8 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
             <BellIcon size={15} aria-hidden="true" />
             <span>We&apos;ve sent the booking details to your notifications.</span>
           </p>
-          <footer className="pay-actions">
-            {payment.bookingType === "flight" && (
-              <a
-                className="btn btn-primary"
-                href={getFlightETicketUrl(payment.bookingId)}
-                download
-              >
-                <DownloadIcon aria-hidden="true" />
-                Download e-ticket (PDF)
-              </a>
-            )}
-            <ButtonLink
-              href={ROUTES.bookings}
-              variant={payment.bookingType === "flight" ? "secondary" : "primary"}
-            >
-              View my bookings
-            </ButtonLink>
+          <footer className="pay-actions receipt-actions">
+            {confirmedActions}
             <LinkButton href={ROUTES.dashboard}>Back to dashboard</LinkButton>
           </footer>
         </article>
@@ -269,20 +407,28 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
 
   if (view === "verifying") {
     const stillPolling = pollCount < VERIFY_POLL_MAX_ATTEMPTS;
+    let verifySpinner: ReactNode = null;
+    let verifyHeading = "Still waiting for Stripe to confirm";
+    if (stillPolling || loading) {
+      verifySpinner = <Spinner />;
+      verifyHeading = "Verifying payment with Stripe";
+    }
+    let verifyCopy =
+      "This is taking longer than usual. You won't be charged twice; refresh in a moment, or check your bookings later.";
+    if (stillPolling) {
+      verifyCopy =
+        "Stripe accepted your card. We're checking the result before confirming your booking — this usually takes a few seconds.";
+    }
     return (
       <div className="app-container pay-page pay-page-narrow">
         {header("Confirming your payment", "Payment received")}
         <section className="pay-panel" aria-labelledby="pay-verify-title">
           <h2 className="pay-verifying" id="pay-verify-title" role="status" aria-live="polite">
-            {stillPolling || loading ? <Spinner /> : null}
-            {stillPolling || loading
-              ? "Verifying payment with Stripe"
-              : "Still waiting for Stripe to confirm"}
+            {verifySpinner}
+            {verifyHeading}
           </h2>
           <p className="pay-refund-copy">
-            {stillPolling
-              ? "Stripe accepted your card. We're checking the result before confirming your booking — this usually takes a few seconds."
-              : "This is taking longer than usual. You won't be charged twice; refresh in a moment, or check your bookings later."}
+            {verifyCopy}
           </p>
           {ledger}
           {refreshError && (
@@ -302,6 +448,10 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
   }
 
   if (view === "retry") {
+    let retryAlertTitle = "Payment still needs your card";
+    if (payment.lastError) {
+      retryAlertTitle = "Your card was not charged";
+    }
     return (
       <div className="app-container pay-page pay-page-narrow">
         {header("Payment not completed", "Payment")}
@@ -317,7 +467,7 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
         <section className="pay-panel" aria-labelledby="pay-retry-title">
           <div className="pay-alert is-error" role="alert">
             <p className="pay-alert-title" id="pay-retry-title">
-              {payment.lastError ? "Your card was not charged" : "Payment still needs your card"}
+              {retryAlertTitle}
             </p>
             <p>{payment.lastError ?? "Return to checkout to finish paying for this booking."}</p>
           </div>
@@ -333,32 +483,45 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
     );
   }
 
-  // expired / cancelled
   const isExpired = view === "expired";
+  let closedHeaderTitle = "This booking was cancelled";
+  let closedAlertTitle = "There's nothing left to pay";
+  let closedCopy =
+    "This booking is no longer active. Any refund due appears on the booking's details.";
+  if (isExpired) {
+    closedHeaderTitle = "Your hold has expired";
+    closedAlertTitle = "Payment didn't finish within 10 minutes";
+    closedCopy =
+      "Holds last 10 minutes. If any money was taken after the hold ended, it's refunded in full automatically.";
+  }
+  let holdUnit = "rooms";
+  let searchLabel = "Search hotels";
+  if (payment.bookingType === "flight") {
+    holdUnit = "seats";
+    searchLabel = "Search flights";
+  }
   return (
     <div className="app-container pay-page pay-page-narrow">
-      {header(isExpired ? "Your hold has expired" : "This booking was cancelled", "Payment")}
+      {header(closedHeaderTitle, "Payment")}
       {isExpired && (
         <HoldBanner
           className="pay-hold"
           remainingSeconds={0}
           state="expired"
-          description={`The ${payment.bookingType === "flight" ? "seats" : "rooms"} went back on sale.`}
+          description={`The ${holdUnit} went back on sale.`}
         />
       )}
       <section className="pay-panel" aria-labelledby="pay-closed-title">
         <h2 className="pay-alert-title" id="pay-closed-title">
-          {isExpired ? "Payment didn't finish within 10 minutes" : "There's nothing left to pay"}
+          {closedAlertTitle}
         </h2>
         <p className="pay-refund-copy">
-          {isExpired
-            ? "Holds last 10 minutes. If any money was taken after the hold ended, it's refunded in full automatically."
-            : "This booking is no longer active. Any refund due appears on the booking's details."}
+          {closedCopy}
         </p>
         {ledger}
         <footer className="pay-actions">
           <ButtonLink href={searchHref} variant="primary">
-            {payment.bookingType === "flight" ? "Search flights" : "Search hotels"}
+            {searchLabel}
           </ButtonLink>
           <ButtonLink href={ROUTES.bookings} variant="secondary">
             View my bookings

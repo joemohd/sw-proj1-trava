@@ -17,10 +17,15 @@ import {
 import type { ItineraryRecord } from './itinerary.types.js';
 import { DEFAULT_DISPLAY_CURRENCY, PLATFORM_CURRENCY } from './itineraries.constants.js';
 
-/**
- * ITN-14, ITN-18, ITN-09: the itinerary's total budget by category, by day and by city group,
- * converted to one display currency. Booking prices are not converted here (PAY-04).
- */
+interface UserPreferredCurrencyRecord {
+  preferredCurrency?: string | null;
+}
+
+interface LinkedBookingCostItem {
+  type: string;
+  amount: number;
+}
+
 @Injectable()
 export class BudgetSummaryService {
   constructor(
@@ -29,16 +34,19 @@ export class BudgetSummaryService {
     private readonly presenter: ItineraryPresenter,
   ) {}
 
-  /** The query currency, else the user's preferred currency (ACC-09), else the default. */
   async resolveCurrency(requested: string | undefined, userId?: string): Promise<string> {
-    if (requested) return requested;
+    if (requested) {
+      return requested;
+    }
     if (userId) {
       const user = await this.userModel
         .findById(new Types.ObjectId(userId))
         .select('preferredCurrency')
-        .lean<{ preferredCurrency?: string | null }>()
+        .lean<UserPreferredCurrencyRecord>()
         .exec();
-      if (user?.preferredCurrency) return user.preferredCurrency;
+      if (user?.preferredCurrency) {
+        return user.preferredCurrency;
+      }
     }
     return DEFAULT_DISPLAY_CURRENCY;
   }
@@ -48,7 +56,6 @@ export class BudgetSummaryService {
     currency: string,
     { includeBookings = true } = {},
   ): Promise<BudgetSummaryDto> {
-    // Invalid or unsupported codes are rejected with 400 before any conversion
     await this.presenter.assertCurrencies([currency]);
 
     const lines: MoneyLine[] = [];
@@ -100,7 +107,6 @@ export class BudgetSummaryService {
       };
     });
 
-    // ITN-09: each city group's subtotal is the sum of its days
     const byCityGroup = this.presenter.groupsOf(itinerary, names).map((group) => ({
       index: group.index,
       city: group.city,
@@ -112,11 +118,15 @@ export class BudgetSummaryService {
       ),
     }));
 
-    // ITN-27: linked bookings feed the budget in the platform currency; PAY-04 keeps them unconverted
-    const linked = includeBookings ? await this.presenter.linkedBookings(itinerary) : new Map();
+    let linked: Awaited<ReturnType<ItineraryPresenter['linkedBookings']>>;
+    if (includeBookings) {
+      linked = await this.presenter.linkedBookings(itinerary);
+    } else {
+      linked = new Map();
+    }
     const bookingsByDay = itinerary.days.map((day, index) => ({
       dayNumber: index + 1,
-      items: (day.bookingIds ?? []).map((id) => linked.get(id.toString())).filter(Boolean) as { type: string; amount: number }[],
+      items: (day.bookingIds ?? []).map((id) => linked.get(id.toString())).filter(Boolean) as LinkedBookingCostItem[],
     }));
     const sumOf = (type?: string) =>
       roundMoney(

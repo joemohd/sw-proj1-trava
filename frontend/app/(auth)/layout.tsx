@@ -2,13 +2,18 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import "@/styles/auth.css";
 import { AuthTopbar } from "@/components/auth/AuthParts";
+import { MAIN_CONTENT_ID, SkipToMain } from "@/components/layout/SkipToMain";
 import { PageTransition } from "@/components/ui";
 import aeroplane from "@/public/images/login/aeroplane.jpeg";
 
-export default function AuthLayout({ children }: { children: ReactNode }) {
+interface AuthLayoutProps {
+  children: ReactNode;
+}
+
+export default function AuthLayout({ children }: AuthLayoutProps) {
   return (
     <div className="auth-shell">
-      <a href="#auth-main" className="skip-link">Skip to main content</a>
+      <SkipToMain />
 
       <div className="auth-sky-backdrop" aria-hidden="true">
         <Image src={aeroplane} alt="" fill priority fetchPriority="high" sizes="100vw" className="auth-sky-image" />
@@ -17,7 +22,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <AuthTopbar />
 
       <div className="auth-layout">
-        <main id="auth-main" className="auth-panel">
+        <main id={MAIN_CONTENT_ID} tabIndex={-1} className="auth-panel">
           <PageTransition scope="panel" className="auth-panel-inner">
             {children}
           </PageTransition>

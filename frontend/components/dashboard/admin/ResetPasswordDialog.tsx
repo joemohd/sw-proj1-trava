@@ -10,10 +10,6 @@ export interface ResetPasswordDialogProps {
   onClose: () => void;
 }
 
-/**
- * Admin Temporary Password Reset Dialog (ACC-07a).
- * Consumes canonical password rules from `@/lib/auth/validation`.
- */
 export function ResetPasswordDialog({
   account,
   onClose,
@@ -33,7 +29,9 @@ export function ResetPasswordDialog({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!account) return;
+    if (!account) {
+      return;
+    }
     const pwdErr = newPasswordError(temporaryPassword);
     if (pwdErr) {
       setError(pwdErr);
@@ -49,13 +47,20 @@ export function ResetPasswordDialog({
       );
       handleOpenChange(false);
     } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Could not reset password.",
-      );
+      let message = "Could not reset password.";
+      if (err instanceof ApiError) {
+        message = err.message;
+      }
+      setError(message);
     } finally {
       setSubmitting(false);
     }
   };
+
+  let submitStatus: "pending" | "idle" = "idle";
+  if (submitting) {
+    submitStatus = "pending";
+  }
 
   return (
     <Dialog
@@ -82,7 +87,9 @@ export function ResetPasswordDialog({
           value={temporaryPassword}
           onChange={(e) => {
             setTemporaryPassword(e.target.value);
-            if (error) setError(undefined);
+            if (error) {
+              setError(undefined);
+            }
           }}
           error={error}
           disableNativeValidation
@@ -99,7 +106,7 @@ export function ResetPasswordDialog({
           <Button
             type="submit"
             variant="destructive"
-            status={submitting ? "pending" : "idle"}
+            status={submitStatus}
             pendingLabel="Resetting…"
           >
             Set temporary password

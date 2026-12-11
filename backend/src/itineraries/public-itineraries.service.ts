@@ -26,10 +26,23 @@ import {
 } from './itinerary.types.js';
 import { PAGE_SIZE } from './itineraries.constants.js';
 
-/**
- * ITN-20, ITN-21: public itineraries. Only Public, non-hidden (GEN-10) itineraries of
- * non-deactivated authors (ACC-12) are visible; they are read-only to everyone but the owner.
- */
+interface CurrencyOptionLean {
+  currency: string;
+  name: string;
+}
+
+interface CountryCodeLean {
+  code: string;
+}
+
+interface ObjectIdLean {
+  _id: Types.ObjectId;
+}
+
+interface UserStatusLean {
+  status: UserActivityStatus;
+}
+
 @Injectable()
 export class PublicItinerariesService {
   constructor(
@@ -48,21 +61,17 @@ export class PublicItinerariesService {
     return { visibility: ItineraryVisibility.PUBLIC, isHidden: { $ne: true } };
   }
 
-  // ITN-14, ITN-16, ITN-18: the seeded currencies the budget endpoints accept, so clients
-  // only offer codes the backend will take (GEN-12)
   async currencies(): Promise<CurrencyOptionDto[]> {
     const records = await this.currencyModel
       .find()
       .select('currency name')
       .sort({ currency: 1 })
-      .lean<{ currency: string; name: string }[]>()
+      .lean<CurrencyOptionLean[]>()
       .exec();
     return records.map((record) => ({ code: record.currency, name: record.name }));
   }
 
-  // ITN-21: keyword on title / country / city; filters by duration, country and city; 10 per page
   async search(query: PublicSearchQueryDto): Promise<ItineraryPageDto> {
-    // GEN-13: cross-field rule checked on the backend, not only in the search form
     if (query.minDays !== undefined && query.maxDays !== undefined && query.minDays > query.maxDays) {
       throw new BadRequestException('minDays must not be greater than maxDays.');
     }
@@ -74,12 +83,12 @@ export class PublicItinerariesService {
         this.countryModel
           .find({ $or: [{ name: pattern }, { code: query.q.toUpperCase() }] })
           .select('code')
-          .lean<{ code: string }[]>()
+          .lean<CountryCodeLean[]>()
           .exec(),
         this.cityModel
           .find({ name: pattern })
           .select('_id')
-          .lean<{ _id: Types.ObjectId }[]>()
+          .lean<ObjectIdLean[]>()
           .exec(),
       ]);
       conditions.push({
@@ -90,8 +99,12 @@ export class PublicItinerariesService {
         ],
       });
     }
-    if (query.country) conditions.push({ countries: query.country });
-    if (query.cityId) conditions.push({ 'days.cityId': new Types.ObjectId(query.cityId) });
+    if (query.country) {
+      conditions.push({ countries: query.country });
+    }
+    if (query.cityId) {
+      conditions.push({ 'days.cityId': new Types.ObjectId(query.cityId) });
+    }
     if (query.minDays !== undefined) {
       conditions.push({ $expr: { $gte: [{ $size: '$days' }, query.minDays] } });
     }
@@ -99,11 +112,10 @@ export class PublicItinerariesService {
       conditions.push({ $expr: { $lte: [{ $size: '$days' }, query.maxDays] } });
     }
 
-    // ACC-12: leave out itineraries of deactivated authors
     const inactiveAuthors = await this.userModel
       .find({ status: UserActivityStatus.INACTIVE })
       .select('_id')
-      .lean<{ _id: Types.ObjectId }[]>()
+      .lean<ObjectIdLean[]>()
       .exec();
     if (inactiveAuthors.length) {
       conditions.push({ userId: { $nin: inactiveAuthors.map((user) => user._id) } });
@@ -140,7 +152,6 @@ export class PublicItinerariesService {
     };
   }
 
-  // ITN-21: read-only view with author, days, activities and budget
   async view(itineraryId: string, currency: string): Promise<PublicItineraryDto> {
     const itinerary = await this.findPublic(itineraryId);
     const [detail, budget] = await Promise.all([
@@ -150,11 +161,6 @@ export class PublicItinerariesService {
     return { ...detail, budget };
   }
 
-  /**
-   * ITN-21: an independent private copy with every day, activity, budget entry and transport cost.
-   * New ids everywhere, so later changes to either itinerary never affect the other;
-   * the original author is credited with a name snapshot that survives deletion of the original.
-   */
   async clone(itineraryId: string, userId: string): Promise<ItineraryDetailDto> {
     const source = await this.findPublic(itineraryId);
     const authorNames = await this.presenter.authorNames([source.userId]);
@@ -183,7 +189,6 @@ export class PublicItinerariesService {
           currency: budget.currency,
           note: budget.note ?? '',
         })),
-        // ITN-27: linked bookings belong to the original author and are not copied
         bookingIds: [],
       };
     });
@@ -214,7 +219,6 @@ export class PublicItinerariesService {
         title: source.title,
       },
     });
-    // Keeps the team's clone lineage collection in sync
     await this.clonebaseModel.create({ baseItineraryId: source._id, derivedItineraryId: clone._id });
 
     return this.presenter.detail(clone.toObject() as unknown as ItineraryRecord);
@@ -225,12 +229,14 @@ export class PublicItinerariesService {
       .findOne({ _id: toObjectIdOr404(itineraryId, 'Itinerary'), ...this.publicFilter() })
       .lean<ItineraryRecord>()
       .exec();
-    if (!itinerary) throw new NotFoundException('Itinerary not found.');
+    if (!itinerary) {
+      throw new NotFoundException('Itinerary not found.');
+    }
 
     const author = await this.userModel
       .findById(itinerary.userId)
       .select('status')
-      .lean<{ status: UserActivityStatus }>()
+      .lean<UserStatusLean>()
       .exec();
     if (!author || author.status === UserActivityStatus.INACTIVE) {
       throw new NotFoundException('Itinerary not found.');

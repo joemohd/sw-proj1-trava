@@ -13,7 +13,6 @@ import {
   Heading,
   MapIcon,
   Pagination,
-  Tag,
   useToast,
 } from "@/components/ui";
 import {
@@ -24,19 +23,32 @@ import {
   type ItinerarySummary,
 } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
+import { buildQueryHref, parsePositivePage } from "@/lib/query";
 import {
   buildCountryNames,
-  buildItineraryQueryHref,
   describeApiError,
   formatCountries,
   formatDateWithYear,
   formatDayCount,
-  parsePageParam,
 } from "../itinerary-helpers";
 import { expirePublicItinerary } from "../expire-cache";
 import { ItineraryListSkeleton } from "../search/ItineraryListSkeleton";
 import { useCountries } from "../use-reference-data";
 import { DeleteItineraryDialog } from "./OwnerControls";
+
+interface MyItineraryRowProps {
+  itinerary: ItinerarySummary;
+  countryNames: Map<string, string> | undefined;
+  toggling: boolean;
+  onToggleVisibility: (itinerary: ItinerarySummary) => void;
+  onRequestDelete: (itinerary: ItinerarySummary) => void;
+}
+
+interface MyItinerariesFetchState {
+  key: string | null;
+  data: ItinerariesPage | null;
+  errorMessage: string | null;
+}
 
 function MyItineraryRow({
   itinerary,
@@ -44,20 +56,29 @@ function MyItineraryRow({
   toggling,
   onToggleVisibility,
   onRequestDelete,
-}: {
-  itinerary: ItinerarySummary;
-  countryNames: Map<string, string> | undefined;
-  toggling: boolean;
-  onToggleVisibility: (itinerary: ItinerarySummary) => void;
-  onRequestDelete: (itinerary: ItinerarySummary) => void;
-}) {
+}: MyItineraryRowProps) {
   const isPublic = itinerary.visibility === "public";
+  let badgeTone: "accent" | "neutral" = "neutral";
+  let visibilityLabel = "Private";
+  let toggleActionLabel = "Make public";
+  if (isPublic) {
+    badgeTone = "accent";
+    visibilityLabel = "Public";
+    toggleActionLabel = "Make private";
+  }
+
+  let toggleStatus: "pending" | "idle" = "idle";
+  if (toggling) {
+    toggleStatus = "pending";
+  }
 
   return (
     <li className="itn-row">
       <article className="itn-row-main" aria-labelledby={`itn-mine-${itinerary.id}`}>
         <div className="itn-title-row">
-          {isPublic ? <Badge tone="accent">Public</Badge> : <Tag variant="muted">Private</Tag>}
+          <Badge tone={badgeTone}>
+            {visibilityLabel}
+          </Badge>
           <span className="itn-meta">{formatCountries(itinerary.countries, countryNames)}</span>
         </div>
         <h2 className="itn-row-title" id={`itn-mine-${itinerary.id}`}>
@@ -79,7 +100,7 @@ function MyItineraryRow({
       </article>
 
       <div className="itn-row-actions" role="group" aria-label={`Actions for ${itinerary.title}`}>
-        <ButtonLink href={ROUTES.myItinerary(itinerary.id)} variant="secondary" size="sm">
+        <ButtonLink href={ROUTES.myItinerary(itinerary.id)} variant="ghost" size="sm">
           View
         </ButtonLink>
         <ButtonLink href={ROUTES.editItinerary(itinerary.id)} variant="secondary" size="sm">
@@ -90,12 +111,17 @@ function MyItineraryRow({
           size="sm"
           onClick={() => onToggleVisibility(itinerary)}
           disabled={toggling}
-          status={toggling ? "pending" : "idle"}
+          status={toggleStatus}
           pendingLabel="Saving…"
         >
-          {isPublic ? "Make private" : "Make public"}
+          {toggleActionLabel}
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => onRequestDelete(itinerary)}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={`Delete ${itinerary.title}`}
+          onClick={() => onRequestDelete(itinerary)}
+        >
           Delete
         </Button>
       </div>
@@ -108,40 +134,55 @@ function MyItinerariesContent() {
   const searchParams = useSearchParams();
   const { toast } = useToast();
   const countries = useCountries();
-  const countryNames = countries.data ? buildCountryNames(countries.data) : undefined;
+  let countryNames: Map<string, string> | undefined;
+  if (countries.data) {
+    countryNames = buildCountryNames(countries.data);
+  }
 
-  const page = parsePageParam(searchParams.get("page"));
+  const page = parsePositivePage(searchParams.get("page"));
   const [reloadKey, setReloadKey] = useState(0);
   const requestKey = `${page}:${reloadKey}`;
-  const [fetchState, setFetchState] = useState<{
-    key: string | null;
-    data: ItinerariesPage | null;
-    errorMessage: string | null;
-  }>({ key: null, data: null, errorMessage: null });
+  const [fetchState, setFetchState] = useState<MyItinerariesFetchState>({
+    key: null,
+    data: null,
+    errorMessage: null,
+  });
   const loading = fetchState.key !== requestKey;
   const data = fetchState.data;
-  const errorMessage = loading ? null : fetchState.errorMessage;
+  let errorMessage: string | null = null;
+  if (!loading) {
+    errorMessage = fetchState.errorMessage;
+  }
 
   const [deleteTarget, setDeleteTarget] = useState<ItinerarySummary | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const navigateToPage = useCallback(
     (nextPage: number, replace = false) => {
-      const target = buildItineraryQueryHref(ROUTES.myItineraries, {
-        page: nextPage > 1 ? nextPage : undefined,
+      let pageParam: number | undefined;
+      if (nextPage > 1) {
+        pageParam = nextPage;
+      }
+      const target = buildQueryHref(ROUTES.myItineraries, {
+        page: pageParam,
       });
-      if (replace) router.replace(target);
-      else router.push(target);
+      if (replace) {
+        router.replace(target);
+      }
+      else {
+        router.push(target);
+      }
     },
     [router],
   );
 
-  // ITN-03, GEN-05: the signed-in traveler's itineraries, 10 per page
   useEffect(() => {
     const controller = new AbortController();
     listMyItineraries(page, { signal: controller.signal })
       .then((res) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+          return;
+        }
         if (res.items.length === 0 && page > 1) {
           navigateToPage(Math.max(1, Math.min(page - 1, res.totalPages || 1)), true);
           return;
@@ -149,7 +190,9 @@ function MyItinerariesContent() {
         setFetchState({ key: requestKey, data: res, errorMessage: null });
       })
       .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+          return;
+        }
         setFetchState({
           key: requestKey,
           data: null,
@@ -159,30 +202,40 @@ function MyItinerariesContent() {
     return () => controller.abort();
   }, [navigateToPage, page, requestKey]);
 
-  // ITN-20: quick publish / unpublish from the list
   const handleToggleVisibility = async (itinerary: ItinerarySummary) => {
-    if (togglingId) return;
-    const visibility = itinerary.visibility === "public" ? "private" : "public";
+    if (togglingId) {
+      return;
+    }
+    let visibility: "public" | "private" = "public";
+    if (itinerary.visibility === "public") {
+      visibility = "private";
+    }
     setTogglingId(itinerary.id);
     try {
       const updated = await updateItinerary(itinerary.id, { visibility });
       expirePublicItinerary(itinerary.id);
-      setFetchState((previous) =>
-        previous.data
-          ? {
-              ...previous,
-              data: {
-                ...previous.data,
-                items: previous.data.items.map((item) =>
-                  item.id === updated.id
-                    ? { ...item, visibility: updated.visibility, updatedAt: updated.updatedAt }
-                    : item,
-                ),
-              },
-            }
-          : previous,
-      );
-      toast(visibility === "public" ? `“${itinerary.title}” is now public` : `“${itinerary.title}” is now private`);
+      setFetchState((previous) => {
+        if (!previous.data) {
+          return previous;
+        }
+        return {
+          ...previous,
+          data: {
+            ...previous.data,
+            items: previous.data.items.map((item) => {
+              if (item.id === updated.id) {
+                return { ...item, visibility: updated.visibility, updatedAt: updated.updatedAt };
+              }
+              return item;
+            }),
+          },
+        };
+      });
+      if (visibility === "public") {
+        toast(`“${itinerary.title}” is now public`);
+      } else {
+        toast(`“${itinerary.title}” is now private`);
+      }
     } catch (err) {
       toast(describeApiError(err, "Visibility could not be changed. Try again."));
     } finally {
@@ -194,8 +247,12 @@ function MyItinerariesContent() {
     const removedLastOnPage = (data?.items.length ?? 0) <= 1;
     setDeleteTarget(null);
     toast("Itinerary deleted");
-    if (removedLastOnPage && page > 1) navigateToPage(page - 1, true);
-    else setReloadKey((value) => value + 1);
+    if (removedLastOnPage && page > 1) {
+      navigateToPage(page - 1, true);
+    }
+    else {
+      setReloadKey((value) => value + 1);
+    }
   };
 
   if (loading) {
@@ -267,7 +324,9 @@ function MyItinerariesContent() {
       <DeleteItineraryDialog
         open={deleteTarget !== null}
         onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null);
+          if (!open) {
+            setDeleteTarget(null);
+          }
         }}
         itinerary={deleteTarget}
         onDeleted={handleDeleted}
@@ -276,7 +335,6 @@ function MyItinerariesContent() {
   );
 }
 
-/** Authenticated view for /itineraries/mine (ACC-10, ITN-01, ITN-03, ITN-20). */
 export function MyItinerariesView() {
   return (
     <AuthenticatedShell allowedRoles={["user"]} mainLabel="My itineraries">

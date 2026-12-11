@@ -15,7 +15,6 @@ import { ItineraryVisibility } from '../../database/schemas/itinerary.schema.js'
 import { ITINERARY_TITLE_MAX_LENGTH } from '../itineraries.constants.js';
 import { TrimString, UpperCodes } from './transforms.js';
 
-// ITN-01 (edit title, countries, start date), ITN-20 (visibility)
 export class UpdateItineraryDto {
   @ApiPropertyOptional({ maxLength: ITINERARY_TITLE_MAX_LENGTH })
   @IsOptional()

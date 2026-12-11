@@ -15,10 +15,20 @@ import {
 import { ROUTES } from "@/lib/routes";
 import { AuthAlert, ResendVerificationForm } from "./AuthParts";
 
-type VerifyState =
-  | { status: "verifying" }
-  | { status: "verified" }
-  | { status: "failed"; message: string };
+interface VerifyingState {
+  status: "verifying";
+}
+
+interface VerifiedState {
+  status: "verified";
+}
+
+interface VerificationFailedState {
+  status: "failed";
+  message: string;
+}
+
+type VerifyState = VerifyingState | VerifiedState | VerificationFailedState;
 
 const INVALID_LINK = "This verification link is invalid or has expired.";
 
@@ -26,29 +36,38 @@ export function VerifyEmailView() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
 
-  const [state, setState] = useState<VerifyState>(
-    token
-      ? { status: "verifying" }
-      : {
-          status: "failed",
-          message: "This verification link is incomplete.",
-        },
-  );
+  let initialState: VerifyState;
+  if (token) {
+    initialState = { status: "verifying" };
+  } else {
+    initialState = {
+      status: "failed",
+      message: "This verification link is incomplete.",
+    };
+  }
+
+  const [state, setState] = useState<VerifyState>(initialState);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token) {
+      return;
+    }
     let active = true;
 
     verifyEmail(token)
       .then(() => {
-        if (active) setState({ status: "verified" });
+        if (active) {
+          setState({ status: "verified" });
+        }
       })
       .catch((error: unknown) => {
-        const message =
-          error instanceof ApiError && error.status !== 400
-            ? describeAuthError(error)[0]
-            : INVALID_LINK;
-        if (active) setState({ status: "failed", message });
+        let message = INVALID_LINK;
+        if (error instanceof ApiError && error.status !== 400) {
+          message = describeAuthError(error)[0];
+        }
+        if (active) {
+          setState({ status: "failed", message });
+        }
       });
 
     return () => {

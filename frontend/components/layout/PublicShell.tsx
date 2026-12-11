@@ -1,34 +1,35 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { getCurrentUser, logout } from "@/lib/api";
-import { Navbar, useToast, type NavLinkItem } from "@/components/ui";
+import { usePathname } from "next/navigation";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { getCurrentUser, logout, type UserRole } from "@/lib/api";
+import { Navbar, useToast, type NavbarProps } from "@/components/ui";
 import {
   setAuthCacheSnapshot,
   useCachedAuthUser,
 } from "@/lib/auth/session-store";
 import { getNavLinksForRole, ROUTES } from "@/lib/routes";
 import { AppFooter } from "./AppFooter";
+import { MAIN_CONTENT_ID, SkipToMain } from "./SkipToMain";
 
 export interface PublicShellProps {
-  /** Accessible label for the `<main>` landmark. */
   mainLabel?: string;
-  /** Optional className appended to `<main>`. */
   mainClassName?: string;
-  /** Primary nav item to mark as current. Passed explicitly (not read via
-   * usePathname) so dynamic routes stay prerenderable under cacheComponents. */
-  activeHref?: string;
   children: ReactNode;
 }
 
-/**
- * Auth-aware public page shell (Navbar + `<main>` + AppFooter).
- * Revalidates the current session on mount without redirecting signed-in users.
- */
+interface PublicNavbarProps extends NavbarProps {
+  role: UserRole;
+}
+
+function PublicNavbar({ role, ...props }: PublicNavbarProps) {
+  const pathname = usePathname();
+  return <Navbar {...props} links={getNavLinksForRole(role, pathname)} />;
+}
+
 export function PublicShell({
   mainLabel,
   mainClassName,
-  activeHref = ROUTES.journal,
   children,
 }: PublicShellProps) {
   const user = useCachedAuthUser();
@@ -40,14 +41,17 @@ export function PublicShell({
     let active = true;
     getCurrentUser()
       .then((profile) => {
-        if (!active) return;
+        if (!active) {
+          return;
+        }
         setAuthCacheSnapshot(profile ?? null);
       })
       .catch(() => {
-        // Stay in current/guest state if the backend is temporarily unreachable
       })
       .finally(() => {
-        if (active) setAuthReady(true);
+        if (active) {
+          setAuthReady(true);
+        }
       });
 
     return () => {
@@ -56,7 +60,9 @@ export function PublicShell({
   }, []);
 
   const handleSignOut = async () => {
-    if (signingOut) return;
+    if (signingOut) {
+      return;
+    }
     setSigningOut(true);
     try {
       await logout();
@@ -69,41 +75,52 @@ export function PublicShell({
     }
   };
 
-  const navLinks: NavLinkItem[] = getNavLinksForRole(
-    user?.role ?? "user",
-    activeHref,
-  );
+  const role = user?.role ?? "user";
+  let brandHref: string;
+  let brandLabel: string;
+  if (user) {
+    brandHref = ROUTES.dashboard;
+    brandLabel = "Trava dashboard";
+  } else {
+    brandHref = ROUTES.home;
+    brandLabel = "Trava home";
+  }
+
+  let resolvedMainClassName: string;
+  if (mainClassName) {
+    resolvedMainClassName = `app-main-offset flex-1 ${mainClassName}`;
+  } else {
+    resolvedMainClassName = "app-main-offset flex-1";
+  }
+
+  const navbarProps = {
+    brandHref,
+    brandLabel,
+    user,
+    authReady,
+    signingOut,
+    onSignOut: handleSignOut,
+    showGuestActions: true,
+  };
 
   return (
     <div className="flex min-h-dvh flex-col bg-bg-primary text-text-primary">
-      <a href="#main-content" className="skip-link">
-        Skip to main content
-      </a>
+      <SkipToMain />
 
-      <Navbar
-        brandHref={user ? ROUTES.dashboard : ROUTES.home}
-        brandLabel={user ? "Trava dashboard" : "Trava home"}
-        links={navLinks}
-        user={user}
-        authReady={authReady}
-        signingOut={signingOut}
-        onSignOut={handleSignOut}
-        showGuestActions
-      />
+      <Suspense fallback={<Navbar {...navbarProps} links={getNavLinksForRole(role)} />}>
+        <PublicNavbar {...navbarProps} role={role} />
+      </Suspense>
 
       <main
-        id="main-content"
-        className={
-          mainClassName
-            ? `app-main-offset flex-1 ${mainClassName}`
-            : "app-main-offset flex-1"
-        }
+        id={MAIN_CONTENT_ID}
+        tabIndex={-1}
+        className={resolvedMainClassName}
         aria-label={mainLabel}
       >
         {children}
       </main>
 
-      <AppFooter role={user?.role ?? "user"} />
+      <AppFooter role={user?.role} />
     </div>
   );
 }

@@ -54,7 +54,6 @@ export interface MessageResponse {
   message: string;
 }
 
-/** POST /api/auth/login (ACC-04, ACC-05) */
 export async function login(body: LoginPayload, options?: ApiFetchOptions) {
   const res = await apiFetch<AuthUserResponse>("/auth/login", {
     ...options,
@@ -65,7 +64,6 @@ export async function login(body: LoginPayload, options?: ApiFetchOptions) {
   return res;
 }
 
-/** POST /api/auth/register (ACC-01) */
 export function register(body: RegisterPayload, options?: ApiFetchOptions) {
   return apiFetch<AuthUserResponse>("/auth/register", {
     ...options,
@@ -74,12 +72,10 @@ export function register(body: RegisterPayload, options?: ApiFetchOptions) {
   });
 }
 
-/** GET /api/auth/countries (ACC-01) */
 export function getCountries(options?: ApiFetchOptions) {
   return apiFetch<CountryOption[]>("/auth/countries", options);
 }
 
-/** GET /api/auth/verify-email?token=... (ACC-02) */
 export function verifyEmail(token: string, options?: ApiFetchOptions) {
   return apiFetch<MessageResponse>("/auth/verify-email", {
     ...options,
@@ -87,7 +83,6 @@ export function verifyEmail(token: string, options?: ApiFetchOptions) {
   });
 }
 
-/** POST /api/auth/resend-verification (ACC-02) */
 export function resendVerification(
   emailAddress: string,
   options?: ApiFetchOptions,
@@ -99,15 +94,13 @@ export function resendVerification(
   });
 }
 
-/** POST /api/auth/refresh (ACC-06) */
-export function refreshSession(options?: ApiFetchOptions) {
+function refreshSession(options?: ApiFetchOptions) {
   return apiFetch<AuthUserResponse>("/auth/refresh", {
     ...options,
     method: "POST",
   });
 }
 
-/** POST /api/auth/logout (ACC-06) */
 export async function logout(options?: ApiFetchOptions) {
   const res = await apiFetch<MessageResponse>("/auth/logout", {
     ...options,
@@ -117,20 +110,14 @@ export async function logout(options?: ApiFetchOptions) {
   return res;
 }
 
-/** GET /api/auth/me (ACC-19) */
-export function getAuthMe(options?: ApiFetchOptions) {
+function getAuthMe(options?: ApiFetchOptions) {
   return apiFetch<UserProfile>("/auth/me", options);
 }
 
-/** GET /api/users/me (ACC-11) */
 export function getMyProfile(options?: ApiFetchOptions) {
   return apiFetch<MyProfile>("/users/me", options);
 }
 
-/**
- * Returns the signed-in user, or null when no valid session exists.
- * `apiFetch` automatically refreshes an expired access cookie via POST /api/auth/refresh once.
- */
 export async function getCurrentUser(): Promise<UserProfile | null> {
   try {
     return await getAuthMe();

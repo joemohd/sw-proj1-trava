@@ -4,7 +4,6 @@ import { ButtonLink } from "@/components/ui";
 import { useCachedAuthUser } from "@/lib/auth/session-store";
 import { ROUTES } from "@/lib/routes";
 
-/** Planner shortcuts on /itineraries, shown only to signed-in travelers (ITN-01, ITN-03). */
 export function ItineraryQuickLinks() {
   const user = useCachedAuthUser();
 

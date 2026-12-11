@@ -7,12 +7,17 @@ export interface HotelPoliciesPanelProps {
   tiers: HotelDetailsCancellationTier[];
 }
 
-/**
- * Standard check-in/check-out times (HTL-09) and the full cancellation policy
- * (HTL-10). Times are the hotel's local "HH:mm" values.
- */
 export function HotelPoliciesPanel({ checkInTime, checkOutTime, tiers }: HotelPoliciesPanelProps) {
   const lines = describeCancellationTiers(tiers);
+  let checkInLabel = "Ask the hotel";
+  if (checkInTime) {
+    checkInLabel = `From ${checkInTime}`;
+  }
+  let checkOutLabel = "Ask the hotel";
+  if (checkOutTime) {
+    checkOutLabel = `By ${checkOutTime}`;
+  }
+
   return (
     <section className="hotel-policies" aria-labelledby="hotel-policies-heading">
       <h2 id="hotel-policies-heading" className="hotel-section-title">
@@ -22,11 +27,11 @@ export function HotelPoliciesPanel({ checkInTime, checkOutTime, tiers }: HotelPo
       <dl className="hotel-policy-times">
         <div>
           <dt>Check-in</dt>
-          <dd>{checkInTime ? `From ${checkInTime}` : "Ask the hotel"}</dd>
+          <dd>{checkInLabel}</dd>
         </div>
         <div>
           <dt>Check-out</dt>
-          <dd>{checkOutTime ? `By ${checkOutTime}` : "Ask the hotel"}</dd>
+          <dd>{checkOutLabel}</dd>
         </div>
       </dl>
 

@@ -1,21 +1,10 @@
-/* ==========================================================================
-   TRAVA LANDING PAGE — RESTRAINED EDITORIAL & ANALOGUE STYLES
-   Consumes canonical tokens from styles/tokens.css.
-   4px spacing scale, sentence-case hierarchy, quiet chrome, zero visual noise.
-   ========================================================================== */
-
 @layer components {
-  /* ------------------------------------------------------------------------
-     0. PAGE SHELL & CUTOUT OBJECTS
-     ------------------------------------------------------------------------ */
   .landing-shell {
-    --landing-header-height: 68px;
     background-color: var(--bg-primary);
     color: var(--text-primary);
     overflow-x: clip;
   }
 
-  /* Crisp multi-layer directional shadow + tactile hover lift for cutout objects */
   .object-shadow {
     display: block;
     inline-size: 100%;
@@ -56,11 +45,6 @@
     filter: var(--shadow-object-hover);
   }
 
-  /* ------------------------------------------------------------------------
-     2. SPLIT MAGAZINE COVER HERO
-     Mobile: natural 4:3/compact diving photo under nav/notch -> editorial block.
-     Desktop: diving photo (left, under nav) beside editorial block (right).
-     ------------------------------------------------------------------------ */
   .magazine-hero {
     display: grid;
     grid-template-columns: 1fr;
@@ -80,7 +64,7 @@
     align-items: center;
     justify-content: center;
     overflow: hidden;
-    background-color: var(--color-ink);
+    background-color: var(--text-primary);
   }
 
   @media (min-width: 58rem) {
@@ -110,7 +94,7 @@
     position: relative;
     z-index: 1;
     width: 100%;
-    padding: calc(var(--landing-header-height) + env(safe-area-inset-top, 0px) + var(--space-6))
+    padding: calc(var(--nav-offset) + var(--space-6))
       clamp(1.5rem, 4vw, 3.5rem)
       clamp(2.5rem, 5vw, 3.75rem);
     display: flex;
@@ -167,7 +151,7 @@
 
   @media (min-width: 58rem) {
     .hero-editorial-panel {
-      padding-block-start: calc(var(--landing-header-height) + env(safe-area-inset-top, 0px) + var(--space-8));
+      padding-block-start: calc(var(--nav-offset) + var(--space-8));
       padding-block-end: clamp(3rem, 5vw, 4.5rem);
       border-inline-start: 1px solid var(--border-subtle);
     }
@@ -201,13 +185,10 @@
     margin: 0;
   }
 
-  /* ------------------------------------------------------------------------
-     3. QUIET EDITORIAL BANDS & SPREADS
-     ------------------------------------------------------------------------ */
   .editorial-band {
     padding-block: clamp(4rem, 8vw, 7rem);
     border-block-end: 1px solid var(--border-subtle);
-    scroll-margin-block-start: calc(var(--landing-header-height) + env(safe-area-inset-top, 0px));
+    scroll-margin-block-start: var(--nav-offset);
   }
 
   .editorial-band-linen {
@@ -260,7 +241,6 @@
     margin: 0;
   }
 
-  /* Asymmetric Editorial Spreads */
   .spread-split {
     display: grid;
     grid-template-columns: 1fr;
@@ -295,7 +275,6 @@
     margin: 0;
   }
 
-  /* Curated Route / Stay List */
   .route-list {
     list-style: none;
     margin: clamp(3rem, 6vw, 4.5rem) 0 0;
@@ -311,14 +290,14 @@
     border-block-end: 1px solid var(--border-subtle);
     text-decoration: none;
     color: inherit;
-    transition: background-color var(--duration-hover) ease-out;
+    transition: background-color var(--duration-hover) var(--ease-calm);
   }
 
-  .route-row:hover {
+  a.route-row:hover {
     background-color: var(--bg-secondary);
   }
 
-  .editorial-band-linen .route-row:hover {
+  .editorial-band-linen a.route-row:hover {
     background-color: var(--bg-primary);
   }
 
@@ -363,11 +342,9 @@
     transform: translateX(3px);
   }
 
-  /* Quiet Budget Summary (wraps existing LedgerList component) */
   .budget-ledger {
     margin-block-start: 2rem;
-    padding-block-start: 1.25rem;
-    border-block-start: 1px solid var(--border-default);
+    padding: var(--space-4);
     max-inline-size: 26rem;
   }
 
@@ -382,9 +359,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* ------------------------------------------------------------------------
-     4. JOURNAL SPREAD
-     ------------------------------------------------------------------------ */
   .journal-head {
     display: flex;
     flex-wrap: wrap;
@@ -452,7 +426,7 @@
     padding-block: 1.5rem;
     text-decoration: none;
     color: inherit;
-    transition: color var(--duration-hover) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm);
   }
 
   .journal-list-link:hover .journal-list-title {
@@ -477,12 +451,9 @@
     font-weight: 400;
     color: var(--text-primary);
     margin: 0;
-    transition: color var(--duration-hover) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm);
   }
 
-  /* ------------------------------------------------------------------------
-     5. CLOSING INVITATION & FOOTER
-     ------------------------------------------------------------------------ */
   .closing-band {
     padding-block: clamp(4rem, 8vw, 6.5rem);
     background-color: var(--bg-secondary);
@@ -495,69 +466,5 @@
     align-items: flex-end;
     justify-content: space-between;
     gap: 2rem;
-  }
-
-  .landing-footer {
-    background-color: var(--bg-primary);
-    padding-block: clamp(3rem, 5vw, 4rem) clamp(2rem, 4vw, 3rem);
-  }
-
-  .landing-footer-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 2.5rem;
-    padding-block-end: 2.5rem;
-    border-block-end: 1px solid var(--border-subtle);
-  }
-
-  @media (min-width: 52rem) {
-    .landing-footer-grid {
-      grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
-    }
-  }
-
-  .footer-col-title {
-    font-family: var(--font-sans);
-    font-size: var(--text-small);
-    font-weight: 500;
-    color: var(--text-primary);
-    margin: 0 0 0.75rem;
-  }
-
-  .footer-links {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-
-  .footer-links a {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 44px;
-    font-size: var(--text-small);
-    color: var(--text-secondary);
-    text-decoration: none;
-    text-underline-offset: 0.28em;
-    transition: color var(--duration-hover) ease-out;
-  }
-
-  .footer-links a:hover {
-    color: var(--accent);
-    text-decoration: underline;
-  }
-
-  .footer-bottom {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    padding-block-start: 1.5rem;
-    font-size: var(--text-caption);
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
   }
 }

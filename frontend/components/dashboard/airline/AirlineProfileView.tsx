@@ -1,7 +1,13 @@
 "use client";
 
 import "@/styles/role-workspace.css";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import { Button, Input, SkeletonBlock, useToast } from "@/components/ui";
 import {
@@ -18,9 +24,6 @@ import {
   StatusBadge,
 } from "../shared";
 
-/**
- * Airline Moderator Profile Editor (FLT-01, GEN-02, GEN-08).
- */
 export function AirlineProfileView() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
@@ -36,21 +39,31 @@ export function AirlineProfileView() {
   const loadAirline = useCallback(async (signal?: AbortSignal) => {
     try {
       const res = await getMyAirline({ signal });
-      if (signal?.aborted) return;
+      if (signal?.aborted) {
+        return;
+      }
       setAirline(res);
       setName(res.name);
       setIataCode(res.iataCode);
-      setLogoUrls(res.logoUrl ? [res.logoUrl] : []);
+      if (res.logoUrl) {
+        setLogoUrls([res.logoUrl]);
+      } else {
+        setLogoUrls([]);
+      }
       setError(null);
     } catch (err) {
-      if (signal?.aborted) return;
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Could not load airline profile.",
-      );
+      if (signal?.aborted) {
+        return;
+      }
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError("Could not load airline profile.");
+      }
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -68,15 +81,23 @@ export function AirlineProfileView() {
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
-    if (!airline) return;
+    if (!airline) {
+      return;
+    }
 
     const errs: Record<string, string> = {};
     const trimmedName = name.trim();
     const code = iataCode.trim().toUpperCase();
-    if (!trimmedName) errs.name = "Airline name is required.";
+    if (!trimmedName) {
+      errs.name = "Airline name is required.";
+    }
     const codeErr = validateIataCode(code);
-    if (codeErr) errs.iataCode = codeErr;
-    if (!logoUrls[0]) errs.logoUrl = "Upload an airline logo (JPG/PNG <= 5 MB).";
+    if (codeErr) {
+      errs.iataCode = codeErr;
+    }
+    if (!logoUrls[0]) {
+      errs.logoUrl = "Upload an airline logo (JPG/PNG <= 5 MB).";
+    }
 
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs);
@@ -91,14 +112,19 @@ export function AirlineProfileView() {
         iataCode: code,
         logoUrl: logoUrls[0],
       });
-      setAirline((prev) => (prev ? { ...prev, ...updated } : prev));
+      setAirline((prev) => {
+        if (prev) {
+          return { ...prev, ...updated };
+        }
+        return prev;
+      });
       toast("Airline profile updated.");
     } catch (err) {
-      toast(
-        err instanceof ApiError
-          ? err.message
-          : "Could not update airline profile.",
-      );
+      if (err instanceof ApiError) {
+        toast(err.message);
+      } else {
+        toast("Could not update airline profile.");
+      }
     } finally {
       setSaving(false);
     }
@@ -109,75 +135,92 @@ export function AirlineProfileView() {
       allowedRoles={["airline moderator"]}
       mainLabel="Airline profile"
     >
-      {() => (
-        <div className="role-shell">
-          <RolePageHeader
-            kicker="Airline Operations · Profile"
-            title="Airline Profile"
-            subtitle="Update your carrier name, IATA code, and official logo displayed across flight search and bookings."
-            statusBadge={airline ? <StatusBadge status={airline.status} /> : null}
-          />
+      {() => {
+        let statusBadge: ReactNode = null;
+        if (airline) {
+          statusBadge = <StatusBadge status={airline.status} />;
+        }
 
-          <div className="role-workspace">
-            <div className="app-container max-w-3xl">
-              {loading ? (
-                <SkeletonBlock className="role-skeleton-md" />
-              ) : error ? (
-                <ErrorPanel message={error} onRetry={handleRetry} />
-              ) : (
-                <form
-                  className="role-panel role-form-stack"
-                  noValidate
-                  onSubmit={(e) => void handleSave(e)}
+        let saveButtonStatus: "pending" | "idle" = "idle";
+        if (saving) {
+          saveButtonStatus = "pending";
+        }
+
+        let workspaceContent: ReactNode;
+        if (loading) {
+          workspaceContent = <SkeletonBlock className="role-skeleton-md" />;
+        } else if (error) {
+          workspaceContent = (
+            <ErrorPanel message={error} onRetry={handleRetry} />
+          );
+        } else {
+          workspaceContent = (
+            <form
+              className="role-panel role-form-stack"
+              noValidate
+              onSubmit={(e) => void handleSave(e)}
+            >
+              <div className="role-form-grid-2">
+                <Input
+                  label="Airline name"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  error={fieldErrors.name}
+                  disableNativeValidation
+                />
+                <Input
+                  label="IATA / Airline code"
+                  required
+                  value={iataCode}
+                  onChange={(e) => setIataCode(e.target.value.toUpperCase())}
+                  error={fieldErrors.iataCode}
+                  disableNativeValidation
+                />
+              </div>
+
+              <ImageUploader
+                label="Airline logo"
+                hint="1 logo per airline · JPG or PNG up to 5 MB."
+                urls={logoUrls}
+                onChange={setLogoUrls}
+                maxImages={1}
+                containPreview
+                error={fieldErrors.logoUrl}
+                disabled={saving}
+              />
+
+              <div className="pt-2">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  status={saveButtonStatus}
+                  pendingLabel="Saving…"
                 >
-                  <div className="role-form-grid-2">
-                    <Input
-                      label="Airline name"
-                      required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      error={fieldErrors.name}
-                      disableNativeValidation
-                    />
-                    <Input
-                      label="IATA / Airline code"
-                      required
-                      value={iataCode}
-                      onChange={(e) =>
-                        setIataCode(e.target.value.toUpperCase())
-                      }
-                      error={fieldErrors.iataCode}
-                      disableNativeValidation
-                    />
-                  </div>
+                  Save profile
+                </Button>
+              </div>
+            </form>
+          );
+        }
 
-                  <ImageUploader
-                    label="Airline logo"
-                    hint="1 logo per airline · JPG or PNG up to 5 MB."
-                    urls={logoUrls}
-                    onChange={setLogoUrls}
-                    maxImages={1}
-                    containPreview
-                    error={fieldErrors.logoUrl}
-                    disabled={saving}
-                  />
+        return (
+          <div className="role-shell">
+            <RolePageHeader
+              kicker="Airline Operations · Profile"
+              title="Airline Profile"
+              subtitle="Update your carrier name, IATA code, and official logo displayed across flight search and bookings."
+              statusBadge={statusBadge}
+            />
 
-                  <div className="pt-2">
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      status={saving ? "pending" : "idle"}
-                      pendingLabel="Saving…"
-                    >
-                      Save profile
-                    </Button>
-                  </div>
-                </form>
-              )}
+            <div className="role-workspace">
+              <div className="app-container max-w-3xl">
+                {workspaceContent}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      }}
     </AuthenticatedShell>
   );
 }

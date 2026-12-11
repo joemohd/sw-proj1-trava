@@ -5,10 +5,12 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import { supportsPopover } from "@/lib/css-features";
 import { DESIGN_TOKENS } from "@/lib/design-tokens";
 
 export interface ToastOptions {
@@ -34,19 +36,23 @@ const MAX_VISIBLE_TOASTS = 3;
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
+interface ToastBannerProps {
+  item: ToastItem;
+  onDismiss: (id: number) => void;
+}
+
 function ToastBanner({
   item,
   onDismiss,
-}: {
-  item: ToastItem;
-  onDismiss: (id: number) => void;
-}) {
+}: ToastBannerProps) {
   const [paused, setPaused] = useState(false);
   const remainingRef = useRef(item.duration);
   const startedAtRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (paused) return;
+    if (paused) {
+      return;
+    }
     startedAtRef.current = Date.now();
     const timer = window.setTimeout(() => {
       onDismiss(item.id);
@@ -104,14 +110,34 @@ function ToastBanner({
   );
 }
 
-/**
- * Provides a polite `aria-live="polite"` toast notification stack supporting
- * queued passive confirmations, protected Undo actions, Escape/button dismissal,
- * and WCAG 2.2.1 hover/focus timer pausing.
- */
-export function ToastProvider({ children }: { children: ReactNode }) {
+interface ToastProviderProps {
+  children: ReactNode;
+}
+
+export function ToastProvider({ children }: ToastProviderProps) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const nextIdRef = useRef(1);
+  const stackRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const stack = stackRef.current;
+    if (!stack || !supportsPopover()) {
+      return;
+    }
+    if (items.length > 0) {
+      if (!stack.matches(":popover-open")) {
+        try {
+          stack.showPopover();
+        } catch {
+        }
+      }
+    } else if (stack.matches(":popover-open")) {
+      try {
+        stack.hidePopover();
+      } catch {
+      }
+    }
+  }, [items.length]);
 
   const dismiss = useCallback((id?: number) => {
     if (id === undefined) {
@@ -122,11 +148,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toast = useCallback((message: string, options: ToastOptions = {}) => {
-    const duration =
-      options.duration ??
-      (options.onUndo
-        ? DESIGN_TOKENS.TOAST_UNDO_DURATION_MS
-        : DESIGN_TOKENS.TOAST_DURATION_MS);
+    let defaultDuration: number = DESIGN_TOKENS.TOAST_DURATION_MS;
+    if (options.onUndo) {
+      defaultDuration = DESIGN_TOKENS.TOAST_UNDO_DURATION_MS;
+    }
+    const duration = options.duration ?? defaultDuration;
 
     const entry: ToastItem = {
       id: nextIdRef.current++,
@@ -138,16 +164,22 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
     setItems((prev) => {
       const next = [...prev, entry];
-      if (next.length <= MAX_VISIBLE_TOASTS) return next;
-      // Drop the oldest non-undo toast first so active Undo actions are preserved
+      if (next.length <= MAX_VISIBLE_TOASTS) {
+        return next;
+      }
       const evictIndex = next.findIndex((t) => !t.onUndo);
-      const idx = evictIndex >= 0 ? evictIndex : 0;
+      let idx = 0;
+      if (evictIndex >= 0) {
+        idx = evictIndex;
+      }
       return [...next.slice(0, idx), ...next.slice(idx + 1)];
     });
   }, []);
 
   useEffect(() => {
-    if (items.length === 0) return;
+    if (items.length === 0) {
+      return;
+    }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setItems((prev) => prev.slice(0, -1));
@@ -160,7 +192,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ toast, dismiss }}>
       {children}
-      <div className="toast-stack" aria-live="polite" aria-atomic="false">
+      <div
+        ref={stackRef}
+        popover="manual"
+        className="toast-stack"
+        aria-live="polite"
+        aria-atomic="false"
+      >
         {items.map((item) => (
           <ToastBanner key={item.id} item={item} onDismiss={dismiss} />
         ))}

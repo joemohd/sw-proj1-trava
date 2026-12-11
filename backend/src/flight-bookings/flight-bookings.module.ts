@@ -5,7 +5,6 @@ import { FlightBookingsController } from './flight-bookings.controller.js';
 import { FlightBookingsService } from './flight-bookings.service.js';
 import { HoldExpirySweeper } from './hold-expiry.sweeper.js';
 
-// Flight bookings: create with seat hold, hold expiry, confirm after payment, cancel, e-ticket (FLT-19 to FLT-26)
 @Module({
   imports: [DatabaseModule, StripeModule],
   controllers: [FlightBookingsController],

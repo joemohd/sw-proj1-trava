@@ -14,41 +14,49 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-interface ReservationPageProps {
-  params: Promise<{ id: string }>;
+interface HotelReservationRouteParams {
+  id: string;
 }
 
-/**
- * Dynamic SSR (ACC-11): the reservation with the user's session, plus the
- * hotel's current policies (cached public data) for times and the refund
- * preview (HTL-09, HTL-21). Another user's reservation is a 404.
- */
+interface ReservationPageProps {
+  params: Promise<HotelReservationRouteParams>;
+}
+
 async function ReservationDetail({ params }: ReservationPageProps) {
   const { id } = await params;
   let result: ServerFetchResult<HotelReservationDetail> | null = null;
   try {
     result = await getServerHotelBooking(id);
   } catch {
-    // Backend unavailable: the client view retries and shows an error.
   }
-  if (result?.kind === "not-found") notFound();
+  if (result?.kind === "not-found") {
+    notFound();
+  }
 
-  const booking = result?.kind === "ok" ? result.data : null;
-  const hotel = booking?.hotel ? await getCachedHotel(booking.hotel.id).catch(() => null) : null;
+  let booking: HotelReservationDetail | null = null;
+  if (result?.kind === "ok") {
+    booking = result.data;
+  }
+
+  let hotel = null;
+  if (booking?.hotel) {
+    hotel = await getCachedHotel(booking.hotel.id).catch(() => null);
+  }
+
+  let initialPolicies = null;
+  if (hotel) {
+    initialPolicies = {
+      checkInTime: hotel.checkInTime,
+      checkOutTime: hotel.checkOutTime,
+      cancellationTiers: hotel.cancellationTiers,
+    };
+  }
 
   return (
     <HotelReservationDetailView
       bookingId={id}
       initialBooking={booking}
-      initialPolicies={
-        hotel
-          ? {
-              checkInTime: hotel.checkInTime,
-              checkOutTime: hotel.checkOutTime,
-              cancellationTiers: hotel.cancellationTiers,
-            }
-          : null
-      }
+      initialPolicies={initialPolicies}
     />
   );
 }

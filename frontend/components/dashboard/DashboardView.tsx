@@ -30,7 +30,9 @@ export function DashboardView() {
     <AuthenticatedShell mainLabel="Dashboard">
       {(user) => {
         const RoleDashboard = ROLE_DASHBOARDS[user.role];
-        if (!RoleDashboard) return null;
+        if (!RoleDashboard) {
+          return null;
+        }
         return <RoleDashboard user={user} />;
       }}
     </AuthenticatedShell>
