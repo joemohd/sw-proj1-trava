@@ -329,6 +329,7 @@ export {
   listAdminBookings,
   listAdminReports,
   resolveAdminReport,
+  hideAdminContent,
   deleteAdminContent,
   previewAdminContent,
   listAdminAuditLogs,
@@ -433,7 +434,24 @@ export type {
   RoomAvailabilityStatusItem,
   HotelAvailabilityResponse,
   ModeratorHotelReservation,
-  
-  
-  
 } from "./hotel-moderator";
+
+export { getUnreadNotificationCount } from "./notifications";
+export type { UnreadNotificationCountResponse } from "./notifications";
+
+export {
+  listFavourites,
+  checkFavourite,
+  addFavourite,
+  removeFavourite,
+} from "./favourites";
+export type {
+  FavouriteItemType,
+  FavouriteHotelSummary,
+  FavouriteItinerarySummary,
+  FavouriteItem,
+  FavouritesPage,
+  FavouriteStatusResponse,
+  RemoveFavouriteResponse,
+  ListFavouritesParams,
+} from "./favourites";

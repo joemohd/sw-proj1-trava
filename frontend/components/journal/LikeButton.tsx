@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { ApiError, likePost, unlikePost } from "@/lib/api";
+import { useEffect, useState } from "react";
+import { ApiError, getPost, likePost, unlikePost } from "@/lib/api";
 import { Button, CheckIcon, useToast } from "@/components/ui";
 import { useCachedAuthUser } from "@/lib/auth/session-store";
 import { loginWithNext, ROUTES } from "@/lib/routes";
@@ -11,16 +11,39 @@ import { expirePostCache } from "./expire-cache";
 export interface LikeButtonProps {
   postId: string;
   initialLikeCount: number;
+  initialLiked?: boolean;
 }
 
-export function LikeButton({ postId, initialLikeCount }: LikeButtonProps) {
+export function LikeButton({
+  postId,
+  initialLikeCount,
+  initialLiked = false,
+}: LikeButtonProps) {
   const router = useRouter();
   const user = useCachedAuthUser();
   const { toast } = useToast();
 
-  const [liked, setLiked] = useState(false);
+  const [liked, setLiked] = useState(initialLiked);
   const [likeCount, setLikeCount] = useState(initialLikeCount);
   const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+    const controller = new AbortController();
+    getPost(postId, 1, { signal: controller.signal })
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setLiked(Boolean(res.liked));
+          setLikeCount(res.likeCount);
+        }
+      })
+      .catch(() => {
+        // Ignore background sync errors
+      });
+    return () => controller.abort();
+  }, [postId, user]);
 
   const postPath = ROUTES.journalPost(postId);
 

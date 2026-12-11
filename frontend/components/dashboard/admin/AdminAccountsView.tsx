@@ -48,7 +48,7 @@ const STATUS_OPTIONS = [
   { value: "", label: "All statuses" },
   { value: "active", label: "Active" },
   { value: "suspended", label: "Suspended" },
-  { value: "deactivated", label: "Deactivated" },
+  { value: "inactive", label: "Deactivated" },
 ];
 
 interface AccountStatusTarget {

@@ -33,6 +33,7 @@ export const ROUTES = {
   flightBookingChange: (bookingId: string) =>
     `/bookings/flights/${encodeURIComponent(bookingId)}/change`,
   hotels: "/hotels",
+  favourites: "/favourites",
   itineraries: "/itineraries",
   myItineraries: "/itineraries/mine",
   journal: "/journal",
@@ -97,6 +98,7 @@ export const PRIMARY_NAV_ITEMS = [
   { label: "Hotels", href: ROUTES.hotels },
   { label: "Itineraries", href: ROUTES.itineraries },
   { label: "Journal", href: ROUTES.journal },
+  { label: "Favourites", href: ROUTES.favourites },
 ] as const;
 
 const ADMIN_NAV_ITEMS = [

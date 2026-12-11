@@ -507,7 +507,7 @@ export class HotelsService {
     }
 
     const [docs, total] = await Promise.all([
-      this.hotelBookingModel.find(filter).sort({ startDate: 1 }).skip((dto.page - 1) * dto.limit).limit(dto.limit).populate('userId', 'email firstName lastName name').lean().exec(),
+      this.hotelBookingModel.find(filter).sort({ startDate: 1 }).skip((dto.page - 1) * dto.limit).limit(dto.limit).populate('userId', 'fullName emailAddress').lean().exec(),
       this.hotelBookingModel.countDocuments(filter).exec(),
     ]);
 

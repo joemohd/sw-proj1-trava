@@ -21,6 +21,7 @@ import {
 import {
   ApiError,
   deleteAdminContent,
+  hideAdminContent,
   listAdminReports,
   previewAdminContent,
   type AdminContentPreview,
@@ -41,8 +42,9 @@ import {
 
 const REPORT_STATUS_OPTIONS = [
   { value: "open", label: "Open reports" },
-  { value: "resolved", label: "Resolved" },
   { value: "dismissed", label: "Dismissed" },
+  { value: "hidden", label: "Hidden" },
+  { value: "deleted", label: "Deleted" },
 ];
 
 const CONTENT_TYPE_OPTIONS = [
@@ -58,9 +60,10 @@ interface ResolveReportTarget {
   action: ReportResolution;
 }
 
-interface DirectDeleteTarget {
+interface DirectModerationTarget {
   type: ModeratedContentType;
   id: string;
+  action: "hide" | "delete";
   preview: AdminContentPreview;
 }
 
@@ -84,7 +87,8 @@ export function AdminModerationView() {
     undefined,
   );
   const [previewing, setPreviewing] = useState(false);
-  const [directTarget, setDirectTarget] = useState<DirectDeleteTarget | null>(
+  const [directAction, setDirectAction] = useState<"hide" | "delete">("hide");
+  const [directTarget, setDirectTarget] = useState<DirectModerationTarget | null>(
     null,
   );
 
@@ -171,7 +175,7 @@ export function AdminModerationView() {
     setPreviewing(true);
     try {
       const preview = await previewAdminContent(directType, id);
-      setDirectTarget({ type: directType, id, preview });
+      setDirectTarget({ type: directType, id, action: directAction, preview });
     } catch (error) {
       let errorMessage = "Couldn’t load this item. Try again.";
       if (error instanceof ApiError) {
@@ -183,12 +187,17 @@ export function AdminModerationView() {
     }
   };
 
-  const handleConfirmDirectDelete = async (reason: string) => {
+  const handleConfirmDirectModeration = async (reason: string) => {
     if (!directTarget) {
       return;
     }
-    const res = await deleteAdminContent(directTarget.type, directTarget.id, reason || undefined);
-    toast(res.message || "Content permanently deleted.");
+    if (directTarget.action === "hide") {
+      const res = await hideAdminContent(directTarget.type, directTarget.id, reason || undefined);
+      toast(res.message || "Content hidden.");
+    } else {
+      const res = await deleteAdminContent(directTarget.type, directTarget.id, reason || undefined);
+      toast(res.message || "Content permanently deleted.");
+    }
     setDirectId("");
     void loadReports();
   };
@@ -324,6 +333,18 @@ export function AdminModerationView() {
     moderationStatusLabel = "Hidden";
   }
 
+  let directDialogLabel = "Direct Deletion";
+  let directDialogTitle = "Permanently delete this item?";
+  let directDialogActionNote = "This resolves any open reports on the item. It cannot be undone.";
+  let directDialogConfirmLabel = "Delete permanently";
+  if (directTarget?.action === "hide") {
+    directDialogLabel = "Direct Hide";
+    directDialogTitle = "Hide this item?";
+    directDialogActionNote =
+      "Hidden content will only remain visible to its author and administrators, and resolves any open reports on it.";
+    directDialogConfirmLabel = "Hide content";
+  }
+
   return (
     <AuthenticatedShell allowedRoles={["admin"]} mainLabel="Content moderation">
       {() => (
@@ -379,6 +400,18 @@ export function AdminModerationView() {
                   noValidate
                   onSubmit={(event) => void handleOpenDirectDelete(event)}
                 >
+                  <DropdownSelect
+                    label="Action"
+                    value={directAction}
+                    options={[
+                      { value: "hide", label: "Hide content" },
+                      { value: "delete", label: "Delete permanently" },
+                    ]}
+                    disabled={previewing}
+                    onChange={(val) =>
+                      setDirectAction(val as "hide" | "delete")
+                    }
+                  />
                   <DropdownSelect
                     label="Content type"
                     value={directType}
@@ -440,8 +473,8 @@ export function AdminModerationView() {
             onOpenChange={(open) => { if (!open) {
               setDirectTarget(null);
             } }}
-            label="Direct Deletion"
-            title="Permanently delete this item?"
+            label={directDialogLabel}
+            title={directDialogTitle}
             description={directTarget && (
               <>
                 <dl className="grid gap-2 break-words">
@@ -450,14 +483,14 @@ export function AdminModerationView() {
                   <div><dt>Moderation status</dt><dd>{moderationStatusLabel}</dd></div>
                   <div><dt>Content ID</dt><dd>{directTarget.id}</dd></div>
                 </dl>
-                <p className="mt-4">This resolves any open reports on the item. It cannot be undone.</p>
+                <p className="mt-4">{directDialogActionNote}</p>
               </>
             )}
-            confirmLabel="Delete permanently"
-            destructive
+            confirmLabel={directDialogConfirmLabel}
+            destructive={directTarget?.action === "delete"}
             showReasonField
             reasonLabel="Audit reason (optional)"
-            onConfirm={handleConfirmDirectDelete}
+            onConfirm={handleConfirmDirectModeration}
           />
         </div>
       )}

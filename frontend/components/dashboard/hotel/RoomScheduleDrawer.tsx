@@ -12,6 +12,7 @@ import { DropdownSelect } from "../shared";
 import {
   addRoomAvailability,
   ApiError,
+  updateHotelRoom,
   updateRoomBlockedDates,
   type HotelRoomItem,
 } from "@/lib/api";
@@ -35,6 +36,11 @@ export function RoomScheduleDrawer({
   const [availError, setAvailError] = useState<string | undefined>(undefined);
   const [availSubmitting, setAvailSubmitting] = useState(false);
 
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [editStart, setEditStart] = useState("");
+  const [editEnd, setEditEnd] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
+
   const [blockStart, setBlockStart] = useState("");
   const [blockEnd, setBlockEnd] = useState("");
   const [blockAction, setBlockAction] = useState<"block" | "unblock">("block");
@@ -44,7 +50,85 @@ export function RoomScheduleDrawer({
   const handleClose = () => {
     setAvailError(undefined);
     setBlockError(undefined);
+    setEditingIndex(null);
     onClose();
+  };
+
+  const handleStartEditAvailability = (index: number) => {
+    if (!room) {
+      return;
+    }
+    const target = room.availability[index];
+    if (!target) {
+      return;
+    }
+    setAvailError(undefined);
+    setEditingIndex(index);
+    setEditStart(target.startDate);
+    setEditEnd(target.endDate);
+  };
+
+  const handleSaveEditAvailability = async (index: number) => {
+    if (!room) {
+      return;
+    }
+    if (!editStart || !editEnd || editEnd <= editStart) {
+      setAvailError("End date must be after start date.");
+      return;
+    }
+    const nextAvailability = room.availability.map((range, i) => {
+      if (i === index) {
+        return { startDate: editStart, endDate: editEnd };
+      }
+      return { startDate: range.startDate, endDate: range.endDate };
+    });
+    setAvailError(undefined);
+    setEditSaving(true);
+    try {
+      const updated = await updateHotelRoom(hotelId, room.id, {
+        availability: nextAvailability,
+      });
+      setEditingIndex(null);
+      toast("Bookable window updated.");
+      onUpdated(updated);
+    } catch (err) {
+      let errorMessage = "Could not update availability.";
+      if (err instanceof ApiError) {
+        errorMessage = err.message;
+      }
+      setAvailError(errorMessage);
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const handleRemoveAvailability = async (index: number) => {
+    if (!room) {
+      return;
+    }
+    const nextAvailability = room.availability
+      .filter((_, i) => i !== index)
+      .map((range) => ({ startDate: range.startDate, endDate: range.endDate }));
+    setAvailError(undefined);
+    setEditSaving(true);
+    try {
+      const updated = await updateHotelRoom(hotelId, room.id, {
+        availability: nextAvailability,
+      });
+      if (editingIndex === index) {
+        setEditingIndex(null);
+      }
+      toast("Bookable window removed.");
+      onUpdated(updated);
+    } catch (err) {
+      let errorMessage = "Could not remove availability.";
+      if (err instanceof ApiError) {
+        errorMessage = err.message;
+      }
+      setAvailError(errorMessage);
+    } finally {
+      setEditSaving(false);
+    }
   };
 
   const handleAddAvailability = async (e: FormEvent) => {
@@ -141,13 +225,83 @@ export function RoomScheduleDrawer({
     } else {
       availabilityContent = (
         <ul className="role-mini-list">
-          {room.availability.map((range, i) => (
-            <li key={i} className="role-mini-item tabular-val">
-              <span>
-                {range.startDate} → {range.endDate}
-              </span>
-            </li>
-          ))}
+          {room.availability.map((range, i) => {
+            if (editingIndex === i) {
+              return (
+                <li key={i} className="role-mini-item flex-col items-stretch gap-2">
+                  <div className="role-form-grid-2">
+                    <DatePicker
+                      label="Edit start date"
+                      value={editStart}
+                      rangeStart={editStart}
+                      rangeEnd={editEnd}
+                      placeholder="Start date"
+                      onChange={setEditStart}
+                    />
+                    <DatePicker
+                      label="Edit end date"
+                      value={editEnd}
+                      min={editStart || undefined}
+                      rangeStart={editStart}
+                      rangeEnd={editEnd}
+                      placeholder="End date"
+                      onChange={setEditEnd}
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      disabled={editSaving}
+                      onClick={() => void handleSaveEditAvailability(i)}
+                    >
+                      Save
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={editSaving}
+                      onClick={() => {
+                        setEditingIndex(null);
+                        setAvailError(undefined);
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </li>
+              );
+            }
+            return (
+              <li key={i} className="role-mini-item tabular-val">
+                <span>
+                  {range.startDate} → {range.endDate}
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={editSaving}
+                    onClick={() => handleStartEditAvailability(i)}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={editSaving}
+                    onClick={() => void handleRemoveAvailability(i)}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       );
     }

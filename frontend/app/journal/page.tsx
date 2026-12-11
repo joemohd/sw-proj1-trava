@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { cacheLife, cacheTag } from "next/cache";
 import { Suspense, type ReactNode } from "react";
 import "@/styles/journal.css";
+import { JOURNAL_CACHE_TAGS } from "@/components/journal/journal-helpers";
 import { JournalQuickLinks } from "@/components/journal/JournalQuickLinks";
 import { JournalSearchForm } from "@/components/journal/JournalSearchForm";
 import { PostList } from "@/components/journal/PostList";
@@ -33,6 +35,13 @@ interface JournalPageProps {
   searchParams: Promise<JournalSearchParams>;
 }
 
+async function getCachedJournalPosts(tag: string | undefined, page: number): Promise<PublicPostsPage> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(JOURNAL_CACHE_TAGS.postAll);
+  return listPosts({ tag, page });
+}
+
 async function JournalResults({
   searchParams,
 }: Pick<JournalPageProps, "searchParams">) {
@@ -56,11 +65,15 @@ async function JournalResults({
   let errorMessage: string | null = null;
 
   try {
-    data = await listPosts({
-      q: q || undefined,
-      tag: tag || undefined,
-      page,
-    });
+    if (q) {
+      data = await listPosts({
+        q,
+        tag: tag || undefined,
+        page,
+      });
+    } else {
+      data = await getCachedJournalPosts(tag || undefined, page);
+    }
   } catch (err) {
     if (err instanceof ApiError) {
       errorMessage = err.messages[0] ?? "We could not load journal stories right now.";

@@ -208,7 +208,11 @@ async function PostDetailContent({ params }: JournalPostPageProps) {
           role="group"
           aria-label="Story actions"
         >
-          <LikeButton postId={post.id} initialLikeCount={post.likeCount} />
+          <LikeButton
+            postId={post.id}
+            initialLikeCount={post.likeCount}
+            initialLiked={Boolean(post.liked)}
+          />
           <div className="journal-engagement-actions">
             <ShareLinkButton path={postPath} />
             <ReportPostButton postId={post.id} currentPath={postPath} />

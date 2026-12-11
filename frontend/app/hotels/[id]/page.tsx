@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import "@/styles/hotels.css";
 import { HotelPoliciesPanel } from "@/components/hotels/HotelPoliciesPanel";
+import { FavouriteButton } from "@/components/favourites/FavouriteButton";
 import { HotelProfile } from "@/components/hotels/HotelProfile";
 import { HotelReviews } from "@/components/hotels/HotelReviews";
 import { RoomBooking } from "@/components/hotels/RoomBooking";
@@ -146,12 +147,15 @@ async function HotelDetail({ params, searchParams }: HotelPageProps) {
 
   return (
     <div className="app-container hotel-detail">
-      <Breadcrumbs
-        items={[
-          { label: "Hotels", href: backToSearch },
-          { label: hotel.name },
-        ]}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Breadcrumbs
+          items={[
+            { label: "Hotels", href: backToSearch },
+            { label: hotel.name },
+          ]}
+        />
+        <FavouriteButton itemType="hotel" itemId={hotel.id} />
+      </div>
 
       <HotelProfile
         hotel={hotel}

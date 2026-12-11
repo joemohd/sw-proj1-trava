@@ -23,6 +23,7 @@ import {
   ContentParamDto,
   DeleteContentQueryDto,
   DeleteContentResponseDto,
+  HideContentResponseDto,
   ListReportsQueryDto,
   ReportEntryDto,
   ReportIdParamDto,
@@ -98,6 +99,25 @@ export class AdminModerationController {
     @Param() params: ContentParamDto,
   ): Promise<AdminContentPreviewDto> {
     return this.moderationService.previewContent(admin, params.type, params.id);
+  }
+
+  @Patch('content/:type/:id/hide')
+  @ApiOperation({
+    summary: 'Hide any post, comment, review or itinerary directly (GEN-10)',
+    description:
+      'Hides the target content item so it is visible only to its author and admins, resolves any open reports on the item, and writes an audit log entry (GEN-07).',
+  })
+  @ApiParam({ name: 'type', enum: ModeratedContentType, description: 'Content type (post, comment, review or itinerary)' })
+  @ApiParam({ name: 'id', description: 'Id of the content item to hide' })
+  @ApiOkResponse({ type: HideContentResponseDto })
+  @ApiBadRequestResponse({ description: 'Invalid content type or id' })
+  @ApiNotFoundResponse({ description: 'Content item not found' })
+  hideContent(
+    @CurrentUser() admin: AuthenticatedUser,
+    @Param() params: ContentParamDto,
+    @Query() query: DeleteContentQueryDto,
+  ): Promise<HideContentResponseDto> {
+    return this.moderationService.hideContent(admin, params.type, params.id, query.reason);
   }
 
   @Delete('content/:type/:id')

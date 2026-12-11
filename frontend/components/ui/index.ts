@@ -178,5 +178,6 @@ export {
   
   EyeOpenIcon,
   EyeClosedIcon,
+  HeartIcon,
 } from "./Icons";
 ;

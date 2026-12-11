@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { cacheLife, cacheTag } from "next/cache";
 import { Suspense, type ReactNode } from "react";
 import "@/styles/journal.css";
 import { PostList } from "@/components/journal/PostList";
 import { PostListSkeleton } from "@/components/journal/PostListSkeleton";
-import { safeDecodeSegment } from "@/components/journal/journal-helpers";
+import { JOURNAL_CACHE_TAGS, safeDecodeSegment } from "@/components/journal/journal-helpers";
 import { SearchError } from "@/components/search/SearchPresentation";
 import { PublicShell } from "@/components/layout/PublicShell";
 import {
@@ -62,6 +63,13 @@ function TagArchiveSkeleton() {
   );
 }
 
+async function getCachedTagPosts(decodedTag: string, page: number): Promise<PublicPostsPage> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(JOURNAL_CACHE_TAGS.postAll);
+  return listPostsByTag(decodedTag, page);
+}
+
 async function TagArchiveContent({
   params,
   searchParams,
@@ -83,7 +91,7 @@ async function TagArchiveContent({
   let errorMessage: string | null = null;
 
   try {
-    data = await listPostsByTag(decodedTag, page);
+    data = await getCachedTagPosts(decodedTag, page);
   } catch (err) {
     if (err instanceof ApiError) {
       errorMessage = err.messages[0] ?? "We could not load stories for this tag.";

@@ -16,6 +16,7 @@ import { AirlinesModule } from './airlines/airlines.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { ItinerariesModule } from './itineraries/itineraries.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
+import { FavouritesModule } from './favourites/favourites.module.js';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
     PaymentsModule,
     ItinerariesModule,
     NotificationsModule,
+    FavouritesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

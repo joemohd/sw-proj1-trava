@@ -50,6 +50,7 @@ export interface PublicPostSummary {
   tags: string[];
   author: AuthorSummary;
   likeCount: number;
+  liked?: boolean;
   commentCount: number;
   createdAt: string;
 }
@@ -93,6 +94,7 @@ export interface PublicPostDetail {
   createdAt: string;
   updatedAt: string;
   likeCount: number;
+  liked?: boolean;
   comments: CommentsPage;
   itinerary: AttachedItinerary | null;
 }
@@ -103,6 +105,7 @@ export interface MyPostSummary {
   status: PostStatus;
   tags: string[];
   likeCount: number;
+  liked?: boolean;
   commentCount: number;
   createdAt: string;
   updatedAt: string;

@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import {
   ApiError,
-  listAllAirports,
   listUpcomingFlights,
   MAX_PASSENGERS_PER_BOOKING,
   searchFlights,
 } from "@/lib/api";
 import type { AirportItem } from "@/lib/api";
+import { getCachedAirports } from "@/lib/flights/server-data";
 import { PublicShell } from "@/components/layout/PublicShell";
 import { ButtonLink, Card, SkeletonBlock, SkeletonLine } from "@/components/ui";
 import { ROUTES } from "@/lib/routes";
@@ -56,6 +57,7 @@ function FlightSearchSkeleton() {
 
 async function FlightSearchContent({ searchParams }: FlightsPageProps) {
   const query = await searchParams;
+  await connection();
   const search = readFlightSearchValues(query);
   const browsing = !search.departureAirportId || !search.arrivalAirportId || !search.departureDate;
   const invalidPassengerSearch = search.infants > search.adults ||
@@ -68,7 +70,7 @@ async function FlightSearchContent({ searchParams }: FlightsPageProps) {
     priceError = "The maximum must be at least the minimum.";
   }
   const [airportResult, searchResult] = await Promise.all([
-    listAllAirports()
+    getCachedAirports()
       .then((items) => ({ items, error: null as string | null }))
       .catch((error: unknown) => ({
         items: [] as AirportItem[],
