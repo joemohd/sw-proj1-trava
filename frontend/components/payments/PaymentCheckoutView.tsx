@@ -945,14 +945,14 @@ function OrderSummary({
 
   return (
     <aside className="pay-summary" aria-labelledby="pay-summary-title">
-      <div className="pay-summary-inner">
+      <div className="pay-summary-inner receipt-paper">
         <h2 className="card-label" id="pay-summary-title">
           Order summary
         </h2>
 
         {routeNode}
 
-        <LedgerList className="pay-ledger" rows={rows} />
+        <LedgerList className="pay-ledger receipt-ledger" rows={rows} />
 
         <p className="meta-text pay-currency-note">
           Charged in {PLATFORM_CURRENCY.toUpperCase()}, the single platform currency. No
@@ -967,7 +967,7 @@ function CheckoutSkeleton() {
   return (
     <div className="pay-layout" role="status" aria-busy="true" aria-label="Loading checkout">
       <div className="pay-summary">
-        <div className="pay-summary-inner">
+        <div className="pay-summary-inner receipt-paper">
           <SkeletonLine variant="short" />
           <SkeletonLine variant="title" />
           <SkeletonBlock className="pay-skeleton-ledger" />

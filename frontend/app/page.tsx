@@ -279,7 +279,7 @@ export default async function HomePage() {
                 </Prose>
 
                 <div
-                  className="budget-ledger"
+                  className="budget-ledger receipt-paper"
                   role="region"
                   aria-label={`Trip budget for ${itinerary.title}`}
                 >
@@ -288,7 +288,7 @@ export default async function HomePage() {
                     <span>{itinerary.currencyLabel}</span>
                   </div>
 
-                  <LedgerList rows={itinerary.rows} />
+                  <LedgerList className="receipt-ledger" rows={itinerary.rows} />
                   {itinerary.isSample && (
                     <MetaText className="mt-3 block">
                       Illustrative trip budget — live public itineraries load

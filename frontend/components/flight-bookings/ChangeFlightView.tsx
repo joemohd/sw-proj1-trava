@@ -660,8 +660,8 @@ export function ChangeFlightView({ bookingId, initialBooking }: ChangeFlightView
               }
             >
               {chosen && (
-                <div className="grid gap-4">
-                  <dl className="booking-cancel-preview">
+                <div className="grid gap-4 p-4 receipt-paper">
+                  <dl className="booking-cancel-preview receipt-ledger">
                     <div>
                       <dt>From</dt>
                       <dd>
@@ -683,7 +683,7 @@ export function ChangeFlightView({ bookingId, initialBooking }: ChangeFlightView
                       <dt>New fare</dt>
                       <dd>{formatCents(chosen.newFare)}</dd>
                     </div>
-                    <div className="booking-cancel-preview-amount">
+                    <div className="booking-cancel-preview-amount receipt-total">
                       <dt>Fare difference</dt>
                       <dd>{differenceLabel(chosen.difference)}</dd>
                     </div>

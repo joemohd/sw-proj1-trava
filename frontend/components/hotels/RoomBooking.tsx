@@ -444,10 +444,10 @@ export function RoomBooking({
       </div>
 
       {stay && rooms.length > 0 && (
-        <aside className="hotel-summary" aria-label="Reservation summary">
+        <aside className="hotel-summary receipt-paper" aria-label="Reservation summary">
           <h2 className="hotel-section-label">Your reservation</h2>
           {selectedRoomsContent}
-          <dl className="hotel-summary-facts">
+          <dl className="hotel-summary-facts receipt-ledger">
             <div>
               <dt>Dates</dt>
               <dd>
@@ -469,7 +469,7 @@ export function RoomBooking({
               <dd>{guestsSummary}</dd>
             </div>
           </dl>
-          <p className="hotel-summary-total" aria-live="polite">
+          <p className="hotel-summary-total receipt-total" aria-live="polite">
             <span>Total</span>
             <span className="hotel-summary-total-amount">{formatCents(total)}</span>
           </p>

@@ -28,8 +28,10 @@ import {
   type HotelReservationDetail,
 } from "@/lib/api";
 import { formatDateTime, paymentStatusLabel } from "@/lib/hotels/reservations";
+import { formatCents } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
 import { StaySummary } from "./StaySummary";
+import { HotelStayCard } from "./HotelStayCard";
 
 export interface HotelConfirmationViewProps {
   bookingId: string;
@@ -200,47 +202,47 @@ function ConfirmationContent({ bookingId, initialBooking, initialPolicies }: Hot
     return page(
       "Payment confirmed",
       "Your stay is reserved",
-      <article className="pay-panel pay-receipt" aria-labelledby="confirmation-reference">
-        <header className="pay-refund-head">
-          <div>
-            <h2 className="card-label" id="confirmation-reference">
-              Booking reference
-            </h2>
-            <p className="hotel-confirmation-reference">{booking.reference}</p>
-          </div>
-          <Badge tone="success" dot>
-            {status}
-          </Badge>
-        </header>
-
-        <h3 className="hotel-section-title">{booking.hotel?.name ?? "Hotel no longer listed"}</h3>
-        <StaySummary
-          booking={booking}
+      <>
+        <HotelStayCard
+          reservation={booking}
           checkInTime={hotelPolicy?.checkInTime}
           checkOutTime={hotelPolicy?.checkOutTime}
-          totalLabel="Total paid"
         />
-        <dl className="hotel-detail-facts">
-          <div>
-            <dt>Payment</dt>
-            <dd>{paymentLabel}</dd>
-          </div>
-          <div>
-            <dt>Policies accepted</dt>
-            <dd>{formatDateTime(booking.policiesAcceptedAt)}</dd>
-          </div>
-        </dl>
+        <article className="pay-panel receipt-paper" aria-labelledby="hotel-receipt-title">
+          <header className="pay-refund-head">
+            <h2 className="card-label" id="hotel-receipt-title">Receipt</h2>
+            <Badge tone="success" dot>
+              {status}
+            </Badge>
+          </header>
 
-        <footer className="pay-actions">
-          <ButtonLink href={ROUTES.hotelBooking(bookingId)} variant="primary">
-            View reservation details
-          </ButtonLink>
-          <ButtonLink href={ROUTES.hotelBookings} variant="secondary">
-            All hotel reservations
-          </ButtonLink>
-          <LinkButton href={ROUTES.dashboard}>Back to dashboard</LinkButton>
-        </footer>
-      </article>,
+          <StaySummary booking={booking} />
+          <dl className="hotel-detail-facts">
+            <div>
+              <dt>Payment</dt>
+              <dd>{paymentLabel}</dd>
+            </div>
+            <div>
+              <dt>Policies accepted</dt>
+              <dd>{formatDateTime(booking.policiesAcceptedAt)}</dd>
+            </div>
+          </dl>
+          <p className="hotel-summary-total receipt-total">
+            <span>Total paid</span>
+            <span className="hotel-summary-total-amount">{formatCents(booking.total)}</span>
+          </p>
+
+          <footer className="pay-actions receipt-actions">
+            <ButtonLink href={ROUTES.hotelBooking(bookingId)} variant="primary">
+              View reservation details
+            </ButtonLink>
+            <ButtonLink href={ROUTES.hotelBookings} variant="secondary">
+              All hotel reservations
+            </ButtonLink>
+            <LinkButton href={ROUTES.dashboard}>Back to dashboard</LinkButton>
+          </footer>
+        </article>
+      </>,
     );
   }
 

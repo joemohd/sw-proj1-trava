@@ -38,7 +38,7 @@ function BudgetRows({
   currency,
 }: BudgetRowsProps) {
   return (
-    <dl className="itn-budget-rows">
+    <dl className="itn-budget-rows receipt-ledger">
       {rows.map((row) => (
         <div key={row.key} className="itn-budget-row">
           <dt>{row.label}</dt>
@@ -46,7 +46,7 @@ function BudgetRows({
         </div>
       ))}
       {totalLabel && total !== undefined && (
-        <div className="itn-budget-row itn-budget-row-total">
+        <div className="itn-budget-row itn-budget-row-total receipt-total">
           <dt>{totalLabel}</dt>
           <dd>{formatAmount(total, currency)}</dd>
         </div>
@@ -80,7 +80,7 @@ function BudgetDetails({ budget, showBookings }: BudgetDetailsProps) {
   return (
     <>
       <div className="itn-budget-total">
-        <span className="itn-budget-figure">{formatAmount(budget.total, budget.currency)}</span>
+        <span className="itn-budget-figure receipt-amount">{formatAmount(budget.total, budget.currency)}</span>
         <p className="itn-budget-foot">
           Budget entries, activity costs and transport, converted to {budget.currency}.
         </p>
@@ -183,7 +183,7 @@ export function BudgetPanel({ state, showBookings = false, headingId = "itn-budg
   }
 
   return (
-    <section className="itn-budget" aria-labelledby={headingId} aria-busy={loading}>
+    <section className="itn-budget receipt-paper" aria-labelledby={headingId} aria-busy={loading}>
       <div className="itn-budget-head">
         <h2 id={headingId} className="itn-panel-title">
           Trip budget

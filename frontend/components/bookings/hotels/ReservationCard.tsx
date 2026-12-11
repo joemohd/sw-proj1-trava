@@ -10,6 +10,7 @@ import {
   statusDisplay,
 } from "@/lib/hotels/reservations";
 import { ROUTES } from "@/lib/routes";
+import { HotelStayCard } from "./HotelStayCard";
 
 export interface ReservationCardProps {
   reservation: HotelReservationSummary;
@@ -18,6 +19,7 @@ export interface ReservationCardProps {
 export function ReservationCard({ reservation }: ReservationCardProps) {
   const status = statusDisplay(reservation.status);
   const pending = isStatus(reservation.status, "Pending Payment");
+  const booked = isStatus(reservation.status, "Confirmed") || isStatus(reservation.status, "Completed");
   const detailHref = ROUTES.hotelBooking(reservation.id);
   const hotelName = reservation.hotel?.name ?? "Hotel no longer listed";
 
@@ -28,22 +30,27 @@ export function ReservationCard({ reservation }: ReservationCardProps) {
           <h2 id={`reservation-${reservation.id}`} className="hotel-reservation-hotel">
             <Link href={detailHref}>{hotelName}</Link>
           </h2>
-          <p className="hotel-reservation-ref">
-            Ref. <span className="hotel-ref-code">{reservation.reference}</span>
-          </p>
+          {!booked && (
+            <p className="hotel-reservation-ref">
+              Ref. <span className="hotel-ref-code">{reservation.reference}</span>
+            </p>
+          )}
         </div>
         <Badge tone={status.tone} dot>
           {status.label}
         </Badge>
       </header>
 
+      {booked && <HotelStayCard reservation={reservation} showHotelName={false} />}
       <dl className="hotel-reservation-facts">
-        <div>
-          <dt>Dates</dt>
-          <dd>
-            {formatShortDateUtc(reservation.checkIn)} – {formatShortDateUtc(reservation.checkOut)}
-          </dd>
-        </div>
+        {!booked && (
+          <div>
+            <dt>Dates</dt>
+            <dd>
+              {formatShortDateUtc(reservation.checkIn)} – {formatShortDateUtc(reservation.checkOut)}
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Nights</dt>
           <dd>{reservation.nights}</dd>

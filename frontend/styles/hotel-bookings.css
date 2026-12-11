@@ -407,17 +407,7 @@
     scroll-padding-block-start: calc(var(--nav-offset) + var(--space-4));
   }
 
-  .hotel-confirmation-reference {
-    margin: var(--space-1) 0 0;
-    font-family: var(--font-mono);
-    font-size: var(--text-h3);
-    line-height: var(--leading-heading);
-    color: var(--text-primary);
-    overflow-wrap: anywhere;
-  }
-
-  .pay-summary .hotel-section-title,
-  .pay-receipt .hotel-section-title {
+  .pay-summary .hotel-section-title {
     margin: 0;
   }
 }
