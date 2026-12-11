@@ -29,6 +29,8 @@ import { Flight } from '../database/schemas/flight.schema.js';
 import { PasswordResetToken } from '../database/schemas/password-reset-token.schema.js';
 import { Airline, Hotel, Provider, ProviderStatus, Room } from '../database/schemas/provider.schema.js';
 import { User, UserActivityStatus, UserRole } from '../database/schemas/user.schema.js';
+import { NotificationType } from '../database/schemas/notification.schema.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { isReferenceVisible } from '../flight-bookings/booking-rules.js';
 import { ADMIN_PAGE_SIZE } from './admin-moderation.service.js';
 import {
@@ -152,6 +154,7 @@ export class AdminService {
     @Optional() @InjectModel(HotelBooking.name) private readonly hotelBookingModel?: Model<HotelBooking>,
     @Optional() @InjectModel(Country.name) private readonly countryModel?: Model<Country>,
     @Optional() private readonly mailService?: MailService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async resetUserPassword(admin: AuthenticatedUser, userId: string, dto: ResetUserPasswordDto): Promise<MessageResponseDto> {
@@ -398,12 +401,23 @@ export class AdminService {
     if (dto?.reason) {
       reasonSuffix = ` Reason: ${dto.reason}`;
     }
-    await this.mailService?.send({
-      to: account.emailAddress,
-      subject: 'Your account has been suspended',
-      text: `Hello ${account.fullName},\n\nYour account has been suspended by an administrator.${reasonSuffix}`,
-      html: `<p>Hello ${account.fullName},</p><p>Your account has been suspended by an administrator.${reasonSuffix}</p>`,
-    });
+    if (this.notificationsService) {
+      await this.notificationsService.create({
+        userId: account.id,
+        type: NotificationType.ACCOUNT_SUSPENDED,
+        title: 'Your account has been suspended',
+        message: `Hello ${account.fullName}, your account has been suspended by an administrator.${reasonSuffix}`,
+        email: account.emailAddress,
+        metadata: { reason: dto?.reason ?? null },
+      });
+    } else {
+      await this.mailService?.send({
+        to: account.emailAddress,
+        subject: 'Your account has been suspended',
+        text: `Hello ${account.fullName},\n\nYour account has been suspended by an administrator.${reasonSuffix}`,
+        html: `<p>Hello ${account.fullName},</p><p>Your account has been suspended by an administrator.${reasonSuffix}</p>`,
+      });
+    }
 
     return account;
   }
@@ -464,12 +478,23 @@ export class AdminService {
       );
     });
 
-    await this.mailService?.send({
-      to: account.emailAddress,
-      subject: 'Your account has been reactivated',
-      text: `Hello ${account.fullName},\n\nYour account has been reactivated by an administrator. You may now sign in again.`,
-      html: `<p>Hello ${account.fullName},</p><p>Your account has been reactivated by an administrator. You may now sign in again.</p>`,
-    });
+    if (this.notificationsService) {
+      await this.notificationsService.create({
+        userId: account.id,
+        type: NotificationType.ACCOUNT_REACTIVATED,
+        title: 'Your account has been reactivated',
+        message: `Hello ${account.fullName}, your account has been reactivated by an administrator. You may now sign in again.`,
+        email: account.emailAddress,
+        metadata: { reason: dto?.reason ?? null },
+      });
+    } else {
+      await this.mailService?.send({
+        to: account.emailAddress,
+        subject: 'Your account has been reactivated',
+        text: `Hello ${account.fullName},\n\nYour account has been reactivated by an administrator. You may now sign in again.`,
+        html: `<p>Hello ${account.fullName},</p><p>Your account has been reactivated by an administrator. You may now sign in again.</p>`,
+      });
+    }
 
     return account;
   }
@@ -837,21 +862,40 @@ export class AdminService {
 
     if (result.moderator) {
       let verb: string;
+      let notificationType: NotificationType;
       if (targetStatus === ProviderStatus.DEACTIVATED) {
         verb = 'deactivated';
+        notificationType = NotificationType.PROVIDER_DEACTIVATED;
       } else {
         verb = 'reactivated';
+        notificationType = NotificationType.PROVIDER_REACTIVATED;
       }
       let reasonSuffix = '';
       if (dto?.reason) {
         reasonSuffix = ` Reason: ${dto.reason}`;
       }
-      await this.mailService?.send({
-        to: result.moderator.emailAddress,
-        subject: `Your ${type} "${result.response.name}" has been ${verb}`,
-        text: `Hello ${result.moderator.fullName},\n\nYour ${type} "${result.response.name}" has been ${verb} by an administrator.${reasonSuffix}`,
-        html: `<p>Hello ${result.moderator.fullName},</p><p>Your ${type} <strong>${result.response.name}</strong> has been ${verb} by an administrator.${reasonSuffix}</p>`,
-      });
+      if (this.notificationsService) {
+        await this.notificationsService.create({
+          userId: result.response.moderatorId,
+          type: notificationType,
+          title: `Your ${type} "${result.response.name}" has been ${verb}`,
+          message: `Hello ${result.moderator.fullName}, your ${type} "${result.response.name}" has been ${verb} by an administrator.${reasonSuffix}`,
+          email: result.moderator.emailAddress,
+          metadata: {
+            providerType: type,
+            providerId: result.response.id,
+            providerName: result.response.name,
+            reason: dto?.reason ?? null,
+          },
+        });
+      } else {
+        await this.mailService?.send({
+          to: result.moderator.emailAddress,
+          subject: `Your ${type} "${result.response.name}" has been ${verb}`,
+          text: `Hello ${result.moderator.fullName},\n\nYour ${type} "${result.response.name}" has been ${verb} by an administrator.${reasonSuffix}`,
+          html: `<p>Hello ${result.moderator.fullName},</p><p>Your ${type} <strong>${result.response.name}</strong> has been ${verb} by an administrator.${reasonSuffix}</p>`,
+        });
+      }
     }
 
     return result.response;

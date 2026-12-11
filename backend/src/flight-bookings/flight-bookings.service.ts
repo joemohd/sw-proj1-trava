@@ -6,6 +6,7 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model, Types } from 'mongoose';
@@ -28,6 +29,8 @@ import { daysBeforeService, refundAmount, refundPercentage } from '../payments/r
 import type { TestPaymentMethod } from '../payments/dto/payment.dto.js';
 import { RefundSource, RefundsService, toRefundResponse } from '../payments/refunds.service.js';
 import { MIN_CHARGE_CENTS, PLATFORM_CURRENCY, StripeService } from '../payments/stripe.service.js';
+import { NotificationType } from '../database/schemas/notification.schema.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PAGE_SIZE } from '../flights/flights.constants.js';
 import { BOOKING_GROUPS, BookingGroup, bookingListPipeline, GroupPages } from './booking-list.js';
 import {
@@ -211,6 +214,7 @@ export class FlightBookingsService {
     @InjectModel(City.name) private readonly cityModel: Model<City>,
     private readonly stripeService: StripeService,
     private readonly refundsService: RefundsService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async create(userId: string, dto: CreateFlightBookingDto): Promise<FlightBookingResponseDto> {
@@ -544,6 +548,8 @@ export class FlightBookingsService {
         this.logger.error(`Refund for cancelled flight booking ${cancelled._id.toString()} failed: ${refundError}`);
       }
     }
+
+    await this.notifyCancellation(cancelled, quote, refund, refundError);
 
     return {
       booking: this.toResponse(cancelled, context),
@@ -949,6 +955,9 @@ export class FlightBookingsService {
         paymentSources(booking),
         amount,
       );
+      if (issued.length > 0) {
+        await this.notifyChangeRefund(booking, changeId, amount);
+      }
       return { refunds: issued.map(toRefundResponse), refundError: null };
     } catch (error) {
       let message: string;
@@ -959,6 +968,84 @@ export class FlightBookingsService {
       }
       this.logger.error(`Refund for the flight change of booking ${booking._id.toString()} failed: ${message}`);
       return { refunds: [], refundError: message };
+    }
+  }
+
+  private async notifyCancellation(
+    booking: BookingRecord,
+    quote: CancellationQuoteDto,
+    refund: CancelFlightBookingResponseDto['refund'],
+    refundError: string | null,
+  ): Promise<void> {
+    if (!this.notificationsService) {
+      return;
+    }
+    let label = 'your flight';
+    if (booking.name) {
+      label = booking.name;
+    }
+    let refSuffix = '';
+    if (booking.reference) {
+      refSuffix = ` (Ref: ${booking.reference})`;
+    }
+    let refundNote: string;
+    let type: NotificationType = NotificationType.BOOKING_CANCELLED;
+    if (quote.refundAmount <= 0) {
+      refundNote = 'No refund applies under the airline cancellation policy.';
+    } else if (refundError) {
+      refundNote = 'The refund could not be processed. Check your booking for next steps.';
+    } else if (refund) {
+      type = NotificationType.REFUND_ISSUED;
+      const dollars = (quote.refundAmount / 100).toFixed(2);
+      refundNote = `A refund of USD ${dollars} (${quote.refundPercentage}%) has been initiated.`;
+    } else {
+      refundNote = 'Your refund has not been initiated yet.';
+    }
+    try {
+      await this.notificationsService.create({
+        userId: booking.userId,
+        type,
+        title: `Flight booking ${label} cancelled`,
+        message: `Your flight booking for ${label}${refSuffix} has been cancelled. ${refundNote}`,
+        metadata: {
+          bookingId: booking._id.toString(),
+          bookingType: 'flight',
+          reference: booking.reference ?? null,
+          refundPercentage: quote.refundPercentage,
+          refundAmount: quote.refundAmount,
+          refundId: refund?.id ?? null,
+        },
+      });
+    } catch (error) {
+      this.logger.warn(`Failed to send cancellation notification for flight booking ${booking._id.toString()}: ${String(error)}`);
+    }
+  }
+
+  private async notifyChangeRefund(booking: BookingRecord, changeId: Types.ObjectId, amount: number): Promise<void> {
+    if (!this.notificationsService) {
+      return;
+    }
+    let refSuffix = '';
+    if (booking.reference) {
+      refSuffix = ` (Ref: ${booking.reference})`;
+    }
+    const dollars = (amount / 100).toFixed(2);
+    try {
+      await this.notificationsService.create({
+        userId: booking.userId,
+        type: NotificationType.REFUND_ISSUED,
+        title: 'Flight change refund issued',
+        message: `A fare-difference refund of USD ${dollars} has been initiated for your flight booking${refSuffix}.`,
+        metadata: {
+          bookingId: booking._id.toString(),
+          bookingType: 'flight',
+          changeId: changeId.toString(),
+          reference: booking.reference ?? null,
+          refundAmount: amount,
+        },
+      });
+    } catch (error) {
+      this.logger.warn(`Failed to send change refund notification for flight booking ${booking._id.toString()}: ${String(error)}`);
     }
   }
 
@@ -1493,6 +1580,27 @@ export class FlightBookingsService {
     return context.airports.get(airportId.toString()) ?? { iataCode: '???', timeZone: 'UTC' };
   }
 
+  private displayStatus(booking: BookingRecord, context: BookingContext): BookingStatus {
+    if (booking.status !== BookingStatus.CONFIRMED || !booking.segments.length) {
+      return booking.status;
+    }
+    const now = new Date();
+    let latestArrival: Date | null = null;
+    for (const segment of booking.segments) {
+      const flight = context.flights.get(segment.flightId.toString());
+      if (!flight) {
+        return booking.status;
+      }
+      if (!latestArrival || flight.arrival.timestamp > latestArrival) {
+        latestArrival = flight.arrival.timestamp;
+      }
+    }
+    if (latestArrival && latestArrival <= now) {
+      return BookingStatus.COMPLETED;
+    }
+    return booking.status;
+  }
+
   private toResponse(booking: BookingRecord, context: BookingContext): FlightBookingResponseDto {
     const infants = booking.passengers.filter((passenger) => passenger.type === PassengerType.INFANT).length;
     const stop = (stop: FlightStopPoint): BookingAirportDto => {
@@ -1506,8 +1614,9 @@ export class FlightBookingsService {
       };
     };
 
+    const status = this.displayStatus(booking, context);
     let reference: string | null = null;
-    if (isReferenceVisible(booking.status)) {
+    if (isReferenceVisible(status)) {
       reference = booking.reference;
     }
     let holdExpiresAt: string | null = null;
@@ -1529,7 +1638,7 @@ export class FlightBookingsService {
     return {
       id: booking._id.toString(),
       reference,
-      status: booking.status,
+      status,
       segments: booking.segments.map((segment) => {
         const flight = context.flights.get(segment.flightId.toString());
         if (!flight) {

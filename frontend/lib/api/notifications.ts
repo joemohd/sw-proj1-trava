@@ -45,6 +45,17 @@ export function listNotifications(
   });
 }
 
+export interface UnreadNotificationCountResponse {
+  unreadCount: number;
+}
+
+export function getUnreadNotificationCount(options?: ApiFetchOptions) {
+  return apiFetch<UnreadNotificationCountResponse>(
+    "/notifications/unread-count",
+    options,
+  );
+}
+
 export function markNotificationRead(id: string, options?: ApiFetchOptions) {
   return apiFetch<NotificationItem>(
     `/notifications/${encodeURIComponent(id)}/read`,

@@ -31,6 +31,7 @@ import {
   AdminContentPreviewDto,
   CreateReportDto,
   DeleteContentResponseDto,
+  HideContentResponseDto,
   ListReportsQueryDto,
   ReportedContentPreviewDto,
   ReportEntryDto,
@@ -549,6 +550,62 @@ export class AdminModerationService {
       type,
       id,
       message: `${CONTENT_LABELS[type]} deleted and action recorded in the audit log.`,
+    };
+  }
+
+  async hideContent(
+    admin: AuthenticatedUser,
+    type: ModeratedContentType,
+    id: string,
+    reason?: string,
+  ): Promise<HideContentResponseDto> {
+    this.assertAdmin(admin);
+    if (!isValidObjectId(id)) {
+      throw new NotFoundException(`${CONTENT_LABELS[type]} not found.`);
+    }
+    const targetId = new Types.ObjectId(id);
+    const adminObjectId = new Types.ObjectId(admin.id);
+    const now = new Date();
+    const trimmedReason = reason?.trim() || null;
+
+    await this.connection.transaction(async (session) => {
+      await this.hideTargetContent(type, targetId, session);
+
+      await this.reportModel
+        .updateMany(
+          { targetType: type, targetId, status: ReportStatus.OPEN },
+          {
+            $set: {
+              status: ReportStatus.HIDDEN,
+              resolvedBy: adminObjectId,
+              resolvedAt: now,
+              resolutionNote: trimmedReason ?? 'Target content hidden directly by administrator.',
+            },
+          },
+          { session },
+        )
+        .exec();
+
+      await this.auditLogModel.create(
+        [
+          {
+            adminId: adminObjectId,
+            action: AdminAction.HIDE_CONTENT,
+            targetType: CONTENT_TO_AUDIT_TARGET[type],
+            targetId,
+            reason: trimmedReason,
+            metadata: { contentType: type },
+          },
+        ],
+        { session },
+      );
+    });
+
+    return {
+      hidden: true,
+      type,
+      id,
+      message: `${CONTENT_LABELS[type]} hidden and action recorded in the audit log.`,
     };
   }
 

@@ -10,5 +10,6 @@ export async function expireJournalPostCache(postId: string): Promise<void> {
     return;
   }
   updateTag(JOURNAL_CACHE_TAGS.post(postId));
+  updateTag(JOURNAL_CACHE_TAGS.postAll);
   updateTag(JOURNAL_CACHE_TAGS.authorAll);
 }

@@ -79,6 +79,7 @@ export function VisibilitySwitch({ itinerary, onUpdated }: VisibilitySwitchProps
     setPending(true);
     try {
       const updated = await updateItinerary(itinerary.id, { visibility });
+      expirePublicItinerary(itinerary.id);
       onUpdated(updated);
       if (visibility === "public") {
         toast("Itinerary published. Anyone can now find and clone it.");

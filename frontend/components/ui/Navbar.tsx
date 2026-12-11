@@ -9,6 +9,7 @@ import { Button, ButtonLink, LinkButton } from "./Button";
 import { Dialog } from "./Dialog";
 import { MenuIcon } from "./Icons";
 import { Wordmark } from "./Logo";
+import { NotificationBell } from "./NotificationBell";
 
 interface AvatarChipProps extends HTMLAttributes<HTMLSpanElement> {
   initials: string;
@@ -126,6 +127,7 @@ export function Navbar({
       }
       return (
         <>
+          <NotificationBell />
           {renderUsername()}
           {onSignOut && (
             <LinkButton

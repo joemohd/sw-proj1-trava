@@ -629,6 +629,11 @@ export class FlightSearchService {
       (flight.arrival.timestamp.getTime() - flight.departure.timestamp.getTime()) / 60000,
     );
 
+    let effectiveStatus = flight.status;
+    if (effectiveStatus === FlightStatus.SCHEDULED && flight.departure.timestamp <= new Date()) {
+      effectiveStatus = FlightStatus.DEPARTED;
+    }
+
     return {
       id: flight._id.toString(),
       airline: {
@@ -638,7 +643,7 @@ export class FlightSearchService {
         logoUrl: airline.logoUrl ?? null,
       },
       number: flight.number,
-      status: flight.status,
+      status: effectiveStatus,
       departure: {
         airportId: depAirport._id.toString(),
         iataCode: depAirport.iataCode,

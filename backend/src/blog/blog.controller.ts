@@ -27,6 +27,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { Public } from '../auth/decorators/public.decorator.js';
 import { imageUploadOptions } from '../common/upload/image-upload.options.js';
@@ -123,8 +124,9 @@ export class BlogController {
   getPost(
     @Param('id') postId: string,
     @Query() query: PostPageQueryDto,
+    @CurrentUser() user?: AuthenticatedUser,
   ): Promise<PublicPostDto> {
-    return this.publicBlogService.getPublicPost(postId, query.commentsPage);
+    return this.publicBlogService.getPublicPost(postId, query.commentsPage, user);
   }
 
   @Patch(':id')

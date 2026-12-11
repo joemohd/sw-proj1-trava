@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, PipelineStage, Types } from 'mongoose';
+import { isValidObjectId, Model, PipelineStage, Types } from 'mongoose';
 import {
   BlogPost,
   PostLike,
@@ -22,7 +22,7 @@ import {
   toImages,
   toObjectIdOr404,
 } from './blog.helpers.js';
-import { CommentsService } from './comments.service.js';
+import { CommentsService, type CommentViewer } from './comments.service.js';
 import type {
   AuthorPageDto,
   PublicPostDto,
@@ -194,7 +194,10 @@ export class PublicBlogService {
           localField: '_id',
           foreignField: 'postId',
           as: 'commentStats',
-          pipeline: [{ $count: 'n' }],
+          pipeline: [
+            { $match: { isHidden: { $ne: true } } },
+            { $count: 'n' },
+          ],
         },
       },
       {
@@ -232,6 +235,7 @@ export class PublicBlogService {
   async getPublicPost(
     postId: string,
     commentsPage: number,
+    viewer?: CommentViewer,
   ): Promise<PublicPostDto> {
     const post = await findPublicPost(this.postModel, this.userModel, postId);
 
@@ -249,7 +253,16 @@ export class PublicBlogService {
       itineraryPromise = Promise.resolve(null);
     }
 
-    const [author, tags, likeCount, comments, itinerary] = await Promise.all([
+    let likedPromise: Promise<unknown>;
+    if (viewer?.id && isValidObjectId(viewer.id)) {
+      likedPromise = this.likeModel
+        .exists({ postId: post._id, userId: new Types.ObjectId(viewer.id) })
+        .exec();
+    } else {
+      likedPromise = Promise.resolve(null);
+    }
+
+    const [author, tags, likeCount, likedDoc, comments, itinerary] = await Promise.all([
       this.userModel
         .findById(post.userId)
         .select('fullName')
@@ -261,7 +274,8 @@ export class PublicBlogService {
         .lean<LeanTagName[]>()
         .exec(),
       this.likeModel.countDocuments({ postId: post._id }).exec(),
-      this.commentsService.listForPost(post._id, commentsPage),
+      likedPromise,
+      this.commentsService.listForPost(post._id, commentsPage, viewer),
       itineraryPromise,
     ]);
 
@@ -288,6 +302,7 @@ export class PublicBlogService {
       createdAt: timestamps.createdAt,
       updatedAt: timestamps.updatedAt,
       likeCount,
+      liked: Boolean(likedDoc),
       comments,
       itinerary: itineraryDto,
     };

@@ -47,13 +47,30 @@ export function CreateModeratorDialog({
       return;
     }
     const controller = new AbortController();
-    listAdminProviders({ page: 1 }, { signal: controller.signal })
-      .then((res) => {
-        if (!controller.signal.aborted) {
-          setProviders(res.items);
+    (async () => {
+      try {
+        const firstPage = await listAdminProviders(
+          { page: 1 },
+          { signal: controller.signal },
+        );
+        const allItems = [...firstPage.items];
+        for (let p = 2; p <= firstPage.totalPages; p += 1) {
+          if (controller.signal.aborted) {
+            return;
+          }
+          const nextPage = await listAdminProviders(
+            { page: p },
+            { signal: controller.signal },
+          );
+          allItems.push(...nextPage.items);
         }
-      })
-      .catch(() => {});
+        if (!controller.signal.aborted) {
+          setProviders(allItems);
+        }
+      } catch {
+        // Ignore provider load errors
+      }
+    })();
     return () => controller.abort();
   }, [open]);
 

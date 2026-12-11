@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { AuthCardSkeleton } from "@/components/auth/AuthParts";
 import { ResetPasswordForm } from "@/components/auth/ResetPasswordForm";
 
 export const metadata: Metadata = {
@@ -7,11 +9,27 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-export default async function ResetPasswordPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ token?: string | string[] }>;
-}) {
+interface ResetPasswordSearchParams {
+  token?: string | string[];
+}
+
+interface ResetPasswordPageProps {
+  searchParams: Promise<ResetPasswordSearchParams>;
+}
+
+async function ResetPasswordContent({ searchParams }: ResetPasswordPageProps) {
   const { token } = await searchParams;
-  return <ResetPasswordForm token={typeof token === "string" ? token : undefined} />;
+  let tokenValue: string | undefined;
+  if (typeof token === "string") {
+    tokenValue = token;
+  }
+  return <ResetPasswordForm token={tokenValue} />;
+}
+
+export default function ResetPasswordPage({ searchParams }: ResetPasswordPageProps) {
+  return (
+    <Suspense fallback={<AuthCardSkeleton />}>
+      <ResetPasswordContent searchParams={searchParams} />
+    </Suspense>
+  );
 }

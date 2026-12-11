@@ -1127,6 +1127,60 @@ paths:
       summary: Delete any post, comment, review or itinerary directly (GEN-10)
       tags:
         - Admin
+  /api/admin/content/{type}/{id}/hide:
+    patch:
+      description: >-
+        Hides the target content item so it is visible only to its author and admins, resolves any open reports on the
+        item, and writes an audit log entry (GEN-07).
+      operationId: AdminModerationController_hideContent
+      parameters:
+        - name: type
+          required: true
+          in: path
+          description: Content type (post, comment, review or itinerary)
+          schema:
+            enum:
+              - post
+              - comment
+              - review
+              - itinerary
+            type: string
+            example: post
+        - name: id
+          required: true
+          in: path
+          description: Id of the content item to hide
+          schema:
+            example: 665f1c2e9b1e8a0012345682
+            type: string
+        - name: reason
+          required: false
+          in: query
+          description: Optional reason recorded in the admin audit log
+          schema:
+            maxLength: 1000
+            example: Abusive content removed by admin.
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HideContentResponseDto'
+        '400':
+          description: Invalid content type or id
+        '401':
+          description: Not logged in
+        '403':
+          description: Administrator access required
+        '404':
+          description: Content item not found
+      security:
+        - cookie: []
+      summary: Hide any post, comment, review or itinerary directly (GEN-10)
+      tags:
+        - Admin
   /api/reports:
     post:
       description: >-
@@ -6444,6 +6498,31 @@ components:
         - summary
         - isHidden
         - author
+    HideContentResponseDto:
+      type: object
+      properties:
+        hidden:
+          type: boolean
+          example: true
+        type:
+          type: string
+          enum:
+            - post
+            - comment
+            - review
+            - itinerary
+          example: post
+        id:
+          type: string
+          example: 665f1c2e9b1e8a0012345682
+        message:
+          type: string
+          example: Post hidden and action recorded in the audit log.
+      required:
+        - hidden
+        - type
+        - id
+        - message
     DeleteContentResponseDto:
       type: object
       properties:
@@ -6897,6 +6976,8 @@ components:
           type: string
         likeCount:
           type: number
+        liked:
+          type: boolean
         comments:
           description: Comments in chronological order.
           allOf:
@@ -6916,6 +6997,7 @@ components:
         - createdAt
         - updatedAt
         - likeCount
+        - liked
         - comments
     UpdatePostDto:
       type: object

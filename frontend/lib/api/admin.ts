@@ -1,12 +1,12 @@
 import { apiFetch, type ApiFetchOptions } from "./client";
 import type { MessageResponse, UserRole } from "./auth";
 
-export type AccountStatus = "active" | "suspended" | "deactivated";
+export type AccountStatus = "active" | "suspended" | "inactive";
 export type ProviderStatus = "active" | "deactivated";
 export type AdminProviderType = "airline" | "hotel";
 export type AdminBookingType = "flight" | "hotel";
 export type ModeratedContentType = "post" | "comment" | "review" | "itinerary";
-export type ReportStatus = "open" | "resolved" | "dismissed";
+export type ReportStatus = "open" | "dismissed" | "hidden" | "deleted";
 export type ReportResolution = "dismiss" | "hide" | "delete";
 
 export interface AdminAccount {
@@ -446,6 +446,28 @@ export interface DeleteAdminContentResponse {
   type: ModeratedContentType;
   id: string;
   message: string;
+}
+
+export interface HideAdminContentResponse {
+  hidden: boolean;
+  type: ModeratedContentType;
+  id: string;
+  message: string;
+}
+
+export function hideAdminContent(
+  type: ModeratedContentType,
+  id: string,
+  reason?: string,
+): Promise<HideAdminContentResponse> {
+  let params: ApiFetchOptions["params"];
+  if (reason) {
+    params = { reason };
+  }
+  return apiFetch<HideAdminContentResponse>(`${adminContentPath(type, id)}/hide`, {
+    method: "PATCH",
+    params,
+  });
 }
 
 export function deleteAdminContent(

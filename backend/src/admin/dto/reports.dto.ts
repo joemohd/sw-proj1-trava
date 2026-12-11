@@ -207,3 +207,17 @@ export class DeleteContentResponseDto {
   @ApiProperty({ example: 'Post deleted and action recorded in the audit log.' })
   message: string;
 }
+
+export class HideContentResponseDto {
+  @ApiProperty({ example: true })
+  hidden: boolean;
+
+  @ApiProperty({ enum: ModeratedContentType, example: ModeratedContentType.POST })
+  type: ModeratedContentType;
+
+  @ApiProperty({ example: '665f1c2e9b1e8a0012345682' })
+  id: string;
+
+  @ApiProperty({ example: 'Post hidden and action recorded in the audit log.' })
+  message: string;
+}

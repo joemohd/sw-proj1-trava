@@ -43,13 +43,13 @@ export class JwtAuthGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    if (isPublic) {
-      return true;
-    }
 
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const token = this.extractToken(request);
     if (!token) {
+      if (isPublic) {
+        return true;
+      }
       throw new UnauthorizedException('Missing access token.');
     }
 
@@ -57,10 +57,16 @@ export class JwtAuthGuard implements CanActivate {
     try {
       payload = await this.jwtService.verifyAsync<JwtPayload>(token);
     } catch {
+      if (isPublic) {
+        return true;
+      }
       throw new UnauthorizedException('Invalid or expired access token.');
     }
 
     if (payload?.type !== 'access' || !isValidObjectId(payload.sub)) {
+      if (isPublic) {
+        return true;
+      }
       throw new UnauthorizedException('Invalid access token.');
     }
 
@@ -71,15 +77,27 @@ export class JwtAuthGuard implements CanActivate {
       .exec();
 
     if (!user) {
+      if (isPublic) {
+        return true;
+      }
       throw new UnauthorizedException('Account no longer exists.');
     }
     if (isBlocked(user.status)) {
+      if (isPublic) {
+        return true;
+      }
       throw new ForbiddenException(blockedStatusMessage(user.status));
     }
     if ((payload.sessionVersion ?? 0) !== (user.sessionVersion ?? 0)) {
+      if (isPublic) {
+        return true;
+      }
       throw new UnauthorizedException(MESSAGES.sessionExpired);
     }
     if (user.mustChangePassword) {
+      if (isPublic) {
+        return true;
+      }
       throw new ForbiddenException({ message: MESSAGES.passwordChangeRequired, mustChangePassword: true });
     }
 

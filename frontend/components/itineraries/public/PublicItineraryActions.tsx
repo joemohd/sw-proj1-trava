@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, ButtonLink, LinkButton, useToast } from "@/components/ui";
+import { FavouriteButton } from "@/components/favourites/FavouriteButton";
 import { ApiError, cloneItinerary } from "@/lib/api";
 import { useCachedAuthUser } from "@/lib/auth/session-store";
 import { loginWithNext, ROUTES } from "@/lib/routes";
@@ -25,6 +26,7 @@ export function PublicItineraryActions({ itineraryId, authorId }: PublicItinerar
   if (user && user.id === authorId) {
     return (
       <div className="itn-actions">
+        <FavouriteButton itemType="itinerary" itemId={itineraryId} />
         <ButtonLink href={ROUTES.editItinerary(itineraryId)} variant="primary" size="sm">
           Edit itinerary
         </ButtonLink>
@@ -86,6 +88,7 @@ export function PublicItineraryActions({ itineraryId, authorId }: PublicItinerar
 
   return (
     <div className="itn-actions">
+      <FavouriteButton itemType="itinerary" itemId={itineraryId} />
       <Button
         variant="primary"
         size="sm"

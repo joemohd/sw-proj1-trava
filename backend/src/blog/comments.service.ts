@@ -4,10 +4,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { isValidObjectId, Model, Types } from 'mongoose';
 import { BlogPost } from '../database/schemas/blog-post.schema.js';
 import { Comment } from '../database/schemas/comment.schema.js';
-import { User, UserActivityStatus } from '../database/schemas/user.schema.js';
+import { User, UserActivityStatus, UserRole } from '../database/schemas/user.schema.js';
 import { PAGE_SIZE } from './blog.constants.js';
 import {
   DELETED_USER_NAME,
@@ -35,6 +35,11 @@ interface CommentRecord {
   updatedAt: Date;
 }
 
+export interface CommentViewer {
+  id?: string;
+  role?: UserRole;
+}
+
 @Injectable()
 export class CommentsService {
   constructor(
@@ -60,8 +65,19 @@ export class CommentsService {
   async listForPost(
     postId: Types.ObjectId,
     page: number,
+    viewer?: CommentViewer,
   ): Promise<CommentsPageDto> {
-    const filter = { postId };
+    const filter: Record<string, unknown> = { postId };
+    if (viewer?.role === UserRole.ADMIN) {
+      // Admins can view hidden comments (GEN-10)
+    } else if (viewer?.id && isValidObjectId(viewer.id)) {
+      filter.$or = [
+        { isHidden: { $ne: true } },
+        { userId: new Types.ObjectId(viewer.id) },
+      ];
+    } else {
+      filter.isHidden = { $ne: true };
+    }
     const [total, comments] = await Promise.all([
       this.commentModel.countDocuments(filter).exec(),
       this.commentModel

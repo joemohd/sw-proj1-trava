@@ -192,6 +192,9 @@ export class PublicPostDto {
   @ApiProperty()
   likeCount: number;
 
+  @ApiProperty()
+  liked: boolean;
+
   @ApiProperty({
     type: CommentsPageDto,
     description: 'Comments in chronological order.',

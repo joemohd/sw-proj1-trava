@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -20,6 +21,8 @@ import { Flight } from '../database/schemas/flight.schema.js';
 import { Airline, Hotel, Room } from '../database/schemas/provider.schema.js';
 import { FLIGHT_CHANGE_PURPOSE } from '../flight-bookings/flight-bookings.constants.js';
 import { FlightBookingsService } from '../flight-bookings/flight-bookings.service.js';
+import { NotificationType } from '../database/schemas/notification.schema.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import {
   BookingPoliciesResponseDto,
   BookingType,
@@ -38,6 +41,8 @@ interface BookingRecord {
   userId: Types.ObjectId;
   status: BookingStatus;
   cost: number;
+  name?: string;
+  reference?: string;
   payment: Payment | null;
   policiesAcceptedAt: Date | null;
   holdExpiresAt?: Date | null;
@@ -151,6 +156,7 @@ export class PaymentsService {
     private readonly flightBookingsService: FlightBookingsService,
     private readonly stripeService: StripeService,
     private readonly refundsService: RefundsService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async getPolicies(userId: string, type: BookingType, bookingId: string): Promise<BookingPoliciesResponseDto> {
@@ -320,6 +326,7 @@ export class PaymentsService {
     }
     if (confirmed) {
       this.logger.log(`${type} booking ${bookingId} confirmed by payment ${intent.id}.`);
+      await this.sendBookingConfirmedNotification(type, booking);
       return;
     }
     const current = await model.findById(booking._id).select('status').lean<BookingStatusLean>().exec();
@@ -334,6 +341,43 @@ export class PaymentsService {
       paymentIntentId: intent.id,
       amount: intent.amount_received,
     });
+  }
+
+  private async sendBookingConfirmedNotification(type: BookingType, booking: BookingRecord): Promise<void> {
+    if (!this.notificationsService) {
+      return;
+    }
+    let kindLabel: string;
+    if (type === 'flight') {
+      kindLabel = 'Flight booking';
+    } else {
+      kindLabel = 'Hotel reservation';
+    }
+    let refPart = '';
+    if (booking.reference) {
+      refPart = ` (Ref: ${booking.reference})`;
+    }
+    let namePart = '';
+    if (booking.name) {
+      namePart = ` for ${booking.name}`;
+    }
+    try {
+      await this.notificationsService.create({
+        userId: booking.userId,
+        type: NotificationType.BOOKING_CONFIRMED,
+        title: `${kindLabel} confirmed`,
+        message: `Your ${kindLabel.toLowerCase()}${namePart}${refPart} is confirmed.`,
+        metadata: {
+          bookingType: type,
+          bookingId: booking._id.toString(),
+          reference: booking.reference ?? null,
+        },
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to send confirmation notification for ${type} booking ${booking._id.toString()}: ${String(error)}`,
+      );
+    }
   }
 
   private async confirmHotel(bookingId: Types.ObjectId): Promise<boolean> {
