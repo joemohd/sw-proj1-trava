@@ -3,7 +3,9 @@ import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
 import referenceData from '../src/database/seed/reference-data.json' with { type: 'json' };
 import mockData from '../src/database/seed/mock-data.json' with { type: 'json' };
-import seedData from '../src/database/seed/seed-data.json' with { type: 'json' };
+import demoData from '../src/database/seed/seed-data.json' with { type: 'json' };
+import { evaluationEmail, evaluationFixtures } from './evaluation-fixtures.mjs';
+import { seedEvaluationHistory } from './seed-evaluation-history.mjs';
 
 import { AirportSchema } from '../dist/database/schemas/airport.schema.js';
 import {
@@ -57,9 +59,32 @@ const ADMIN_USERNAME = (process.env.SEED_ADMIN_USERNAME || 'admin').trim().toLow
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || 'AdminPass123';
 const ADMIN_NAME = (process.env.SEED_ADMIN_NAME || 'Platform Admin').trim();
 const DEMO_USER_PASSWORD = process.env.SEED_DEMO_PASSWORD || 'SeedPass123!';
+const evaluationDate = process.env.SEED_EVALUATION_DATE;
+const evaluationDay = evaluationDate ? new Date(`${evaluationDate}T00:00:00Z`) : null;
+if (evaluationDay && (!/^\d{4}-\d{2}-\d{2}$/.test(evaluationDate) ||
+    !Number.isFinite(evaluationDay.getTime()) || evaluationDay.toISOString().slice(0, 10) !== evaluationDate)) {
+    throw new Error('SEED_EVALUATION_DATE must be a valid YYYY-MM-DD date.');
+}
+const evaluationSlot = process.env.SEED_EVALUATION_SLOT;
+if (evaluationSlot && (!evaluationDay || !/^[a-z0-9]{1,20}$/.test(evaluationSlot))) {
+    throw new Error('SEED_EVALUATION_SLOT requires a date and 1–20 lowercase letters or digits.');
+}
+let evaluationDb = null;
+if (evaluationDay) {
+    evaluationDb = `trava_evaluation_${evaluationDate.replaceAll('-', '')}`;
+    if (evaluationSlot) {
+        evaluationDb += `_${evaluationSlot}`;
+    }
+}
+const seedData = { ...demoData };
+if (evaluationDay) {
+    for (const [key, entries] of Object.entries(evaluationFixtures(demoData))) {
+        seedData[key] = [...demoData[key], ...entries];
+    }
+}
 
 function utcDateOffset(daysFromNow, hour = 0, minute = 0) {
-    const now = new Date();
+    const now = evaluationDay ?? new Date();
     return new Date(
         Date.UTC(
             now.getUTCFullYear(),
@@ -99,7 +124,7 @@ function buildSeatMap(rows, columns) {
 
 let connection;
 try {
-    connection = await mongoose.createConnection(uri).asPromise();
+    connection = await mongoose.createConnection(uri, evaluationDb ? { dbName: evaluationDb } : {}).asPromise();
 
     const Currency = connection.model('Currency', CurrencySchema);
     const Country = connection.model('Country', CountrySchema);
@@ -185,6 +210,11 @@ try {
     const allCities = [...mockData.cities, ...seedData.extraCities];
     const allAirports = [...mockData.airports, ...seedData.extraAirports];
     const allAttractions = [...mockData.attractions, ...seedData.extraAttractions];
+    if (evaluationDay) {
+        // Real place names/codes; these are fallback records, not an official ID import.
+        allCities.push({ name: 'Luxor', countryCode: 'EG', timeZone: 'Africa/Cairo' });
+        allAirports.push({ iataCode: 'LXR', name: 'Luxor International Airport', cityName: 'Luxor', countryCode: 'EG' });
+    }
 
     await City.bulkWrite(
         allCities.map(({ name, countryCode, timeZone }) => {
@@ -284,7 +314,7 @@ try {
             username: spec.username.trim().toLowerCase(),
             passwordHash: demoPasswordHash,
             role,
-            status: UserActivityStatus.ACTIVE,
+            status: spec.suspended ? UserActivityStatus.SUSPENDED : UserActivityStatus.ACTIVE,
             isVerified: true,
             mustChangePassword: false,
             countryOfOriginId: countryIds.get(spec.countryCode) ?? defaultCountryId,
@@ -305,6 +335,11 @@ try {
     for (const traveller of seedData.travellers) {
         const id = await ensureUser(traveller, UserRole.USER);
         userIdsByEmail.set(traveller.emailAddress.toLowerCase(), id);
+    }
+    if (evaluationDay) {
+        await User.updateOne({ _id: userIdsByEmail.get(evaluationEmail('U4')) }, {
+            $set: { loginAttempts: 5, loginAttemptsResetAt: new Date(Date.now() + 15 * 60_000) },
+        });
     }
 
     const airlineIdsByIata = new Map();
@@ -354,29 +389,22 @@ try {
                 departureTime.getTime() + flightSpec.durationMinutes * 60 * 1000,
             );
 
+            const cabins = [{
+                name: CabinType.ECONOMY, freeBagWeight: 23, freeBagCount: 1, seatPrice: flightSpec.economyPrice,
+                seats: flightSpec.lastSeat ? buildSeatMap(1, ['A']) : buildSeatMap(6, ['A', 'B', 'C', 'D', 'E', 'F']),
+            }];
+            if (!flightSpec.economyOnly) {
+                cabins.push({ name: CabinType.BUSINESS, freeBagWeight: 30, freeBagCount: 2,
+                    seatPrice: flightSpec.businessPrice, seats: buildSeatMap(3, ['A', 'C', 'D', 'F']) });
+            }
             await Flight.create({
-                status: FlightStatus.SCHEDULED,
+                status: departureTime < new Date() ? FlightStatus.DEPARTED : FlightStatus.SCHEDULED,
                 airlineId,
                 number: flightSpec.number,
                 departure: { airportId: departureAirportId, timestamp: departureTime },
                 arrival: { airportId: arrivalAirportId, timestamp: arrivalTime },
                 maxBagWeight: flightSpec.maxBagWeight,
-                cabins: [
-                    {
-                        name: CabinType.ECONOMY,
-                        freeBagWeight: 23,
-                        freeBagCount: 1,
-                        seatPrice: flightSpec.economyPrice,
-                        seats: buildSeatMap(6, ['A', 'B', 'C', 'D', 'E', 'F']),
-                    },
-                    {
-                        name: CabinType.BUSINESS,
-                        freeBagWeight: 30,
-                        freeBagCount: 2,
-                        seatPrice: flightSpec.businessPrice,
-                        seats: buildSeatMap(3, ['A', 'C', 'D', 'F']),
-                    },
-                ],
+                cabins,
             });
             flightsCreated += 1;
         }
@@ -419,7 +447,7 @@ try {
             const roomType = await RoomType.findOneAndUpdate(
                 { hotelId: hotel._id, name: roomSpec.type },
                 { $setOnInsert: { hotelId: hotel._id, name: roomSpec.type } },
-                { upsert: true, new: true },
+                { upsert: true, returnDocument: 'after' },
             ).lean();
 
             await Room.findOneAndUpdate(
@@ -433,7 +461,7 @@ try {
                         maxOccupancy: roomSpec.maxOccupancy,
                         pricePerNight: roomSpec.pricePerNight,
                         availability: availabilityWindow,
-                        blockedDates: [],
+                        blockedDates: roomSpec.blocked ? [{ startDate: utcDateOffset(5), endDate: utcDateOffset(8) }] : [],
                         status: RoomStatus.ACTIVE,
                     },
                 },
@@ -458,7 +486,7 @@ try {
                     time: act.time ?? null,
                     cost: act.cost ?? null,
                     currency: act.currency ?? null,
-                    imageUrls: [],
+                    imageUrls: act.imageUrls ?? [],
                 })),
                 budgets: (day.budgets ?? []).map((b) => ({
                     category: b.category,
@@ -478,15 +506,22 @@ try {
                 dayId: days[tc.dayIndex]._id,
             }));
 
+            let clonedFrom = null;
+            if (itinSpec.cloneOf) {
+                const original = seedData.itineraries.find(({ title }) => title === itinSpec.cloneOf);
+                const author = seedData.travellers.find(({ emailAddress }) => emailAddress === original.authorEmail);
+                clonedFrom = { itineraryId: itineraryIdsByTitle.get(original.title),
+                    authorId: userIdsByEmail.get(author.emailAddress), authorName: author.fullName, title: original.title };
+            }
             const created = await Itinerary.create({
                 userId,
                 title: itinSpec.title,
                 countries: itinSpec.countries,
                 startDate: utcDateOffset(itinSpec.daysFromNow),
-                visibility: ItineraryVisibility.PUBLIC,
+                visibility: itinSpec.visibility ?? ItineraryVisibility.PUBLIC,
                 days,
                 transportCosts,
-                clonedFrom: null,
+                clonedFrom,
                 isHidden: false,
             });
             existing = { _id: created._id };
@@ -508,6 +543,7 @@ try {
     const tagIdsByName = new Map(tagDocs.map(({ _id, name }) => [name, _id]));
 
     let postsCreated = 0;
+    const postIdsByTitle = new Map();
     for (const postSpec of seedData.posts) {
         const userId = userIdsByEmail.get(postSpec.authorEmail.toLowerCase());
         let post = await BlogPost.findOne({ userId, title: postSpec.title }).select('_id').lean();
@@ -516,10 +552,13 @@ try {
                 userId,
                 title: postSpec.title,
                 body: postSpec.body,
-                status: PostStatus.PUBLISHED,
+                status: postSpec.status ?? PostStatus.PUBLISHED,
                 tagIds: postSpec.tags.map((t) => tagIdsByName.get(t.toLowerCase())).filter(Boolean),
-                imageUrls: [],
+                imageUrls: postSpec.imageUrls ?? [],
             };
+            if (postSpec.daysFromNow !== undefined) {
+                payload.createdAt = utcDateOffset(postSpec.daysFromNow);
+            }
             if (postSpec.itineraryTitle && itineraryIdsByTitle.has(postSpec.itineraryTitle)) {
                 payload.itineraryId = itineraryIdsByTitle.get(postSpec.itineraryTitle);
             }
@@ -527,6 +566,7 @@ try {
             post = { _id: created._id };
             postsCreated += 1;
         }
+        postIdsByTitle.set(postSpec.title, post._id);
 
         for (const likerEmail of postSpec.likedBy ?? []) {
             const likerId = userIdsByEmail.get(likerEmail.toLowerCase());
@@ -564,6 +604,13 @@ try {
         }
     }
 
+    if (evaluationDay) {
+        await seedEvaluationHistory({ connection, User, Hotel, Room, Flight, Comment, adminId: adminUser._id,
+            userIdsByEmail, postIdsByTitle, itineraryIdsByTitle, utcDateOffset, airlineIdsByIata,
+            demoPassword: DEMO_USER_PASSWORD });
+        console.log(`Evaluation database: ${evaluationDb} (D = ${evaluationDate}).`);
+    }
+
     console.log(
         [
             'Database seed complete:',
@@ -571,8 +618,7 @@ try {
             `  - Geography: ${allCities.length} cities, ${allAirports.length} airports, ${allAttractions.length} attractions`,
             `  - Accounts: 1 admin (${ADMIN_EMAIL}), ${seedData.travellers.length} travellers, ${seedData.airlines.length} airline moderators, ${seedData.hotels.length} hotel moderators`,
             `  - Inventory: ${seedData.airlines.length} airlines, ${seedData.flights.length} flights (${flightsCreated} new), ${seedData.hotels.length} hotels, ${roomsUpserted} rooms`,
-            `  - Community: ${seedData.itineraries.length} public itineraries, ${seedData.posts.length} journal posts (${postsCreated} new)`,
-            `  - Demo password for seeded travellers & moderators: ${DEMO_USER_PASSWORD}`,
+            `  - Community: ${seedData.itineraries.length} itineraries, ${seedData.posts.length} journal posts (${postsCreated} new)`,
         ].join('\n'),
     );
 } catch (error) {
