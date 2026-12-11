@@ -39,7 +39,6 @@ import {
   formatShortDateUtc,
   parseLocalTime,
 } from "@/lib/format";
-import { hotelCheckoutHref } from "@/lib/hotels/booking";
 import { formatTime, guestsLabel, plural } from "@/lib/hotels/reservations";
 import { ROUTES } from "@/lib/routes";
 import { BookingsSkeleton } from "./BookingsSkeleton";
@@ -318,7 +317,7 @@ function HotelLedgerCard({
           {pending && (
             <>
               <ButtonLink
-                href={hotelCheckoutHref(reservation.id)}
+                href={ROUTES.hotelBookingPay(reservation.id)}
                 variant="primary"
                 size="sm"
               >

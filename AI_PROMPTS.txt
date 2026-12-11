@@ -800,3 +800,17 @@ Checks run: eslint clean on the new files and npm run lint clean; npm run build 
 End-to-end test (prompt: "test everything"): Claude ran the backend against a separate local database with seeded bookings and clicked through all four pages in the browser, including a cancellation, a seat conflict (a seat taken in the database just before saving), a cheaper flight change and 375px phone width. It found and fixed: refund cards without styles (payments.css not loaded), "Pending payment hold" on expired unpaid bookings, a seat draft that kept retrying a seat someone else took after a 409, "is being refunded" shown when the refund had failed, flight numbers written two ways in the change dialog, and a 19px sideways overflow on the change page. Not tested: paying a fare difference and real refunds, because only a placeholder Stripe key was available.
 My review: [what you checked yourself]
 ================================================
+
+STUDENT: Eyad Nader
+DATE: 2026-12-11
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: Final pre-submission check on dev, then fix what it found: on a new branch fix/bookings-hotel-pay-link, make MyBookingsView.tsx use ROUTES.hotelBookingPay(reservation.id) and remove the hotelCheckoutHref import, nothing else. Lint and build must pass, and /bookings must load on the dev server.
+
+------------------------------------------------
+
+RESPONSE: The check found that the production build of dev failed: the new /bookings page (#56) imported hotelCheckoutHref, which #55 had removed, and the two merged without a git conflict. Replaced the one use and removed the import. Lint and build pass. On the dev server, with a stand-in API returning one held hotel booking, /bookings loads at 1280 and 375 and "Complete payment" links to /bookings/hotels/[id]/pay.
+
+================================================
