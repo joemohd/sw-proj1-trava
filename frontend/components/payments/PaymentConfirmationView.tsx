@@ -33,6 +33,7 @@ import {
   type HotelReservationDetail,
   type Payment,
 } from "@/lib/api";
+import { flightSearchForBooking, hotelSearchForBooking } from "@/lib/bookings/recovery";
 import { ROUTES } from "@/lib/routes";
 import {
   BOOKING_TYPE_LABEL,
@@ -206,6 +207,22 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
   if (payment) {
     view = deriveView(payment, holdExpired || state.holdRemaining === 0);
   }
+  const [recovery, setRecovery] = useState<{ bookingId: string; href: string }>();
+  const closedBookingId = view === "expired" || view === "cancelled" ? payment?.bookingId : undefined;
+  const bookingType = payment?.bookingType;
+
+  useEffect(() => {
+    if (!closedBookingId || !bookingType) return;
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    const result = bookingType === "flight"
+      ? getMyFlightBooking(closedBookingId, options).then(flightSearchForBooking)
+      : getMyHotelBooking(closedBookingId, options).then(hotelSearchForBooking);
+    result.then((href) => {
+      if (!controller.signal.aborted) setRecovery({ bookingId: closedBookingId, href });
+    }).catch(() => { /* Generic search remains available. */ });
+    return () => controller.abort();
+  }, [bookingType, closedBookingId]);
 
   useEffect(() => {
     if (loading || view !== "verifying" || pollCount >= VERIFY_POLL_MAX_ATTEMPTS) {
@@ -297,10 +314,9 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
   const typeLabel = BOOKING_TYPE_LABEL[payment.bookingType];
   const amount = formatPaymentAmount(payment.amount, payment.currency);
   const checkoutHref = ROUTES.paymentCheckout(payment.bookingType, payment.bookingId);
-  let searchHref: string = ROUTES.hotels;
-  if (payment.bookingType === "flight") {
-    searchHref = ROUTES.flights;
-  }
+  const searchHref = recovery?.bookingId === payment.bookingId
+    ? recovery.href
+    : payment.bookingType === "flight" ? ROUTES.flights : ROUTES.hotels;
   let refreshError: string | null = null;
   if (!loading && state.error?.kind === "other") {
     refreshError = state.error.message;

@@ -14,8 +14,13 @@ interface EditJournalPostRouteParams {
   id: string;
 }
 
+interface EditJournalPostSearchParams {
+  resume?: string | string[];
+}
+
 interface EditJournalPostPageProps {
   params: Promise<EditJournalPostRouteParams>;
+  searchParams: Promise<EditJournalPostSearchParams>;
 }
 
 function EditPostPageFallback() {
@@ -30,17 +35,18 @@ function EditPostPageFallback() {
   );
 }
 
-async function EditPostParamsBridge({ params }: EditJournalPostPageProps) {
-  const { id } = await params;
-  return <EditPostView postId={id} />;
+async function EditPostParamsBridge({ params, searchParams }: EditJournalPostPageProps) {
+  const [{ id }, { resume }] = await Promise.all([params, searchParams]);
+  return <EditPostView postId={id} recovery={resume === "attachments" || resume === "publish" ? resume : undefined} />;
 }
 
 export default function EditJournalPostPage({
   params,
+  searchParams,
 }: EditJournalPostPageProps) {
   return (
     <Suspense fallback={<EditPostPageFallback />}>
-      <EditPostParamsBridge params={params} />
+      <EditPostParamsBridge params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

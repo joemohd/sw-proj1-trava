@@ -44,6 +44,7 @@ export interface RegisterPayload {
   acceptedTerms: boolean;
   phoneNumber?: string;
   countryOfOriginId: string;
+  next?: string;
 }
 
 export interface AuthUserResponse {
@@ -86,11 +87,12 @@ export function verifyEmail(token: string, options?: ApiFetchOptions) {
 export function resendVerification(
   emailAddress: string,
   options?: ApiFetchOptions,
+  next?: string,
 ) {
   return apiFetch<MessageResponse>("/auth/resend-verification", {
     ...options,
     method: "POST",
-    body: { emailAddress: emailAddress.trim() },
+    body: { emailAddress: emailAddress.trim(), ...(next ? { next } : {}) },
   });
 }
 
@@ -120,7 +122,7 @@ export function getMyProfile(options?: ApiFetchOptions) {
 
 export async function getCurrentUser(): Promise<UserProfile | null> {
   try {
-    return await getAuthMe();
+    return await getAuthMe({ surfaceRefreshFailure: true });
   } catch (error) {
     if (
       error instanceof ApiError &&
@@ -130,4 +132,32 @@ export async function getCurrentUser(): Promise<UserProfile | null> {
     }
     throw error;
   }
+}
+
+export function requestPasswordReset(emailAddress: string) {
+  return apiFetch<MessageResponse>("/auth/forgot-password", {
+    method: "POST", body: { emailAddress: emailAddress.trim() },
+  });
+}
+
+export function resetPassword(token: string, newPassword: string) {
+  return apiFetch<MessageResponse>("/auth/reset-password", {
+    method: "POST", body: { token, newPassword },
+  });
+}
+
+export function changePassword(currentPassword: string, newPassword: string) {
+  return apiFetch<MessageResponse>("/auth/change-password", {
+    method: "PATCH", body: { currentPassword, newPassword },
+  });
+}
+
+export function updateMyProfile(body: { fullName?: string; phoneNumber?: string; preferredCurrency?: string }) {
+  return apiFetch<MyProfile>("/users/me", { method: "PATCH", body });
+}
+
+export async function deactivateMyAccount() {
+  const response = await apiFetch<MessageResponse>("/users/me", { method: "DELETE", body: { confirm: true } });
+  clearAllSessionState();
+  return response;
 }

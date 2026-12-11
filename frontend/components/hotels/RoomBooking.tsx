@@ -34,7 +34,7 @@ import {
   type RoomSelection,
 } from "@/lib/hotels/booking";
 import { todayIsoUtc, validateStayDates, type StayErrors } from "@/lib/hotels/stay";
-import { loginWithNext, ROUTES } from "@/lib/routes";
+import { authHref, loginWithNext, ROUTES } from "@/lib/routes";
 
 export interface StayDateRange {
   checkIn: string;
@@ -87,6 +87,19 @@ const CHILD_AGE_OPTIONS = Array.from({ length: MAX_CHILD_AGE + 1 }, (_, age) => 
 });
 
 const UNSET_AGE = -1;
+const ROOM_DRAFT_KEY = "trava:hotel-room-draft";
+const ROOM_DRAFT_TTL_MS = 30 * 60_000;
+
+type RoomDraft = { path: string; expiresAt: number; selection: RoomSelection };
+
+function rememberRoomDraft(path: string, selection: RoomSelection) {
+  try {
+    const draft: RoomDraft = { path, selection, expiresAt: Date.now() + ROOM_DRAFT_TTL_MS };
+    window.sessionStorage.setItem(ROOM_DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // The page remains usable without tab storage.
+  }
+}
 
 function roomTitle(room: AvailableHotelRoomWithTotal) {
   if (room.type) {
@@ -136,13 +149,36 @@ export function RoomBooking({
     { adults: 0, children: 0 },
   );
 
-  const currentPath = () => {
+  const currentPath = (() => {
     const query = searchParams.toString();
-    if (query) {
-      return `${pathname}?${query}`;
+    return `${pathname}${query ? `?${query}` : ""}`;
+  })();
+
+  // Guest input only, not identity/payment data. One tab, one return, no URL exposure.
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(ROOM_DRAFT_KEY);
+      const draft = raw ? JSON.parse(raw) as RoomDraft : null;
+      if (!draft) return;
+      if (draft.expiresAt <= Date.now()) {
+        window.sessionStorage.removeItem(ROOM_DRAFT_KEY);
+      } else if (draft.path === currentPath) {
+        const frame = window.requestAnimationFrame(() => {
+          setRawSelection((existing) => Object.keys(existing).length ? existing : draft.selection);
+          try {
+            window.sessionStorage.removeItem(ROOM_DRAFT_KEY);
+          } catch {
+            // Storage may be disabled.
+          }
+        });
+        return () => window.cancelAnimationFrame(frame);
+      }
+    } catch {
+      // The page remains usable without tab storage.
     }
-    return pathname;
-  };
+  }, [currentPath]);
+
+  const rememberSelection = () => rememberRoomDraft(currentPath, selection);
 
   const handleDatesSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -194,9 +230,11 @@ export function RoomBooking({
 
     setReserving(true);
     try {
-      const user = cachedUser ?? (await getCurrentUser().catch(() => null));
+      // The cached session may not be loaded yet; confirm before redirecting.
+      const user = cachedUser ?? (await getCurrentUser());
       if (!user) {
-        router.push(loginWithNext(currentPath()));
+        rememberSelection();
+        router.push(loginWithNext(currentPath));
         return;
       }
       const booking = await createHotelBooking(
@@ -207,7 +245,8 @@ export function RoomBooking({
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.status === 401) {
-          router.push(loginWithNext(currentPath()));
+          rememberSelection();
+          router.push(loginWithNext(currentPath));
           return;
         }
         const message = error.messages.join(" ");
@@ -478,7 +517,7 @@ export function RoomBooking({
           {showErrors && !errors.form && hasSelectionErrors(errors) && (
             <FieldError message="Fix the highlighted rooms to continue." />
           )}
-          {banner && <BookingBanner banner={banner} />}
+          {banner && <BookingBanner banner={banner} returnPath={currentPath} onVerify={rememberSelection} />}
 
           <Button
             type="button"
@@ -501,14 +540,16 @@ export function RoomBooking({
 
 interface BookingBannerProps {
   banner: Banner;
+  returnPath: string;
+  onVerify: () => void;
 }
 
-function BookingBanner({ banner }: BookingBannerProps) {
+function BookingBanner({ banner, returnPath, onVerify }: BookingBannerProps) {
   return (
     <div className={`hotel-banner hotel-banner-${banner.kind}`} role="alert">
       <p className="hotel-banner-copy">{banner.message}</p>
       {banner.kind === "verify" && (
-        <LinkButton href={ROUTES.verifyEmail}>Verify your email</LinkButton>
+        <LinkButton href={authHref(ROUTES.verifyEmail, returnPath)} onClick={onVerify}>Verify your email</LinkButton>
       )}
     </div>
   );

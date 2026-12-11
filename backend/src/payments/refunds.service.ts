@@ -44,17 +44,31 @@ export class RefundsService {
     private readonly stripeService: StripeService,
   ) {}
 
-  async issue(request: IssueRefund): Promise<RefundRecord | null> {
-    if (request.amount <= 0) {
-      return null;
-    }
+  /**
+   * One refund per booking, payment and reason (cancellation, or one flight change). Calling again returns the first
+   * one, and the Stripe idempotency key makes a repeated request (e.g. after a timeout) return the same Stripe refund
+   * instead of paying twice. Returns null when there is nothing to refund.
+   */
+  async issue(request: IssueRefund, reconcile = false): Promise<RefundRecord | null> {
+    if (request.amount <= 0) return null;
     const changeId = request.changeId ?? null;
     const existing = await this.refundModel
       .findOne({ bookingId: request.bookingId, paymentIntentId: request.paymentIntentId, changeId })
       .lean<RefundRecord>()
       .exec();
-    if (existing) {
-      return existing;
+    if (existing) return existing;
+    if (reconcile) {
+      // A successful Stripe refund can outlive both a failed DB write and the
+      // provider's idempotency window. Recover it before trying to create one.
+      const refunds = await this.stripeService.call('check for an existing refund', () =>
+        this.stripeService.stripe.refunds.list({ payment_intent: request.paymentIntentId, limit: 100 }),
+      );
+      const recovered = refunds.data.find((item) =>
+        item.metadata?.bookingId === request.bookingId.toString() &&
+        item.metadata?.bookingType === request.bookingType &&
+        item.amount === request.amount,
+      );
+      if (recovered) return this.save(recovered, request);
     }
 
     const refund = await this.stripeService.call('refund the payment', () =>

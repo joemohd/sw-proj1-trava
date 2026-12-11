@@ -18,8 +18,9 @@ import {
   LinkButton,
   useToast,
 } from "@/components/ui";
-import { ROUTES } from "@/lib/routes";
+import { AUTH_ROUTES, ROUTES } from "@/lib/routes";
 import { AuthAlert, focusFirstError, PasswordField } from "./AuthParts";
+import { PasswordResetRequest } from "./PasswordResetRequest";
 
 interface LoginBanner {
   tone: AlertTone;
@@ -37,7 +38,8 @@ export function LoginForm() {
   const searchParams = useSearchParams();
   const { toast } = useToast();
 
-  const nextPath = safeRedirectPath(searchParams.get("next"), ROUTES.dashboard);
+  const requestedPath = safeRedirectPath(searchParams.get("next"), ROUTES.dashboard);
+  const nextPath = AUTH_ROUTES.has(requestedPath.split(/[?#]/, 1)[0]) ? ROUTES.dashboard : requestedPath;
   const justRegistered = searchParams.get("registered") === "1";
 
   const [emailAddress, setEmailAddress] = useState("");
@@ -234,23 +236,8 @@ export function LoginForm() {
         onOpenChange={setRecoveryOpen}
         label="Account recovery"
         title="Resetting your password"
-        footer={
-          <Button variant="primary" onClick={() => setRecoveryOpen(false)}>
-            Got it
-          </Button>
-        }
       >
-        <div className="flex flex-col gap-3">
-          <p className="m-0">
-            Password reset emails are not available here yet. If you cannot
-            access your account, contact a Trava administrator for a temporary
-            password.
-          </p>
-          <p className="m-0">
-            Once you receive a temporary password, return here and sign in with
-            it — you will be asked to choose a new password right away.
-          </p>
-        </div>
+        <PasswordResetRequest initialEmail={emailAddress} />
       </Dialog>
     </>
   );

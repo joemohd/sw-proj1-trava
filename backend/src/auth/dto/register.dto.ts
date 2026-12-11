@@ -59,4 +59,11 @@ export class RegisterDto {
   @ApiProperty({ description: 'Id of an existing country' })
   @IsMongoId()
   countryOfOriginId: string;
+
+  @ApiPropertyOptional({ description: 'Same-site destination after verification.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2048)
+  @Matches(/^\/(?![\/\\])[^\\\x00-\x1f\x7f]*$/u)
+  next?: string;
 }

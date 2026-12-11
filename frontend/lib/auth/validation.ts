@@ -1,7 +1,6 @@
 import type { LoginPayload, RegisterPayload } from "@/lib/api";
 import { compactPhone } from "@/lib/phone";
-
-;
+export { compactPhone };
 
 export const AUTH_VALIDATION_MESSAGES = {
   fullNameRequired: "Enter your full name.",
@@ -15,7 +14,7 @@ export const AUTH_VALIDATION_MESSAGES = {
 const PASSWORD_MIN = 8;
 const PASSWORD_MAX = 72;
 const EMAIL_MAX = 254;
-const FULL_NAME_MAX = 100;
+export const FULL_NAME_MAX = 100;
 export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 30;
 
@@ -168,9 +167,10 @@ export function safeRedirectPath(
 ): string {
   if (
     !next ||
+    next.length > 2048 ||
     !next.startsWith("/") ||
     next.startsWith("//") ||
-    next.startsWith("/\\")
+    /[\\\x00-\x1f\x7f]/u.test(next)
   ) {
     return fallback;
   }

@@ -318,6 +318,21 @@ export class HotelReview {
     isHidden?: boolean;
 }
 
+@Schema({ _id: false })
+export class HotelCancellationRefund {
+    @Prop({ type: Number, required: true })
+    amount: number;
+
+    @Prop({ type: Number, required: true })
+    percent: number;
+
+    @Prop({ type: Date, required: true })
+    requestedAt: Date;
+
+    @Prop({ type: Boolean, default: false })
+    initiationFailed?: boolean;
+}
+
 @Schema({
     timestamps: true,
     strict: 'throw',
@@ -360,6 +375,10 @@ export class HotelBooking extends Booking {
         default: null
     })
     review: HotelReview | null;
+
+    // PAY-03: retain the amount owed even when Stripe cannot create a refund record.
+    @Prop({ type: HotelCancellationRefund, default: null })
+    cancellationRefund?: HotelCancellationRefund | null;
 }
 
 export enum PassengerType {

@@ -1,5 +1,5 @@
 import Image from "next/image";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import "@/styles/auth.css";
 import { AuthTopbar } from "@/components/auth/AuthParts";
 import { MAIN_CONTENT_ID, SkipToMain } from "@/components/layout/SkipToMain";
@@ -19,7 +19,7 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
         <Image src={aeroplane} alt="" fill priority fetchPriority="high" sizes="100vw" className="auth-sky-image" />
       </div>
 
-      <AuthTopbar />
+      <Suspense><AuthTopbar /></Suspense>
 
       <div className="auth-layout">
         <main id={MAIN_CONTENT_ID} tabIndex={-1} className="auth-panel">

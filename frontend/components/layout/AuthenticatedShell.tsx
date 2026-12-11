@@ -73,6 +73,9 @@ export function AuthenticatedShell({
 
   useEffect(() => {
     let active = true;
+    const loginTarget = loginWithNext(
+      loginNextPath || (pathname ? `${pathname}${window.location.search}` : ROUTES.dashboard),
+    );
 
     getCurrentUser()
       .then((profile) => {
@@ -81,7 +84,7 @@ export function AuthenticatedShell({
         }
         if (!profile) {
           setAuthCacheSnapshot(null);
-          router.replace(loginWithNext(nextPath));
+          router.replace(loginTarget);
           return;
         }
         setAuthCacheSnapshot(profile);
@@ -96,7 +99,7 @@ export function AuthenticatedShell({
     return () => {
       active = false;
     };
-  }, [nextPath, router, sessionKey]);
+  }, [loginNextPath, pathname, router, sessionKey]);
 
   const handleSignOut = async () => {
     if (signingOut) {
@@ -129,7 +132,7 @@ export function AuthenticatedShell({
       fallbackContent = (
         <EmptyState
           title="We couldn’t check your session"
-          description="Try again to reopen this page without signing in again."
+          description="Your destination is unchanged. Try again when your connection is available."
           action={<Button onClick={() => retry((value) => value + 1)}>Try again</Button>}
         />
       );
@@ -141,7 +144,6 @@ export function AuthenticatedShell({
         </div>
       );
     }
-
     return (
       <div className="flex min-h-dvh flex-col bg-bg-primary text-text-primary">
         <SkipToMain />

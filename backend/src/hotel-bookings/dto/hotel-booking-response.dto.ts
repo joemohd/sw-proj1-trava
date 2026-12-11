@@ -146,6 +146,14 @@ export class ReviewResponseDto {
   reply: ReviewReplyResponseDto | null;
 }
 
+export class HotelCancellationQuoteDto {
+  @ApiProperty({ example: 75 })
+  percent: number;
+
+  @ApiProperty({ example: 27000, description: 'Refund amount in cents.' })
+  amount: number;
+}
+
 export class HotelReservationDetailDto extends HotelReservationSummaryDto {
   @ApiProperty({ type: Date, nullable: true })
   policiesAcceptedAt: Date | null;
@@ -158,6 +166,9 @@ export class HotelReservationDetailDto extends HotelReservationSummaryDto {
 
   @ApiProperty({ type: RefundResponseDto, nullable: true })
   refund: RefundResponseDto | null;
+
+  @ApiProperty({ type: () => HotelCancelRefundSummaryDto, nullable: true })
+  cancellationRefund?: HotelCancelRefundSummaryDto | null;
 }
 
 export class HotelCancelRefundSummaryDto {
@@ -174,7 +185,7 @@ export class HotelCancelRefundSummaryDto {
   currency: string;
 
   @ApiProperty({ example: 'Pending', enum: ['Pending', 'Refunded', 'Failed', 'none'] })
-  status: string;
+  status: "Pending" | "Refunded" | "Failed" | "none";
 
   @ApiProperty({ type: RefundResponseDto, nullable: true })
   details?: RefundResponseDto | null;

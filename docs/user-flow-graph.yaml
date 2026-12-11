@@ -4,13 +4,15 @@ semantics:
   identifier_scope: "Global across all flows; edge endpoints and entry points can reference nodes in any flow."
   route_context: "Transitions carrying requested_route or origin retain that context only for the current journey. A route pattern is a Next.js pathname, not a literal URL."
   states: "A screen can have multiple in-place states. Shared states return only to the originating screen or action where the edge condition permits. Edges without a condition have a null condition."
+  guards: "Critical edges may carry structured guard maps. Keys are conjunctive; arrays are accepted alternatives under one key. Omitted keys are not constraints. Unstructured conditions remain prose and must not be assumed true."
+  effects: "Optional transition effects describe changes or preservation of named journey fields. requested_route and next carry the current validated instance; never substitute an unrelated route. An admin reset targets a separate account session."
   evidence: "source_refs are repository-relative; line numbers are one-based. External services are modeled only where the source handles their outcomes."
   coverage: "Static source inspection; deployed routing, seed data, live mail, FX, and Stripe outcomes were not exercised."
 flows:
   - id: "access"
     description: "Entry, account access, shared navigation, and role dispatch."
     actors: ["guest","user","airline moderator","hotel moderator","admin"]
-    entry_points: ["route_request","verify_email"]
+    entry_points: ["route_request","verify_email","password_reset"]
     nodes:
       - id: "route_request"
         type: "entry"
@@ -41,9 +43,9 @@ flows:
         source_refs:
           - {"file":"frontend/components/layout/AuthenticatedShell.tsx","symbol":"AuthenticatedShell","line":34}
       - id: "not_found"
-        type: "terminal"
+        type: "screen"
         label: "Page not found"
-        description: "Next.js not-found surface; several public detail routes provide section-specific recovery links."
+        description: "Route lookup failed. Offer browser Back and home, or a route-specific browse destination when available."
         preconditions: []
         source_refs:
           - {"file":"frontend/app/not-found.tsx","symbol":"NotFound","line":4}
@@ -75,7 +77,7 @@ flows:
       - id: "dashboard"
         type: "screen"
         label: "Dashboard"
-        description: "Load the workspace for the authenticated role."
+        description: "Load the workspace for the verified authenticated role."
         preconditions: ["Authenticated session"]
         source_refs:
           - {"file":"frontend/app/dashboard/page.tsx","symbol":"DashboardPage","line":9}
@@ -120,7 +122,7 @@ flows:
       - id: "login.password_change"
         type: "screen"
         label: "Change temporary password"
-        description: "The login form requests a new password and confirmation when the API requires it."
+        description: "The login form requests a new password when the API requires replacing the temporary credential."
         preconditions: []
         source_refs:
           - {"file":"frontend/components/auth/LoginForm.tsx","symbol":"LoginForm","line":35}
@@ -277,6 +279,93 @@ flows:
         preconditions: []
         source_refs:
           - {"file":"frontend/components/dashboard/roles/CustomerDashboard.tsx","symbol":"CustomerDashboard","line":292}
+      - id: "profile"
+        type: "screen"
+        label: "Profile & preferences"
+        description: "Load the authenticated account’s settings; password changes are available to all roles; deactivation is reserved for travelers."
+        preconditions: ["Authenticated session"]
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"ProfileView","line":15}
+        route: "/profile"
+        required_role: "authenticated"
+      - id: "profile.load"
+        type: "system_process"
+        label: "Load profile"
+        description: "Load the current user profile, with retry for a failed request."
+        preconditions: []
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"ProfileView","line":15}
+      - id: "profile.save"
+        type: "action"
+        label: "Save personal details"
+        description: "Update name, phone number and budget currency with server validation."
+        preconditions: []
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"ProfileView","line":15}
+      - id: "profile.password"
+        type: "action"
+        label: "Change password"
+        description: "Validate the current and new password; successful change signs out other refresh sessions."
+        preconditions: []
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"ProfileView","line":15}
+      - id: "profile.deactivation_confirm"
+        type: "decision"
+        label: "Confirm account deactivation"
+        description: "Explain public-content and booking consequences; allow keeping the account."
+        preconditions: ["Role: user"]
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"AccountDeactivation","line":160}
+      - id: "profile.deactivate"
+        type: "action"
+        label: "Deactivate account"
+        description: "Backend rejects upcoming or ongoing confirmed bookings; successful deactivation clears the session."
+        preconditions: ["Role: user"]
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"AccountDeactivation","line":160}
+      - id: "login.recovery"
+        type: "screen"
+        label: "Forgot password dialog"
+        description: "Request a reset link without revealing account existence."
+        preconditions: []
+        source_refs:
+          - {"file":"frontend/components/auth/PasswordResetRequest.tsx","symbol":"PasswordResetRequest","line":10}
+      - id: "password_reset.request"
+        type: "action"
+        label: "Request password-reset email"
+        description: "Submit an email address and show a neutral outcome; can be started without a valid token."
+        preconditions: []
+        source_refs:
+          - {"file":"frontend/components/auth/PasswordResetRequest.tsx","symbol":"PasswordResetRequest","line":10}
+      - id: "password_reset.inbox"
+        type: "screen"
+        label: "Check reset email"
+        description: "A neutral message for sent or ineligible email, with further navigation available."
+        preconditions: []
+        source_refs:
+          - {"file":"frontend/components/auth/PasswordResetRequest.tsx","symbol":"PasswordResetRequest","line":10}
+      - id: "password_reset"
+        type: "screen"
+        label: "Reset password"
+        description: "When a token exists, submit a strong replacement password. Otherwise offer a fresh link."
+        preconditions: []
+        source_refs:
+          - {"file":"frontend/components/auth/ResetPasswordForm.tsx","symbol":"ResetPasswordForm","line":12}
+        route: "/reset-password"
+      - id: "password_reset.submit"
+        type: "action"
+        label: "Submit reset token and password"
+        description: "Submit a single-use token and matching replacement passwords."
+        preconditions: []
+        source_refs:
+          - {"file":"frontend/components/auth/ResetPasswordForm.tsx","symbol":"ResetPasswordForm","line":12}
+      - id: "password_reset.complete"
+        type: "screen"
+        label: "Password reset complete"
+        description: "Direct the user to sign in with the new password."
+        preconditions: []
+        source_refs:
+          - {"file":"frontend/components/auth/ResetPasswordForm.tsx","symbol":"ResetPasswordForm","line":12}
     edges:
       - id: "open.home"
         from: "route_request"
@@ -323,11 +412,13 @@ flows:
           - {"file":"frontend/app/(auth)/verify-email/page.tsx","symbol":"VerifyEmailPage","line":11}
       - id: "route_request.to.dashboard"
         from: "route_request"
-        to: "dashboard"
+        to: "session_check"
         trigger: "Root proxy redirects"
-        condition: "Requested path is / and access_token cookie exists"
+        condition: "Requested path is / and access_token cookie exists; proof of authentication comes from the dashboard session check"
         source_refs:
           - {"file":"frontend/proxy.ts","symbol":"proxy","line":6}
+        context: {"requested_route":"dashboard"}
+        effects: {"requested_route":"dashboard"}
       - id: "session_check.to.login"
         from: "session_check"
         to: "login"
@@ -335,6 +426,8 @@ flows:
         condition: "Carry requested path as next"
         source_refs:
           - {"file":"frontend/components/layout/AuthenticatedShell.tsx","symbol":"AuthenticatedShell","line":34}
+        guard: {"session":"unauthenticated"}
+        effects: {"next":"requested_route"}
       - id: "session_check.to.session_unavailable"
         from: "session_check"
         to: "session_unavailable"
@@ -342,6 +435,7 @@ flows:
         condition: null
         source_refs:
           - {"file":"frontend/components/layout/AuthenticatedShell.tsx","symbol":"AuthenticatedShell","line":34}
+        guard: {"session":"request_unavailable"}
       - id: "session_unavailable.to.session_check"
         from: "session_unavailable"
         to: "session_check"
@@ -356,6 +450,7 @@ flows:
         condition: null
         source_refs:
           - {"file":"frontend/components/layout/AuthenticatedShell.tsx","symbol":"AuthenticatedShell","line":34}
+        guard: {"session":"authenticated","role_matches":false}
       - id: "role_denied.to.dashboard"
         from: "role_denied"
         to: "dashboard"
@@ -388,9 +483,10 @@ flows:
         from: "login"
         to: "register"
         trigger: "Choose registration"
-        condition: null
+        condition: "Preserve validated next when choosing Create account"
         source_refs:
-          - {"file":"frontend/components/auth/LoginForm.tsx","symbol":"LoginForm","line":35}
+          - {"file":"frontend/components/auth/AuthParts.tsx","symbol":"AuthTopbar","line":260}
+        effects: {"preserve":"next"}
       - id: "login.to.login.credentials"
         from: "login"
         to: "login.credentials"
@@ -412,11 +508,12 @@ flows:
         from: "login.credentials"
         to: "login.credentials"
         trigger: "Operation fails"
-        condition: "Invalid credentials or API/network failure; special mandatory password-change response opens replacement fields"
+        condition: "Invalid credentials, blocked account, or request failure; excludes mandatory password replacement"
         source_refs:
           - {"file":"frontend/components/auth/LoginForm.tsx","symbol":"LoginForm","line":35}
           - {"file":"backend/src/auth/auth.service.ts","symbol":"AuthService","line":58}
         outcome: "error_feedback"
+        guard: {"credential_outcome":["invalid","blocked","unavailable"]}
       - id: "login.credentials.to.login.password_change"
         from: "login.credentials"
         to: "login.password_change"
@@ -424,18 +521,19 @@ flows:
         condition: null
         source_refs:
           - {"file":"frontend/components/auth/LoginForm.tsx","symbol":"LoginForm","line":35}
+        guard: {"credential_outcome":"password_change_required"}
       - id: "login.password_change.to.login.credentials"
         from: "login.password_change"
         to: "login.credentials"
         trigger: "Submit login with replacement password"
-        condition: "New password and confirmation pass validation"
+        condition: "The replacement password passes client validation; backend still validates"
         source_refs:
           - {"file":"frontend/components/auth/LoginForm.tsx","symbol":"LoginForm","line":35}
       - id: "login.password_change.invalid"
         from: "login.password_change"
         to: "login.password_change"
         trigger: "Submit invalid replacement password"
-        condition: "Password fails validation or confirmation does not match"
+        condition: "The new password fails strength or length validation"
         source_refs:
           - {"file":"frontend/components/auth/LoginForm.tsx","symbol":"LoginForm","line":35}
       - id: "login.default"
@@ -445,6 +543,8 @@ flows:
         condition: "No accepted next path"
         source_refs:
           - {"file":"frontend/components/auth/LoginForm.tsx","symbol":"LoginForm","line":35}
+        guard: {"credential_outcome":"accepted","next":"absent_or_rejected"}
+        effects: {"session":"authenticated","role":"authenticated_account_role","clear":"next"}
       - id: "login.resume"
         from: "login.credentials"
         to: "route_request"
@@ -452,6 +552,8 @@ flows:
         condition: "Accepted next path; request that URL"
         source_refs:
           - {"file":"frontend/components/auth/LoginForm.tsx","symbol":"LoginForm","line":35}
+        guard: {"credential_outcome":"accepted","next":"accepted"}
+        effects: {"session":"authenticated","role":"authenticated_account_role","requested_route":"validated_next"}
       - id: "login.to.route_request"
         from: "login"
         to: "route_request"
@@ -496,17 +598,19 @@ flows:
         from: "registration_received"
         to: "login"
         trigger: "Continue to sign in"
-        condition: "registered=1"
+        condition: "registered=1; preserve validated next"
         source_refs:
-          - {"file":"frontend/components/auth/RegisterForm.tsx","symbol":"RegisterForm","line":32}
+          - {"file":"frontend/components/auth/RegisterForm.tsx","symbol":"RegisterForm","line":33}
+        effects: {"preserve":"next"}
       - id: "registration_received.to.verify_email"
         from: "registration_received"
         to: "verify_email"
         trigger: "Follow verification email link"
-        condition: "Link contains token; external email delivery required"
+        condition: "External verification email contains a token and the validated next, when present"
         source_refs:
-          - {"file":"frontend/components/auth/RegisterForm.tsx","symbol":"RegisterForm","line":32}
-          - {"file":"backend/src/auth/auth.service.ts","symbol":"AuthService","line":58}
+          - {"file":"frontend/components/auth/RegisterForm.tsx","symbol":"RegisterForm","line":33}
+          - {"file":"backend/src/auth/auth.service.ts","symbol":"AuthService","line":297}
+        effects: {"preserve":"next"}
       - id: "register.to.dashboard"
         from: "register"
         to: "dashboard"
@@ -707,6 +811,7 @@ flows:
         source_refs:
           - {"file":"frontend/components/layout/PublicShell.tsx","symbol":"PublicShell","line":30}
         context: {"preserve_origin":true}
+        effects: {"session":"guest","preserve":"origin"}
       - id: "home.to.primary_navigation"
         from: "home"
         to: "primary_navigation"
@@ -1277,9 +1382,10 @@ flows:
         from: "email_verified"
         to: "login"
         trigger: "Continue to sign in"
-        condition: null
+        condition: "Offer Sign in or Continue to your selection; keep validated next"
         source_refs:
-          - {"file":"frontend/components/auth/VerifyEmailView.tsx","symbol":"VerifyEmailView","line":35}
+          - {"file":"frontend/components/auth/VerifyEmailView.tsx","symbol":"VerifyEmailView","line":26}
+        effects: {"preserve":"next"}
       - id: "email_verification_failed.to.login"
         from: "email_verification_failed"
         to: "login"
@@ -1329,11 +1435,22 @@ flows:
       - id: "session_refresh.to.login"
         from: "session_refresh"
         to: "login"
-        trigger: "Refresh cannot restore session"
-        condition: "Protected shell receives no current user and preserves next"
+        trigger: "Refresh credentials rejected"
+        condition: "Session is not valid; protected shell receives no current user and preserves next"
+        guard: {"refresh_outcome":"rejected"}
         source_refs:
           - {"file":"frontend/components/layout/AuthenticatedShell.tsx","symbol":"AuthenticatedShell","line":34}
           - {"file":"frontend/lib/api/auth.ts","symbol":"getCurrentUser","line":121}
+      - id: "session_refresh.to.session_unavailable"
+        from: "session_refresh"
+        to: "session_unavailable"
+        trigger: "Refresh service unavailable"
+        condition: "Transport or service failure; retain requested destination and offer retry"
+        guard: {"refresh_outcome":"unavailable"}
+        source_refs:
+          - {"file":"frontend/lib/api/client.ts","symbol":"ensureSessionRefreshed","line":110}
+          - {"file":"frontend/components/layout/AuthenticatedShell.tsx","symbol":"AuthenticatedShell","line":43}
+        outcome: "error_feedback"
       - id: "dashboard.airline.to.dashboard.airline.summary"
         from: "dashboard.airline"
         to: "dashboard.airline.summary"
@@ -1400,6 +1517,256 @@ flows:
         source_refs:
           - {"file":"frontend/components/dashboard/roles/CustomerDashboard.tsx","symbol":"CustomerDashboard","line":292}
         outcome: "error_feedback"
+      - id: "request.profile"
+        from: "route_request"
+        to: "session_check"
+        trigger: "Request protected page"
+        condition: "Requested route matches /profile"
+        source_refs:
+          - {"file":"frontend/components/layout/AuthenticatedShell.tsx","symbol":"AuthenticatedShell","line":38}
+        context: {"requested_route":"profile"}
+      - id: "allow.profile"
+        from: "session_check"
+        to: "profile"
+        trigger: "Session check succeeds"
+        condition: "requested_route = profile; authenticated"
+        source_refs:
+          - {"file":"frontend/components/layout/AuthenticatedShell.tsx","symbol":"AuthenticatedShell","line":38}
+        guard: {"requested_route":"profile","session":"authenticated"}
+      - id: "primary_navigation.to.profile"
+        from: "primary_navigation"
+        to: "profile"
+        trigger: "Open Profile & preferences"
+        condition: "Authenticated account"
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"ProfileView","line":15}
+      - id: "primary_navigation.profile_guest"
+        from: "primary_navigation"
+        to: "route_request"
+        trigger: "Open footer profile link"
+        condition: "Guest requests /profile"
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"ProfileView","line":15}
+        effects: {"requested_route":"profile"}
+      - id: "profile.to.primary_navigation"
+        from: "profile"
+        to: "primary_navigation"
+        trigger: "Use navbar or footer"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"ProfileView","line":15}
+      - id: "profile.to.profile.load"
+        from: "profile"
+        to: "profile.load"
+        trigger: "Load account settings"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"ProfileView","line":15}
+      - id: "profile.load.ready"
+        from: "profile.load"
+        to: "profile"
+        trigger: "Account loaded"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"ProfileView","line":15}
+      - id: "profile.load.retry"
+        from: "profile.load"
+        to: "profile.load"
+        trigger: "Try again"
+        condition: "Previous request failed; show error before retry"
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"ProfileView","line":15}
+        outcome: "error_feedback"
+      - id: "profile.to.profile.save"
+        from: "profile"
+        to: "profile.save"
+        trigger: "Save profile"
+        condition: "Settings loaded"
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"ProfileView","line":15}
+      - id: "profile.save.success"
+        from: "profile.save"
+        to: "profile"
+        trigger: "Profile saved"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"ProfileView","line":15}
+      - id: "profile.save.error"
+        from: "profile.save"
+        to: "profile"
+        trigger: "Could not save"
+        condition: "Invalid data or request failed; keep input"
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"ProfileView","line":15}
+        outcome: "error_feedback"
+      - id: "profile.to.profile.password"
+        from: "profile"
+        to: "profile.password"
+        trigger: "Change password"
+        condition: "Settings loaded"
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"ProfileView","line":15}
+      - id: "profile.password.success"
+        from: "profile.password"
+        to: "profile"
+        trigger: "Password changed"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"ProfileView","line":15}
+      - id: "profile.password.error"
+        from: "profile.password"
+        to: "profile"
+        trigger: "Could not change password"
+        condition: "Incorrect current password, invalid replacement or request failed"
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"ProfileView","line":15}
+        outcome: "error_feedback"
+      - id: "profile.to.profile.deactivation_confirm"
+        from: "profile"
+        to: "profile.deactivation_confirm"
+        trigger: "Open deactivation confirmation"
+        condition: "Role = user"
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"AccountDeactivation","line":160}
+      - id: "profile.deactivation_confirm.dismiss"
+        from: "profile.deactivation_confirm"
+        to: "profile"
+        trigger: "Keep account"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"AccountDeactivation","line":160}
+      - id: "profile.deactivation_confirm.submit"
+        from: "profile.deactivation_confirm"
+        to: "profile.deactivate"
+        trigger: "Confirm deactivation"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"AccountDeactivation","line":160}
+      - id: "profile.deactivate.error"
+        from: "profile.deactivate"
+        to: "profile.deactivation_confirm"
+        trigger: "Deactivation blocked"
+        condition: "Confirmed booking restriction or request failed"
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"AccountDeactivation","line":160}
+        outcome: "error_feedback"
+      - id: "profile.deactivate.success"
+        from: "profile.deactivate"
+        to: "login"
+        trigger: "Account deactivated"
+        condition: "Revoke session and clear cookies and cached account"
+        source_refs:
+          - {"file":"frontend/components/auth/ProfileView.tsx","symbol":"AccountDeactivation","line":160}
+        effects: {"session":"guest"}
+      - id: "login.to.login.recovery"
+        from: "login"
+        to: "login.recovery"
+        trigger: "Forgot password?"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/auth/LoginForm.tsx","symbol":"LoginForm","line":25}
+      - id: "login.recovery.dismiss"
+        from: "login.recovery"
+        to: "login"
+        trigger: "Dismiss reset dialog"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/auth/LoginForm.tsx","symbol":"LoginForm","line":25}
+      - id: "login.recovery.request"
+        from: "login.recovery"
+        to: "password_reset.request"
+        trigger: "Send reset link"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/auth/PasswordResetRequest.tsx","symbol":"PasswordResetRequest","line":10}
+      - id: "open.password_reset"
+        from: "route_request"
+        to: "password_reset"
+        trigger: "Request page"
+        condition: "Requested route matches /reset-password"
+        source_refs:
+          - {"file":"frontend/components/auth/ResetPasswordForm.tsx","symbol":"ResetPasswordForm","line":12}
+      - id: "password_reset.to.request"
+        from: "password_reset"
+        to: "password_reset.request"
+        trigger: "Request a fresh link"
+        condition: "Token missing, expired, invalid or already used"
+        source_refs:
+          - {"file":"frontend/components/auth/ResetPasswordForm.tsx","symbol":"ResetPasswordForm","line":12}
+      - id: "password_reset.request.error"
+        from: "password_reset.request"
+        to: "password_reset.request"
+        trigger: "Request fails"
+        condition: "Missing or invalid email, rate limit, or request fails; keep form available"
+        source_refs:
+          - {"file":"frontend/components/auth/PasswordResetRequest.tsx","symbol":"PasswordResetRequest","line":10}
+        outcome: "error_feedback"
+      - id: "password_reset.request.inbox"
+        from: "password_reset.request"
+        to: "password_reset.inbox"
+        trigger: "Request accepted"
+        condition: "Show same message whether eligible account exists or not"
+        source_refs:
+          - {"file":"frontend/components/auth/PasswordResetRequest.tsx","symbol":"PasswordResetRequest","line":10}
+      - id: "password_reset.inbox.email"
+        from: "password_reset.inbox"
+        to: "password_reset"
+        trigger: "Follow emailed link"
+        condition: "Eligible email and valid token; external mail delivery"
+        source_refs:
+          - {"file":"frontend/components/auth/ResetPasswordForm.tsx","symbol":"ResetPasswordForm","line":12}
+      - id: "password_reset.inbox.dismiss"
+        from: "password_reset.inbox"
+        to: "login"
+        trigger: "Dismiss reset dialog"
+        condition: "Origin = login recovery dialog"
+        source_refs:
+          - {"file":"frontend/components/auth/LoginForm.tsx","symbol":"LoginForm","line":25}
+      - id: "password_reset.to.submit"
+        from: "password_reset"
+        to: "password_reset.submit"
+        trigger: "Reset password"
+        condition: "Nonempty token and valid passwords"
+        source_refs:
+          - {"file":"frontend/components/auth/ResetPasswordForm.tsx","symbol":"ResetPasswordForm","line":12}
+      - id: "password_reset.submit.invalid"
+        from: "password_reset.submit"
+        to: "password_reset"
+        trigger: "Link rejected"
+        condition: "Token invalid, reused or expired; offer new link"
+        source_refs:
+          - {"file":"frontend/components/auth/ResetPasswordForm.tsx","symbol":"ResetPasswordForm","line":12}
+        outcome: "error_feedback"
+      - id: "password_reset.submit.retry"
+        from: "password_reset.submit"
+        to: "password_reset"
+        trigger: "Submission unsuccessful"
+        condition: "Other rejection or request failure; display feedback"
+        source_refs:
+          - {"file":"frontend/components/auth/ResetPasswordForm.tsx","symbol":"ResetPasswordForm","line":12}
+        outcome: "error_feedback"
+      - id: "password_reset.submit.success"
+        from: "password_reset.submit"
+        to: "password_reset.complete"
+        trigger: "Password reset"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/auth/ResetPasswordForm.tsx","symbol":"ResetPasswordForm","line":12}
+      - id: "password_reset.complete.to.login"
+        from: "password_reset.complete"
+        to: "login"
+        trigger: "Sign in"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/auth/ResetPasswordForm.tsx","symbol":"ResetPasswordForm","line":12}
+      - id: "not_found.back"
+        from: "not_found"
+        to: "route_request"
+        trigger: "Go back"
+        condition: "A prior history entry is available; otherwise use the view’s fallback link"
+        source_refs:
+          - {"file":"frontend/app/not-found.tsx","symbol":"NotFound","line":4}
+        effects: {"requested_route":"previous_history_entry"}
   - id: "flight_discovery_and_hold"
     description: "Find a flight, choose one or two legs, and enter travelers to create a hold."
     actors: ["guest","user"]
@@ -1587,6 +1954,8 @@ flows:
         source_refs:
           - {"file":"frontend/components/flights/FlightResults.tsx","symbol":"FlightResults","line":132}
         context: {"leg":"return"}
+        guard: {"trip":"round_trip","leg":"outbound"}
+        effects: {"leg":"return","selected_outbound":"current_selection"}
       - id: "flights.single_or_complete"
         from: "flights.choose_cabin"
         to: "route_request"
@@ -1594,6 +1963,9 @@ flows:
         condition: "One way or return selected; requested_route = flight_book"
         source_refs:
           - {"file":"frontend/components/flights/FlightResults.tsx","symbol":"FlightResults","line":132}
+        guard: {"selection_complete":true}
+        effects: {"requested_route":"flight_book"}
+        context: {"requested_route":"flight_book"}
       - id: "flights.replace_outbound"
         from: "flights"
         to: "flights"
@@ -1601,6 +1973,8 @@ flows:
         condition: "Return results stage"
         source_refs:
           - {"file":"frontend/components/flights/FlightResults.tsx","symbol":"FlightResults","line":132}
+        guard: {"leg":"return"}
+        effects: {"leg":"outbound","clear":"selected_outbound"}
       - id: "flight_detail.to.login"
         from: "flight_detail"
         to: "login"
@@ -1923,26 +2297,29 @@ flows:
         from: "hotel_detail.hold"
         to: "hotel_checkout"
         trigger: "Operation succeeds"
-        condition: null
+        condition: "Verified traveler; fresh availability and booking inputs pass backend validation"
         source_refs:
           - {"file":"frontend/components/hotels/RoomBooking.tsx","symbol":"RoomBooking","line":98}
           - {"file":"backend/src/hotel-bookings/hotel-booking.service.ts","symbol":"HotelBookingService","line":50}
+        guard: {"role":"user","verified":true,"hotel_hold_outcome":"created"}
       - id: "hotel_detail.hold.error"
         from: "hotel_detail.hold"
         to: "hotel_detail.hold"
         trigger: "Operation fails"
-        condition: "Inventory unavailable, booking rejected, or request failed"
+        condition: "Other API rejection or transport failure; keep editable room selection"
         source_refs:
           - {"file":"frontend/components/hotels/RoomBooking.tsx","symbol":"RoomBooking","line":98}
           - {"file":"backend/src/hotel-bookings/hotel-booking.service.ts","symbol":"HotelBookingService","line":50}
         outcome: "error_feedback"
+        guard: {"hotel_hold_outcome":"other_error"}
       - id: "hotel_detail.hold.to.login"
         from: "hotel_detail.hold"
         to: "login"
         trigger: "Redirect to sign in"
-        condition: "No session, or API returns 401; next targets current hotel URL"
+        condition: "No session or API 401; preserve the hotel URL and a one-time room draft in this tab"
         source_refs:
           - {"file":"frontend/components/hotels/RoomBooking.tsx","symbol":"RoomBooking","line":98}
+        effects: {"next":"origin","room_draft":"store_once_in_current_tab"}
       - id: "hotel_detail.to.hotel_detail.report_review"
         from: "hotel_detail"
         to: "hotel_detail.report_review"
@@ -1997,6 +2374,48 @@ flows:
         condition: "Guest activates report control"
         source_refs:
           - {"file":"frontend/components/hotels/HotelReviews.tsx","symbol":"HotelReviews","line":21}
+      - id: "hotel_detail.hold.unverified"
+        from: "hotel_detail.hold"
+        to: "hotel_detail"
+        trigger: "Show verify email action"
+        condition: "Backend returns 403 for an unverified traveler"
+        source_refs:
+          - {"file":"frontend/components/hotels/RoomBooking.tsx","symbol":"RoomBooking","line":81}
+        guard: {"hotel_hold_outcome":"unverified"}
+        outcome: "error_feedback"
+      - id: "hotel_detail.hold.wrong_role"
+        from: "hotel_detail.hold"
+        to: "hotel_detail"
+        trigger: "Explain who can reserve"
+        condition: "Backend returns 403 for an ineligible role"
+        source_refs:
+          - {"file":"frontend/components/hotels/RoomBooking.tsx","symbol":"RoomBooking","line":81}
+        guard: {"hotel_hold_outcome":"role_denied"}
+        outcome: "error_feedback"
+      - id: "hotel_detail.hold.conflict"
+        from: "hotel_detail.hold"
+        to: "hotel_detail.rooms"
+        trigger: "Refresh room availability"
+        condition: "Backend reports conflict or room unavailable"
+        source_refs:
+          - {"file":"frontend/components/hotels/RoomBooking.tsx","symbol":"RoomBooking","line":81}
+        guard: {"hotel_hold_outcome":"availability_conflict"}
+      - id: "hotel_detail.to.verify_email"
+        from: "hotel_detail"
+        to: "verify_email"
+        trigger: "Verify your email"
+        condition: "Verification banner shown; preserve matching room draft and return path"
+        source_refs:
+          - {"file":"frontend/components/hotels/RoomBooking.tsx","symbol":"RoomBooking","line":81}
+        effects: {"next":"origin","room_draft":"store_once_in_current_tab"}
+      - id: "hotel_detail.restore_selection"
+        from: "hotel_detail"
+        to: "hotel_detail"
+        trigger: "Restore room draft"
+        condition: "Same tab and stay; draft still current; remove unavailable rooms and check current prices"
+        source_refs:
+          - {"file":"frontend/components/hotels/RoomBooking.tsx","symbol":"RoomBooking","line":81}
+        effects: {"room_draft":"consume"}
   - id: "checkout_and_refunds"
     description: "Accept policies, submit Stripe payment, await booking confirmation, and inspect refund status."
     actors: ["user"]
@@ -2055,7 +2474,7 @@ flows:
       - id: "refund_detail"
         type: "screen"
         label: "Refund status"
-        description: "Show status for a refund belonging to the signed-in user."
+        description: "Owned refund status with refresh. Open from a refund card on a flight booking or a hotel reservation, or directly by URL."
         preconditions: ["Authenticated session","Role: user"]
         source_refs:
           - {"file":"frontend/app/payments/refunds/[refundId]/page.tsx","symbol":"RefundStatusPage","line":27}
@@ -2126,6 +2545,20 @@ flows:
         source_refs:
           - {"file":"frontend/components/payments/RefundStatusCard.tsx","symbol":"RefundStatusCard","line":42}
           - {"file":"backend/src/payments/refunds.service.ts","symbol":"RefundsService","line":39}
+      - id: "flight_checkout.confirmed"
+        type: "screen"
+        label: "Flight booking confirmed in checkout"
+        description: "Dedicated flight checkout shows the confirmed flight, reference, ticket and manage actions in place."
+        preconditions: ["Authenticated session","Owned confirmed flight booking"]
+        source_refs:
+          - {"file":"frontend/components/flights/FlightCheckout.tsx","symbol":"FlightCheckout","line":164}
+      - id: "payment_closed"
+        type: "screen"
+        label: "Booking cancelled"
+        description: "No further payment is possible; show refund information where available and re-check or bookings actions."
+        preconditions: []
+        source_refs:
+          - {"file":"frontend/components/payments/PaymentConfirmationView.tsx","symbol":"PaymentConfirmationView","line":61}
     edges:
       - id: "request.flight_checkout"
         from: "route_request"
@@ -2224,6 +2657,7 @@ flows:
         condition: null
         source_refs:
           - {"file":"frontend/components/payments/PaymentCheckoutView.tsx","symbol":"PaymentCheckoutView","line":69}
+        effects: {"checkout_kind":"flight","preserve":["booking_id","booking_type"]}
       - id: "hotel_checkout.to.checkout_check"
         from: "hotel_checkout"
         to: "checkout_check"
@@ -2231,6 +2665,7 @@ flows:
         condition: null
         source_refs:
           - {"file":"frontend/components/payments/PaymentCheckoutView.tsx","symbol":"PaymentCheckoutView","line":69}
+        effects: {"checkout_kind":"hotel","preserve":["booking_id","booking_type"]}
       - id: "generic_checkout.to.checkout_check"
         from: "generic_checkout"
         to: "checkout_check"
@@ -2238,6 +2673,7 @@ flows:
         condition: null
         source_refs:
           - {"file":"frontend/components/payments/PaymentCheckoutView.tsx","symbol":"PaymentCheckoutView","line":69}
+        effects: {"checkout_kind":"generic","preserve":["booking_id","booking_type"]}
       - id: "hotel_checkout.to.hotel_confirmation"
         from: "hotel_checkout"
         to: "hotel_confirmation"
@@ -2252,6 +2688,7 @@ flows:
         condition: "Invalid, missing or inaccessible booking, or request failure"
         source_refs:
           - {"file":"frontend/components/payments/PaymentCheckoutView.tsx","symbol":"PaymentCheckoutView","line":69}
+        guard: {"load_outcome":["missing","forbidden","request_error"]}
       - id: "checkout_blocked.to.checkout_check"
         from: "checkout_blocked"
         to: "checkout_check"
@@ -2270,16 +2707,18 @@ flows:
         from: "checkout_check"
         to: "hold_expired"
         trigger: "Hold unavailable"
-        condition: "Booking expired or cannot be paid and expiration state is rendered"
+        condition: "Owned booking with an expired hold; payment cannot proceed"
         source_refs:
           - {"file":"frontend/components/payments/PaymentCheckoutView.tsx","symbol":"PaymentCheckoutView","line":69}
+        guard: {"booking":"owned","hold":"expired"}
       - id: "checkout_check.to.accept_policies"
         from: "checkout_check"
         to: "accept_policies"
         trigger: "Show policies"
-        condition: "Required acceptance is missing"
+        condition: "Owned Pending Payment booking with unexpired hold; acceptance missing"
         source_refs:
           - {"file":"frontend/components/payments/PaymentCheckoutView.tsx","symbol":"PaymentCheckoutView","line":69}
+        guard: {"booking":"owned_pending","hold":"active","policies":"not_accepted"}
       - id: "checkout_check.to.prepare_payment"
         from: "checkout_check"
         to: "prepare_payment"
@@ -2287,6 +2726,7 @@ flows:
         condition: "Valid pending booking and policy requirements satisfied"
         source_refs:
           - {"file":"frontend/components/payments/PaymentCheckoutView.tsx","symbol":"PaymentCheckoutView","line":69}
+        guard: {"booking":"owned_pending","hold":"active","policies":"accepted"}
       - id: "accept_policies.to.prepare_payment"
         from: "accept_policies"
         to: "prepare_payment"
@@ -2305,9 +2745,10 @@ flows:
         from: "checkout_check"
         to: "payment_confirmation"
         trigger: "Open payment status"
-        condition: "Already settled and payment ID resolves"
+        condition: "Generic checkout and status link available for settled booking"
         source_refs:
           - {"file":"frontend/components/payments/PaymentCheckoutView.tsx","symbol":"PaymentCheckoutView","line":69}
+        guard: {"checkout_kind":"generic","booking":"settled"}
       - id: "prepare_payment.to.stripe_payment"
         from: "prepare_payment"
         to: "stripe_payment"
@@ -2333,9 +2774,10 @@ flows:
         from: "prepare_payment"
         to: "payment_confirmation"
         trigger: "Redirect to status"
-        condition: "Existing payment processing or succeeded"
+        condition: "Generic checkout with an existing payment processing or succeeded"
         source_refs:
           - {"file":"frontend/components/payments/PaymentCheckoutView.tsx","symbol":"PaymentCheckoutView","line":69}
+        guard: {"checkout_kind":"generic","payment":["processing","succeeded"]}
       - id: "stripe_payment.to.payment_finalizing"
         from: "stripe_payment"
         to: "payment_finalizing"
@@ -2344,6 +2786,7 @@ flows:
         source_refs:
           - {"file":"frontend/components/payments/StripePaymentForm.tsx","symbol":"StripePaymentForm","line":33}
           - {"file":"frontend/components/payments/PaymentCheckoutView.tsx","symbol":"PaymentCheckoutView","line":69}
+        guard: {"payment_event":"in_app_callback"}
       - id: "stripe_payment.to.payment_confirmation"
         from: "stripe_payment"
         to: "payment_confirmation"
@@ -2351,6 +2794,7 @@ flows:
         condition: "Stripe redirect uses payment confirmation return URL"
         source_refs:
           - {"file":"frontend/components/payments/StripePaymentForm.tsx","symbol":"StripePaymentForm","line":33}
+        guard: {"checkout_kind":["flight","generic","hotel"],"payment_event":"stripe_return_url"}
       - id: "stripe_payment.error"
         from: "stripe_payment"
         to: "stripe_payment"
@@ -2362,16 +2806,18 @@ flows:
         from: "payment_finalizing"
         to: "payment_confirmation"
         trigger: "Open status page"
-        condition: "Checkout status polling advances to confirmation"
+        condition: "Generic checkout eventually opens generic payment status, including unresolved processing"
         source_refs:
-          - {"file":"frontend/components/payments/PaymentCheckoutView.tsx","symbol":"PaymentCheckoutView","line":69}
+          - {"file":"frontend/components/payments/PaymentCheckoutView.tsx","symbol":"PaymentCheckoutView","line":93}
+        guard: {"checkout_kind":"generic"}
       - id: "payment_confirmation.pending"
         from: "payment_confirmation"
         to: "payment_confirmation"
         trigger: "Poll or check again"
-        condition: "Payment accepted but booking not yet confirmed, or recoverable status load failure"
+        condition: "Bounded automatic polling or manual recheck while settlement is unresolved; show delayed status after the poll budget"
         source_refs:
           - {"file":"frontend/components/payments/PaymentConfirmationView.tsx","symbol":"PaymentConfirmationView","line":51}
+        guard: {"verification":["processing","retry_status_error"]}
       - id: "payment_confirmation.to.flight_booking"
         from: "payment_confirmation"
         to: "flight_booking"
@@ -2425,14 +2871,14 @@ flows:
         from: "payment_confirmation"
         to: "hold_expired"
         trigger: "Display unavailable payment"
-        condition: "Canceled payment or expired hold"
+        condition: "Backend reports Expired or the payment is unavailable after hold expiry; explicitly cancelled booking has a separate outcome"
         source_refs:
           - {"file":"frontend/components/payments/PaymentConfirmationView.tsx","symbol":"PaymentConfirmationView","line":51}
       - id: "hold_expired.to.flights"
         from: "hold_expired"
         to: "flights"
         trigger: "Search again"
-        condition: "Flight context"
+        condition: "Flight context; preserve route, local dates, cabin and passenger counts where known"
         source_refs:
           - {"file":"frontend/components/payments/PaymentCheckoutView.tsx","symbol":"PaymentCheckoutView","line":69}
           - {"file":"frontend/components/payments/PaymentConfirmationView.tsx","symbol":"PaymentConfirmationView","line":51}
@@ -2440,7 +2886,7 @@ flows:
         from: "hold_expired"
         to: "hotels"
         trigger: "Search again"
-        condition: "Hotel context"
+        condition: "Hotel context with no booking hotel available"
         source_refs:
           - {"file":"frontend/components/payments/PaymentCheckoutView.tsx","symbol":"PaymentCheckoutView","line":69}
           - {"file":"frontend/components/payments/PaymentConfirmationView.tsx","symbol":"PaymentConfirmationView","line":51}
@@ -2553,6 +2999,127 @@ flows:
         condition: "Malformed route params or route-specific lookup calls notFound()"
         source_refs:
           - {"file":"frontend/app/bookings/hotels/[id]/confirmation/page.tsx","symbol":"HotelConfirmationPage","line":33}
+      - id: "checkout_check.to.payment_closed"
+        from: "checkout_check"
+        to: "payment_closed"
+        trigger: "Show booking unavailable"
+        condition: "Owned booking is cancelled; do not offer payment"
+        source_refs:
+          - {"file":"frontend/components/payments/PaymentCheckoutView.tsx","symbol":"PaymentCheckoutView","line":93}
+        guard: {"booking":"cancelled"}
+      - id: "payment_confirmation.to.payment_closed"
+        from: "payment_confirmation"
+        to: "payment_closed"
+        trigger: "Display cancelled payment"
+        condition: "Booking status is Cancelled"
+        source_refs:
+          - {"file":"frontend/components/payments/PaymentConfirmationView.tsx","symbol":"PaymentConfirmationView","line":61}
+        guard: {"booking":"cancelled"}
+      - id: "payment_closed.to.bookings"
+        from: "payment_closed"
+        to: "bookings"
+        trigger: "View bookings"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/payments/PaymentConfirmationView.tsx","symbol":"PaymentConfirmationView","line":61}
+      - id: "payment_closed.to.search_flights"
+        from: "payment_closed"
+        to: "flights"
+        trigger: "Search flights again"
+        condition: "Flight context; reconstruct available search criteria or fall back to flight search"
+        source_refs:
+          - {"file":"frontend/components/flights/FlightCheckout.tsx","symbol":"FlightCheckout","line":164}
+      - id: "payment_closed.to.search_hotels"
+        from: "payment_closed"
+        to: "hotels"
+        trigger: "Search hotels again"
+        condition: "Hotel context; generic fallback when the booking hotel is unavailable"
+        source_refs:
+          - {"file":"frontend/components/bookings/hotels/HotelCheckoutView.tsx","symbol":"HotelCheckoutView","line":93}
+      - id: "payment_closed.to.hotel_detail"
+        from: "payment_closed"
+        to: "hotel_detail"
+        trigger: "Re-check the hotel"
+        condition: "Known hotel and dates"
+        source_refs:
+          - {"file":"frontend/components/bookings/hotels/HotelCheckoutView.tsx","symbol":"HotelCheckoutView","line":93}
+      - id: "checkout_check.to.flight_checkout.confirmed"
+        from: "checkout_check"
+        to: "flight_checkout.confirmed"
+        trigger: "Display confirmed flight"
+        condition: "Dedicated flight checkout entered with an already confirmed booking"
+        source_refs:
+          - {"file":"frontend/components/flights/FlightCheckout.tsx","symbol":"FlightCheckout","line":164}
+        guard: {"checkout_kind":"flight","booking":"confirmed"}
+      - id: "prepare_payment.to.hotel_confirmation"
+        from: "prepare_payment"
+        to: "hotel_confirmation"
+        trigger: "Open hotel status"
+        condition: "Hotel checkout with processing/succeeded payment or already settled"
+        source_refs:
+          - {"file":"frontend/components/bookings/hotels/HotelCheckoutView.tsx","symbol":"HotelCheckoutView","line":93}
+        guard: {"checkout_kind":"hotel"}
+      - id: "payment_finalizing.to.hotel_confirmation"
+        from: "payment_finalizing"
+        to: "hotel_confirmation"
+        trigger: "Open reservation status"
+        condition: "Dedicated hotel callback finishes or status remains unresolved"
+        source_refs:
+          - {"file":"frontend/components/bookings/hotels/HotelCheckoutView.tsx","symbol":"HotelCheckoutView","line":93}
+        guard: {"checkout_kind":"hotel"}
+      - id: "payment_finalizing.flight_confirmed"
+        from: "payment_finalizing"
+        to: "flight_checkout.confirmed"
+        trigger: "Verify flight booking"
+        condition: "Backend status confirms the booking"
+        source_refs:
+          - {"file":"frontend/components/flights/FlightCheckout.tsx","symbol":"FlightCheckout","line":164}
+        guard: {"checkout_kind":"flight","verification":"confirmed"}
+      - id: "payment_finalizing.flight_retry"
+        from: "payment_finalizing"
+        to: "flight_checkout"
+        trigger: "Show manual status check"
+        condition: "Dedicated flight verification times out or returns a recoverable error; no assumption of success"
+        source_refs:
+          - {"file":"frontend/components/flights/FlightCheckout.tsx","symbol":"FlightCheckout","line":164}
+        guard: {"checkout_kind":"flight","verification":["timed_out","request_error"]}
+        outcome: "error_feedback"
+      - id: "payment_finalizing.flight_expired"
+        from: "payment_finalizing"
+        to: "hold_expired"
+        trigger: "Show expired hold"
+        condition: "Dedicated flight verification reports the booking expired"
+        source_refs:
+          - {"file":"frontend/components/flights/FlightCheckout.tsx","symbol":"FlightCheckout","line":164}
+        guard: {"checkout_kind":"flight","verification":"expired"}
+      - id: "flight_checkout.confirmed.to.ticket"
+        from: "flight_checkout.confirmed"
+        to: "flight_ticket"
+        trigger: "Download e-ticket"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/flights/FlightCheckout.tsx","symbol":"FlightCheckout","line":164}
+      - id: "flight_checkout.confirmed.to.booking"
+        from: "flight_checkout.confirmed"
+        to: "flight_booking"
+        trigger: "View booking details"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/flights/FlightCheckout.tsx","symbol":"FlightCheckout","line":164}
+      - id: "flight_checkout.confirmed.to.seats"
+        from: "flight_checkout.confirmed"
+        to: "flight_seats"
+        trigger: "Select seats"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/flights/FlightCheckout.tsx","symbol":"FlightCheckout","line":164}
+      - id: "hold_expired.to.hotel_detail"
+        from: "hold_expired"
+        to: "hotel_detail"
+        trigger: "Re-check room availability"
+        condition: "Known hotel and dates retained; availability is recalculated"
+        source_refs:
+          - {"file":"frontend/components/bookings/hotels/HotelCheckoutView.tsx","symbol":"HotelCheckoutView","line":93}
   - id: "manage_bookings"
     description: "Find owned bookings, resume payment, manage seats, change or cancel flights, cancel stays, and review completed stays."
     actors: ["user"]
@@ -2767,6 +3334,41 @@ flows:
         source_refs:
           - {"file":"frontend/components/flight-bookings/FlightBookingDetailView.tsx","symbol":"FlightBookingDetailView","line":77}
           - {"file":"frontend/components/payments/RefundStatusCard.tsx","symbol":"RefundStatusCard","line":42}
+      - id: "hotel_booking.cancellation_quote"
+        type: "system_process"
+        label: "Load cancellation quote"
+        description: "Fetch the authoritative preview for the owned reservation; do not submit cancellation while unknown."
+        preconditions: []
+        source_refs:
+          - {"file":"frontend/components/bookings/hotels/CancelReservationDialog.tsx","symbol":"CancelReservationDialog","line":29}
+      - id: "hotel_booking.cancellation_quote_failed"
+        type: "screen"
+        label: "Refund preview unavailable"
+        description: "Show a recoverable error and Retry refund preview without auto-confirming cancellation."
+        preconditions: []
+        source_refs:
+          - {"file":"frontend/components/bookings/hotels/CancelReservationDialog.tsx","symbol":"CancelReservationDialog","line":29}
+      - id: "hotel_booking.confirm_cancellation"
+        type: "decision"
+        label: "Confirm whole-reservation cancellation"
+        description: "Show dates, refund amount and percentage; require user confirmation before mutation."
+        preconditions: []
+        source_refs:
+          - {"file":"frontend/components/bookings/hotels/CancelReservationDialog.tsx","symbol":"CancelReservationDialog","line":29}
+      - id: "flight_booking.confirm_cancellation"
+        type: "decision"
+        label: "Confirm flight cancellation"
+        description: "Review the cancellation quote and explicitly confirm or keep the booking."
+        preconditions: []
+        source_refs:
+          - {"file":"frontend/components/flight-bookings/CancelFlightBookingDialog.tsx","symbol":"CancelFlightBookingDialog","line":44}
+      - id: "hotel_booking.refund_retry"
+        type: "action"
+        label: "Retry cancellation refund"
+        description: "Issue/reconcile an outstanding refund without cancelling again; requires ownership and a durable refundable balance."
+        preconditions: []
+        source_refs:
+          - {"file":"frontend/components/bookings/hotels/HotelReservationDetailView.tsx","symbol":"HotelReservationDetailView","line":63}
     edges:
       - id: "request.bookings"
         from: "route_request"
@@ -3084,6 +3686,13 @@ flows:
         condition: "Back action or no seat selection allowed"
         source_refs:
           - {"file":"frontend/components/flight-bookings/SeatSelectionView.tsx","symbol":"SeatSelectionView","line":90}
+      - id: "flight_seats.keyboard_navigation"
+        from: "flight_seats"
+        to: "flight_seats"
+        trigger: "Navigate or select with the keyboard"
+        condition: "Tab enters the seat map once; arrow keys move between seats and skip missing cells; Enter or Space selects an eligible seat"
+        source_refs:
+          - {"file":"frontend/components/flight-bookings/SeatMap.tsx","symbol":"SeatMap","line":35}
       - id: "flight_seats.to.flight_seats.save"
         from: "flight_seats"
         to: "flight_seats.save"
@@ -3190,12 +3799,11 @@ flows:
           - {"file":"backend/src/flight-bookings/flight-bookings.service.ts","symbol":"FlightBookingsService","line":201}
       - id: "flight_booking.to.flight_booking.cancel_booking"
         from: "flight_booking"
-        to: "flight_booking.cancel_booking"
-        trigger: "Cancel booking"
+        to: "flight_booking.confirm_cancellation"
+        trigger: "Open cancellation dialog"
         condition: "Cancellation action available for current booking status"
         source_refs:
-          - {"file":"frontend/components/flight-bookings/CancelFlightBookingDialog.tsx","symbol":"CancelFlightBookingDialog","line":37}
-          - {"file":"backend/src/flight-bookings/flight-bookings.service.ts","symbol":"FlightBookingsService","line":201}
+          - {"file":"frontend/components/flight-bookings/CancelFlightBookingDialog.tsx","symbol":"CancelFlightBookingDialog","line":44}
       - id: "flight_booking.cancel_booking.success"
         from: "flight_booking.cancel_booking"
         to: "flight_booking"
@@ -3223,20 +3831,20 @@ flows:
           - {"file":"backend/src/flight-bookings/flight-bookings.service.ts","symbol":"FlightBookingsService","line":201}
       - id: "hotel_booking.to.hotel_booking.cancel_booking"
         from: "hotel_booking"
-        to: "hotel_booking.cancel_booking"
-        trigger: "Cancel booking"
+        to: "hotel_booking.cancellation_quote"
+        trigger: "Open cancellation dialog"
         condition: "Cancellation action available for current booking status"
         source_refs:
-          - {"file":"frontend/components/bookings/hotels/CancelReservationDialog.tsx","symbol":"CancelReservationDialog","line":27}
-          - {"file":"backend/src/hotel-bookings/hotel-bookings.service.ts","symbol":"HotelBookingsService","line":86}
+          - {"file":"frontend/components/bookings/hotels/CancelReservationDialog.tsx","symbol":"CancelReservationDialog","line":29}
       - id: "hotel_booking.cancel_booking.success"
         from: "hotel_booking.cancel_booking"
         to: "hotel_booking"
         trigger: "Operation succeeds"
-        condition: null
+        condition: "Cancellation committed; durable refund status may be none, pending, issued or failed"
         source_refs:
           - {"file":"frontend/components/bookings/hotels/CancelReservationDialog.tsx","symbol":"CancelReservationDialog","line":27}
           - {"file":"backend/src/hotel-bookings/hotel-bookings.service.ts","symbol":"HotelBookingsService","line":86}
+        effects: {"booking_status":"cancelled","refund_status":"issuance_outcome"}
       - id: "hotel_booking.cancel_booking.error"
         from: "hotel_booking.cancel_booking"
         to: "hotel_booking.cancel_booking"
@@ -3530,6 +4138,97 @@ flows:
           - {"file":"frontend/components/bookings/hotels/HotelReservationDetailView.tsx","symbol":"HotelReservationDetailView","line":65}
           - {"file":"frontend/components/bookings/hotels/RefundStatusPanel.tsx","symbol":"RefundStatusPanel","line":43}
         outcome: "refund_status_inline"
+      - id: "hotel_booking.cancellation_quote.ready"
+        from: "hotel_booking.cancellation_quote"
+        to: "hotel_booking.confirm_cancellation"
+        trigger: "Quote ready"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/bookings/hotels/CancelReservationDialog.tsx","symbol":"CancelReservationDialog","line":29}
+      - id: "hotel_booking.cancellation_quote.error"
+        from: "hotel_booking.cancellation_quote"
+        to: "hotel_booking.cancellation_quote_failed"
+        trigger: "Quote unavailable"
+        condition: "Request or backend quote failed"
+        source_refs:
+          - {"file":"frontend/components/bookings/hotels/CancelReservationDialog.tsx","symbol":"CancelReservationDialog","line":29}
+      - id: "hotel_booking.cancellation_quote.retry"
+        from: "hotel_booking.cancellation_quote_failed"
+        to: "hotel_booking.cancellation_quote"
+        trigger: "Retry quote"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/bookings/hotels/CancelReservationDialog.tsx","symbol":"CancelReservationDialog","line":29}
+      - id: "hotel_booking.cancellation_quote.dismiss"
+        from: "hotel_booking.cancellation_quote"
+        to: "hotel_booking"
+        trigger: "Keep reservation"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/bookings/hotels/CancelReservationDialog.tsx","symbol":"CancelReservationDialog","line":29}
+      - id: "hotel_booking.cancellation_quote_failed.dismiss"
+        from: "hotel_booking.cancellation_quote_failed"
+        to: "hotel_booking"
+        trigger: "Keep reservation"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/bookings/hotels/CancelReservationDialog.tsx","symbol":"CancelReservationDialog","line":29}
+      - id: "hotel_booking.confirm_cancellation.submit"
+        from: "hotel_booking.confirm_cancellation"
+        to: "hotel_booking.cancel_booking"
+        trigger: "Confirm cancellation"
+        condition: "Quote loaded and user confirmed"
+        source_refs:
+          - {"file":"frontend/components/bookings/hotels/CancelReservationDialog.tsx","symbol":"CancelReservationDialog","line":29}
+      - id: "hotel_booking.confirm_cancellation.dismiss"
+        from: "hotel_booking.confirm_cancellation"
+        to: "hotel_booking"
+        trigger: "Keep reservation"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/bookings/hotels/CancelReservationDialog.tsx","symbol":"CancelReservationDialog","line":29}
+      - id: "flight_booking.confirm_cancellation.submit"
+        from: "flight_booking.confirm_cancellation"
+        to: "flight_booking.cancel_booking"
+        trigger: "Confirm cancellation"
+        condition: "Eligible booking and flight refund quote loaded"
+        source_refs:
+          - {"file":"frontend/components/flight-bookings/CancelFlightBookingDialog.tsx","symbol":"CancelFlightBookingDialog","line":44}
+      - id: "flight_booking.confirm_cancellation.dismiss"
+        from: "flight_booking.confirm_cancellation"
+        to: "flight_booking"
+        trigger: "Keep booking"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/flight-bookings/CancelFlightBookingDialog.tsx","symbol":"CancelFlightBookingDialog","line":44}
+      - id: "hotel_booking.to.refund_retry"
+        from: "hotel_booking"
+        to: "hotel_booking.refund_retry"
+        trigger: "Try refund again"
+        condition: "Owned cancelled reservation; refund owed but no refund record"
+        source_refs:
+          - {"file":"frontend/components/bookings/hotels/HotelReservationDetailView.tsx","symbol":"HotelReservationDetailView","line":63}
+      - id: "hotel_booking.refund_retry.result"
+        from: "hotel_booking.refund_retry"
+        to: "hotel_booking"
+        trigger: "Review refund update"
+        condition: "Display issuance result or a recoverable retry error"
+        source_refs:
+          - {"file":"frontend/components/bookings/hotels/HotelReservationDetailView.tsx","symbol":"HotelReservationDetailView","line":63}
+      - id: "hotel_booking.to.refund_detail"
+        from: "hotel_booking"
+        to: "refund_detail"
+        trigger: "View refund details"
+        condition: "Owned reservation has a provider refund record"
+        source_refs:
+          - {"file":"frontend/components/bookings/hotels/HotelReservationDetailView.tsx","symbol":"HotelReservationDetailView","line":63}
+      - id: "flight_booking.to.refund_detail"
+        from: "flight_booking"
+        to: "refund_detail"
+        trigger: "View refund details"
+        condition: "An owned flight refund record is displayed"
+        source_refs:
+          - {"file":"frontend/components/flight-bookings/FlightBookingDetailView.tsx","symbol":"FlightBookingDetailView","line":1}
   - id: "itinerary_planning"
     description: "Discover public itineraries and manage private or public trips, day plans, linked bookings and budgets."
     actors: ["guest","user"]
@@ -4521,7 +5220,7 @@ flows:
         from: "itinerary_editor"
         to: "itinerary_editor.reorder_days"
         trigger: "Reorder days"
-        condition: null
+        condition: "Direct Move to position, or keyboard-operable Move up/down buttons; avoid redundant adjacent moves"
         source_refs:
           - {"file":"frontend/components/itineraries/planner/EditableDay.tsx","symbol":"EditableDay","line":104}
           - {"file":"backend/src/itineraries/itineraries.service.ts","symbol":"ItinerariesService","line":47}
@@ -4529,7 +5228,7 @@ flows:
         from: "itinerary_editor.reorder_days"
         to: "itinerary_editor"
         trigger: "Operation succeeds"
-        condition: null
+        condition: "Show Undo after the operation so users can restore the prior position"
         source_refs:
           - {"file":"frontend/components/itineraries/planner/EditableDay.tsx","symbol":"EditableDay","line":104}
           - {"file":"backend/src/itineraries/itineraries.service.ts","symbol":"ItinerariesService","line":47}
@@ -5017,6 +5716,13 @@ flows:
         condition: "Cloned itinerary with named source author"
         source_refs:
           - {"file":"frontend/components/itineraries/mine/ItineraryDossierView.tsx","symbol":"OwnerItineraryHeading","line":89}
+      - id: "itinerary_editor.reorder_days.undo"
+        from: "itinerary_editor"
+        to: "itinerary_editor.reorder_days"
+        trigger: "Undo the day move"
+        condition: "Reorder succeeded, and the Undo toast remains active"
+        source_refs:
+          - {"file":"frontend/components/itineraries/planner/EditableDay.tsx","symbol":"EditableDay","line":102}
   - id: "journal_and_authors"
     description: "Read and discover posts/authors; maintain posts and interact with published content."
     actors: ["guest","user"]
@@ -5803,25 +6509,28 @@ flows:
         from: "journal_new.save"
         to: "journal_new.save"
         trigger: "Operation fails"
-        condition: "Post or attachment persistence fails"
+        condition: "Initial draft creation fails; retain input in the create editor"
         source_refs:
           - {"file":"frontend/components/journal/editor/PostEditorForm.tsx","symbol":"PostEditorForm","line":62}
           - {"file":"backend/src/blog/blog.service.ts","symbol":"BlogService","line":54}
         outcome: "error_feedback"
+        guard: {"create_result":"failed"}
       - id: "journal_new.save.draft"
         from: "journal_new.save"
         to: "journal_edit"
         trigger: "Save draft succeeds"
-        condition: "Draft selected"
+        condition: "Draft selected and requested attachments succeeded"
         source_refs:
           - {"file":"frontend/components/journal/editor/PostEditorForm.tsx","symbol":"PostEditorForm","line":62}
+        guard: {"create_result":"draft_saved"}
       - id: "journal_new.save.publish"
         from: "journal_new.save"
         to: "journal_post"
         trigger: "Publish succeeds"
-        condition: "Published selected"
+        condition: "Draft and all requested attachments persisted before publishing"
         source_refs:
           - {"file":"frontend/components/journal/editor/PostEditorForm.tsx","symbol":"PostEditorForm","line":62}
+        guard: {"create_result":"published"}
       - id: "journal_edit.to.journal_edit.save"
         from: "journal_edit"
         to: "journal_edit.save"
@@ -5994,6 +6703,15 @@ flows:
         source_refs:
           - {"file":"frontend/components/journal/editor/EditPostView.tsx","symbol":"EditPostView","line":309}
           - {"file":"backend/src/blog/blog.service.ts","symbol":"BlogService","line":54}
+      - id: "journal_new.save.partial"
+        from: "journal_new.save"
+        to: "journal_edit"
+        trigger: "Open saved draft with recovery notice"
+        condition: "An attachment or publish request failed after the draft was created; never create a second post on retry"
+        source_refs:
+          - {"file":"frontend/components/journal/editor/PostEditorForm.tsx","symbol":"PostEditorForm","line":189}
+        guard: {"create_result":"draft_needs_attention"}
+        outcome: "error_feedback"
   - id: "airline"
     description: "Manage the assigned airline’s flights, cabins, passenger manifest, branding and policies."
     actors: ["airline moderator"]
@@ -7531,6 +8249,27 @@ flows:
           - {"file":"frontend/components/dashboard/hotel/HotelPoliciesView.tsx","symbol":"HotelPoliciesView","line":39}
           - {"file":"backend/src/hotels/hotels.service.ts","symbol":"HotelsService","line":87}
         outcome: "error_feedback"
+      - id: "dashboard.hotel.to.hotel_reservations"
+        from: "dashboard.hotel"
+        to: "hotel_reservations"
+        trigger: "Open dashboard tool"
+        condition: "Assigned hotel moderator dashboard card is shown"
+        source_refs:
+          - {"file":"frontend/components/dashboard/roles/HotelModeratorDashboard.tsx","symbol":"HotelModeratorDashboard","line":38}
+      - id: "dashboard.hotel.to.hotel_reviews"
+        from: "dashboard.hotel"
+        to: "hotel_reviews"
+        trigger: "Open dashboard tool"
+        condition: "Assigned hotel moderator dashboard card is shown"
+        source_refs:
+          - {"file":"frontend/components/dashboard/roles/HotelModeratorDashboard.tsx","symbol":"HotelModeratorDashboard","line":38}
+      - id: "dashboard.hotel.to.hotel_policies"
+        from: "dashboard.hotel"
+        to: "hotel_policies"
+        trigger: "Open dashboard tool"
+        condition: "Assigned hotel moderator dashboard card is shown"
+        source_refs:
+          - {"file":"frontend/components/dashboard/roles/HotelModeratorDashboard.tsx","symbol":"HotelModeratorDashboard","line":38}
   - id: "admin"
     description: "Inspect platform data and manage accounts, providers and reported content."
     actors: ["admin"]
@@ -7753,6 +8492,13 @@ flows:
         preconditions: []
         source_refs:
           - {"file":"frontend/components/dashboard/roles/AdminDashboard.tsx","symbol":"AdminDashboard","line":80}
+      - id: "admin_moderation.confirm_removal"
+        type: "decision"
+        label: "Confirm removal"
+        description: "Review the target content and confirm or dismiss removal."
+        preconditions: []
+        source_refs:
+          - {"file":"frontend/components/dashboard/admin/AdminModerationView.tsx","symbol":"AdminModerationView","line":372}
     edges:
       - id: "request.admin_accounts"
         from: "route_request"
@@ -8475,8 +9221,8 @@ flows:
           - {"file":"backend/src/admin/admin-moderation.service.ts","symbol":"AdminModerationService","line":129}
       - id: "admin_moderation.to.admin_moderation.remove_content"
         from: "admin_moderation"
-        to: "admin_moderation.remove_content"
-        trigger: "Remove content directly"
+        to: "admin_moderation.confirm_removal"
+        trigger: "Open direct removal confirmation"
         condition: "Content preview resolved and target can be removed"
         source_refs:
           - {"file":"frontend/components/dashboard/admin/AdminModerationView.tsx","symbol":"AdminModerationView","line":67}
@@ -8582,6 +9328,7 @@ flows:
           - {"file":"frontend/components/dashboard/admin/ResetPasswordDialog.tsx","symbol":"ResetPasswordDialog","line":13}
           - {"file":"frontend/components/auth/LoginForm.tsx","symbol":"LoginForm","line":35}
           - {"file":"backend/src/auth/auth.service.ts","symbol":"AuthService","line":58}
+        effects: {"account":"reset_target","session":"separate_login"}
       - id: "dashboard.admin.to.dashboard.admin.summary"
         from: "dashboard.admin"
         to: "dashboard.admin.summary"
@@ -8604,27 +9351,24 @@ flows:
         source_refs:
           - {"file":"frontend/components/dashboard/roles/AdminDashboard.tsx","symbol":"AdminDashboard","line":80}
         outcome: "error_feedback"
+      - id: "admin_moderation.confirm_removal.submit"
+        from: "admin_moderation.confirm_removal"
+        to: "admin_moderation.remove_content"
+        trigger: "Confirm removal"
+        condition: "Admin confirms the resolved content target"
+        source_refs:
+          - {"file":"frontend/components/dashboard/admin/AdminModerationView.tsx","symbol":"AdminModerationView","line":372}
+      - id: "admin_moderation.confirm_removal.dismiss"
+        from: "admin_moderation.confirm_removal"
+        to: "admin_moderation"
+        trigger: "Dismiss confirmation"
+        condition: null
+        source_refs:
+          - {"file":"frontend/components/dashboard/admin/AdminModerationView.tsx","symbol":"AdminModerationView","line":372}
 unresolved:
-  - id: "profile_route"
-    description: "A /profile constant and backend current-user APIs exist, but there is no App Router page or observed profile management frontend flow."
-    source_refs:
-      - {"file":"frontend/lib/routes.ts","symbol":"ROUTES","line":15}
-      - {"file":"backend/src/users/users.controller.ts"}
-  - id: "self_service_password_recovery"
-    description: "Backend forgot/reset/change-password endpoints exist, but no observed frontend forgot/reset screens. Do not conflate with mandatory password change inside LoginForm."
-    source_refs:
-      - {"file":"backend/src/auth/auth.controller.ts"}
-      - {"file":"frontend/components/auth/LoginForm.tsx","symbol":"LoginForm","line":35}
   - id: "external_dependencies"
     description: "Actual delivery of verification emails, Stripe challenges/webhooks, and FX provider results depend on external systems and deployment configuration. Only source-handled outcomes are represented."
     source_refs:
       - {"file":"backend/src/auth/auth.service.ts","symbol":"AuthService","line":58}
       - {"file":"backend/src/payments/payments.service.ts","symbol":"PaymentsService","line":141}
       - {"file":"backend/src/itineraries/exchange-rate.service.ts","symbol":"ExchangeRateService","line":45}
-  - id: "refund_route_discovery"
-    description: "The standalone refund status page is implemented, but no in-app link to it was found. Existing flight and hotel refund surfaces render status inline."
-    source_refs:
-      - {"file":"frontend/lib/routes.ts","symbol":"ROUTES","line":15}
-      - {"file":"frontend/components/payments/RefundStatusView.tsx","symbol":"RefundStatusView","line":12}
-      - {"file":"frontend/components/payments/RefundStatusCard.tsx","symbol":"RefundStatusCard","line":42}
-      - {"file":"frontend/components/bookings/hotels/RefundStatusPanel.tsx","symbol":"RefundStatusPanel","line":43}

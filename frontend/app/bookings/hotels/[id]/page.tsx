@@ -22,6 +22,11 @@ interface ReservationPageProps {
   params: Promise<HotelReservationRouteParams>;
 }
 
+/**
+ * Dynamic SSR (ACC-11): the reservation with the user's session, plus the
+ * hotel's current check-in and check-out times (HTL-09).
+ * Another user's reservation is a 404.
+ */
 async function ReservationDetail({ params }: ReservationPageProps) {
   const { id } = await params;
   let result: ServerFetchResult<HotelReservationDetail> | null = null;
@@ -48,7 +53,6 @@ async function ReservationDetail({ params }: ReservationPageProps) {
     initialPolicies = {
       checkInTime: hotel.checkInTime,
       checkOutTime: hotel.checkOutTime,
-      cancellationTiers: hotel.cancellationTiers,
     };
   }
 

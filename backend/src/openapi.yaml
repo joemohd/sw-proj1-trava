@@ -3875,6 +3875,56 @@ paths:
       summary: 'HTL-20: full details of one of my reservations'
       tags:
         - Hotel bookings
+  /api/hotel-bookings/{id}/cancellation:
+    get:
+      operationId: HotelBookingsController_cancellationQuote
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HotelCancellationQuoteDto'
+        '401':
+          description: Not logged in
+        '403':
+          description: Not a registered user
+      security:
+        - cookie: []
+      summary: 'HTL-21: preview the refund for cancelling my reservation'
+      tags:
+        - Hotel bookings
+  /api/hotel-bookings/{id}/refund/retry:
+    post:
+      operationId: HotelBookingsController_retryRefund
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HotelCancelRefundSummaryDto'
+        '401':
+          description: Not logged in
+        '403':
+          description: Not a registered user
+      security:
+        - cookie: []
+      summary: 'PAY-03: retry initiating the cancellation refund for my reservation'
+      tags:
+        - Hotel bookings
   /api/hotel-bookings/{id}/cancel:
     post:
       operationId: HotelBookingsController_cancel
@@ -5426,6 +5476,9 @@ components:
         countryOfOriginId:
           type: string
           description: Id of an existing country
+        next:
+          type: string
+          description: Same-site destination after verification.
       required:
         - fullName
         - emailAddress
@@ -5497,6 +5550,9 @@ components:
       properties:
         emailAddress:
           type: string
+        next:
+          type: string
+          description: Same-site destination after verification.
       required:
         - emailAddress
     LoginDto:
@@ -9934,6 +9990,47 @@ components:
         - rating
         - comment
         - reply
+    HotelCancelRefundSummaryDto:
+      type: object
+      properties:
+        id:
+          type: string
+          nullable: true
+          example: 665f1c2e9b1e8a0012345695
+        percent:
+          type: number
+          example: 75
+        amount:
+          type: number
+          example: 27000
+          description: Refund amount in cents.
+        currency:
+          type: string
+          example: usd
+        status:
+          type: string
+          example: Pending
+          enum:
+            - Pending
+            - Refunded
+            - Failed
+            - none
+        details:
+          nullable: true
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/RefundResponseDto'
+        error:
+          type: string
+          nullable: true
+      required:
+        - id
+        - percent
+        - amount
+        - currency
+        - status
+        - details
+        - error
     HotelReservationDetailDto:
       type: object
       properties:
@@ -9993,6 +10090,11 @@ components:
           type: object
           allOf:
             - $ref: '#/components/schemas/RefundResponseDto'
+        cancellationRefund:
+          nullable: true
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/HotelCancelRefundSummaryDto'
       required:
         - id
         - reference
@@ -10009,13 +10111,10 @@ components:
         - payment
         - review
         - refund
-    HotelCancelRefundSummaryDto:
+        - cancellationRefund
+    HotelCancellationQuoteDto:
       type: object
       properties:
-        id:
-          type: string
-          nullable: true
-          example: 665f1c2e9b1e8a0012345695
         percent:
           type: number
           example: 75
@@ -10023,33 +10122,9 @@ components:
           type: number
           example: 27000
           description: Refund amount in cents.
-        currency:
-          type: string
-          example: usd
-        status:
-          type: string
-          example: Pending
-          enum:
-            - Pending
-            - Refunded
-            - Failed
-            - none
-        details:
-          nullable: true
-          type: object
-          allOf:
-            - $ref: '#/components/schemas/RefundResponseDto'
-        error:
-          type: string
-          nullable: true
       required:
-        - id
         - percent
         - amount
-        - currency
-        - status
-        - details
-        - error
     CancelHotelBookingResponseDto:
       type: object
       properties:

@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, verifyEmail } from "@/lib/api";
+import { safeRedirectPath } from "@/lib/auth/validation";
 import { describeAuthError } from "@/lib/auth/errors";
 import {
   ButtonLink,
@@ -12,7 +13,7 @@ import {
   Prose,
   Spinner,
 } from "@/components/ui";
-import { ROUTES } from "@/lib/routes";
+import { authHref, ROUTES } from "@/lib/routes";
 import { AuthAlert, ResendVerificationForm } from "./AuthParts";
 
 interface VerifyingState {
@@ -35,6 +36,7 @@ const INVALID_LINK = "This verification link is invalid or has expired.";
 export function VerifyEmailView() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
+  const next = safeRedirectPath(searchParams.get("next"), "");
 
   let initialState: VerifyState;
   if (token) {
@@ -103,8 +105,8 @@ export function VerifyEmailView() {
           You can now book flights and independent hotels with your Trava
           account.
         </Prose>
-        <ButtonLink href={ROUTES.login} variant="primary" fullWidth>
-          Sign in
+        <ButtonLink href={authHref(ROUTES.login, next)} variant="primary" fullWidth>
+          {next ? "Continue to your selection" : "Sign in"}
         </ButtonLink>
       </div>
     );
@@ -122,8 +124,8 @@ export function VerifyEmailView() {
           `${state.message} Verification links last 24 hours. Enter your email to request a new one.`,
         ]}
       />
-      <ResendVerificationForm />
-      <LinkButton href={ROUTES.login} className="px-0">
+      <ResendVerificationForm next={next} />
+      <LinkButton href={authHref(ROUTES.login, next)} className="px-0">
         Back to sign in
       </LinkButton>
     </div>

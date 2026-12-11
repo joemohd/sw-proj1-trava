@@ -800,6 +800,7 @@ Checks run: eslint clean on the new files and npm run lint clean; npm run build 
 End-to-end test (prompt: "test everything"): Claude ran the backend against a separate local database with seeded bookings and clicked through all four pages in the browser, including a cancellation, a seat conflict (a seat taken in the database just before saving), a cheaper flight change and 375px phone width. It found and fixed: refund cards without styles (payments.css not loaded), "Pending payment hold" on expired unpaid bookings, a seat draft that kept retrying a seat someone else took after a 409, "is being refunded" shown when the refund had failed, flight numbers written two ways in the change dialog, and a 19px sideways overflow on the change page. Not tested: paying a fare difference and real refunds, because only a placeholder Stripe key was available.
 My review: [what you checked yourself]
 ================================================
+================================================
 
 Date: 2026-12-11
 Student: Youssef Mohamed
@@ -850,3 +851,7 @@ All checks are complete and the checklist is updated. Let me know if you'd like 
 
 ================================================
 
+Date: 2026-12-11 | Student: joemohd | Tool: Codex | Requirements: HTL-21, PAY-03, ACC-02, ACC-07–12, GEN-03/16
+Prompt: “Okay work on all issues to fix them. Remember to not break the UI.”
+Used to implement the findings in the user-flow analysis, keeping Trava’s existing component library and visual system.
+================================================

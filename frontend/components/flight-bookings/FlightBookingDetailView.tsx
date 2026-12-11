@@ -285,7 +285,10 @@ export function FlightBookingDetailView({
                 </div>
               )}
               {refundIds.map((id) => (
-                <RefundStatusCard key={id} refundId={id} />
+                <div key={id}>
+                  <RefundStatusCard refundId={id} />
+                  <Link href={ROUTES.refundDetail(id)} className="booking-inline-link">View refund details</Link>
+                </div>
               ))}
             </div>
 

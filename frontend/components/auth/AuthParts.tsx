@@ -1,11 +1,12 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode, type Ref } from "react";
 import { resendVerification } from "@/lib/api";
 import { describeAuthError, type AlertTone } from "@/lib/auth/errors";
 import {
   passwordRules,
+  safeRedirectPath,
   validateEmail,
   type FieldErrors,
 } from "@/lib/auth/validation";
@@ -21,7 +22,7 @@ import {
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { DESIGN_TOKENS } from "@/lib/design-tokens";
-import { ROUTES } from "@/lib/routes";
+import { authHref, ROUTES } from "@/lib/routes";
 
 export function focusFirstError<K extends string>(
   errors: FieldErrors<K>,
@@ -185,9 +186,10 @@ export function PasswordField({
 
 export interface ResendVerificationFormProps {
   emailAddress?: string;
+  next?: string;
 }
 
-export function ResendVerificationForm({ emailAddress }: ResendVerificationFormProps) {
+export function ResendVerificationForm({ emailAddress, next }: ResendVerificationFormProps) {
   const [typedEmail, setTypedEmail] = useState("");
   const [emailError, setEmailError] = useState<string | undefined>();
   const [notice, setNotice] = useState<AuthAlertProps | null>(null);
@@ -229,7 +231,7 @@ export function ResendVerificationForm({ emailAddress }: ResendVerificationFormP
         setNotice(null);
 
         try {
-          const { message } = await resendVerification(target);
+          const { message } = await resendVerification(target, undefined, next);
           setCooldown(DESIGN_TOKENS.RESEND_COOLDOWN_SECONDS);
           setNotice({
             tone: "info",
@@ -303,19 +305,24 @@ export function ResendVerificationForm({ emailAddress }: ResendVerificationFormP
 
 export function AuthTopbar() {
   const pathname = usePathname();
+  const next = safeRedirectPath(useSearchParams().get("next"), "");
   const isLogin = pathname === ROUTES.login;
-
-  let topbarAction: ReactNode;
-  if (isLogin) {
-    topbarAction = <LinkButton href={ROUTES.register} className="px-0">Create account</LinkButton>;
-  } else {
-    topbarAction = <LinkButton href={ROUTES.login} className="px-0">Sign in</LinkButton>;
-  }
+  const isRegister = pathname === ROUTES.register;
 
   return (
     <Navbar
       links={[]}
-      actions={topbarAction}
+      actions={
+        isLogin ? (
+          <LinkButton href={authHref(ROUTES.register, next)} className="px-0">
+            Create account
+          </LinkButton>
+        ) : isRegister ? (
+          <LinkButton href={authHref(ROUTES.login, next)} className="px-0">
+            Sign in
+          </LinkButton>
+        ) : undefined
+      }
     />
   );
 }
