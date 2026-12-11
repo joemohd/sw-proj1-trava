@@ -109,7 +109,6 @@
       var(--space-6);
     background-color: var(--bg-frosted);
     backdrop-filter: var(--blur-frosted);
-    -webkit-backdrop-filter: var(--blur-frosted);
     padding-block-start: calc(
       var(--nav-offset) + var(--space-6)
     );

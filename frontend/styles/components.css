@@ -793,7 +793,6 @@
   .ui-card-frosted {
     background-color: var(--bg-frosted);
     backdrop-filter: var(--blur-frosted);
-    -webkit-backdrop-filter: var(--blur-frosted);
     box-shadow: var(--shadow-card);
   }
 
@@ -970,7 +969,6 @@
     padding-block-start: env(safe-area-inset-top, 0px);
     background-color: color-mix(in oklab, var(--bg-primary) 58%, transparent);
     backdrop-filter: var(--blur-frosted);
-    -webkit-backdrop-filter: var(--blur-frosted);
     border-block-end: 1px solid transparent;
     transition: background-color var(--duration-base) var(--ease-calm),
       border-color var(--duration-base) var(--ease-calm);
@@ -1079,7 +1077,6 @@
     padding-block-start: env(safe-area-inset-top, 0px);
     background-color: color-mix(in oklab, var(--bg-primary) 86%, transparent);
     backdrop-filter: var(--blur-frosted-strong);
-    -webkit-backdrop-filter: var(--blur-frosted-strong);
     border-inline-start: 1px solid var(--border-subtle);
   }
 

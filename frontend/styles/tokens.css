@@ -15,8 +15,8 @@
   --bg-elevated: var(--color-white);
   --bg-accent-tint: var(--color-fjord-wash);
   --bg-frosted: color-mix(in oklab, var(--bg-primary) 76%, transparent);
-  --blur-frosted: blur(12px);
-  --blur-frosted-strong: blur(14px);
+  --blur-frosted: blur(4px);
+  --blur-frosted-strong: blur(6px);
 
   --text-primary: var(--color-ink);
   --text-secondary: #52565d;
