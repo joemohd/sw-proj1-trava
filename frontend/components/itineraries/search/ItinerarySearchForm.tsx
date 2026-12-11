@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, useTransition, type FormEvent } from "react";
 import { Button, Input, LinkButton, Select } from "@/components/ui";
 import {
   ITINERARY_MAX_DAYS,
@@ -46,6 +46,8 @@ function parseDays(value: string): number | null | "invalid" {
   return "invalid";
 }
 
+const MIN_EXCEEDS_MAX_MESSAGE = "Minimum days cannot be more than maximum days.";
+
 function validateDays(minDays: string, maxDays: string): DaysErrors {
   const errors: DaysErrors = {};
   const min = parseDays(minDays);
@@ -58,13 +60,14 @@ function validateDays(minDays: string, maxDays: string): DaysErrors {
     errors.maxDays = rangeMessage;
   }
   if (typeof min === "number" && typeof max === "number" && min > max) {
-    errors.minDays = "Minimum days cannot be more than maximum days.";
+    errors.minDays = MIN_EXCEEDS_MAX_MESSAGE;
   }
   return errors;
 }
 
 export function ItinerarySearchForm({ initial, countries, cities }: ItinerarySearchFormProps) {
   const router = useRouter();
+  const [isPending, startTransition] = useTransition();
   const [values, setValues] = useState<ItinerarySearchValues>(initial);
   const [errors, setErrors] = useState<DaysErrors>({});
 
@@ -101,6 +104,24 @@ export function ItinerarySearchForm({ initial, countries, cities }: ItinerarySea
 
   const update = (patch: Partial<ItinerarySearchValues>) => {
     setValues((previous) => ({ ...previous, ...patch }));
+    if ("minDays" in patch || "maxDays" in patch) {
+      setErrors((previous) => {
+        if (!previous.minDays && !previous.maxDays) {
+          return previous;
+        }
+        const next: DaysErrors = { ...previous };
+        if ("minDays" in patch) {
+          delete next.minDays;
+        }
+        if ("maxDays" in patch) {
+          delete next.maxDays;
+          if (next.minDays === MIN_EXCEEDS_MAX_MESSAGE) {
+            delete next.minDays;
+          }
+        }
+        return next;
+      });
+    }
   };
 
   const handleCountryChange = (code: string) => {
@@ -124,22 +145,30 @@ export function ItinerarySearchForm({ initial, countries, cities }: ItinerarySea
       return;
     }
 
-    router.push(
-      buildQueryHref(ROUTES.itineraries, {
-        q: values.q.trim() || undefined,
-        country: values.country || undefined,
-        cityId: values.cityId || undefined,
-        minDays: values.minDays.trim() || undefined,
-        maxDays: values.maxDays.trim() || undefined,
-      }),
-    );
+    const target = buildQueryHref(ROUTES.itineraries, {
+      q: values.q.trim() || undefined,
+      country: values.country || undefined,
+      cityId: values.cityId || undefined,
+      minDays: values.minDays.trim() || undefined,
+      maxDays: values.maxDays.trim() || undefined,
+    });
+    startTransition(() => {
+      router.push(target);
+    });
   };
 
   const handleReset = () => {
     setValues({ q: "", country: "", cityId: "", minDays: "", maxDays: "" });
     setErrors({});
-    router.push(ROUTES.itineraries);
+    startTransition(() => {
+      router.push(ROUTES.itineraries);
+    });
   };
+
+  let submitStatus: "pending" | "idle" = "idle";
+  if (isPending) {
+    submitStatus = "pending";
+  }
 
   let cityHint: string | undefined;
   if (selectedCountry && cityGroups.length === 0) {
@@ -227,7 +256,13 @@ export function ItinerarySearchForm({ initial, countries, cities }: ItinerarySea
 
       <div className="itn-search-footer">
         <div className="itn-form-actions">
-          <Button type="submit" variant="primary">
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={isPending}
+            status={submitStatus}
+            pendingLabel="Searching…"
+          >
             Search
           </Button>
           {hasFilters && (

@@ -350,24 +350,40 @@ export default async function HomePage() {
                 <Prose className="mb-4 text-text-secondary">
                   {journal.featured.excerpt}
                 </Prose>
-                <LinkButton href={journal.featured.href} className="px-0">
-                  Read story
-                </LinkButton>
+                {!journal.isSample && (
+                  <LinkButton href={journal.featured.href} className="px-0">
+                    Read story
+                  </LinkButton>
+                )}
               </article>
 
               <ul className="journal-list">
-                {journal.list.map((story) => (
-                  <li key={story.id} className="journal-list-item">
-                    <Link href={story.href} className="journal-list-link">
+                {journal.list.map((story) => {
+                  const inner = (
+                    <>
                       <MetaText tabular className="journal-list-meta">
                         {story.meta}
                       </MetaText>
                       <Heading as="h3" className="journal-list-title">
                         {story.title}
                       </Heading>
-                    </Link>
-                  </li>
-                ))}
+                    </>
+                  );
+                  if (journal.isSample) {
+                    return (
+                      <li key={story.id} className="journal-list-item">
+                        <div className="journal-list-link">{inner}</div>
+                      </li>
+                    );
+                  }
+                  return (
+                    <li key={story.id} className="journal-list-item">
+                      <Link href={story.href} className="journal-list-link">
+                        {inner}
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
             {journal.isSample && (

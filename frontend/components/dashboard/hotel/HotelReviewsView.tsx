@@ -2,6 +2,7 @@
 
 import "@/styles/role-workspace.css";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { cn } from "@/lib/cn";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Button,
@@ -19,15 +20,25 @@ import {
   listHotelReviews,
   replyToHotelReview,
   type HotelReviewItem,
+  type MyHotelProfile,
 } from "@/lib/api";
 import { DESIGN_TOKENS } from "@/lib/design-tokens";
 import { formatPersonName, formatShortDate } from "@/lib/format";
-import { ErrorPanel, RolePageHeader } from "../shared";
+import {
+  ErrorPanel,
+  ProviderDeactivatedBanner,
+  RolePageHeader,
+  readUrlQueryParams,
+  syncUrlQueryParams,
+} from "../shared";
 
 export function HotelReviewsView() {
   const { toast } = useToast();
+  const [hotel, setHotel] = useState<MyHotelProfile | null>(null);
   const [page, setPage] = useState(1);
+  const [hydrated, setHydrated] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [averageRating, setAverageRating] = useState(0);
   const [ratingsCount, setRatingsCount] = useState(0);
@@ -50,6 +61,7 @@ export function HotelReviewsView() {
         if (signal?.aborted) {
           return;
         }
+        setHotel(myHotel);
         setAverageRating(res.averageRating ?? 0);
         setRatingsCount(res.ratingsCount ?? res.total);
         setReviews(res.items);
@@ -67,6 +79,7 @@ export function HotelReviewsView() {
       } finally {
         if (!signal?.aborted) {
           setLoading(false);
+          setUpdating(false);
         }
       }
     },
@@ -74,10 +87,30 @@ export function HotelReviewsView() {
   );
 
   useEffect(() => {
+    const params = readUrlQueryParams();
+    const requested = Number(params.get("page"));
+    void Promise.resolve().then(() => {
+      if (Number.isSafeInteger(requested) && requested > 0) {
+        setPage(requested);
+      }
+      setHydrated(true);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (hydrated) {
+      syncUrlQueryParams({ page });
+    }
+  }, [hydrated, page]);
+
+  useEffect(() => {
+    if (!hydrated) {
+      return;
+    }
     const controller = new AbortController();
     void Promise.resolve().then(() => loadReviews(controller.signal));
     return () => controller.abort();
-  }, [loadReviews]);
+  }, [hydrated, loadReviews]);
 
   const handleRetry = () => {
     setLoading(true);
@@ -104,7 +137,7 @@ export function HotelReviewsView() {
     setReplyingId(reviewId);
     try {
       await replyToHotelReview(reviewId, text);
-      toast("Reply published.");
+      toast("Reply published");
       setReplyDrafts((prev) => {
         const next = { ...prev };
         delete next[reviewId];
@@ -116,7 +149,10 @@ export function HotelReviewsView() {
       if (err instanceof ApiError) {
         message = err.message;
       }
-      toast(message);
+      setReplyErrors((prev) => ({
+        ...prev,
+        [reviewId]: message,
+      }));
     } finally {
       setReplyingId(null);
     }
@@ -179,47 +215,50 @@ export function HotelReviewsView() {
                     replyButtonStatus = "pending";
                   }
                   replySection = (
-                    <form
-                      className="role-form-stack border-t border-border-subtle pt-3"
-                      noValidate
-                      onSubmit={(e) => void handleSubmitReply(e, reviewId)}
-                    >
-                      <Textarea
-                        label="Write an official reply"
-                        placeholder="Thank the guest or address their feedback…"
-                        rows={2}
-                        maxLength={1000}
-                        showCounter
-                        value={replyDrafts[reviewId] ?? ""}
-                        error={replyErrors[reviewId]}
-                        disabled={replyingId === reviewId}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setReplyDrafts((prev) => ({
-                            ...prev,
-                            [reviewId]: val,
-                          }));
-                          if (replyErrors[reviewId]) {
-                            setReplyErrors((prev) => {
-                              const next = { ...prev };
-                              delete next[reviewId];
-                              return next;
-                            });
-                          }
-                        }}
-                      />
-                      <div>
-                        <Button
-                          type="submit"
-                          variant="primary"
-                          size="sm"
-                          status={replyButtonStatus}
-                          pendingLabel="Publishing…"
-                        >
-                          Publish reply
-                        </Button>
-                      </div>
-                    </form>
+                    <details className="review-reply-box">
+                      <summary className="role-reply-summary">Reply<span className="sr-only"> to {reviewer}</span></summary>
+                      <form
+                        className="role-form-stack border-t border-border-subtle pt-3"
+                        noValidate
+                        onSubmit={(e) => void handleSubmitReply(e, reviewId)}
+                      >
+                        <Textarea
+                          label="Write an official reply"
+                          placeholder="Thank the guest or address their feedback…"
+                          rows={2}
+                          maxLength={1000}
+                          showCounter
+                          value={replyDrafts[reviewId] ?? ""}
+                          error={replyErrors[reviewId]}
+                          disabled={replyingId === reviewId}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setReplyDrafts((prev) => ({
+                              ...prev,
+                              [reviewId]: val,
+                            }));
+                            if (replyErrors[reviewId]) {
+                              setReplyErrors((prev) => {
+                                const next = { ...prev };
+                                delete next[reviewId];
+                                return next;
+                              });
+                            }
+                          }}
+                        />
+                        <div>
+                          <Button
+                            type="submit"
+                            variant="primary"
+                            size="sm"
+                            status={replyButtonStatus}
+                            pendingLabel="Publishing…"
+                          >
+                            Publish reply
+                          </Button>
+                        </div>
+                      </form>
+                    </details>
                   );
                 }
 
@@ -242,9 +281,10 @@ export function HotelReviewsView() {
                       )}
                     </div>
 
-                    <p className="m-0 text-sm leading-relaxed text-text-primary">
-                      {review.comment}
-                    </p>
+                    {review.comment && (
+                      <p className="m-0 text-sm leading-relaxed text-text-primary">{review.comment}</p>
+                    )}
+                    {!review.comment && <p className="m-0 text-sm text-text-muted">No written comment.</p>}
 
                     {replySection}
                   </article>
@@ -254,10 +294,23 @@ export function HotelReviewsView() {
               <Pagination
                 page={page}
                 totalItems={total}
-                onPageChange={setPage}
+                onPageChange={(nextPage) => {
+                  setUpdating(true);
+                  setPage(nextPage);
+                }}
                 ariaLabel="Reviews pagination"
               />
             </div>
+          );
+        }
+
+        let deactivatedBanner: ReactNode = null;
+        if (hotel?.status === "deactivated") {
+          deactivatedBanner = (
+            <ProviderDeactivatedBanner
+              provider="hotel"
+              providerName={hotel.name}
+            />
           );
         }
 
@@ -267,6 +320,7 @@ export function HotelReviewsView() {
               kicker="Hotel Operations · Reviews"
               title="Guest Reviews & Replies"
               subtitle="Read verified guest feedback (newest first) and publish official replies on behalf of your hotel."
+              banner={deactivatedBanner}
             />
 
             <div className="role-workspace">
@@ -287,7 +341,10 @@ export function HotelReviewsView() {
                   ]}
                 />
 
-                {bodyContent}
+                {updating && <p role="status" className="role-updating-indicator">Updating…</p>}
+                <div aria-busy={updating} className={cn(updating && "role-table-updating")}>
+                  {bodyContent}
+                </div>
               </div>
             </div>
           </div>

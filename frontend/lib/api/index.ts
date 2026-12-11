@@ -33,6 +33,9 @@ export {
   
   BOOKING_STATUS_OPTIONS,
   listMyFlightBookings,
+  listAllMyFlightBookings,
+  mergeFlightBookingPages,
+  extraFlightBookingPageCount,
   listMyHotelBookings,
   getMyFlightBooking,
   getFlightETicketUrl,

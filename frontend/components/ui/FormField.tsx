@@ -272,7 +272,16 @@ export function Input({
   }
 
   if (!label) {
-    return controlEl;
+    if (!activeError && !afterInput) {
+      return controlEl;
+    }
+    return (
+      <div className={cn("field", fieldClassName)}>
+        {controlEl}
+        {afterInput}
+        {activeError && <FieldError id={errorId} message={activeError} />}
+      </div>
+    );
   }
 
   return (

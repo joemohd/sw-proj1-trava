@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Button, Dialog, Input, useToast } from "@/components/ui";
 import { ApiError, createAirline, type AdminAccount } from "@/lib/api";
 import { validateIataCode } from "@/lib/providers";
-import { DropdownSelect, ImageUploader } from "../shared";
+import { DropdownSelect, focusFirstInvalidField, ImageUploader } from "../shared";
 
 export interface CreateAirlineDialogProps {
   open: boolean;
@@ -20,12 +20,25 @@ export function CreateAirlineDialog({
   onCreated,
 }: CreateAirlineDialogProps) {
   const { toast } = useToast();
+  const formRef = useRef<HTMLFormElement>(null);
   const [name, setName] = useState("");
   const [iataCode, setIataCode] = useState("");
   const [logoUrls, setLogoUrls] = useState<string[]>([]);
   const [moderatorId, setModeratorId] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const clearFieldError = (field: string) => {
+    setErrors((prev) => {
+      if (!prev[field]) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   const resetForm = () => {
     setName("");
@@ -33,6 +46,7 @@ export function CreateAirlineDialog({
     setLogoUrls([]);
     setModeratorId("");
     setErrors({});
+    setSubmitError(null);
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -61,10 +75,12 @@ export function CreateAirlineDialog({
 
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
+      focusFirstInvalidField(formRef.current);
       return;
     }
 
     setErrors({});
+    setSubmitError(null);
     setSubmitting(true);
     try {
       await createAirline({
@@ -73,7 +89,7 @@ export function CreateAirlineDialog({
         logoUrl: logoUrls[0],
         moderatorId,
       });
-      toast(`Airline ${name.trim()} created.`);
+      toast(`Airline ${name.trim()} created`);
       handleOpenChange(false);
       onCreated();
     } catch (err) {
@@ -81,7 +97,7 @@ export function CreateAirlineDialog({
       if (err instanceof ApiError) {
         message = err.message;
       }
-      toast(message);
+      setSubmitError(message);
     } finally {
       setSubmitting(false);
     }
@@ -104,18 +120,28 @@ export function CreateAirlineDialog({
       label="New Airline"
       title="Create Airline Profile"
       lightDismiss={!submitting}
+      dismissDisabled={submitting}
     >
       <form
+        ref={formRef}
         className="role-form-stack"
         noValidate
         onSubmit={(e) => void handleSubmit(e)}
       >
+        {submitError && (
+          <div className="role-dialog-error" role="alert">
+            {submitError}
+          </div>
+        )}
         <div className="role-form-grid-2">
           <Input
             label="Airline name"
             required
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              clearFieldError("name");
+            }}
             error={errors.name}
             disableNativeValidation
           />
@@ -124,7 +150,10 @@ export function CreateAirlineDialog({
             required
             placeholder="e.g. MS"
             value={iataCode}
-            onChange={(e) => setIataCode(e.target.value.toUpperCase())}
+            onChange={(e) => {
+              setIataCode(e.target.value.toUpperCase());
+              clearFieldError("iataCode");
+            }}
             error={errors.iataCode}
             disableNativeValidation
           />
@@ -137,7 +166,10 @@ export function CreateAirlineDialog({
             value: m.id,
             label: `${m.fullName} (${m.emailAddress})`,
           }))}
-          onChange={setModeratorId}
+          onChange={(val) => {
+            setModeratorId(val);
+            clearFieldError("moderatorId");
+          }}
           error={errors.moderatorId}
           hint={moderatorHint}
         />
@@ -145,7 +177,10 @@ export function CreateAirlineDialog({
           label="Airline logo"
           hint="1 logo per airline · JPG or PNG up to 5 MB."
           urls={logoUrls}
-          onChange={setLogoUrls}
+          onChange={(nextUrls) => {
+            setLogoUrls(nextUrls);
+            clearFieldError("logoUrl");
+          }}
           maxImages={1}
           containPreview
           error={errors.logoUrl}

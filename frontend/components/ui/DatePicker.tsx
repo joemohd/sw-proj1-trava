@@ -187,6 +187,7 @@ export function DatePicker({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  const focusGridOnChangeRef = useRef(true);
   const wasOpenOnPointerDownRef = useRef(false);
 
   const [todayIso] = useState(getTodayIso);
@@ -203,6 +204,10 @@ export function DatePicker({
   const view = parseIsoDate(focusedIso)!;
 
   const closeCalendar = (restoreFocus = false) => {
+    try {
+      popoverRef.current?.hidePopover();
+    } catch {
+    }
     setOpen(false);
     if (restoreFocus) {
       triggerRef.current?.focus();
@@ -218,6 +223,7 @@ export function DatePicker({
       targetIso = value.slice(0, 10);
     }
     const nextFocus = boundDate(targetIso, min, max);
+    focusGridOnChangeRef.current = true;
     setFocusedIso(nextFocus);
     setOpen(true);
   };
@@ -260,7 +266,7 @@ export function DatePicker({
   }, [open, nativePopover]);
 
   useLayoutEffect(() => {
-    if (open) {
+    if (open && focusGridOnChangeRef.current) {
       gridRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
     }
   }, [open, focusedIso]);
@@ -283,6 +289,7 @@ export function DatePicker({
   }, [open, nativePopover]);
 
   const stepMonth = (delta: number) => {
+    focusGridOnChangeRef.current = false;
     setFocusedIso(boundDate(shiftMonth(focusedIso, delta), min, max));
   };
 
@@ -295,6 +302,7 @@ export function DatePicker({
   };
 
   const handleGridKeyDown = (event: KeyboardEvent<HTMLButtonElement>, iso: string) => {
+    focusGridOnChangeRef.current = true;
     let nextIso: string | null = null;
     if (event.key === "ArrowRight") {
       nextIso = addDaysIso(iso, 1);
@@ -446,9 +454,22 @@ export function DatePicker({
           aria-label={popoverAriaLabel}
           popover={popoverAttr}
           style={anchorStyle}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              closeCalendar(true);
+            }
+          }}
           onToggle={(event) => {
             if ((event.nativeEvent as ToggleEvent).newState === "closed") {
               setOpen(false);
+              if (
+                document.activeElement === document.body ||
+                popoverRef.current?.contains(document.activeElement)
+              ) {
+                triggerRef.current?.focus();
+              }
             }
           }}
           className={cn(

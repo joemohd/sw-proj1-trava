@@ -4,7 +4,11 @@ import Link from "next/link";
 import { Badge, Button, ButtonLink, Tag } from "@/components/ui";
 import type { MyPostSummary } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
-import { formatCompactDateUtc, POST_STATUS_BADGE } from "../journal-helpers";
+import {
+  formatCompactDateUtc,
+  hasMeaningfulUpdate,
+  POST_STATUS_BADGE,
+} from "../journal-helpers";
 
 export interface MyPostRowProps {
   post: MyPostSummary;
@@ -36,7 +40,10 @@ export function MyPostRow({ post, onRequestDelete }: MyPostRowProps) {
   }
 
   const createdLabel = formatCompactDateUtc(post.createdAt);
-  const updatedLabel = formatCompactDateUtc(post.updatedAt);
+  let updatedLabel = "";
+  if (hasMeaningfulUpdate(post.createdAt, post.updatedAt)) {
+    updatedLabel = formatCompactDateUtc(post.updatedAt);
+  }
 
   return (
     <li className="jm-row">

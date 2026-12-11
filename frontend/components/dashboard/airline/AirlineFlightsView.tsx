@@ -21,10 +21,12 @@ import {
   type ModeratorFlightItem,
   type MyAirlineProfile,
 } from "@/lib/api";
+import { cn } from "@/lib/cn";
 import { formatShortDateUtc, parseLocalTime } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
 import {
   ErrorPanel,
+  ProviderDeactivatedBanner,
   readUrlQueryParams,
   RolePageHeader,
   StatusBadge,
@@ -39,6 +41,7 @@ export function AirlineFlightsView() {
   const [hydrated, setHydrated] = useState(false);
 
   const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [flights, setFlights] = useState<ModeratorFlightItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -105,6 +108,7 @@ export function AirlineFlightsView() {
       } finally {
         if (!signal?.aborted) {
           setLoading(false);
+          setUpdating(false);
         }
       }
     },
@@ -124,6 +128,12 @@ export function AirlineFlightsView() {
     setLoading(true);
     setError(null);
     void loadFlights();
+  };
+
+  const handleResetFilters = () => {
+    setUpdating(true);
+    setStatusFilter("all");
+    setPage(1);
   };
 
   const columns: DataTableColumn<ModeratorFlightItem>[] = [
@@ -221,6 +231,15 @@ export function AirlineFlightsView() {
     },
   ];
 
+  let emptyAction: ReactNode = null;
+  if (statusFilter !== "all") {
+    emptyAction = (
+      <Button variant="secondary" size="sm" onClick={handleResetFilters}>
+        Reset filters
+      </Button>
+    );
+  }
+
   let content: ReactNode;
   if (loading) {
     content = <SkeletonBlock className="role-skeleton-md" />;
@@ -228,16 +247,30 @@ export function AirlineFlightsView() {
     content = <ErrorPanel message={error} onRetry={handleRetry} />;
   } else {
     content = (
-      <>
+      <div
+        className={cn("role-stack", updating && "role-table-updating")}
+        aria-busy={updating}
+      >
+        {updating && (
+          <div
+            className="role-updating-indicator"
+            role="status"
+            aria-live="polite"
+          >
+            Updating…
+          </div>
+        )}
         <DataTable
           columns={columns}
           rows={flights}
           getRowKey={(f) => f.id}
           ariaLabel="Airline flights table"
+          stackOnMobile
           emptyState={
             <EmptyState
               title="No flights found"
               description="Create a scheduled flight or switch the status filter."
+              action={emptyAction}
             />
           }
         />
@@ -245,12 +278,22 @@ export function AirlineFlightsView() {
           page={page}
           totalItems={total}
           onPageChange={(nextPage) => {
-            setLoading(true);
+            setUpdating(true);
             setPage(nextPage);
           }}
           ariaLabel="Flights pagination"
         />
-      </>
+      </div>
+    );
+  }
+
+  let deactivatedBanner: ReactNode = null;
+  if (airline?.status === "deactivated") {
+    deactivatedBanner = (
+      <ProviderDeactivatedBanner
+        provider="airline"
+        providerName={airline.name}
+      />
     );
   }
 
@@ -275,6 +318,7 @@ export function AirlineFlightsView() {
                 Create flight
               </Button>
             }
+            banner={deactivatedBanner}
           />
 
           <div className="role-workspace">
@@ -285,7 +329,7 @@ export function AirlineFlightsView() {
                   label="Filter flights by status"
                   value={statusFilter}
                   onChange={(val) => {
-                    setLoading(true);
+                    setUpdating(true);
                     setStatusFilter(val);
                     setPage(1);
                   }}
@@ -307,8 +351,11 @@ export function AirlineFlightsView() {
             onOpenChange={setCreateOpen}
             airline={airline}
             onCreated={() => {
+              setUpdating(true);
               setPage(1);
-              void loadFlights();
+              if (page === 1) {
+                void loadFlights();
+              }
             }}
           />
         </div>

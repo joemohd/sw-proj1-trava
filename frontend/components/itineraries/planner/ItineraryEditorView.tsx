@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ConfirmActionDialog } from "@/components/dashboard/shared/ConfirmActionDialog";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
@@ -65,6 +65,7 @@ function AddDayPanel({ itinerary, run }: AddDayPanelProps) {
       <DayForm
         key={formKey}
         title={`Day ${nextNumber}`}
+        headingAs="h3"
         submitLabel={`Add day ${nextNumber}`}
         initial={{ cityId: lastCityId, notes: "" }}
         preferredCountries={itinerary.countries}
@@ -130,6 +131,27 @@ function EditorContent({ itineraryId }: EditorContentProps) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [hotelGroup, setHotelGroup] = useState<ItineraryCityGroup | null>(null);
   const [flightsOpen, setFlightsOpen] = useState(false);
+  const [reorderAnnouncement, setReorderAnnouncement] = useState("");
+  const pendingFocusDayIdRef = useRef<string | null>(null);
+
+  const handleDayReordered = useCallback((dayId: string, announcement: string) => {
+    pendingFocusDayIdRef.current = dayId;
+    setReorderAnnouncement(announcement);
+  }, []);
+
+  const daysSignature = itinerary.detail?.days.map((d) => `${d.id}:${d.dayNumber}`).join(",") ?? "";
+
+  useEffect(() => {
+    const focusDayId = pendingFocusDayIdRef.current;
+    if (!focusDayId) {
+      return;
+    }
+    pendingFocusDayIdRef.current = null;
+    window.requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>(`[data-day-id="${focusDayId}"]`);
+      target?.focus();
+    });
+  }, [daysSignature]);
 
   const run: PlannerRun = useCallback(
     async (action: () => Promise<ItineraryDetail>, success: string, toastOptions?: ToastOptions) => {
@@ -233,6 +255,7 @@ function EditorContent({ itineraryId }: EditorContentProps) {
                       defaultCurrency={defaultCurrency}
                       run={run}
                       requestConfirm={setConfirm}
+                      onDayReordered={handleDayReordered}
                     />
                   ))}
                 </ol>
@@ -246,6 +269,10 @@ function EditorContent({ itineraryId }: EditorContentProps) {
         <aside className="itn-aside" aria-label="Budget">
           <BudgetPanel state={budgetState} showBookings />
         </aside>
+      </div>
+
+      <div className="visually-hidden" role="status" aria-live="polite">
+        {reorderAnnouncement}
       </div>
 
       <ConfirmActionDialog

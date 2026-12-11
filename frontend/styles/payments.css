@@ -74,10 +74,15 @@
     margin: 0;
   }
 
+  .pay-route-list {
+    display: grid;
+    gap: var(--space-3);
+  }
+
   .pay-route {
     display: grid;
     grid-template-columns: auto 1fr;
-    align-items: center;
+    align-items: start;
     column-gap: var(--space-3);
     row-gap: var(--space-1);
     color: var(--text-secondary);

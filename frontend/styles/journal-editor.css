@@ -34,6 +34,15 @@
     gap: var(--space-3);
   }
 
+  .jm-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-block-end: var(--space-5);
+  }
+
   .jm-list {
     list-style: none;
     margin: 0;
@@ -254,6 +263,16 @@
     max-inline-size: 100%;
   }
 
+  .je-body-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-4);
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+  }
+
   .je-tag-box {
     display: flex;
     flex-wrap: wrap;
@@ -397,6 +416,13 @@
     color: var(--accent);
   }
 
+  .je-upload-trigger.is-drag-over {
+    border-style: solid;
+    border-color: var(--accent);
+    background-color: var(--bg-accent-tint);
+    color: var(--accent);
+  }
+
   .je-upload-trigger:focus-within {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
@@ -506,6 +532,16 @@
     margin-block-start: var(--space-2);
     font-size: var(--text-caption);
     color: var(--status-error);
+  }
+
+  .je-itinerary-notice {
+    margin: 0;
+    padding: var(--space-3);
+    font-size: var(--text-caption);
+    line-height: var(--leading-ui);
+    color: var(--status-warning);
+    background-color: var(--status-warning-bg);
+    border-inline-start: 2px solid var(--status-warning);
   }
 
   .je-actions-bar {

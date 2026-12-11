@@ -14,7 +14,7 @@ import {
   SkeletonBlock,
   SkeletonLine,
 } from "@/components/ui";
-import { formatCents, formatDuration } from "@/lib/format";
+import { formatCents, formatDuration, formatShortDateUtc, parseLocalTime } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
 import { FlightDetailActions } from "@/components/flights/FlightDetailActions";
 import {
@@ -78,17 +78,34 @@ interface FlightLocalRouteProps {
   flight: FlightDetailsResponse;
 }
 
+function dayOffsetLabel(fromDate: string, toDate: string): string | undefined {
+  const from = Date.parse(`${fromDate}T00:00:00Z`);
+  const to = Date.parse(`${toDate}T00:00:00Z`);
+  if (Number.isNaN(from) || Number.isNaN(to)) {
+    return undefined;
+  }
+  const diff = Math.round((to - from) / 86_400_000);
+  if (diff > 0) {
+    return `+${diff}`;
+  }
+  return undefined;
+}
+
 function FlightLocalRoute({ flight }: FlightLocalRouteProps) {
+  const dep = parseLocalTime(flight.departure.localTime);
+  const arr = parseLocalTime(flight.arrival.localTime);
+  const dayOffset = dayOffsetLabel(dep.date, arr.date);
   return (
     <FlightRoute
       className="flight-detail-route"
       departure={{
-        time: flight.departure.localTime.slice(11, 16),
+        time: dep.time,
         label: `${flight.departure.iataCode} · ${flight.departure.timeZone}`,
       }}
       arrival={{
-        time: flight.arrival.localTime.slice(11, 16),
+        time: arr.time,
         label: `${flight.arrival.iataCode} · ${flight.arrival.timeZone}`,
+        dayOffset,
       }}
       duration={formatDuration(flight.departure.timestamp, flight.arrival.timestamp)}
     />
@@ -129,13 +146,15 @@ async function FlightDetailsContent({
           if (cabin.freeBagCount === 1) {
             bagUnit = "bag";
           }
+          const requiredSeats = Math.max(1, search.adults + search.children);
           let cabinActions: ReactNode;
           if (flight.status.toLowerCase() === "scheduled") {
             cabinActions = (
               <FlightDetailActions
                 flightId={flight.id}
-                cabins={[cabin.name]}
+                cabins={[{ name: cabin.name, availableSeats: cabin.availableSeats }]}
                 search={search}
+                requiredSeats={requiredSeats}
               />
             );
           } else {
@@ -192,6 +211,9 @@ async function FlightDetailsContent({
     cancellationPolicyContent = <p>No cancellation refunds are available under the current policy.</p>;
   }
 
+  const departureLocal = parseLocalTime(flight.departure.localTime);
+  const arrivalLocal = parseLocalTime(flight.arrival.localTime);
+
   return (
     <div className="app-container flights-page flight-details-page">
       <Breadcrumbs
@@ -220,12 +242,12 @@ async function FlightDetailsContent({
           <div>
             <p className="eyebrow">Departure</p>
             <h2>{flight.departure.airportName}</h2>
-            <p>{flight.departure.localTime.replace("T", " ")} · {flight.departure.timeZone}</p>
+            <p>{formatShortDateUtc(departureLocal.date)} {departureLocal.time} · {flight.departure.timeZone}</p>
           </div>
           <div>
             <p className="eyebrow">Arrival</p>
             <h2>{flight.arrival.airportName}</h2>
-            <p>{flight.arrival.localTime.replace("T", " ")} · {flight.arrival.timeZone}</p>
+            <p>{formatShortDateUtc(arrivalLocal.date)} {arrivalLocal.time} · {flight.arrival.timeZone}</p>
           </div>
         </div>
         <FlightLocalRoute flight={flight} />

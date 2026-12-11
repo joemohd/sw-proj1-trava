@@ -2,27 +2,18 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Button, Dialog, Input } from "@/components/ui";
+import { PartyStepper } from "@/components/search/PartyPopover";
+import "@/components/search/trip-search.css";
+import { Button, Dialog } from "@/components/ui";
 import { getItineraryHotelSearch, type ItineraryCityGroup } from "@/lib/api";
+import { MAX_GUESTS, MAX_ROOMS } from "@/lib/hotels/search-params";
 import { ROUTES } from "@/lib/routes";
 import { buildQueryHref } from "@/lib/query";
 import {
   addDaysIso,
   describeApiError,
-  formatDayDate,
+  formatDateWithYear,
 } from "../itinerary-helpers";
-
-export function parseWholeNumber(value: string, min: number): number | null {
-  const trimmed = value.trim();
-  if (!/^\d+$/.test(trimmed)) {
-    return null;
-  }
-  const parsed = Number.parseInt(trimmed, 10);
-  if (parsed >= min) {
-    return parsed;
-  }
-  return null;
-}
 
 interface HotelSearchFormErrors {
   guests?: string;
@@ -38,8 +29,8 @@ export interface HotelSearchDialogProps {
 
 export function HotelSearchDialog({ open, onOpenChange, itineraryId, group }: HotelSearchDialogProps) {
   const router = useRouter();
-  const [guests, setGuests] = useState("2");
-  const [rooms, setRooms] = useState("1");
+  const [guests, setGuests] = useState(2);
+  const [rooms, setRooms] = useState(1);
   const [errors, setErrors] = useState<HotelSearchFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -61,17 +52,17 @@ export function HotelSearchDialog({ open, onOpenChange, itineraryId, group }: Ho
     if (!group || pending) {
       return;
     }
-    const guestCount = parseWholeNumber(guests, 1);
-    const roomCount = parseWholeNumber(rooms, 1);
     const nextErrors: HotelSearchFormErrors = {};
-    if (guestCount === null) {
-      nextErrors.guests = "Enter at least 1 guest.";
+    if (!Number.isInteger(guests) || guests < 1) {
+      nextErrors.guests = "Choose at least 1 guest.";
     }
-    if (roomCount === null) {
-      nextErrors.rooms = "Enter at least 1 room.";
+    if (!Number.isInteger(rooms) || rooms < 1) {
+      nextErrors.rooms = "Choose at least 1 room.";
+    } else if (rooms > guests) {
+      nextErrors.rooms = "Rooms cannot exceed the number of guests.";
     }
     setErrors(nextErrors);
-    if (guestCount === null || roomCount === null) {
+    if (Object.keys(nextErrors).length > 0) {
       return;
     }
 
@@ -80,10 +71,15 @@ export function HotelSearchDialog({ open, onOpenChange, itineraryId, group }: Ho
     try {
       const result = await getItineraryHotelSearch(itineraryId, {
         groupIndex: group.index,
-        guests: guestCount,
-        rooms: roomCount,
+        guests,
+        rooms,
       });
-      router.push(buildQueryHref(ROUTES.hotels, result.search.query));
+      router.push(
+        buildQueryHref(ROUTES.hotels, {
+          ...result.search.query,
+          fromItinerary: itineraryId,
+        }),
+      );
     } catch (err) {
       setFormError(describeApiError(err, "The hotel search could not be prepared. Try again."));
       setPending(false);
@@ -102,6 +98,8 @@ export function HotelSearchDialog({ open, onOpenChange, itineraryId, group }: Ho
   if (pending) {
     submitStatus = "pending";
   }
+
+  const partyError = errors.guests ?? errors.rooms;
 
   return (
     <Dialog
@@ -131,31 +129,43 @@ export function HotelSearchDialog({ open, onOpenChange, itineraryId, group }: Ho
       {group && (
         <form id={formId} className="itn-dialog-form" onSubmit={handleSubmit} noValidate>
           <p className="itn-dialog-copy">
-            Check-in {formatDayDate(group.startDate)}, check-out{" "}
-            {formatDayDate(addDaysIso(group.endDate, 1))} ({group.dayCount} {nightUnit}), matching days{" "}
+            Check-in {formatDateWithYear(group.startDate)}, check-out{" "}
+            {formatDateWithYear(addDaysIso(group.endDate, 1))} ({group.dayCount} {nightUnit}), matching days{" "}
             {group.firstDayNumber}
             {group.lastDayNumber !== group.firstDayNumber && `–${group.lastDayNumber}`} of your
-            plan.
+            plan. Opens hotel search with these dates pre-filled so you can book and link your stay.
           </p>
-          <div className="itn-form-grid">
-            <Input
+          <div className="itn-inline-form" role="group" aria-label="Guests and rooms">
+            <PartyStepper
               label="Guests"
-              inputMode="numeric"
               value={guests}
-              onChange={(event) => setGuests(event.target.value)}
-              error={errors.guests}
-              disabled={pending}
-              disableNativeValidation
+              min={Math.max(1, rooms)}
+              max={MAX_GUESTS}
+              onChange={(count) => {
+                if (!pending) {
+                  setGuests(count);
+                  setErrors({});
+                }
+              }}
             />
-            <Input
+            <PartyStepper
               label="Rooms"
-              inputMode="numeric"
+              hint="Up to 1 room per guest"
               value={rooms}
-              onChange={(event) => setRooms(event.target.value)}
-              error={errors.rooms}
-              disabled={pending}
-              disableNativeValidation
+              min={1}
+              max={Math.min(guests, MAX_ROOMS)}
+              onChange={(count) => {
+                if (!pending) {
+                  setRooms(count);
+                  setErrors({});
+                }
+              }}
             />
+            {partyError && (
+              <p className="itn-form-error" role="alert">
+                {partyError}
+              </p>
+            )}
           </div>
           {formError && (
             <p className="itn-form-error" role="alert">

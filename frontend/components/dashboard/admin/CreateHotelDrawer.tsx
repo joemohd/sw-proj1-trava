@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Button,
   Dialog,
@@ -16,7 +16,11 @@ import {
   type CountryOption,
 } from "@/lib/api";
 import { parseAmenitiesInput, STAR_CLASS_OPTIONS } from "@/lib/providers";
-import { DropdownSelect, ImageUploader } from "../shared";
+import {
+  DropdownSelect,
+  focusFirstInvalidField,
+  ImageUploader,
+} from "../shared";
 
 export interface CreateHotelDrawerProps {
   open: boolean;
@@ -36,6 +40,8 @@ export function CreateHotelDrawer({
   onCreated,
 }: CreateHotelDrawerProps) {
   const { toast } = useToast();
+  const formId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [countryId, setCountryId] = useState("");
@@ -46,7 +52,19 @@ export function CreateHotelDrawer({
   const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [moderatorId, setModeratorId] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const clearFieldError = (field: string) => {
+    setErrors((prev) => {
+      if (!prev[field]) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   const filteredCities = useMemo(() => {
     if (!countryId) {
@@ -66,6 +84,7 @@ export function CreateHotelDrawer({
     setImageUrls([]);
     setModeratorId("");
     setErrors({});
+    setSubmitError(null);
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -100,12 +119,14 @@ export function CreateHotelDrawer({
 
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
+      focusFirstInvalidField(formRef.current);
       return;
     }
 
     const amenitiesList = parseAmenitiesInput(amenities);
 
     setErrors({});
+    setSubmitError(null);
     setSubmitting(true);
     try {
       const payload: Parameters<typeof createHotel>[0] = {
@@ -126,7 +147,7 @@ export function CreateHotelDrawer({
         payload.amenities = amenitiesList;
       }
       await createHotel(payload);
-      toast(`Hotel ${name.trim()} created.`);
+      toast(`Hotel ${name.trim()} created`);
       handleOpenChange(false);
       onCreated();
     } catch (err) {
@@ -134,7 +155,7 @@ export function CreateHotelDrawer({
       if (err instanceof ApiError) {
         message = err.message;
       }
-      toast(message);
+      setSubmitError(message);
     } finally {
       setSubmitting(false);
     }
@@ -153,17 +174,49 @@ export function CreateHotelDrawer({
       label="New Hotel"
       title="Create Hotel Profile"
       lightDismiss={!submitting}
+      dismissDisabled={submitting}
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={submitting}
+            onClick={() => handleOpenChange(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            status={submitStatus}
+            pendingLabel="Creating…"
+          >
+            Create hotel
+          </Button>
+        </>
+      }
     >
       <form
+        id={formId}
+        ref={formRef}
         className="role-form-stack"
         noValidate
         onSubmit={(e) => void handleSubmit(e)}
       >
+        {submitError && (
+          <div className="role-dialog-error" role="alert">
+            {submitError}
+          </div>
+        )}
         <Input
           label="Hotel name"
           required
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            setName(e.target.value);
+            clearFieldError("name");
+          }}
           error={errors.name}
           disableNativeValidation
         />
@@ -171,7 +224,10 @@ export function CreateHotelDrawer({
           label="Street address"
           required
           value={address}
-          onChange={(e) => setAddress(e.target.value)}
+          onChange={(e) => {
+            setAddress(e.target.value);
+            clearFieldError("address");
+          }}
           error={errors.address}
           disableNativeValidation
         />
@@ -184,6 +240,8 @@ export function CreateHotelDrawer({
             onChange={(val) => {
               setCountryId(val);
               setCityId("");
+              clearFieldError("countryId");
+              clearFieldError("cityId");
             }}
             error={errors.countryId}
           />
@@ -192,7 +250,10 @@ export function CreateHotelDrawer({
             placeholder="Select city"
             value={cityId}
             options={filteredCities.map((c) => ({ value: c.id, label: c.name }))}
-            onChange={setCityId}
+            onChange={(val) => {
+              setCityId(val);
+              clearFieldError("cityId");
+            }}
             error={errors.cityId}
           />
         </div>
@@ -201,7 +262,10 @@ export function CreateHotelDrawer({
             label="Star class"
             value={starClass}
             options={STAR_CLASS_OPTIONS}
-            onChange={setStarClass}
+            onChange={(val) => {
+              setStarClass(val);
+              clearFieldError("starClass");
+            }}
             error={errors.starClass}
           />
           <DropdownSelect
@@ -212,8 +276,12 @@ export function CreateHotelDrawer({
               value: m.id,
               label: `${m.fullName} (${m.emailAddress})`,
             }))}
-            onChange={setModeratorId}
+            onChange={(val) => {
+              setModeratorId(val);
+              clearFieldError("moderatorId");
+            }}
             error={errors.moderatorId}
+            hint="Only unassigned hotel moderators are listed. Create one in Accounts if needed."
           />
         </div>
         <Textarea
@@ -238,24 +306,6 @@ export function CreateHotelDrawer({
           maxImages={5}
           disabled={submitting}
         />
-        <div className="role-actions-row pt-2">
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={submitting}
-            onClick={() => handleOpenChange(false)}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            variant="primary"
-            status={submitStatus}
-            pendingLabel="Creating…"
-          >
-            Create hotel
-          </Button>
-        </div>
       </form>
     </Dialog>
   );

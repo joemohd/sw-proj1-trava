@@ -1,27 +1,19 @@
 "use client";
 
 import "@/styles/customer-dashboard.css";
-import Link from "next/link";
 import {
   useCallback,
   useEffect,
-  useId,
-  useLayoutEffect,
   useRef,
   useState,
-  type CSSProperties,
   type ReactNode,
 } from "react";
-import { supportsAnchoredPopover, toAnchorName } from "@/lib/css-features";
 import {
-  BellIcon,
-  Button,
   ButtonLink,
   CalendarIcon,
   Heading,
   HoldBanner,
   MailIcon,
-  MetaText,
   useToast,
   WalletIcon,
 } from "@/components/ui";
@@ -32,20 +24,15 @@ import {
   listMyHotelBookings,
   listMyItineraries,
   listMyPosts,
-  listNotifications,
-  markAllNotificationsRead,
-  markNotificationRead,
   normalizeBookingStatus,
   resendVerification,
   type BudgetSummary,
   type FlightBookingItem,
   type HotelReservationSummary,
   type MyPostSummary,
-  type NotificationItem,
   type PublicItinerarySummary,
 } from "@/lib/api";
 import {
-  formatShortDate,
   formatTodayLabel,
   getDaysUntil,
   getTimeOfDayGreeting,
@@ -72,8 +59,6 @@ interface CustomerDashboardData {
   myItineraries: PublicItinerarySummary[];
   featuredBudget: BudgetSummary | null;
   myPosts: MyPostSummary[];
-  unreadNotifications: NotificationItem[];
-  unreadCount: number;
   errors: DashboardErrors;
 }
 
@@ -84,8 +69,6 @@ const INITIAL_DATA: CustomerDashboardData = {
   myItineraries: [],
   featuredBudget: null,
   myPosts: [],
-  unreadNotifications: [],
-  unreadCount: 0,
   errors: {
     bookings: false,
     itineraries: false,
@@ -119,35 +102,21 @@ function buildDateContext(
   return formatTodayLabel(now);
 }
 
-function resolveNotificationHref(item: NotificationItem): string | null {
-  const type = item.type.toLowerCase();
-  const meta = item.metadata ?? {};
-  if (typeof meta.itineraryId === "string" && meta.itineraryId) {
-    return ROUTES.myItinerary(meta.itineraryId);
-  }
-  if (typeof meta.postId === "string" && meta.postId) {
-    return `${ROUTES.journal}/${meta.postId}`;
-  }
-  if (type.includes("booking") || type.includes("flight") || type.includes("hotel") || type.includes("reservation")) {
-    return ROUTES.bookings;
-  }
-  if (type.includes("itinerary")) {
-    return ROUTES.myItineraries;
-  }
-  if (type.includes("post") || type.includes("comment") || type.includes("journal")) {
-    return ROUTES.myJournal;
-  }
-  return null;
+interface ActiveBookingHold {
+  kind: "flight" | "hotel";
+  bookingId: string;
+  label: string;
+  remainingSeconds: number;
 }
 
-interface ActiveFlightHold {
-  booking: FlightBookingItem;
-  remainingSeconds: number;
+interface ExpiredHoldInfo {
+  kind: "flight" | "hotel";
+  label: string;
 }
 
 interface DashboardSnapshot {
   data: CustomerDashboardData;
-  activeHold: ActiveFlightHold | null;
+  activeHold: ActiveBookingHold | null;
   fetchedAt: Date;
 }
 
@@ -195,7 +164,6 @@ async function fetchDashboardSnapshot(
     hotelsRes,
     myItinerariesRes,
     myPostsRes,
-    notificationsRes,
     budgetRes,
   ] = await Promise.allSettled([
     profilePromise,
@@ -203,7 +171,6 @@ async function fetchDashboardSnapshot(
     listMyHotelBookings({ signal }),
     itinerariesPromise,
     listMyPosts(1, { signal }),
-    listNotifications({ unreadOnly: true, page: 1 }, { signal }),
     budgetPromise,
   ]);
 
@@ -241,19 +208,13 @@ async function fetchDashboardSnapshot(
   if (myPostsRes.status === "fulfilled") {
     myPosts = myPostsRes.value.items;
   }
-  let unreadNotifications: NotificationItem[] = [];
-  let unreadCount = 0;
-  if (notificationsRes.status === "fulfilled") {
-    unreadNotifications = notificationsRes.value.items;
-    unreadCount = notificationsRes.value.unreadCount;
-  }
   let featuredBudget: BudgetSummary | null = null;
   if (budgetRes.status === "fulfilled") {
     featuredBudget = budgetRes.value;
   }
 
   const fetchedAt = new Date();
-  const activeHold = computeActiveHold(upcomingFlights, fetchedAt.getTime());
+  const activeHold = computeActiveHold(upcomingFlights, upcomingHotels, fetchedAt.getTime());
 
   return {
     fetchedAt,
@@ -265,8 +226,6 @@ async function fetchDashboardSnapshot(
       myItineraries,
       featuredBudget,
       myPosts,
-      unreadNotifications,
-      unreadCount,
       errors: {
         bookings:
           flightsRes.status === "rejected" || hotelsRes.status === "rejected",
@@ -279,38 +238,56 @@ async function fetchDashboardSnapshot(
 
 function computeActiveHold(
   upcomingFlights: FlightBookingItem[],
+  upcomingHotels: HotelReservationSummary[],
   nowMs: number,
-): ActiveFlightHold | null {
-  const pendingBooking = upcomingFlights.find(
-    (b) =>
-      normalizeBookingStatus(b.status) === "Pending Payment" &&
-      b.holdExpiresAt &&
-      Date.parse(b.holdExpiresAt) > nowMs,
-  );
-  if (!pendingBooking?.holdExpiresAt) {
+): ActiveBookingHold | null {
+  const candidates: ActiveBookingHold[] = [];
+
+  for (const booking of upcomingFlights) {
+    if (
+      normalizeBookingStatus(booking.status) === "Pending Payment" &&
+      booking.holdExpiresAt
+    ) {
+      const expiresMs = Date.parse(booking.holdExpiresAt);
+      if (expiresMs > nowMs) {
+        candidates.push({
+          kind: "flight",
+          bookingId: booking.id,
+          label: booking.segments[0]?.flightNumber ?? "your flight",
+          remainingSeconds: Math.max(0, Math.floor((expiresMs - nowMs) / 1000)),
+        });
+      }
+    }
+  }
+
+  for (const hotel of upcomingHotels) {
+    if (
+      normalizeBookingStatus(hotel.status) === "Pending Payment" &&
+      hotel.holdExpiresAt
+    ) {
+      const expiresMs = Date.parse(hotel.holdExpiresAt);
+      if (expiresMs > nowMs) {
+        candidates.push({
+          kind: "hotel",
+          bookingId: hotel.id,
+          label: hotel.hotel?.name ?? "your hotel stay",
+          remainingSeconds: Math.max(0, Math.floor((expiresMs - nowMs) / 1000)),
+        });
+      }
+    }
+  }
+
+  if (candidates.length === 0) {
     return null;
   }
-  return {
-    booking: pendingBooking,
-    remainingSeconds: Math.max(
-      0,
-      Math.floor((Date.parse(pendingBooking.holdExpiresAt) - nowMs) / 1000),
-    ),
-  };
+  candidates.sort((a, b) => a.remainingSeconds - b.remainingSeconds);
+  return candidates[0];
 }
 
 export function CustomerDashboard({ user }: RoleDashboardProps) {
   const cacheKey = `dashboard:customer:${user.id}`;
   const { toast } = useToast();
   const abortControllerRef = useRef<AbortController | null>(null);
-  const notificationsAnchorRef = useRef<HTMLDivElement>(null);
-  const notificationsPopoverRef = useRef<HTMLDivElement>(null);
-  const notificationsWasOpenRef = useRef(false);
-  const notificationsId = useId();
-  const notificationsPanelId = `${notificationsId}-panel`;
-  const notificationsAnchorStyle = {
-    "--popover-anchor": toAnchorName("dash-notif", notificationsId),
-  } as CSSProperties;
 
   const [initialCache] = useState(() =>
     readSessionCache<CustomerDashboardData>(cacheKey),
@@ -322,17 +299,17 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
   );
   const [resendingVerification, setResendingVerification] = useState(false);
   const [verificationCooldown, setVerificationCooldown] = useState(0);
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [markingRead, setMarkingRead] = useState(false);
-  const [activeHold, setActiveHold] = useState<ActiveFlightHold | null>(() => {
+  const [activeHold, setActiveHold] = useState<ActiveBookingHold | null>(() => {
     if (initialCache) {
-      return computeActiveHold(initialCache.upcomingFlights, Date.now());
+      return computeActiveHold(
+        initialCache.upcomingFlights,
+        initialCache.upcomingHotels,
+        Date.now(),
+      );
     }
     return null;
   });
-  const [holdExpiredFlight, setHoldExpiredFlight] = useState<string | null>(
-    null,
-  );
+  const [expiredHold, setExpiredHold] = useState<ExpiredHoldInfo | null>(null);
 
   const applySnapshot = useCallback(
     (snapshot: Awaited<ReturnType<typeof fetchDashboardSnapshot>>) => {
@@ -340,7 +317,7 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
       setNow(snapshot.fetchedAt);
       setActiveHold(snapshot.activeHold);
       if (snapshot.activeHold) {
-        setHoldExpiredFlight(null);
+        setExpiredHold(null);
       }
       setData(snapshot.data);
       setLoading(false);
@@ -391,53 +368,15 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
     return () => window.clearInterval(timer);
   }, [verificationCooldown]);
 
-  const nativeNotificationsPopover = notificationsOpen && supportsAnchoredPopover();
-
-  useLayoutEffect(() => {
-    const popover = notificationsPopoverRef.current;
-    if (!notificationsOpen || !popover || !nativeNotificationsPopover) {
-      return;
-    }
-    try {
-      popover.showPopover();
-    } catch {
-    }
-  }, [notificationsOpen, nativeNotificationsPopover]);
-
-  useEffect(() => {
-    if (!notificationsOpen || nativeNotificationsPopover) {
-      return;
-    }
-    const handlePointerDown = (event: PointerEvent) => {
-      if (
-        notificationsAnchorRef.current &&
-        !notificationsAnchorRef.current.contains(event.target as Node)
-      ) {
-        setNotificationsOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setNotificationsOpen(false);
-      }
-    };
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [notificationsOpen, nativeNotificationsPopover]);
-
   const handleRetry = useCallback(() => {
     setLoading(true);
     void runFetch();
   }, [runFetch]);
 
   const handleHoldExpire = useCallback(() => {
-    setHoldExpiredFlight(
-      activeHold?.booking.segments[0]?.flightNumber ?? "your flight",
-    );
+    if (activeHold) {
+      setExpiredHold({ kind: activeHold.kind, label: activeHold.label });
+    }
     setActiveHold(null);
   }, [activeHold]);
 
@@ -449,7 +388,7 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
     try {
       await resendVerification(user.emailAddress);
       setVerificationCooldown(DESIGN_TOKENS.RESEND_COOLDOWN_SECONDS);
-      toast(`Verification link sent to ${user.emailAddress}.`);
+      toast(`Verification link sent to ${user.emailAddress}`);
     } catch {
       toast("Could not resend verification email. Please try again shortly.");
     } finally {
@@ -457,62 +396,9 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
     }
   };
 
-  const handleMarkOneRead = async (item: NotificationItem) => {
-    const prevNotifications = data.unreadNotifications;
-    const prevCount = data.unreadCount;
-    const nextNotifications = prevNotifications.filter((n) => n.id !== item.id);
-    const nextCount = Math.max(0, prevCount - 1);
-
-    setData((prev) => ({
-      ...prev,
-      unreadNotifications: nextNotifications,
-      unreadCount: nextCount,
-    }));
-    if (nextCount === 0) {
-      setNotificationsOpen(false);
-    }
-
-    try {
-      await markNotificationRead(item.id);
-    } catch {
-      setData((prev) => ({
-        ...prev,
-        unreadNotifications: prevNotifications,
-        unreadCount: prevCount,
-      }));
-      toast("Could not mark notification as read.");
-    }
-  };
-
-  const handleMarkAllRead = async () => {
-    if (markingRead) {
-      return;
-    }
-    setMarkingRead(true);
-    try {
-      await markAllNotificationsRead();
-      setData((prev) => ({
-        ...prev,
-        unreadNotifications: [],
-        unreadCount: 0,
-      }));
-      setNotificationsOpen(false);
-      toast("All notifications marked as read.");
-    } catch {
-      toast("Could not update notifications right now.");
-    } finally {
-      setMarkingRead(false);
-    }
-  };
-
   const firstName = getFirstName(user.fullName, user.username);
   const greeting = getTimeOfDayGreeting(now);
   const dateContext = buildDateContext(data.upcomingFlights[0]?.segments[0], now);
-  const visibleNotifications = data.unreadNotifications.slice(0, 5);
-  const hiddenNotificationCount = Math.max(
-    0,
-    data.unreadCount - visibleNotifications.length,
-  );
 
   let verificationTone: "sent" | "warning" = "warning";
   if (verificationCooldown > 0) {
@@ -526,29 +412,45 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
     verificationLabel = `Link sent · Resend in ${verificationCooldown}s`;
   }
 
-  let notificationsControlsId: string | undefined;
-  if (notificationsOpen) {
-    notificationsControlsId = notificationsPanelId;
+  let activeHoldDescription: ReactNode = null;
+  if (activeHold) {
+    if (activeHold.kind === "flight") {
+      activeHoldDescription = (
+        <>
+          Seats on <strong>{activeHold.label}</strong> are held while you
+          complete payment.
+        </>
+      );
+    } else {
+      activeHoldDescription = (
+        <>
+          Rooms at <strong>{activeHold.label}</strong> are held while you
+          complete payment.
+        </>
+      );
+    }
   }
 
-  let unreadCountLabel = "updates";
-  if (data.unreadCount === 1) {
-    unreadCountLabel = "update";
-  }
-
-  let popoverAttr: "auto" | undefined;
-  if (nativeNotificationsPopover) {
-    popoverAttr = "auto";
-  }
-
-  let markAllStatus: "pending" | "idle" = "idle";
-  if (markingRead) {
-    markAllStatus = "pending";
-  }
-
-  let hiddenNotificationLabel = "updates";
-  if (hiddenNotificationCount === 1) {
-    hiddenNotificationLabel = "update";
+  let expiredHoldDescription: ReactNode = null;
+  let expiredHoldHref: string = ROUTES.flights;
+  if (expiredHold) {
+    if (expiredHold.kind === "flight") {
+      expiredHoldDescription = (
+        <>
+          Your seat hold on <strong>{expiredHold.label}</strong> expired and
+          inventory was released.
+        </>
+      );
+      expiredHoldHref = ROUTES.flights;
+    } else {
+      expiredHoldDescription = (
+        <>
+          Your room hold at <strong>{expiredHold.label}</strong> expired and
+          inventory was released.
+        </>
+      );
+      expiredHoldHref = ROUTES.hotels;
+    }
   }
 
   return (
@@ -561,13 +463,12 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
         <div className="app-container">
           <div className="dash-masthead-top">
             <div>
-              <span className="dash-greeting-script">{greeting}</span>
               <Heading
                 as="h1"
                 id="desk-heading"
                 className="dash-masthead-title"
               >
-                Welcome back, {firstName}
+                {greeting}, {firstName}
               </Heading>
               <div className="dash-masthead-meta">
                 <span className="dash-meta-chip">
@@ -581,146 +482,18 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
               </div>
             </div>
 
-            {(!user.isVerified || data.unreadCount > 0) && (
+            {!user.isVerified && (
               <div className="dash-masthead-utility">
-                {!user.isVerified && (
-                  <button
-                    type="button"
-                    className="dash-utility-btn"
-                    data-tone={verificationTone}
-                    disabled={resendingVerification || verificationCooldown > 0}
-                    onClick={handleResendVerification}
-                  >
-                    <MailIcon size={14} />
-                    {verificationLabel}
-                  </button>
-                )}
-
-                {data.unreadCount > 0 && (
-                  <div
-                    ref={notificationsAnchorRef}
-                    className="dash-notifications-anchor"
-                  >
-                    <button
-                      type="button"
-                      className="dash-utility-btn dash-notifications-trigger"
-                      style={notificationsAnchorStyle}
-                      aria-expanded={notificationsOpen}
-                      aria-haspopup="dialog"
-                      aria-controls={notificationsControlsId}
-                      onPointerDown={() => {
-                        notificationsWasOpenRef.current = notificationsOpen;
-                      }}
-                      onClick={() => {
-                        if (notificationsWasOpenRef.current) {
-                          notificationsWasOpenRef.current = false;
-                          setNotificationsOpen(false);
-                          return;
-                        }
-                        setNotificationsOpen((open) => !open);
-                      }}
-                    >
-                      <BellIcon size={14} />
-                      {data.unreadCount} {unreadCountLabel}
-                      <span className="dash-unread-dot" aria-hidden="true" />
-                    </button>
-
-                    {notificationsOpen && visibleNotifications.length > 0 && (
-                      <div
-                        ref={notificationsPopoverRef}
-                        id={notificationsPanelId}
-                        role="dialog"
-                        aria-label="Unread updates"
-                        popover={popoverAttr}
-                        style={notificationsAnchorStyle}
-                        onToggle={(event) => {
-                          if ((event.nativeEvent as ToggleEvent).newState === "closed") {
-                            setNotificationsOpen(false);
-                          }
-                        }}
-                        className="dash-notifications-popover"
-                      >
-                        <div className="dash-notifications-head">
-                          <MetaText tabular>
-                            Unread updates ({data.unreadCount})
-                          </MetaText>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            status={markAllStatus}
-                            pendingLabel="Updating…"
-                            onClick={handleMarkAllRead}
-                          >
-                            Mark all read
-                          </Button>
-                        </div>
-
-                        <ul className="dash-notification-list">
-                          {visibleNotifications.map((item) => {
-                            const href = resolveNotificationHref(item);
-                            let titleContent: ReactNode;
-                            if (href) {
-                              titleContent = (
-                                <Link
-                                  href={href}
-                                  className="dash-notification-link"
-                                  onClick={() => {
-                                    setNotificationsOpen(false);
-                                    void handleMarkOneRead(item);
-                                  }}
-                                >
-                                  {item.title}
-                                </Link>
-                              );
-                            } else {
-                              titleContent = (
-                                <strong className="text-sm font-medium text-text-primary">
-                                  {item.title}
-                                </strong>
-                              );
-                            }
-                            return (
-                              <li
-                                key={item.id}
-                                className="dash-notification-item"
-                              >
-                                <div className="min-w-0 flex-1">
-                                  {titleContent}
-                                  <p className="m-0 text-xs text-text-secondary">
-                                    {item.message}
-                                  </p>
-                                </div>
-
-                                <div className="dash-notification-meta">
-                                  <MetaText tabular>
-                                    {formatShortDate(item.createdAt)}
-                                  </MetaText>
-                                  <button
-                                    type="button"
-                                    className="dash-notification-dismiss"
-                                    aria-label={`Mark "${item.title}" as read`}
-                                    onClick={() => void handleMarkOneRead(item)}
-                                  >
-                                    Dismiss
-                                  </button>
-                                </div>
-                              </li>
-                            );
-                          })}
-                        </ul>
-
-                        {hiddenNotificationCount > 0 && (
-                          <div className="dash-notifications-foot">
-                            <MetaText tabular>
-                              +{hiddenNotificationCount} more unread{" "}
-                              {hiddenNotificationLabel}
-                            </MetaText>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
+                <button
+                  type="button"
+                  className="dash-utility-btn"
+                  data-tone={verificationTone}
+                  disabled={resendingVerification || verificationCooldown > 0}
+                  onClick={handleResendVerification}
+                >
+                  <MailIcon size={14} />
+                  {verificationLabel}
+                </button>
               </div>
             )}
           </div>
@@ -731,21 +504,12 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
                 live
                 remainingSeconds={activeHold.remainingSeconds}
                 onExpire={handleHoldExpire}
-                description={
-                  <>
-                    Seats on{" "}
-                    <strong>
-                      {activeHold.booking.segments[0]?.flightNumber ??
-                        "your flight"}
-                    </strong>{" "}
-                    are held while you complete payment.
-                  </>
-                }
+                description={activeHoldDescription}
                 action={
                   <ButtonLink
                     href={ROUTES.paymentCheckout(
-                      "flight",
-                      activeHold.booking.id,
+                      activeHold.kind,
+                      activeHold.bookingId,
                     )}
                     variant="primary"
                     size="sm"
@@ -757,20 +521,15 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
             </div>
           )}
 
-          {!activeHold && holdExpiredFlight && (
+          {!activeHold && expiredHold && (
             <div className="mt-4">
               <HoldBanner
                 state="expired"
                 remainingSeconds={0}
-                description={
-                  <>
-                    Your seat hold on <strong>{holdExpiredFlight}</strong>{" "}
-                    expired and inventory was released.
-                  </>
-                }
+                description={expiredHoldDescription}
                 action={
                   <ButtonLink
-                    href={ROUTES.flights}
+                    href={expiredHoldHref}
                     variant="secondary"
                     size="sm"
                   >

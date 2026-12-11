@@ -61,7 +61,7 @@ function ResultRow({ itinerary, countryNames }: ResultRowProps) {
     authorNode = (
       <span>
         By{" "}
-        <Link href={ROUTES.author(itinerary.author.id)} className="itn-link">
+        <Link href={ROUTES.author(itinerary.author.id, "itineraries")} className="itn-link">
           {itinerary.author.name}
         </Link>
       </span>
@@ -252,7 +252,7 @@ export default function ItinerariesPage({ searchParams }: ItinerariesPageProps) 
         eyebrow="Itineraries"
         headingId="itineraries-heading"
         title="Trips planned day by day"
-        description="Read how other travellers paced their days and budgets, then clone a plan to make it your own."
+        description="Read how other travelers paced their days and budgets, then clone a plan to make it your own."
         action={<ItineraryQuickLinks />}
         bordered
       />

@@ -185,6 +185,7 @@ export function CancelFlightBookingDialog({
       label="Cancel flight booking"
       title={`Cancel ${routeLabel}?`}
       lightDismiss={!submitting}
+      dismissDisabled={submitting}
       footer={
         <>
           <Button

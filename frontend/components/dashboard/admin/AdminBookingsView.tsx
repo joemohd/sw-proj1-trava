@@ -16,6 +16,7 @@ import {
   EmptyState,
   FieldError,
   Pagination,
+  SegmentedControl,
   SkeletonBlock,
   Tag,
   type DataTableColumn,
@@ -27,6 +28,7 @@ import {
   type AdminBookingItem,
   type AdminBookingType,
 } from "@/lib/api";
+import { cn } from "@/lib/cn";
 import { formatCents, formatShortDateUtc } from "@/lib/format";
 import {
   DropdownSelect,
@@ -38,7 +40,7 @@ import {
 } from "../shared";
 
 const TYPE_OPTIONS = [
-  { value: "", label: "All bookings" },
+  { value: "", label: "All" },
   { value: "flight", label: "Flights" },
   { value: "hotel", label: "Hotels" },
 ];
@@ -55,6 +57,7 @@ export function AdminBookingsView() {
   const [hydrated, setHydrated] = useState(false);
 
   const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [bookings, setBookings] = useState<AdminBookingItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -122,6 +125,7 @@ export function AdminBookingsView() {
       } finally {
         if (!signal?.aborted) {
           setLoading(false);
+          setUpdating(false);
         }
       }
     },
@@ -144,6 +148,18 @@ export function AdminBookingsView() {
     void loadBookings();
   };
 
+  const handleResetFilters = () => {
+    setUpdating(true);
+    setTypeFilter("");
+    setStatusFilter("");
+    setFromInput("");
+    setToInput("");
+    setAppliedFrom("");
+    setAppliedTo("");
+    setDateError(undefined);
+    setPage(1);
+  };
+
   const handleApplyDates = (e: FormEvent) => {
     e.preventDefault();
     if (fromInput && toInput && fromInput > toInput) {
@@ -151,10 +167,17 @@ export function AdminBookingsView() {
       return;
     }
     setDateError(undefined);
+    if (fromInput !== appliedFrom || toInput !== appliedTo || page !== 1) {
+      setUpdating(true);
+    }
     setPage(1);
     setAppliedFrom(fromInput);
     setAppliedTo(toInput);
   };
+
+  const hasActiveFilters = Boolean(
+    typeFilter || statusFilter || appliedFrom || appliedTo,
+  );
 
   const columns: DataTableColumn<AdminBookingItem>[] = [
     {
@@ -222,6 +245,15 @@ export function AdminBookingsView() {
     },
   ];
 
+  let emptyAction: ReactNode = null;
+  if (hasActiveFilters) {
+    emptyAction = (
+      <Button variant="secondary" size="sm" onClick={handleResetFilters}>
+        Reset filters
+      </Button>
+    );
+  }
+
   let bookingsContent: ReactNode;
   if (loading) {
     bookingsContent = <SkeletonBlock className="role-skeleton-md" />;
@@ -229,26 +261,43 @@ export function AdminBookingsView() {
     bookingsContent = <ErrorPanel message={error} onRetry={handleRetry} />;
   } else {
     bookingsContent = (
-      <>
+      <div
+        className={cn("role-stack", updating && "role-table-updating")}
+        aria-busy={updating}
+      >
+        {updating && (
+          <div
+            className="role-updating-indicator"
+            role="status"
+            aria-live="polite"
+          >
+            Updating…
+          </div>
+        )}
         <DataTable
           columns={columns}
           rows={bookings}
           getRowKey={(b) => b.id}
           ariaLabel="Platform bookings table"
+          stackOnMobile
           emptyState={
             <EmptyState
               title="No bookings match these filters"
               description="Adjust the type, status, or date range to inspect other bookings."
+              action={emptyAction}
             />
           }
         />
         <Pagination
           page={page}
           totalItems={total}
-          onPageChange={setPage}
+          onPageChange={(nextPage) => {
+            setUpdating(true);
+            setPage(nextPage);
+          }}
           ariaLabel="Bookings pagination"
         />
-      </>
+      </div>
     );
   }
 
@@ -265,23 +314,23 @@ export function AdminBookingsView() {
           <div className="role-workspace">
             <div className="app-container role-stack">
               <form className="role-filter-bar" onSubmit={handleApplyDates}>
-                <DropdownSelect
+                <SegmentedControl
+                  name="admin-booking-type"
                   label="Booking type"
                   options={TYPE_OPTIONS}
                   value={typeFilter}
                   onChange={(val) => {
-                    setLoading(true);
+                    setUpdating(true);
                     setTypeFilter(val);
                     setPage(1);
                   }}
-                  fieldClassName="role-filter-field-sm"
                 />
                 <DropdownSelect
                   label="Status"
                   options={BOOKING_STATUS_OPTIONS}
                   value={statusFilter}
                   onChange={(val) => {
-                    setLoading(true);
+                    setUpdating(true);
                     setStatusFilter(val);
                     setPage(1);
                   }}
@@ -321,21 +370,12 @@ export function AdminBookingsView() {
                 <Button type="submit" variant="primary" size="sm">
                   Apply dates
                 </Button>
-                {(typeFilter || statusFilter || appliedFrom || appliedTo) && (
+                {hasActiveFilters && (
                   <Button
                     type="button"
                     variant="secondary"
                     size="sm"
-                    onClick={() => {
-                      setTypeFilter("");
-                      setStatusFilter("");
-                      setFromInput("");
-                      setToInput("");
-                      setAppliedFrom("");
-                      setAppliedTo("");
-                      setDateError(undefined);
-                      setPage(1);
-                    }}
+                    onClick={handleResetFilters}
                   >
                     Reset
                   </Button>

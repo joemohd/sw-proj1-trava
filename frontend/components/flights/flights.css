@@ -88,69 +88,20 @@
     margin: 0;
   }
 
-  .ui-card.flight-result {
-    display: grid;
-    gap: var(--space-3);
-    padding: var(--card-padding);
-  }
-
-  .skeleton-block.flight-result-skeleton-block {
-    inline-size: 100%;
-    block-size: 9rem;
-  }
-
-  .flight-result-header,
-
-  .flight-airline {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-  }
-
-  .flight-result-header {
-    flex-wrap: wrap;
-    justify-content: space-between;
-  }
-
-  .flight-route.flight-result-route {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-2);
-    overflow-wrap: anywhere;
-  }
-
-  .flight-airline {
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .flight-airline-logo,
-  .flight-airline-monogram {
-    inline-size: 2.75rem;
-    block-size: 2.75rem;
-    flex: 0 0 auto;
-    object-fit: contain;
-  }
-
-  .flight-airline-monogram {
-    display: grid;
-    place-items: center;
-    border: 1px solid var(--border-subtle);
-    background: var(--bg-secondary);
-    color: var(--text-secondary);
-    font-size: var(--text-caption);
-    font-weight: 600;
-  }
-
-  .flight-airline-name,
-  .flight-airline p {
+  .flight-result-times {
     margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-2);
+    font-size: var(--text-small);
+    color: var(--text-secondary);
   }
 
-  .flight-airline-name {
-    font-size: var(--text-editorial-sm);
+  .flight-result-times strong {
+    color: var(--text-primary);
   }
 
-  .flight-details-link,
   .flight-cancel-link {
     display: inline-flex;
     min-block-size: 44px;
@@ -158,52 +109,6 @@
     color: var(--accent);
     font-size: var(--text-small);
     text-underline-offset: 0.25em;
-  }
-
-  .flight-details-link {
-    text-decoration: underline;
-  }
-
-  .flight-details-link:hover {
-    color: var(--accent-hover);
-  }
-
-  .flight-cabin-options {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-    gap: var(--space-3);
-  }
-
-  .flight-cabin-option {
-    display: flex;
-    flex-wrap: wrap;
-    min-inline-size: 0;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    padding: var(--space-3);
-    background: var(--bg-secondary);
-  }
-
-  .flight-cabin-copy,
-  .flight-cabin-action {
-    display: grid;
-    gap: var(--space-1);
-  }
-
-  .flight-cabin-action {
-    justify-items: end;
-    margin-inline-start: auto;
-    text-align: end;
-  }
-
-  .flight-cabin-action .flight-select-cabin {
-    min-block-size: 44px;
-  }
-
-  .flight-cabin-name {
-    font-size: var(--text-small);
-    font-weight: 500;
   }
 
   .flight-fare {

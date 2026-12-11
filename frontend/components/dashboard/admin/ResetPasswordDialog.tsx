@@ -1,9 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { Button, Dialog, Input, useToast } from "@/components/ui";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Button, Dialog, useToast } from "@/components/ui";
 import { ApiError, resetAccountPassword, type AdminAccount } from "@/lib/api";
 import { newPasswordError } from "@/lib/auth/validation";
+import {
+  TemporaryPasswordField,
+  TemporaryPasswordHandoff,
+} from "./TemporaryPasswordControls";
 
 export interface ResetPasswordDialogProps {
   account: AdminAccount | null;
@@ -16,12 +20,16 @@ export function ResetPasswordDialog({
 }: ResetPasswordDialogProps) {
   const { toast } = useToast();
   const [temporaryPassword, setTemporaryPassword] = useState("");
+  const [completedPassword, setCompletedPassword] = useState<string | null>(
+    null,
+  );
   const [error, setError] = useState<string | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
 
   const handleOpenChange = (open: boolean) => {
     if (!open) {
       setTemporaryPassword("");
+      setCompletedPassword(null);
       setError(undefined);
       onClose();
     }
@@ -45,7 +53,7 @@ export function ResetPasswordDialog({
       toast(
         `Temporary password set for ${account.fullName}. Active sessions were revoked.`,
       );
-      handleOpenChange(false);
+      setCompletedPassword(temporaryPassword);
     } catch (err) {
       let message = "Could not reset password.";
       if (err instanceof ApiError) {
@@ -62,14 +70,24 @@ export function ResetPasswordDialog({
     submitStatus = "pending";
   }
 
-  return (
-    <Dialog
-      open={Boolean(account)}
-      onOpenChange={handleOpenChange}
-      label="Password Reset"
-      title={`Reset password for ${account?.fullName ?? ""}`}
-      lightDismiss={!submitting}
-    >
+  let dialogBody: ReactNode;
+  if (completedPassword && account) {
+    dialogBody = (
+      <TemporaryPasswordHandoff
+        summary={
+          <>
+            A temporary password has been set for{" "}
+            <strong className="text-text-primary">{account.fullName}</strong> (
+            {account.emailAddress}). All active sessions were revoked and they
+            must choose a new password at their next login.
+          </>
+        }
+        temporaryPassword={completedPassword}
+        onDone={() => handleOpenChange(false)}
+      />
+    );
+  } else {
+    dialogBody = (
       <form
         className="role-form-stack"
         noValidate
@@ -79,20 +97,17 @@ export function ResetPasswordDialog({
           Setting a temporary password revokes all active sessions and requires
           the account holder to choose a new password at their next login.
         </p>
-        <Input
-          label="Temporary password"
-          type="password"
-          required
-          hint="Min 8 characters, at least 1 letter and 1 digit."
+        <TemporaryPasswordField
           value={temporaryPassword}
-          onChange={(e) => {
-            setTemporaryPassword(e.target.value);
+          hint="Min 8 characters, at least 1 letter and 1 digit."
+          disabled={submitting}
+          onChange={(val) => {
+            setTemporaryPassword(val);
             if (error) {
               setError(undefined);
             }
           }}
           error={error}
-          disableNativeValidation
         />
         <div className="role-actions-row pt-2">
           <Button
@@ -113,6 +128,19 @@ export function ResetPasswordDialog({
           </Button>
         </div>
       </form>
+    );
+  }
+
+  return (
+    <Dialog
+      open={Boolean(account)}
+      onOpenChange={handleOpenChange}
+      label="Password Reset"
+      title={`Reset password for ${account?.fullName ?? ""}`}
+      lightDismiss={!submitting}
+      dismissDisabled={submitting}
+    >
+      {dialogBody}
     </Dialog>
   );
 }

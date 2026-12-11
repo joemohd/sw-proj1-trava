@@ -6,6 +6,8 @@ import type { BookingLegSelection } from "@/components/flights/FlightBookingScre
 import { ROUTES } from "@/lib/routes";
 import {
   queryStringValue,
+  readFlightSearchValues,
+  serializeFlightSearchValues,
   serializeFlightSearchQuery,
   type FlightSearchQuery,
 } from "@/components/flights/flight-search-helpers";
@@ -73,8 +75,15 @@ async function FlightBookContent({ searchParams }: FlightBookPageProps) {
     loginNextPath = `${ROUTES.flightBook}?${search}`;
   }
 
+  const criteria = readFlightSearchValues(query);
+  let searchHref: string = ROUTES.flights;
+  if (criteria.departureDate && criteria.departureAirportId && criteria.arrivalAirportId) {
+    searchHref = `${ROUTES.flights}?${serializeFlightSearchValues(criteria)}`;
+  }
+
   return (
     <FlightBookingScreen
+      searchHref={searchHref}
       legs={legs}
       passengerCounts={passengerCounts}
       loginNextPath={loginNextPath}

@@ -44,7 +44,7 @@ export const CATEGORY_TOTAL_ROWS: CategoryTotalRow[] = [
 ];
 
 export function formatAmount(amount: number, currency: string): string {
-  return formatMoney(amount, currency, { allowCents: true });
+  return formatMoney(amount, currency, { exact: true });
 }
 
 const DAY_DATE_UTC = new Intl.DateTimeFormat("en-US", {

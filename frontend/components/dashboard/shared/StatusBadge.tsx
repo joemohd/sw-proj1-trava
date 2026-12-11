@@ -24,6 +24,9 @@ const STATUS_MAP: Record<string, StatusBadgeConfig> = {
 
   suspended: { label: "Suspended", tone: "error" },
   deactivated: { label: "Deactivated", tone: "error" },
+  inactive: { label: "Deactivated", tone: "neutral" },
+  hidden: { label: "Hidden", tone: "warning" },
+  deleted: { label: "Deleted", tone: "error" },
   cancelled: { label: "Cancelled", tone: "error" },
   expired: { label: "Expired", tone: "error" },
   blocked: { label: "Blocked", tone: "warning" },

@@ -1,6 +1,7 @@
 "use client";
 
 import "@/styles/role-workspace.css";
+import Link from "next/link";
 import {
   useCallback,
   useEffect,
@@ -14,6 +15,7 @@ import {
   EmptyState,
   Input,
   Pagination,
+  SegmentedControl,
   SkeletonBlock,
   Tag,
   useToast,
@@ -24,20 +26,24 @@ import {
   hideAdminContent,
   listAdminReports,
   previewAdminContent,
-  type AdminContentPreview,
   resolveAdminReport,
+  type AdminContentPreview,
   type AdminReportEntry,
   type ModeratedContentType,
   type ReportResolution,
   type ReportStatus,
 } from "@/lib/api";
+import { cn } from "@/lib/cn";
 import { formatShortDate } from "@/lib/format";
+import { ROUTES } from "@/lib/routes";
 import {
   ConfirmActionDialog,
   DropdownSelect,
   ErrorPanel,
+  readUrlQueryParams,
   RolePageHeader,
   StatusBadge,
+  syncUrlQueryParams,
 } from "../shared";
 
 const REPORT_STATUS_OPTIONS = [
@@ -46,6 +52,13 @@ const REPORT_STATUS_OPTIONS = [
   { value: "hidden", label: "Hidden" },
   { value: "deleted", label: "Deleted" },
 ];
+
+const VALID_REPORT_STATUSES: ReadonlySet<string> = new Set([
+  "open",
+  "dismissed",
+  "hidden",
+  "deleted",
+]);
 
 const CONTENT_TYPE_OPTIONS = [
   { value: "", label: "All content types" },
@@ -72,8 +85,10 @@ export function AdminModerationView() {
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<ReportStatus>("open");
   const [typeFilter, setTypeFilter] = useState<string>("");
+  const [hydrated, setHydrated] = useState(false);
 
   const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reports, setReports] = useState<AdminReportEntry[]>([]);
   const [total, setTotal] = useState(0);
@@ -88,9 +103,40 @@ export function AdminModerationView() {
   );
   const [previewing, setPreviewing] = useState(false);
   const [directAction, setDirectAction] = useState<"hide" | "delete">("hide");
-  const [directTarget, setDirectTarget] = useState<DirectModerationTarget | null>(
-    null,
-  );
+  const [directTarget, setDirectTarget] =
+    useState<DirectModerationTarget | null>(null);
+
+  useEffect(() => {
+    const params = readUrlQueryParams();
+    const initialPage = Math.max(1, Number(params.get("page") ?? 1) || 1);
+    const rawStatus = params.get("status") ?? "open";
+    let initialStatus: ReportStatus = "open";
+    if (VALID_REPORT_STATUSES.has(rawStatus)) {
+      initialStatus = rawStatus as ReportStatus;
+    }
+    const initialType = params.get("targetType") ?? "";
+    void Promise.resolve().then(() => {
+      setPage(initialPage);
+      setStatusFilter(initialStatus);
+      setTypeFilter(initialType);
+      setHydrated(true);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) {
+      return;
+    }
+    let queryStatus: string | undefined = statusFilter;
+    if (statusFilter === "open") {
+      queryStatus = undefined;
+    }
+    syncUrlQueryParams({
+      page,
+      status: queryStatus,
+      targetType: typeFilter,
+    });
+  }, [hydrated, page, statusFilter, typeFilter]);
 
   const loadReports = useCallback(
     async (signal?: AbortSignal) => {
@@ -123,6 +169,7 @@ export function AdminModerationView() {
       } finally {
         if (!signal?.aborted) {
           setLoading(false);
+          setUpdating(false);
         }
       }
     },
@@ -130,15 +177,25 @@ export function AdminModerationView() {
   );
 
   useEffect(() => {
+    if (!hydrated) {
+      return;
+    }
     const controller = new AbortController();
     void Promise.resolve().then(() => loadReports(controller.signal));
     return () => controller.abort();
-  }, [loadReports]);
+  }, [hydrated, loadReports]);
 
   const handleRetry = () => {
     setLoading(true);
     setError(null);
     void loadReports();
+  };
+
+  const handleResetFilters = () => {
+    setUpdating(true);
+    setStatusFilter("open");
+    setTypeFilter("");
+    setPage(1);
   };
 
   const handleConfirmResolve = async (note: string) => {
@@ -157,29 +214,34 @@ export function AdminModerationView() {
       label = "Content hidden (visible only to author and admins).";
     }
     toast(label);
+    setUpdating(true);
     void loadReports();
   };
 
-  const handleOpenDirectDelete = async (e: FormEvent) => {
+  const handleOpenDirectModeration = async (e: FormEvent) => {
     e.preventDefault();
     const trimmed = directId.trim();
     if (!/^[a-fA-F0-9]{24}$/.test(trimmed)) {
-      setDirectIdError("Enter a valid 24-character MongoDB ObjectId.");
+      setDirectIdError("Enter a valid 24-character content ID.");
       return;
     }
     setDirectIdError(undefined);
     if (previewing) {
       return;
     }
-    const id = directId.trim();
     setPreviewing(true);
     try {
-      const preview = await previewAdminContent(directType, id);
-      setDirectTarget({ type: directType, id, action: directAction, preview });
-    } catch (error) {
+      const preview = await previewAdminContent(directType, trimmed);
+      setDirectTarget({
+        type: directType,
+        id: trimmed,
+        action: directAction,
+        preview,
+      });
+    } catch (err) {
       let errorMessage = "Couldn’t load this item. Try again.";
-      if (error instanceof ApiError) {
-        errorMessage = error.message;
+      if (err instanceof ApiError) {
+        errorMessage = err.message;
       }
       setDirectIdError(errorMessage);
     } finally {
@@ -192,15 +254,35 @@ export function AdminModerationView() {
       return;
     }
     if (directTarget.action === "hide") {
-      const res = await hideAdminContent(directTarget.type, directTarget.id, reason || undefined);
+      const res = await hideAdminContent(
+        directTarget.type,
+        directTarget.id,
+        reason || undefined,
+      );
       toast(res.message || "Content hidden.");
     } else {
-      const res = await deleteAdminContent(directTarget.type, directTarget.id, reason || undefined);
+      const res = await deleteAdminContent(
+        directTarget.type,
+        directTarget.id,
+        reason || undefined,
+      );
       toast(res.message || "Content permanently deleted.");
     }
     setDirectId("");
+    setUpdating(true);
     void loadReports();
   };
+
+  const hasActiveFilters = statusFilter !== "open" || Boolean(typeFilter);
+
+  let emptyAction: ReactNode = null;
+  if (hasActiveFilters) {
+    emptyAction = (
+      <Button variant="secondary" size="sm" onClick={handleResetFilters}>
+        Reset filters
+      </Button>
+    );
+  }
 
   let reportsContent: ReactNode;
   if (loading) {
@@ -209,14 +291,41 @@ export function AdminModerationView() {
     reportsContent = <ErrorPanel message={error} onRetry={handleRetry} />;
   } else if (reports.length === 0) {
     reportsContent = (
-      <EmptyState
-        title={`No ${statusFilter} reports`}
-        description="There are no reports matching the selected status and content type."
-      />
+      <div
+        className={cn(updating && "role-table-updating")}
+        aria-busy={updating}
+      >
+        {updating && (
+          <div
+            className="role-updating-indicator mb-2"
+            role="status"
+            aria-live="polite"
+          >
+            Updating…
+          </div>
+        )}
+        <EmptyState
+          title={`No ${statusFilter} reports`}
+          description="There are no reports matching the selected status and content type."
+          action={emptyAction}
+        />
+      </div>
     );
   } else {
     reportsContent = (
-      <div className="role-stack">
+      <div
+        className={cn("role-stack", updating && "role-table-updating")}
+        aria-busy={updating}
+      >
+        {updating && (
+          <div
+            className="role-updating-indicator"
+            role="status"
+            aria-live="polite"
+          >
+            Updating…
+          </div>
+        )}
         {reports.map((report) => {
           let targetSummary = "Target content has already been deleted";
           if (report.target.exists) {
@@ -229,6 +338,26 @@ export function AdminModerationView() {
             reporterLabel = `${report.reporter.fullName} (${report.reporter.email})`;
           }
 
+          let inspectHref: string | null = null;
+          let inspectLabel = "";
+          if (report.target.exists) {
+            if (report.targetType === "post") {
+              inspectHref = ROUTES.journalPost(report.targetId);
+              inspectLabel = "Inspect post";
+            } else if (report.targetType === "itinerary") {
+              inspectHref = ROUTES.itinerary(report.targetId);
+              inspectLabel = "Inspect itinerary";
+            } else if (report.targetType === "comment" && report.target.parentId) {
+              inspectHref = `${ROUTES.journalPost(report.target.parentId)}#comments`;
+              inspectLabel = "View discussion";
+            } else if (report.targetType === "review" && report.target.parentId) {
+              inspectHref = `${ROUTES.hotel(report.target.parentId)}#reviews`;
+              inspectLabel = "View hotel reviews";
+            }
+          }
+
+          const shortTargetId = report.targetId.slice(-8);
+
           return (
             <article key={report.id} className="role-panel">
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -238,8 +367,18 @@ export function AdminModerationView() {
                     <StatusBadge status={report.status} />
                     {report.target.isHidden && <Tag>Hidden</Tag>}
                     <span className="code-mono text-text-muted">
-                      #{report.targetId.slice(-8)}
+                      #{shortTargetId}
                     </span>
+                    {inspectHref && (
+                      <Link
+                        href={inspectHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="dash-card-link text-xs"
+                      >
+                        {inspectLabel} ↗
+                      </Link>
+                    )}
                   </div>
                   <p className="m-0 mt-2 text-sm font-medium text-text-primary">
                     {targetSummary}
@@ -250,6 +389,14 @@ export function AdminModerationView() {
                   <p className="m-0 mt-1 text-xs text-text-muted">
                     Reported by {reporterLabel} on{" "}
                     {formatShortDate(report.createdAt)}
+                    {report.target.authorId && (
+                      <>
+                        {" · "}Author ID{" "}
+                        <span className="code-mono">
+                          #{report.target.authorId.slice(-8)}
+                        </span>
+                      </>
+                    )}
                   </p>
                   {report.resolutionNote && (
                     <p className="m-0 mt-2 text-xs text-text-secondary">
@@ -264,6 +411,7 @@ export function AdminModerationView() {
                     <Button
                       variant="secondary"
                       size="sm"
+                      aria-label={`Dismiss report for ${report.targetType} ${shortTargetId}`}
                       onClick={() =>
                         setResolveTarget({ report, action: "dismiss" })
                       }
@@ -274,6 +422,7 @@ export function AdminModerationView() {
                       variant="secondary"
                       size="sm"
                       disabled={!report.target.exists}
+                      aria-label={`Hide reported ${report.targetType} ${shortTargetId}`}
                       onClick={() =>
                         setResolveTarget({ report, action: "hide" })
                       }
@@ -284,6 +433,7 @@ export function AdminModerationView() {
                       variant="destructive"
                       size="sm"
                       disabled={!report.target.exists}
+                      aria-label={`Delete reported ${report.targetType} ${shortTargetId}`}
                       onClick={() =>
                         setResolveTarget({ report, action: "delete" })
                       }
@@ -300,7 +450,10 @@ export function AdminModerationView() {
         <Pagination
           page={page}
           totalItems={total}
-          onPageChange={setPage}
+          onPageChange={(nextPage) => {
+            setUpdating(true);
+            setPage(nextPage);
+          }}
           ariaLabel="Moderation reports pagination"
         />
       </div>
@@ -335,7 +488,8 @@ export function AdminModerationView() {
 
   let directDialogLabel = "Direct Deletion";
   let directDialogTitle = "Permanently delete this item?";
-  let directDialogActionNote = "This resolves any open reports on the item. It cannot be undone.";
+  let directDialogActionNote =
+    "This resolves any open reports on the item. It cannot be undone.";
   let directDialogConfirmLabel = "Delete permanently";
   if (directTarget?.action === "hide") {
     directDialogLabel = "Direct Hide";
@@ -352,7 +506,7 @@ export function AdminModerationView() {
           <RolePageHeader
             kicker="Administration · Moderation"
             title="Content Moderation"
-            subtitle="Review user-submitted reports on posts, comments, hotel reviews, and itineraries, or remove violating content directly."
+            subtitle="Review user-submitted reports on posts, comments, hotel reviews, and itineraries, or hide or delete violating content directly."
           />
 
           <div className="role-workspace">
@@ -363,6 +517,7 @@ export function AdminModerationView() {
                   options={REPORT_STATUS_OPTIONS}
                   value={statusFilter}
                   onChange={(val) => {
+                    setUpdating(true);
                     setStatusFilter(val as ReportStatus);
                     setPage(1);
                   }}
@@ -373,11 +528,22 @@ export function AdminModerationView() {
                   options={CONTENT_TYPE_OPTIONS}
                   value={typeFilter}
                   onChange={(val) => {
+                    setUpdating(true);
                     setTypeFilter(val);
                     setPage(1);
                   }}
                   fieldClassName="role-filter-field-sm"
                 />
+                {hasActiveFilters && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleResetFilters}
+                  >
+                    Reset
+                  </Button>
+                )}
               </div>
 
               {reportsContent}
@@ -386,55 +552,61 @@ export function AdminModerationView() {
                 <div className="role-panel-head">
                   <div>
                     <h2 className="role-panel-title">
-                      Direct Content Removal
+                      Direct Content Moderation
                     </h2>
                     <p className="role-panel-desc">
-                      Permanently remove a specific post, comment, review, or
-                      itinerary by ID. Dependent records are cleaned up and the
-                      action is written to the audit log.
+                      Hide or permanently delete a specific post, comment,
+                      review, or itinerary by ID. Dependent records are cleaned
+                      up and the action is written to the audit log.
                     </p>
                   </div>
                 </div>
                 <form
-                  className="role-form-grid-3 items-end"
+                  className="role-form-stack"
                   noValidate
-                  onSubmit={(event) => void handleOpenDirectDelete(event)}
+                  onSubmit={(event) => void handleOpenDirectModeration(event)}
                 >
-                  <DropdownSelect
-                    label="Action"
-                    value={directAction}
-                    options={[
-                      { value: "hide", label: "Hide content" },
-                      { value: "delete", label: "Delete permanently" },
-                    ]}
-                    disabled={previewing}
-                    onChange={(val) =>
-                      setDirectAction(val as "hide" | "delete")
-                    }
-                  />
-                  <DropdownSelect
-                    label="Content type"
-                    value={directType}
-                    options={CONTENT_TYPE_OPTIONS.slice(1)}
-                    disabled={previewing}
-                    onChange={(val) =>
-                      setDirectType(val as ModeratedContentType)
-                    }
-                  />
-                  <Input
-                    label="Content ID"
-                    placeholder="24-character ObjectId"
-                    value={directId}
-                    onChange={(e) => {
-                      setDirectId(e.target.value);
-                      if (directIdError) {
-                        setDirectIdError(undefined);
+                  <div className="role-form-grid-3 items-start">
+                    <SegmentedControl
+                      name="direct-moderation-action"
+                      label="Action"
+                      value={directAction}
+                      onChange={(val) =>
+                        setDirectAction(val as "hide" | "delete")
                       }
-                    }}
-                    error={directIdError}
-                    disabled={previewing}
-                    disableNativeValidation
-                  />
+                      options={[
+                        { value: "hide", label: "Hide", disabled: previewing },
+                        {
+                          value: "delete",
+                          label: "Delete",
+                          disabled: previewing,
+                        },
+                      ]}
+                    />
+                    <DropdownSelect
+                      label="Content type"
+                      value={directType}
+                      options={CONTENT_TYPE_OPTIONS.slice(1)}
+                      disabled={previewing}
+                      onChange={(val) =>
+                        setDirectType(val as ModeratedContentType)
+                      }
+                    />
+                    <Input
+                      label="Content ID"
+                      placeholder="24-character content ID"
+                      value={directId}
+                      onChange={(e) => {
+                        setDirectId(e.target.value);
+                        if (directIdError) {
+                          setDirectIdError(undefined);
+                        }
+                      }}
+                      error={directIdError}
+                      disabled={previewing}
+                      disableNativeValidation
+                    />
+                  </div>
                   <div>
                     <Button
                       type="submit"
@@ -470,22 +642,40 @@ export function AdminModerationView() {
 
           <ConfirmActionDialog
             open={Boolean(directTarget)}
-            onOpenChange={(open) => { if (!open) {
-              setDirectTarget(null);
-            } }}
+            onOpenChange={(open) => {
+              if (!open) {
+                setDirectTarget(null);
+              }
+            }}
             label={directDialogLabel}
             title={directDialogTitle}
-            description={directTarget && (
-              <>
-                <dl className="grid gap-2 break-words">
-                  <div><dt>Content</dt><dd>{directTarget.preview.summary ?? "No text"}</dd></div>
-                  <div><dt>Author</dt><dd>{directTarget.preview.author?.fullName ?? "Unavailable"}</dd></div>
-                  <div><dt>Moderation status</dt><dd>{moderationStatusLabel}</dd></div>
-                  <div><dt>Content ID</dt><dd>{directTarget.id}</dd></div>
-                </dl>
-                <p className="mt-4">{directDialogActionNote}</p>
-              </>
-            )}
+            description={
+              directTarget && (
+                <>
+                  <dl className="role-preview-dl grid gap-2 break-words">
+                    <div>
+                      <dt>Content</dt>
+                      <dd>{directTarget.preview.summary ?? "No text"}</dd>
+                    </div>
+                    <div>
+                      <dt>Author</dt>
+                      <dd>
+                        {directTarget.preview.author?.fullName ?? "Unavailable"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Moderation status</dt>
+                      <dd>{moderationStatusLabel}</dd>
+                    </div>
+                    <div>
+                      <dt>Content ID</dt>
+                      <dd className="code-mono">{directTarget.id}</dd>
+                    </div>
+                  </dl>
+                  <p className="m-0 mt-4">{directDialogActionNote}</p>
+                </>
+              )
+            }
             confirmLabel={directDialogConfirmLabel}
             destructive={directTarget?.action === "delete"}
             showReasonField

@@ -84,9 +84,8 @@ export type {
 export { Navbar,  } from "./Navbar";
 export type {
   NavbarProps,
+  NavbarUser,
   NavLinkItem,
-  
-  
 } from "./Navbar";
 
 ;

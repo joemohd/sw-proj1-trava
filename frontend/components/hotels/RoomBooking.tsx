@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { buildHotelSearchHref, parseHotelSearchParams } from "@/lib/hotels/search-params";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
@@ -9,11 +10,12 @@ import {
   DatePicker,
   EmptyState,
   FieldError,
-  Input,
   LinkButton,
   Select,
   useToast,
 } from "@/components/ui";
+import { PartyStepper } from "@/components/search/PartyPopover";
+import "@/components/search/trip-search.css";
 import {
   ApiError,
   createHotelBooking,
@@ -26,7 +28,6 @@ import { formatCents, formatShortDateUtc } from "@/lib/format";
 import {
   guestsInRoom,
   hasSelectionErrors,
-  MAX_ADULTS_PER_ROOM,
   MAX_CHILD_AGE,
   toBookingPayload,
   validateSelection,
@@ -64,6 +65,16 @@ type BannerKind = "verify" | "conflict" | "error";
 interface Banner {
   kind: BannerKind;
   message: string;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function nextDayIso(iso: string): string {
+  const parsed = Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(parsed)) {
+    return iso;
+  }
+  return new Date(parsed + DAY_MS).toISOString().slice(0, 10);
 }
 
 function pluralize(count: number, singular: string, plural: string): string {
@@ -123,6 +134,12 @@ export function RoomBooking({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  let searchCriteria = Object.fromEntries(searchParams.entries());
+  const originalSearch = searchParams.get("search");
+  if (originalSearch) {
+    searchCriteria = Object.fromEntries(new URLSearchParams(originalSearch));
+  }
+  const backToSearch = buildHotelSearchHref(parseHotelSearchParams(searchCriteria));
   const cachedUser = useCachedAuthUser();
   const { toast } = useToast();
   const today = todayIsoUtc();
@@ -145,7 +162,16 @@ export function RoomBooking({
   const showErrors = submitted;
   const total = selectedRooms.reduce((sum, room) => sum + room.totalStayPrice, 0);
   const totals = Object.values(selection).reduce(
-    (acc, guests) => ({ adults: acc.adults + guests.adults, children: acc.children + guests.childAges.length }),
+    (acc, guests) => {
+      let adultCount = 0;
+      if (Number.isFinite(guests.adults) && guests.adults > 0) {
+        adultCount = guests.adults;
+      }
+      return {
+        adults: acc.adults + adultCount,
+        children: acc.children + guests.childAges.length,
+      };
+    },
     { adults: 0, children: 0 },
   );
 
@@ -240,7 +266,7 @@ export function RoomBooking({
       const booking = await createHotelBooking(
         toBookingPayload(hotelId, stay.checkIn, stay.checkOut, selection),
       );
-      toast(`Rooms held for 10 minutes at ${hotelName}.`);
+      toast(`Rooms held for 10 minutes at ${hotelName}`);
       router.push(ROUTES.hotelBookingPay(booking.id));
     } catch (error) {
       if (error instanceof ApiError) {
@@ -254,7 +280,7 @@ export function RoomBooking({
           if (/verify/i.test(message)) {
             setBanner({ kind: "verify", message });
           } else {
-            setBanner({ kind: "error", message: "Only traveller accounts can book rooms." });
+            setBanner({ kind: "error", message: "Only traveler accounts can book rooms." });
           }
           return;
         }
@@ -315,7 +341,7 @@ export function RoomBooking({
         title="No rooms free for these dates"
         description="Try other dates, or search for another hotel nearby."
         action={
-          <Link href={ROUTES.hotels} className="hotel-text-link">
+          <Link href={backToSearch} className="hotel-text-link">
             Back to search
           </Link>
         }
@@ -463,7 +489,7 @@ export function RoomBooking({
           <DatePicker
             label="Check-out"
             placeholder="Add date"
-            min={checkIn || today}
+            min={nextDayIso(checkIn || today)}
             value={checkOut}
             rangeStart={checkIn}
             rangeEnd={checkOut}
@@ -564,9 +590,13 @@ interface RoomGuestsEditorProps {
 }
 
 function RoomGuestsEditor({ roomId, maxOccupancy, guests, error, onChange }: RoomGuestsEditorProps) {
-  const [adultsText, setAdultsText] = useState(String(guests.adults));
   const errorId = `room-${roomId}-error`;
-  const atCapacity = guestsInRoom(guests) >= maxOccupancy;
+  let safeAdults = 0;
+  if (Number.isFinite(guests.adults) && guests.adults >= 0) {
+    safeAdults = guests.adults;
+  }
+  const maxAdults = Math.max(0, maxOccupancy - guests.childAges.length);
+  const atCapacity = guestsInRoom({ adults: safeAdults, childAges: guests.childAges }) >= maxOccupancy;
   const childrenRef = useRef<HTMLDivElement>(null);
   const childCount = guests.childAges.length;
   const prevChildCount = useRef(childCount);
@@ -598,25 +628,18 @@ function RoomGuestsEditor({ roomId, maxOccupancy, guests, error, onChange }: Roo
       aria-invalid={ariaInvalid}
     >
       <legend className="sr-only">Guests in this room</legend>
-      <Input
-        label="Adults"
-        type="number"
-        inputMode="numeric"
-        min={0}
-        max={MAX_ADULTS_PER_ROOM}
-        value={adultsText}
-        onChange={(event) => {
-          const text = event.target.value;
-          setAdultsText(text);
-          let parsed = Number.NaN;
-          if (/^\d+$/.test(text.trim())) {
-            parsed = Number(text);
-          }
-          onChange((prev) => ({ ...prev, adults: parsed }));
-        }}
-        disableNativeValidation
-        fieldClassName="hotel-room-adults"
-      />
+      <div className="hotel-room-adults">
+        <PartyStepper
+          label="Adults"
+          hint={`Up to ${maxOccupancy} guests total`}
+          value={safeAdults}
+          min={0}
+          max={maxAdults}
+          onChange={(nextAdults) => {
+            onChange((prev) => ({ ...prev, adults: nextAdults }));
+          }}
+        />
+      </div>
 
       <div ref={childrenRef} className="hotel-room-children">
         <span className="field-label">Children</span>

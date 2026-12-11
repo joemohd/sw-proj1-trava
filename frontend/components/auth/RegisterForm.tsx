@@ -15,7 +15,6 @@ import {
   Button,
   ButtonLink,
   CardLabel,
-  Checkbox,
   Dialog,
   Heading,
   Input,
@@ -64,7 +63,11 @@ export function RegisterForm() {
     getCurrentUser()
       .then((user) => {
         if (active && user) {
-          router.replace(ROUTES.dashboard);
+          let target: string = ROUTES.dashboard;
+          if (next) {
+            target = next;
+          }
+          router.replace(target);
         }
       })
       .catch(() => {
@@ -72,7 +75,7 @@ export function RegisterForm() {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [router, next]);
 
   const retryLoadCountries = () => {
     setCountriesLoading(true);
@@ -136,6 +139,9 @@ export function RegisterForm() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting) {
+      return;
+    }
     const draft = {
       fullName,
       emailAddress,
@@ -280,7 +286,11 @@ export function RegisterForm() {
           value={fullName}
           error={fieldErrors.fullName}
           required
-          onBlur={() => validateSingleField("fullName")}
+          onBlur={() => {
+            if (fullName.trim()) {
+              validateSingleField("fullName");
+            }
+          }}
           onChange={(e) => {
             setFullName(e.target.value);
             clearFieldError("fullName");
@@ -297,7 +307,11 @@ export function RegisterForm() {
           value={emailAddress}
           error={fieldErrors.emailAddress}
           required
-          onBlur={() => validateSingleField("emailAddress")}
+          onBlur={() => {
+            if (emailAddress.trim()) {
+              validateSingleField("emailAddress");
+            }
+          }}
           onChange={(e) => {
             setEmailAddress(e.target.value);
             clearFieldError("emailAddress");
@@ -315,7 +329,11 @@ export function RegisterForm() {
           value={username}
           error={fieldErrors.username}
           required
-          onBlur={() => validateSingleField("username")}
+          onBlur={() => {
+            if (username.trim()) {
+              validateSingleField("username");
+            }
+          }}
           onChange={(e) => {
             setUsername(e.target.value);
             clearFieldError("username");
@@ -330,7 +348,11 @@ export function RegisterForm() {
           autoComplete="new-password"
           showRules
           required
-          onBlur={() => validateSingleField("password")}
+          onBlur={() => {
+            if (password) {
+              validateSingleField("password");
+            }
+          }}
           onChange={(val) => {
             setPassword(val);
             clearFieldError("password");
@@ -347,7 +369,7 @@ export function RegisterForm() {
           options={countries.map((c) => ({ value: c.id, label: c.name }))}
           required
           onBlur={() => {
-            if (countries.length > 0) {
+            if (countryOfOriginId) {
               validateSingleField("countryOfOriginId");
             }
           }}
@@ -369,32 +391,40 @@ export function RegisterForm() {
           onNormalized={(normalized) => setPhoneNumber(normalized)}
           value={phoneNumber}
           error={fieldErrors.phoneNumber}
-          onBlur={() => validateSingleField("phoneNumber")}
+          onBlur={() => {
+            if (phoneNumber.trim()) {
+              validateSingleField("phoneNumber");
+            }
+          }}
           onChange={(e) => {
             setPhoneNumber(e.target.value);
             clearFieldError("phoneNumber");
           }}
         />
 
-        <Checkbox
-          ref={termsRef}
-          labelClassName="auth-checkbox-label"
-          checked={acceptedTerms}
-          error={fieldErrors.acceptedTerms}
-          onChange={(e) => {
-            setAcceptedTerms(e.target.checked);
-            clearFieldError("acceptedTerms");
-          }}
-          label={
-            <>
-              I agree to Trava&apos;s{" "}
+        <div className="field">
+          <div className="auth-terms-row">
+            <input
+              ref={termsRef}
+              id="register-accepted-terms"
+              type="checkbox"
+              className="choice-check"
+              checked={acceptedTerms}
+              aria-invalid={Boolean(fieldErrors.acceptedTerms) || undefined}
+              aria-describedby={fieldErrors.acceptedTerms && "register-accepted-terms-error"}
+              onChange={(e) => {
+                setAcceptedTerms(e.target.checked);
+                clearFieldError("acceptedTerms");
+              }}
+            />
+            <span className="auth-terms-copy">
+              <label htmlFor="register-accepted-terms" className="cursor-pointer">
+                I agree to Trava&apos;s
+              </label>{" "}
               <button
                 type="button"
                 className="auth-inline-link"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setLegalDialog("terms");
-                }}
+                onClick={() => setLegalDialog("terms")}
               >
                 Terms of Service
               </button>{" "}
@@ -402,17 +432,24 @@ export function RegisterForm() {
               <button
                 type="button"
                 className="auth-inline-link"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setLegalDialog("privacy");
-                }}
+                onClick={() => setLegalDialog("privacy")}
               >
                 Privacy Policy
               </button>
               .
-            </>
-          }
-        />
+            </span>
+          </div>
+          {fieldErrors.acceptedTerms && (
+            <p
+              id="register-accepted-terms-error"
+              className="field-error is-visible"
+              role="alert"
+            >
+              <span className="error-icon" aria-hidden="true">!</span>
+              <span>{fieldErrors.acceptedTerms}</span>
+            </p>
+          )}
+        </div>
 
         <Button
           type="submit"

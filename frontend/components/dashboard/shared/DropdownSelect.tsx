@@ -18,6 +18,7 @@ import { supportsAnchoredPopover, toAnchorName } from "@/lib/css-features";
 export interface DropdownSelectProps {
   id?: string;
   label?: string;
+  ariaLabel?: string;
   hint?: string;
   error?: string;
   options: readonly SelectOption[];
@@ -30,9 +31,12 @@ export interface DropdownSelectProps {
   fieldClassName?: string;
 }
 
+const TYPEAHEAD_RESET_MS = 600;
+
 export function DropdownSelect({
   id: providedId,
   label,
+  ariaLabel,
   hint,
   error,
   options,
@@ -58,10 +62,20 @@ export function DropdownSelect({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const wasOpenOnPointerDownRef = useRef(false);
+  const typeaheadBufferRef = useRef("");
+  const typeaheadTimeoutRef = useRef<number | null>(null);
 
   const [isOpen, setIsOpen] = useState(false);
 
   const selectedOption = options.find((opt) => opt.value === value);
+
+  useEffect(() => {
+    return () => {
+      if (typeaheadTimeoutRef.current !== null) {
+        window.clearTimeout(typeaheadTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const getOptionButtons = useCallback(() => {
     if (!listRef.current) {
@@ -82,14 +96,23 @@ export function DropdownSelect({
   }, []);
 
   const openMenu = useCallback(
-    (focusSelected = false) => {
+    (focusSelected = false, focusValue?: string) => {
       if (disabled) {
         return;
       }
       setIsOpen(true);
-      if (focusSelected) {
+      if (focusSelected || focusValue !== undefined) {
         window.requestAnimationFrame(() => {
           const items = getOptionButtons();
+          if (focusValue !== undefined) {
+            const matched = items.find(
+              (el) => el.dataset.optionValue === focusValue,
+            );
+            if (matched) {
+              matched.focus();
+              return;
+            }
+          }
           const current = items.find(
             (el) => el.getAttribute("aria-selected") === "true",
           );
@@ -98,6 +121,53 @@ export function DropdownSelect({
       }
     },
     [disabled, getOptionButtons],
+  );
+
+  const advanceTypeahead = useCallback(
+    (char: string): string => {
+      const next = `${typeaheadBufferRef.current}${char.toLowerCase()}`;
+      typeaheadBufferRef.current = next;
+      if (typeaheadTimeoutRef.current !== null) {
+        window.clearTimeout(typeaheadTimeoutRef.current);
+      }
+      typeaheadTimeoutRef.current = window.setTimeout(() => {
+        typeaheadBufferRef.current = "";
+        typeaheadTimeoutRef.current = null;
+      }, TYPEAHEAD_RESET_MS);
+      return next;
+    },
+    [],
+  );
+
+  const findTypeaheadMatch = useCallback(
+    (
+      candidates: readonly string[],
+      query: string,
+      singleChar: string,
+      startIndex: number,
+    ): number => {
+      if (candidates.length === 0) {
+        return -1;
+      }
+      for (let offset = 0; offset < candidates.length; offset += 1) {
+        const idx = (startIndex + offset) % candidates.length;
+        if (candidates[idx].trim().toLowerCase().startsWith(query)) {
+          return idx;
+        }
+      }
+      if (query.length > 1) {
+        const lowerChar = singleChar.toLowerCase();
+        for (let offset = 1; offset <= candidates.length; offset += 1) {
+          const idx = (startIndex + offset) % candidates.length;
+          if (candidates[idx].trim().toLowerCase().startsWith(lowerChar)) {
+            typeaheadBufferRef.current = lowerChar;
+            return idx;
+          }
+        }
+      }
+      return -1;
+    },
+    [],
   );
 
   const nativePopover = isOpen && supportsAnchoredPopover();
@@ -140,7 +210,36 @@ export function DropdownSelect({
       openMenu(true);
     } else if (event.key === "Escape" && isOpen) {
       event.preventDefault();
+      event.stopPropagation();
       closeMenu(true);
+    } else if (
+      event.key.length === 1 &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
+      const enabledOptions = options.filter((opt) => !opt.disabled);
+      if (enabledOptions.length === 0) {
+        return;
+      }
+      const query = advanceTypeahead(event.key);
+      const currentIdx = enabledOptions.findIndex((opt) => opt.value === value);
+      let startIdx = 0;
+      if (currentIdx >= 0 && query.length === 1) {
+        startIdx = (currentIdx + 1) % enabledOptions.length;
+      } else if (currentIdx >= 0) {
+        startIdx = currentIdx;
+      }
+      const matchIdx = findTypeaheadMatch(
+        enabledOptions.map((opt) => opt.label),
+        query,
+        event.key,
+        startIdx,
+      );
+      if (matchIdx >= 0) {
+        event.preventDefault();
+        openMenu(true, enabledOptions[matchIdx].value);
+      }
     }
   };
 
@@ -165,9 +264,34 @@ export function DropdownSelect({
       items[items.length - 1]?.focus();
     } else if (event.key === "Escape") {
       event.preventDefault();
+      event.stopPropagation();
       closeMenu(true);
     } else if (event.key === "Tab") {
       closeMenu(false);
+    } else if (
+      event.key.length === 1 &&
+      event.key !== " " &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
+      const query = advanceTypeahead(event.key);
+      let startIdx = 0;
+      if (idx >= 0 && query.length === 1) {
+        startIdx = (idx + 1) % items.length;
+      } else if (idx >= 0) {
+        startIdx = idx;
+      }
+      const matchIdx = findTypeaheadMatch(
+        items.map((el) => el.textContent ?? ""),
+        query,
+        event.key,
+        startIdx,
+      );
+      if (matchIdx >= 0) {
+        event.preventDefault();
+        items[matchIdx]?.focus();
+      }
     }
   };
 
@@ -187,6 +311,8 @@ export function DropdownSelect({
     popoverAttr = "auto";
   }
 
+  const listboxLabel = ariaLabel ?? label ?? placeholder;
+
   let listContent: ReactNode;
   if (options.length === 0) {
     listContent = (
@@ -202,6 +328,7 @@ export function DropdownSelect({
           <button
             type="button"
             role="option"
+            data-option-value={opt.value}
             aria-selected={isSelected}
             disabled={opt.disabled}
             className="popover-menu-item role-dropdown-item"
@@ -226,6 +353,7 @@ export function DropdownSelect({
         type="button"
         disabled={disabled}
         style={anchorStyle}
+        aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-controls={listboxId}
@@ -241,8 +369,7 @@ export function DropdownSelect({
           }
           if (isOpen) {
             closeMenu(false);
-          }
-          else {
+          } else {
             openMenu(true);
           }
         }}
@@ -266,7 +393,7 @@ export function DropdownSelect({
           ref={listRef}
           id={listboxId}
           role="listbox"
-          aria-labelledby={triggerId}
+          aria-label={listboxLabel}
           data-open="true"
           popover={popoverAttr}
           style={anchorStyle}

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, getPost, likePost, unlikePost } from "@/lib/api";
-import { Button, CheckIcon, useToast } from "@/components/ui";
+import { Button, HeartIcon, useToast } from "@/components/ui";
 import { useCachedAuthUser } from "@/lib/auth/session-store";
 import { loginWithNext, ROUTES } from "@/lib/routes";
 import { expirePostCache } from "./expire-cache";
@@ -28,7 +28,7 @@ export function LikeButton({
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    if (!user) {
+    if (!user || user.role !== "user") {
       return;
     }
     const controller = new AbortController();
@@ -54,6 +54,10 @@ export function LikeButton({
 
     if (!user) {
       router.push(loginWithNext(postPath));
+      return;
+    }
+
+    if (user.role !== "user") {
       return;
     }
 
@@ -128,6 +132,14 @@ export function LikeButton({
     buttonLabel = "Like";
   }
 
+  if (user && user.role !== "user") {
+    return (
+      <div className="journal-like-group">
+        <span className="journal-like-count">{countText}</span>
+      </div>
+    );
+  }
+
   return (
     <div className="journal-like-group">
       <Button
@@ -139,7 +151,7 @@ export function LikeButton({
         onClick={handleToggle}
         className="journal-like-btn"
       >
-        {liked && <CheckIcon size={14} />}
+        <HeartIcon size={15} filled={liked} />
         {buttonLabel}
       </Button>
       <span className="journal-like-count" aria-live="polite" aria-atomic="true">

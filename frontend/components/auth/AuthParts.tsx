@@ -307,24 +307,23 @@ export function AuthTopbar() {
   const pathname = usePathname();
   const next = safeRedirectPath(useSearchParams().get("next"), "");
   const isLogin = pathname === ROUTES.login;
-  const isRegister = pathname === ROUTES.register;
 
-  return (
-    <Navbar
-      links={[]}
-      actions={
-        isLogin ? (
-          <LinkButton href={authHref(ROUTES.register, next)} className="px-0">
-            Create account
-          </LinkButton>
-        ) : isRegister ? (
-          <LinkButton href={authHref(ROUTES.login, next)} className="px-0">
-            Sign in
-          </LinkButton>
-        ) : undefined
-      }
-    />
-  );
+  let action: ReactNode;
+  if (isLogin) {
+    action = (
+      <LinkButton href={authHref(ROUTES.register, next)} className="px-0">
+        Create account
+      </LinkButton>
+    );
+  } else {
+    action = (
+      <LinkButton href={authHref(ROUTES.login, next)} className="px-0">
+        Sign in
+      </LinkButton>
+    );
+  }
+
+  return <Navbar links={[]} actions={action} />;
 }
 
 export function AuthCardSkeleton() {

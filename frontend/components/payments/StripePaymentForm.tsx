@@ -195,7 +195,7 @@ function StripePaymentFields({
         />
       </div>
 
-      <div id={errorId} aria-live="assertive">
+      <div id={errorId}>
         {(error || loadError) && (
           <div className="pay-alert is-error" role="alert">
             <p className="pay-alert-title">{alertTitle}</p>

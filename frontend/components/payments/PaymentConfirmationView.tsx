@@ -20,6 +20,7 @@ import {
   SkeletonBlock,
   SkeletonLine,
   Spinner,
+  type LedgerRow,
 } from "@/components/ui";
 import {
   ApiError,
@@ -62,9 +63,14 @@ type View = "confirmed" | "verifying" | "retry" | "expired" | "cancelled";
 interface ConfirmedBookingDocumentProps {
   bookingId: string;
   bookingType: Payment["bookingType"];
+  onReference?: (reference: string | null) => void;
 }
 
-function ConfirmedBookingDocument({ bookingId, bookingType }: ConfirmedBookingDocumentProps) {
+function ConfirmedBookingDocument({
+  bookingId,
+  bookingType,
+  onReference,
+}: ConfirmedBookingDocumentProps) {
   const [booking, setBooking] = useState<FlightBookingItem | HotelReservationDetail | null>(null);
   const [unavailable, setUnavailable] = useState(false);
 
@@ -80,6 +86,7 @@ function ConfirmedBookingDocument({ bookingId, bookingType }: ConfirmedBookingDo
     request.then((result) => {
       if (!controller.signal.aborted) {
         setBooking(result);
+        onReference?.(result.reference ?? null);
       }
     }).catch(() => {
       if (!controller.signal.aborted) {
@@ -87,7 +94,7 @@ function ConfirmedBookingDocument({ bookingId, bookingType }: ConfirmedBookingDo
       }
     });
     return () => controller.abort();
-  }, [bookingId, bookingType]);
+  }, [bookingId, bookingType, onReference]);
 
   if (unavailable) {
     return <p className="pay-note" role="status">Booking details couldn’t load here. They’re available from your booking.</p>;
@@ -165,6 +172,7 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
   const [reloadKey, setReloadKey] = useState(0);
   const [pollCount, setPollCount] = useState(0);
   const [holdExpired, setHoldExpired] = useState(false);
+  const [bookingReference, setBookingReference] = useState<string | null>(null);
   const requestKey = `${paymentId}:${reloadKey}`;
   const [state, setState] = useState<FetchState>({
     key: null,
@@ -326,19 +334,28 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
     amountLabel = "Amount paid";
   }
 
+  const ledgerRows: LedgerRow[] = [];
+  if (bookingReference) {
+    ledgerRows.push({
+      label: "Booking reference",
+      value: <strong className="pay-mono">{bookingReference}</strong>,
+    });
+  }
+  ledgerRows.push(
+    { label: "Booking", value: typeLabel },
+    { label: "Booking ID", value: <span className="pay-mono">{payment.bookingId}</span> },
+    { label: "Stripe payment ID", value: <span className="pay-mono">{payment.id}</span> },
+    {
+      label: amountLabel,
+      value: amount,
+      tone: "total",
+    },
+  );
+
   const ledger = (
     <LedgerList
       className="pay-ledger receipt-ledger"
-      rows={[
-        { label: "Booking", value: typeLabel },
-        { label: "Booking ID", value: <span className="pay-mono">{payment.bookingId}</span> },
-        { label: "Stripe payment ID", value: <span className="pay-mono">{payment.id}</span> },
-        {
-          label: amountLabel,
-          value: amount,
-          tone: "total",
-        },
-      ]}
+      rows={ledgerRows}
     />
   );
 
@@ -353,6 +370,7 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
             variant="primary"
             href={getFlightETicketUrl(payment.bookingId)}
             download
+            prefetch={false}
           >
             <DownloadIcon aria-hidden="true" />
             Download e-ticket (PDF)
@@ -393,6 +411,7 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
           key={`${payment.bookingType}:${payment.bookingId}`}
           bookingId={payment.bookingId}
           bookingType={payment.bookingType}
+          onReference={setBookingReference}
         />
         <article className="pay-panel receipt-paper" aria-labelledby="pay-receipt-title">
           <header className="pay-refund-head">

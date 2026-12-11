@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 export interface EmptyStateProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
   mark?: ReactNode;
   title: ReactNode;
+  as?: "h1" | "h2" | "h3" | "h4";
   description?: ReactNode;
   action?: ReactNode;
 }
@@ -11,11 +12,13 @@ export interface EmptyStateProps extends Omit<HTMLAttributes<HTMLDivElement>, "t
 export function EmptyState({
   mark = "—",
   title,
+  as = "h3",
   description,
   action,
   className,
   ...props
 }: EmptyStateProps) {
+  const HeadingTag = as;
   return (
     <div className={cn("empty-state", className)} {...props}>
       {mark && (
@@ -23,7 +26,7 @@ export function EmptyState({
           {mark}
         </div>
       )}
-      <h4 className="empty-state-title">{title}</h4>
+      <HeadingTag className="empty-state-title">{title}</HeadingTag>
       {description && <p className="empty-state-copy">{description}</p>}
       {action}
     </div>

@@ -20,6 +20,8 @@ import {
   CancellationTiersEditor,
   DropdownSelect,
   ErrorPanel,
+  focusFirstInvalidField,
+  ProviderDeactivatedBanner,
   RolePageHeader,
   validateCancellationTiers,
   type CancellationTierDraft,
@@ -47,6 +49,7 @@ export function HotelPoliciesView() {
   const [tiers, setTiers] = useState<CancellationTierDraft[]>([]);
   const [timeErrors, setTimeErrors] = useState<Record<string, string>>({});
   const [tiersError, setTiersError] = useState<string | undefined>(undefined);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const loadPolicies = useCallback(async (signal?: AbortSignal) => {
@@ -94,7 +97,7 @@ export function HotelPoliciesView() {
     void loadPolicies();
   };
 
-  const handleSave = async (e: FormEvent) => {
+  const handleSave = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!hotel) {
       return;
@@ -112,11 +115,13 @@ export function HotelPoliciesView() {
     if (Object.keys(errs).length > 0 || tierResult.error || !tierResult.tiers) {
       setTimeErrors(errs);
       setTiersError(tierResult.error);
+      focusFirstInvalidField(e.currentTarget);
       return;
     }
 
     setTimeErrors({});
     setTiersError(undefined);
+    setSubmitError(null);
     setSaving(true);
     try {
       await updateHotelPolicies(hotel.id, {
@@ -127,13 +132,13 @@ export function HotelPoliciesView() {
           refundPercentage: t.refundPercentage,
         })),
       });
-      toast("Hotel check-in/out and cancellation policies saved.");
+      toast("Hotel check-in/out and cancellation policies saved");
     } catch (err) {
+      let message = "Could not save hotel policies.";
       if (err instanceof ApiError) {
-        toast(err.message);
-      } else {
-        toast("Could not save hotel policies.");
+        message = err.message;
       }
+      setSubmitError(message);
     } finally {
       setSaving(false);
     }
@@ -186,6 +191,11 @@ export function HotelPoliciesView() {
               noValidate
               onSubmit={(e) => void handleSave(e)}
             >
+              {submitError && (
+                <div className="role-dialog-error" role="alert">
+                  {submitError}
+                </div>
+              )}
               <div className="role-panel-head">
                 <div>
                   <h2 className="role-panel-title">
@@ -203,14 +213,20 @@ export function HotelPoliciesView() {
                   label="Standard check-in time"
                   value={checkInTime}
                   options={checkInOptions}
-                  onChange={setCheckInTime}
+                  onChange={(value) => {
+                    setCheckInTime(value);
+                    setTimeErrors((previous) => ({ ...previous, checkInTime: "" }));
+                  }}
                   error={timeErrors.checkInTime}
                 />
                 <DropdownSelect
                   label="Standard check-out time"
                   value={checkOutTime}
                   options={checkOutOptions}
-                  onChange={setCheckOutTime}
+                  onChange={(value) => {
+                    setCheckOutTime(value);
+                    setTimeErrors((previous) => ({ ...previous, checkOutTime: "" }));
+                  }}
                   error={timeErrors.checkOutTime}
                 />
               </div>
@@ -255,12 +271,23 @@ export function HotelPoliciesView() {
           );
         }
 
+        let deactivatedBanner: ReactNode = null;
+        if (hotel?.status === "deactivated") {
+          deactivatedBanner = (
+            <ProviderDeactivatedBanner
+              provider="hotel"
+              providerName={hotel.name}
+            />
+          );
+        }
+
         return (
           <div className="role-shell">
             <RolePageHeader
               kicker="Hotel Operations · Policies"
               title="Check-in, Check-out & Cancellation"
               subtitle="Set standard check-in/check-out hours and day-threshold cancellation refund tiers for your hotel."
+              banner={deactivatedBanner}
             />
 
             <div className="role-workspace">

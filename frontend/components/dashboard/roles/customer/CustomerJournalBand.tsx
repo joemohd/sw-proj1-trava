@@ -47,7 +47,7 @@ export function CustomerJournalBand({
           {postActionLabel}
         </Link>
         <Link href={ROUTES.journal} className="dash-card-link-quiet">
-          Active posts
+          Read journal
         </Link>
       </>
     );
@@ -74,11 +74,11 @@ export function CustomerJournalBand({
           )}
         </div>
 
-        <h2 className="dash-card-title">
+        <h3 className="dash-card-title">
           <Link href={postHref} className="dash-card-title-link">
             {latestPost.title}
           </Link>
-        </h2>
+        </h3>
 
         <MetaText tabular>
           Updated {formatShortDate(latestPost.updatedAt)} ·{" "}
@@ -102,7 +102,7 @@ export function CustomerJournalBand({
 
     content = (
       <>
-        <h2 className="dash-card-title">No posts yet</h2>
+        <h3 className="dash-card-title">No posts yet</h3>
         <p className="dash-card-copy">
           Draft travel notes privately or publish stories with an attached
           itinerary.

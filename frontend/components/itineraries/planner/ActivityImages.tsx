@@ -11,6 +11,11 @@ import {
   type ItineraryImage,
 } from "@/lib/api";
 import { describeApiError } from "../itinerary-helpers";
+import {
+  PhotoLightbox,
+  usePhotoLightbox,
+  type LightboxImage,
+} from "../PhotoLightbox";
 
 export interface ActivityImagesProps {
   activity: ItineraryActivity;
@@ -21,28 +26,87 @@ export interface ActivityImagesProps {
 export function ActivityImages({ activity, run, onRequestRemove }: ActivityImagesProps) {
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const lightbox = usePhotoLightbox();
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const remaining = ACTIVITY_MAX_IMAGES - activity.images.length;
 
-  const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+  const handleFiles = async (event: ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(event.target.files ?? []);
     event.target.value = "";
-    if (!file || uploading) {
+    if (selected.length === 0 || uploading || remaining <= 0) {
       return;
     }
 
-    const invalid = validateImageFile(file);
-    if (invalid) {
-      setError(invalid);
+    const validFiles: File[] = [];
+    const batchErrors: string[] = [];
+
+    for (const file of selected) {
+      const invalid = validateImageFile(file);
+      if (invalid) {
+        if (selected.length === 1) {
+          batchErrors.push(invalid);
+        } else {
+          batchErrors.push(`${file.name}: ${invalid}`);
+        }
+      } else {
+        validFiles.push(file);
+      }
+    }
+
+    const toUpload = validFiles.slice(0, remaining);
+    const skippedCount = validFiles.length - toUpload.length;
+    if (skippedCount > 0) {
+      let slotUnit = "photos";
+      if (remaining === 1) {
+        slotUnit = "photo";
+      }
+      let skippedUnit = "photos";
+      if (skippedCount === 1) {
+        skippedUnit = "photo";
+      }
+      batchErrors.push(
+        `Only ${remaining} more ${slotUnit} can be added (${skippedCount} ${skippedUnit} skipped).`,
+      );
+    }
+
+    if (toUpload.length === 0) {
+      setError(batchErrors.join(" "));
       return;
     }
+
     setError(null);
     setUploading(true);
+    let latestDetail: ItineraryDetail | null = null;
+    let uploadedCount = 0;
+
     try {
-      await run(() => uploadActivityImage(activity.id, file), "Photo added");
-    } catch (err) {
-      setError(describeApiError(err, "The photo could not be uploaded. Try again."));
+      for (const file of toUpload) {
+        try {
+          latestDetail = await uploadActivityImage(activity.id, file);
+          uploadedCount += 1;
+        } catch (err) {
+          const reason = describeApiError(err, "The photo could not be uploaded. Try again.");
+          if (toUpload.length === 1) {
+            batchErrors.push(reason);
+          } else {
+            batchErrors.push(`${file.name}: ${reason}`);
+          }
+        }
+      }
+
+      if (latestDetail !== null) {
+        const finalDetail = latestDetail;
+        let successMessage = "Photo added";
+        if (uploadedCount > 1) {
+          successMessage = `${uploadedCount} photos added`;
+        }
+        await run(() => Promise.resolve(finalDetail), successMessage);
+      }
+
+      if (batchErrors.length > 0) {
+        setError(batchErrors.join(" "));
+      }
     } finally {
       setUploading(false);
     }
@@ -58,20 +122,33 @@ export function ActivityImages({ activity, run, onRequestRemove }: ActivityImage
     hintText = `JPG or PNG, up to 5 MB · ${remaining} of ${ACTIVITY_MAX_IMAGES} left`;
   }
 
+  const lightboxImages: LightboxImage[] = activity.images.map((image, index) => ({
+    id: image.id,
+    url: image.url,
+    alt: `${activity.name}, photo ${index + 1}`,
+  }));
+
   return (
     <div className="grid gap-2">
       {activity.images.length > 0 && (
         <ul className="itn-thumbs" aria-label={`Photos of ${activity.name}`}>
           {activity.images.map((image, index) => (
             <li key={image.id} className="itn-thumb">
-              {/* eslint-disable-next-line @next/next/no-img-element -- external Cloudinary URLs are not allowlisted in next.config.ts */}
-              <img
-                src={image.url}
-                alt={`${activity.name}, photo ${index + 1}`}
-                className="itn-thumb-img"
-                loading="lazy"
-                decoding="async"
-              />
+              <button
+                type="button"
+                className="itn-thumb-btn"
+                onClick={(event) => lightbox.openAt(index, event.currentTarget)}
+                aria-label={`View photo ${index + 1} of ${activity.images.length} for ${activity.name} full size`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- external Cloudinary URLs are not allowlisted in next.config.ts */}
+                <img
+                  src={image.url}
+                  alt={`${activity.name}, photo ${index + 1}`}
+                  className="itn-thumb-img"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </button>
               <button
                 type="button"
                 className="itn-thumb-remove"
@@ -91,8 +168,9 @@ export function ActivityImages({ activity, run, onRequestRemove }: ActivityImage
           id={inputId}
           type="file"
           accept="image/jpeg,image/png"
+          multiple
           className="itn-file-input"
-          onChange={(event) => void handleFile(event)}
+          onChange={(event) => void handleFiles(event)}
           disabled={uploading || remaining <= 0}
           tabIndex={-1}
           aria-hidden="true"
@@ -117,6 +195,14 @@ export function ActivityImages({ activity, run, onRequestRemove }: ActivityImage
           {error}
         </p>
       )}
+
+      <PhotoLightbox
+        images={lightboxImages}
+        activeIndex={lightbox.activeIndex}
+        onClose={lightbox.close}
+        onSelectIndex={lightbox.setActiveIndex}
+        title={activity.name}
+      />
     </div>
   );
 }

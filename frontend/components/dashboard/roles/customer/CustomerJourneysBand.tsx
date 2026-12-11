@@ -211,7 +211,7 @@ export function CustomerJourneysBand({
 
     content = (
       <>
-        <h2 className="dash-card-title">No upcoming bookings</h2>
+        <h3 className="dash-card-title">No upcoming bookings</h3>
         <p className="dash-card-copy">
           Your upcoming flights and hotel reservations will appear here once you
           book.

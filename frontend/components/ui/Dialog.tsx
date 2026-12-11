@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseIcon } from "./Icons";
 import {
   useEffect,
   useId,
@@ -17,6 +18,7 @@ export interface DialogProps {
   variant?: DialogVariant;
   label?: ReactNode;
   title: ReactNode;
+  titleAs?: "h2" | "h3";
   footer?: ReactNode;
   lightDismiss?: boolean;
   closeLabel?: string;
@@ -32,6 +34,7 @@ export function Dialog({
   variant = "modal",
   label,
   title,
+  titleAs = "h2",
   footer,
   lightDismiss = true,
   closeLabel,
@@ -118,19 +121,32 @@ export function Dialog({
   }
   const resolvedCloseLabel = closeLabel ?? defaultCloseLabel;
 
+  let closedByValue = "closerequest";
+  if (dismissDisabled) {
+    closedByValue = "none";
+  } else if (lightDismiss) {
+    closedByValue = "any";
+  }
+
+  const TitleTag = titleAs;
+
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      {...({ closedby: dismissDisabled ? "none" : lightDismiss ? "any" : "closerequest" } as Record<string, string>)}
+      {...({ closedby: closedByValue } as Record<string, string>)}
       onCancel={(event) => {
         event.preventDefault();
-        if (!dismissDisabled) onOpenChange(false);
+        if (!dismissDisabled) {
+          onOpenChange(false);
+        }
       }}
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.defaultPrevented) {
           event.preventDefault();
-          if (!dismissDisabled) onOpenChange(false);
+          if (!dismissDisabled) {
+            onOpenChange(false);
+          }
         }
       }}
       className={cn(
@@ -142,9 +158,9 @@ export function Dialog({
       <div className="dialog-header">
         <div>
           {label && <span className="card-label">{label}</span>}
-          <h3 id={titleId} className="dialog-title">
+          <TitleTag id={titleId} className="dialog-title">
             {title}
-          </h3>
+          </TitleTag>
         </div>
         <Button
           variant="icon"
@@ -152,7 +168,7 @@ export function Dialog({
           disabled={dismissDisabled}
           onClick={() => onOpenChange(false)}
         >
-          ✕
+          <CloseIcon />
         </Button>
       </div>
 

@@ -85,7 +85,7 @@ export function ReportContentDialog({
     setSubmitting(true);
     try {
       await createReport({ targetType, targetId, reason: trimmed });
-      toast(`Report sent to our moderators for this ${entityLabel}.`);
+      toast(`Report sent to our moderators for this ${entityLabel}`);
       setSubmitting(false);
       setReason("");
       onOpenChange(false);
@@ -121,6 +121,7 @@ export function ReportContentDialog({
       label="Moderation"
       title={`Report ${entityLabel}`}
       lightDismiss={!submitting}
+      dismissDisabled={submitting}
       footer={
         <>
           <Button

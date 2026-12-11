@@ -174,9 +174,12 @@ export function AdminDashboard({ user }: RoleDashboardProps) {
     auditValue = "—";
   }
 
-  let openReportsDelta = "Queue clear";
+  let openReportsDelta: string | undefined;
+  if (!loading && !state.errors.reports) {
+    openReportsDelta = "Queue clear";
+  }
   let openReportsDeltaTone: "positive" | "negative" = "positive";
-  if (state.openReportsTotal > 0) {
+  if (!loading && !state.errors.reports && state.openReportsTotal > 0) {
     openReportsDelta = "Requires moderation review";
     openReportsDeltaTone = "negative";
   }
@@ -338,8 +341,12 @@ export function AdminDashboard({ user }: RoleDashboardProps) {
         meta={
           <>
             <span>{formatTodayLabel()}</span>
-            <span>·</span>
-            <span>{state.providersTotal} registered providers</span>
+            {!loading && !state.errors.providers && (
+              <>
+                <span>·</span>
+                <span>{state.providersTotal} registered providers</span>
+              </>
+            )}
           </>
         }
         actions={

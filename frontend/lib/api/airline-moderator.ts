@@ -118,6 +118,7 @@ export interface FlightBookingsReport {
   flightId: string;
   cabins: FlightBookingsReportCabin[];
   items: FlightManifestBooking[];
+  affectedBookingCount?: number;
   page: number;
   pageSize: number;
   total: number;

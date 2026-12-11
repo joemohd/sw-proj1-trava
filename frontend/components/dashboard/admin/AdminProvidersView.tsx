@@ -27,6 +27,7 @@ import {
   type CityOption,
   type CountryOption,
 } from "@/lib/api";
+import { cn } from "@/lib/cn";
 import {
   ConfirmActionDialog,
   ErrorPanel,
@@ -50,6 +51,7 @@ export function AdminProvidersView() {
   const [hydrated, setHydrated] = useState(false);
 
   const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [providers, setProviders] = useState<AdminProviderItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -110,6 +112,7 @@ export function AdminProvidersView() {
       } finally {
         if (!signal?.aborted) {
           setLoading(false);
+          setUpdating(false);
         }
       }
     },
@@ -126,12 +129,34 @@ export function AdminProvidersView() {
   }, [hydrated, loadProviders]);
 
   const loadReferences = useCallback(async () => {
+    const loadAllModerators = async (
+      role: "airline moderator" | "hotel moderator",
+    ): Promise<AdminAccount[]> => {
+      const first = await listAdminAccounts({ page: 1, role, status: "active" });
+      const items = [...first.items];
+      const totalPages = Math.min(first.totalPages, 25);
+      if (totalPages > 1) {
+        const pageNumbers = Array.from({ length: totalPages - 1 }, (_, idx) => idx + 2);
+        const settled = await Promise.allSettled(
+          pageNumbers.map((pageNum) =>
+            listAdminAccounts({ page: pageNum, role, status: "active" }),
+          ),
+        );
+        for (const res of settled) {
+          if (res.status === "fulfilled") {
+            items.push(...res.value.items);
+          }
+        }
+      }
+      return items.filter((m) => !m.providerId);
+    };
+
     const [countriesRes, citiesRes, airModsRes, htlModsRes] =
       await Promise.allSettled([
         getCountries(),
         listReferenceCities(),
-        listAdminAccounts({ page: 1, role: "airline moderator", status: "active" }),
-        listAdminAccounts({ page: 1, role: "hotel moderator", status: "active" }),
+        loadAllModerators("airline moderator"),
+        loadAllModerators("hotel moderator"),
       ]);
     if (countriesRes.status === "fulfilled") {
       setCountries(countriesRes.value);
@@ -140,16 +165,17 @@ export function AdminProvidersView() {
       setCities(citiesRes.value);
     }
     if (airModsRes.status === "fulfilled") {
-      setAirlineModerators(airModsRes.value.items.filter((m) => !m.providerId));
+      setAirlineModerators(airModsRes.value);
     }
     if (htlModsRes.status === "fulfilled") {
-      setHotelModerators(htlModsRes.value.items.filter((m) => !m.providerId));
+      setHotelModerators(htlModsRes.value);
     }
   }, []);
 
   const handleRetry = () => {
     setLoading(true);
     setError(null);
+    setUpdating(true);
     void loadProviders();
   };
 
@@ -163,8 +189,9 @@ export function AdminProvidersView() {
       toast(`${provider.name} deactivated. Assigned moderator notified.`);
     } else {
       await reactivateProvider(provider.type, provider.id, reason || undefined);
-      toast(`${provider.name} reactivated.`);
+      toast(`${provider.name} reactivated`);
     }
+    setUpdating(true);
     void loadProviders();
   };
 
@@ -246,6 +273,7 @@ export function AdminProvidersView() {
             <Button
               variant="destructive"
               size="sm"
+              aria-label={`Deactivate ${p.name}`}
               onClick={() =>
                 setStatusTarget({ provider: p, action: "deactivate" })
               }
@@ -258,6 +286,7 @@ export function AdminProvidersView() {
           <Button
             variant="secondary"
             size="sm"
+            aria-label={`Reactivate ${p.name}`}
             onClick={() =>
               setStatusTarget({ provider: p, action: "reactivate" })
             }
@@ -276,12 +305,25 @@ export function AdminProvidersView() {
     workspaceContent = <ErrorPanel message={error} onRetry={handleRetry} />;
   } else {
     workspaceContent = (
-      <>
+      <div
+        className={cn("role-stack", updating && "role-table-updating")}
+        aria-busy={updating}
+      >
+        {updating && (
+          <div
+            className="role-updating-indicator"
+            role="status"
+            aria-live="polite"
+          >
+            Updating…
+          </div>
+        )}
         <DataTable
           columns={columns}
           rows={providers}
           getRowKey={(p) => p.id}
           ariaLabel={`Registered ${providerType}s table`}
+          stackOnMobile
           emptyState={
             <EmptyState
               title={`No ${providerType}s registered`}
@@ -293,12 +335,12 @@ export function AdminProvidersView() {
           page={page}
           totalItems={total}
           onPageChange={(nextPage) => {
-            setLoading(true);
+            setUpdating(true);
             setPage(nextPage);
           }}
           ariaLabel="Providers pagination"
         />
-      </>
+      </div>
     );
   }
 
@@ -355,7 +397,7 @@ export function AdminProvidersView() {
                   label="Provider category"
                   value={providerType}
                   onChange={(val) => {
-                    setLoading(true);
+                    setUpdating(true);
                     setProviderType(val as AdminProviderType);
                     setPage(1);
                   }}
@@ -375,6 +417,7 @@ export function AdminProvidersView() {
             onOpenChange={setAirlineOpen}
             moderators={airlineModerators}
             onCreated={() => {
+              setUpdating(true);
               setProviderType("airline");
               setPage(1);
               void loadProviders();
@@ -388,6 +431,7 @@ export function AdminProvidersView() {
             cities={cities}
             moderators={hotelModerators}
             onCreated={() => {
+              setUpdating(true);
               setProviderType("hotel");
               setPage(1);
               void loadProviders();

@@ -146,10 +146,16 @@ export function CommentsSection({
       </div>
     );
   } else if (commentsPage.items.length === 0) {
+    let emptyDescription: string;
+    if (!user) {
+      emptyDescription = "Sign in above to leave the first comment.";
+    } else {
+      emptyDescription = "Start the conversation by leaving a note above.";
+    }
     commentsContent = (
       <EmptyState
         title="No comments yet"
-        description="Start the conversation by leaving a note above."
+        description={emptyDescription}
       />
     );
   } else {

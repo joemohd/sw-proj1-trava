@@ -48,14 +48,34 @@ export function AirlineModeratorDashboard({ user }: RoleDashboardProps) {
       if (signal?.aborted) {
         return;
       }
+      const allScheduled = [...flightsRes.items];
+      const totalFlightPages = Math.min(flightsRes.totalPages, 50);
+      if (totalFlightPages > 1) {
+        const pageNumbers = Array.from(
+          { length: totalFlightPages - 1 },
+          (_, idx) => idx + 2,
+        );
+        const extraPages = await Promise.allSettled(
+          pageNumbers.map((pageNum) =>
+            listMyFlights({ page: pageNum, status: "scheduled" }, { signal }),
+          ),
+        );
+        if (signal?.aborted) {
+          return;
+        }
+        for (const extra of extraPages) {
+          if (extra.status === "fulfilled") {
+            allScheduled.push(...extra.value.items);
+          }
+        }
+      }
       const nowMs = Date.now();
       setAirline(airlineRes);
-      setScheduledFlights(flightsRes.items);
+      setScheduledFlights(allScheduled);
       setScheduledTotal(flightsRes.total);
       setUpcomingCount(
-        flightsRes.items.filter(
-          (f) => Date.parse(f.departure.timestamp) > nowMs,
-        ).length,
+        allScheduled.filter((f) => Date.parse(f.departure.timestamp) > nowMs)
+          .length,
       );
       setError(null);
     } catch (err) {
@@ -103,7 +123,12 @@ export function AirlineModeratorDashboard({ user }: RoleDashboardProps) {
 
   let deactivatedBanner: ReactNode = null;
   if (airline?.status === "deactivated") {
-    deactivatedBanner = <ProviderDeactivatedBanner provider="airline" />;
+    deactivatedBanner = (
+      <ProviderDeactivatedBanner
+        provider="airline"
+        providerName={airline.name}
+      />
+    );
   }
 
   let flightsContent: ReactNode;
@@ -111,7 +136,7 @@ export function AirlineModeratorDashboard({ user }: RoleDashboardProps) {
     flightsContent = (
       <p className="dash-card-copy">
         No scheduled flights yet. Create your first flight to open
-        cabins and seat inventory for travellers.
+        cabins and seat inventory for travelers.
       </p>
     );
   } else {
@@ -173,12 +198,12 @@ export function AirlineModeratorDashboard({ user }: RoleDashboardProps) {
             {
               label: "Upcoming Departures",
               value: upcomingCount.toLocaleString(),
-              delta: "On current page",
+              delta: "Future scheduled departures",
             },
             {
               label: "Seats Remaining",
               value: totalSeatsRemaining.toLocaleString(),
-              delta: "Across listed scheduled flights",
+              delta: "Across all scheduled flights",
             },
           ]}
         />

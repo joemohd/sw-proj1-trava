@@ -130,6 +130,9 @@ export class ReportedContentPreviewDto {
   @ApiProperty({ nullable: true, type: String, example: 'My Trip to Cairo' })
   summary: string | null;
 
+  @ApiPropertyOptional({ type: String })
+  parentId?: string;
+
   @ApiProperty({ example: false })
   isHidden: boolean;
 }

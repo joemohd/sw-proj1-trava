@@ -1,6 +1,7 @@
 "use client";
 
 import "@/styles/role-workspace.css";
+import Link from "next/link";
 import {
   useCallback,
   useEffect,
@@ -15,6 +16,7 @@ import {
   DatePicker,
   EmptyState,
   FieldError,
+  Pagination,
   SkeletonBlock,
   Tag,
   type DataTableColumn,
@@ -24,23 +26,38 @@ import {
   getHotelAvailability,
   getMyHotel,
   type HotelAvailabilityResponse,
+  type MyHotelProfile,
   type RoomAvailabilityStatusItem,
 } from "@/lib/api";
+import { cn } from "@/lib/cn";
+import { DESIGN_TOKENS } from "@/lib/design-tokens";
 import { formatCents } from "@/lib/format";
-import { ErrorPanel, RolePageHeader, StatusBadge } from "../shared";
+import { ROUTES } from "@/lib/routes";
+import {
+  ErrorPanel,
+  ProviderDeactivatedBanner,
+  RolePageHeader,
+  StatusBadge,
+} from "../shared";
 
 function toIsoDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 export function HotelAvailabilityView() {
+  const [hotel, setHotel] = useState<MyHotelProfile | null>(null);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [appliedStart, setAppliedStart] = useState("");
   const [appliedEnd, setAppliedEnd] = useState("");
   const [dateError, setDateError] = useState<string | undefined>(undefined);
+  const [page, setPage] = useState(1);
 
   const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [availability, setAvailability] =
     useState<HotelAvailabilityResponse | null>(null);
@@ -75,6 +92,7 @@ export function HotelAvailabilityView() {
         if (signal?.aborted) {
           return;
         }
+        setHotel(myHotel);
         setAvailability(res);
         setError(null);
       } catch (err) {
@@ -89,6 +107,7 @@ export function HotelAvailabilityView() {
       } finally {
         if (!signal?.aborted) {
           setLoading(false);
+          setUpdating(false);
         }
       }
     },
@@ -114,8 +133,12 @@ export function HotelAvailabilityView() {
       return;
     }
     setDateError(undefined);
-    setAppliedStart(startDate);
-    setAppliedEnd(endDate);
+    setPage(1);
+    if (startDate !== appliedStart || endDate !== appliedEnd) {
+      setUpdating(true);
+      setAppliedStart(startDate);
+      setAppliedEnd(endDate);
+    }
   };
 
   const columns: DataTableColumn<RoomAvailabilityStatusItem>[] = [
@@ -125,7 +148,12 @@ export function HotelAvailabilityView() {
       isRowHeader: true,
       render: (r) => (
         <div className="flex items-center gap-2">
-          <span className="code-mono">#{r.number}</span>
+          <Link
+            href={ROUTES.hotelRooms}
+            className="dash-card-title-link code-mono"
+          >
+            #{r.number}
+          </Link>
           {r.deactivated && <Tag>Deactivated</Tag>}
         </div>
       ),
@@ -151,12 +179,26 @@ export function HotelAvailabilityView() {
       header: "Reservation Reference",
       render: (r) => {
         if (r.reservationReference) {
-          return <span className="code-mono">{r.reservationReference}</span>;
+          return (
+            <Link
+              href={`${ROUTES.hotelReservations}?ref=${encodeURIComponent(r.reservationReference)}`}
+              className="dash-card-link code-mono"
+            >
+              {r.reservationReference}
+            </Link>
+          );
         }
         return <span className="text-xs text-text-muted">—</span>;
       },
     },
   ];
+
+  const pageSize = DESIGN_TOKENS.DEFAULT_PAGE_SIZE;
+
+  let checkButtonStatus: "pending" | "idle" = "idle";
+  if (updating) {
+    checkButtonStatus = "pending";
+  }
 
   return (
     <AuthenticatedShell
@@ -164,6 +206,16 @@ export function HotelAvailabilityView() {
       mainLabel="Hotel availability overview"
     >
       {() => {
+        let deactivatedBanner: ReactNode = null;
+        if (hotel?.status === "deactivated") {
+          deactivatedBanner = (
+            <ProviderDeactivatedBanner
+              provider="hotel"
+              providerName={hotel.name}
+            />
+          );
+        }
+
         let availabilityContent: ReactNode;
         if (loading) {
           availabilityContent = <SkeletonBlock className="role-skeleton-md" />;
@@ -172,19 +224,46 @@ export function HotelAvailabilityView() {
             <ErrorPanel message={error} onRetry={handleRetry} />
           );
         } else {
+          const allRooms = availability?.rooms ?? [];
+          const safePage = Math.min(
+            page,
+            Math.max(1, Math.ceil(allRooms.length / pageSize)),
+          );
+          const pagedRooms = allRooms.slice(
+            (safePage - 1) * pageSize,
+            safePage * pageSize,
+          );
+
           availabilityContent = (
-            <DataTable
-              columns={columns}
-              rows={availability?.rooms ?? []}
-              getRowKey={(r) => r.id}
-              ariaLabel="Hotel room availability table"
-              emptyState={
-                <EmptyState
-                  title="No rooms found"
-                  description="Add rooms to your hotel to inspect their availability."
-                />
-              }
-            />
+            <div
+              aria-busy={updating}
+              className={cn(updating && "role-table-updating")}
+            >
+              <DataTable
+                columns={columns}
+                rows={pagedRooms}
+                getRowKey={(r) => r.id}
+                ariaLabel="Hotel room availability table"
+                stackOnMobile
+                emptyState={
+                  <EmptyState
+                    title="No rooms found"
+                    description="Add rooms to your hotel to inspect their availability."
+                  />
+                }
+              />
+              {allRooms.length > pageSize && (
+                <div className="mt-4">
+                  <Pagination
+                    page={safePage}
+                    totalItems={allRooms.length}
+                    pageSize={pageSize}
+                    onPageChange={setPage}
+                    ariaLabel="Room availability pagination"
+                  />
+                </div>
+              )}
+            </div>
           );
         }
 
@@ -194,6 +273,7 @@ export function HotelAvailabilityView() {
               kicker="Hotel Operations · Availability"
               title="Availability Overview"
               subtitle="Inspect each room's status across a date range: Available, Booked (with reservation reference), or Blocked."
+              banner={deactivatedBanner}
             />
 
             <div className="role-workspace">
@@ -228,9 +308,23 @@ export function HotelAvailabilityView() {
                     }}
                     fieldClassName="role-filter-field-sm"
                   />
-                  <Button type="submit" variant="primary" size="sm">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    status={checkButtonStatus}
+                    pendingLabel="Updating…"
+                  >
                     Check range
                   </Button>
+                  {updating && (
+                    <span
+                      className="text-xs text-text-muted"
+                      aria-live="polite"
+                    >
+                      Updating…
+                    </span>
+                  )}
                 </form>
                 <FieldError message={dateError} />
 

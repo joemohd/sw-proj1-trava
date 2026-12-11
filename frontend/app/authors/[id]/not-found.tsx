@@ -6,7 +6,7 @@ export default function AuthorNotFound() {
     <StatusPageShell
       label="Page not found"
       title="Author not found"
-      description="This traveller profile may no longer be active, or the link may be out of date."
+      description="This traveler profile may no longer be active, or the link may be out of date."
       actions={
         <>
           <ButtonLink href={ROUTES.journal} variant="primary">

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { SkeletonBlock, SkeletonLine } from "@/components/ui";
+import "@/styles/role-workspace.css";
 import { AirlineFlightDetailView } from "@/components/dashboard/airline/AirlineFlightDetailView";
 
 export const metadata: Metadata = {
@@ -24,7 +26,12 @@ export default function AirlineFlightDetailPage({
   params,
 }: AirlineFlightDetailPageProps) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={
+      <div className="app-container role-stack py-10" role="status" aria-busy="true" aria-label="Loading flight details">
+        <SkeletonLine variant="title" />
+        <SkeletonBlock className="role-skeleton-lg" />
+      </div>
+    }>
       <FlightDetailLoader params={params} />
     </Suspense>
   );

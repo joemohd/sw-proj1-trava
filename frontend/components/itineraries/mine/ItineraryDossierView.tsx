@@ -99,7 +99,7 @@ export function OwnerItineraryHeading({ itinerary, countryNames }: OwnerItinerar
     let authorContent: ReactNode = "a Trava traveler";
     if (itinerary.clonedFrom.author.name) {
       authorContent = (
-        <Link href={ROUTES.author(itinerary.clonedFrom.author.id)} className="itn-link">
+        <Link href={ROUTES.author(itinerary.clonedFrom.author.id, "itineraries")} className="itn-link">
           {itinerary.clonedFrom.author.name}
         </Link>
       );

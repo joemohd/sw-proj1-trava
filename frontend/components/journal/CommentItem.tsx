@@ -16,6 +16,7 @@ import {
   Textarea,
   useToast,
 } from "@/components/ui";
+import { useCachedAuthUser } from "@/lib/auth/session-store";
 import { loginWithNext } from "@/lib/routes";
 import { AuthorByline } from "./AuthorByline";
 import { formatEditorialDate, hasMeaningfulUpdate } from "./journal-helpers";
@@ -39,6 +40,7 @@ export function CommentItem({
   onReport,
 }: CommentItemProps) {
   const router = useRouter();
+  const currentUser = useCachedAuthUser();
   const { toast } = useToast();
 
   const [editing, setEditing] = useState(false);
@@ -49,8 +51,22 @@ export function CommentItem({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const isOwn = Boolean(currentUserId && comment.author.id === currentUserId);
-  const canReport = Boolean(currentUserId && !isOwn);
+  const resolvedUserId = currentUser?.id ?? currentUserId;
+  const isOwn = Boolean(resolvedUserId && comment.author.id === resolvedUserId);
+  let canReport = false;
+  if (!currentUser && !currentUserId) {
+    canReport = true;
+  } else if (currentUser?.role === "user" && !isOwn) {
+    canReport = true;
+  }
+
+  const handleReportClick = () => {
+    if (!currentUser) {
+      router.push(loginWithNext(postPath));
+      return;
+    }
+    onReport(comment.id);
+  };
   const formattedDate = formatEditorialDate(comment.createdAt);
   const edited = hasMeaningfulUpdate(
     comment.createdAt,
@@ -249,7 +265,7 @@ export function CommentItem({
             )}
 
             {canReport && (
-              <LinkButton tone="quiet" onClick={() => onReport(comment.id)}>
+              <LinkButton tone="quiet" onClick={handleReportClick}>
                 Report
               </LinkButton>
             )}

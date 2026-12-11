@@ -167,6 +167,14 @@ export class RefundsService {
     return this.refundModel.findOne({ bookingId, changeId: null }).lean<RefundRecord>().exec();
   }
 
+  async findAllForBooking(bookingId: Types.ObjectId): Promise<RefundRecord[]> {
+    return this.refundModel
+      .find({ bookingId })
+      .sort({ createdAt: -1 })
+      .lean<RefundRecord[]>()
+      .exec();
+  }
+
   private async save(refund: Stripe.Refund, request: IssueRefund): Promise<RefundRecord> {
     const saved = await this.refundModel
       .findOneAndUpdate(

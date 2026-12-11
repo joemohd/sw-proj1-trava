@@ -36,6 +36,16 @@ interface FormErrors extends StayErrors {
   party?: string;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function nextDayIso(iso: string): string {
+  const parsed = Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(parsed)) {
+    return iso;
+  }
+  return new Date(parsed + DAY_MS).toISOString().slice(0, 10);
+}
+
 function parseCount(value: string, max: number): number | null {
   if (!/^\d+$/.test(value.trim())) {
     return null;
@@ -75,6 +85,35 @@ export function HotelSearchForm({ criteria, initialErrors, draftPrefix, destinat
   const [recent, setRecent] = useState(() => getRecentSearches("hotels"));
   const today = todayIsoUtc();
   const [selectedDestination, setSelectedDestination] = useState<string | null>(null);
+
+  const initialKey = JSON.stringify([
+    initialDestination,
+    criteria.checkIn,
+    criteria.checkOut,
+    criteria.guests,
+    criteria.rooms,
+  ]);
+  const [syncedInitialKey, setSyncedInitialKey] = useState(initialKey);
+  const localKey = JSON.stringify([
+    destination.trim(),
+    checkIn,
+    checkOut,
+    guestCount,
+    roomCount,
+  ]);
+
+  if (!draftPrefix && syncedInitialKey !== initialKey) {
+    setSyncedInitialKey(initialKey);
+    if (initialKey !== localKey) {
+      setDestination(initialDestination);
+      setCheckIn(criteria.checkIn);
+      setCheckOut(criteria.checkOut);
+      setGuests(criteria.guests);
+      setRooms(criteria.rooms);
+      setSelectedDestination(null);
+      setErrors(initialErrors ?? {});
+    }
+  }
 
   const clearError = (field: keyof FormErrors) =>
     setErrors((prev) => {
@@ -197,7 +236,7 @@ export function HotelSearchForm({ criteria, initialErrors, draftPrefix, destinat
         <DatePicker
           label="Check-out"
           placeholder="Check-out date"
-          min={checkIn || today}
+          min={nextDayIso(checkIn || today)}
           value={checkOut}
           rangeStart={checkIn}
           rangeEnd={checkOut}

@@ -21,6 +21,7 @@ interface FlightBookingScreenProps {
   legs: BookingLegSelection[];
   passengerCounts: PassengerCounts;
   loginNextPath: string;
+  searchHref: string;
   selectionError?: string;
 }
 

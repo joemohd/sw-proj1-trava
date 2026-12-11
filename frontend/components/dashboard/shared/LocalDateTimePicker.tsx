@@ -2,14 +2,7 @@
 
 import { useId } from "react";
 import { DatePicker, FormField } from "@/components/ui";
-import { DropdownSelect } from "./DropdownSelect";
-
-const TIME_OPTIONS = Array.from({ length: 96 }, (_, idx) => {
-  const hours = String(Math.floor(idx / 4)).padStart(2, "0");
-  const mins = String((idx % 4) * 15).padStart(2, "0");
-  const val = `${hours}:${mins}`;
-  return { value: val, label: val };
-});
+import { cn } from "@/lib/cn";
 
 export interface LocalDateTimePickerProps {
   label: string;
@@ -36,9 +29,20 @@ export function LocalDateTimePicker({
   const [datePart = "", rawTime = ""] = value.split("T");
   const timePart = rawTime.slice(0, 5);
 
-  let timeOptions = TIME_OPTIONS;
-  if (timePart && !TIME_OPTIONS.some((t) => t.value === timePart)) {
-    timeOptions = [{ value: timePart, label: timePart }, ...TIME_OPTIONS];
+  let hintId: string | undefined;
+  if (hint) {
+    hintId = `${baseId}-hint`;
+  }
+  const errorId = `${baseId}-error`;
+  let activeErrorId: string | undefined;
+  if (error) {
+    activeErrorId = errorId;
+  }
+  const describedBy = cn(hintId, activeErrorId) || undefined;
+
+  let ariaInvalid: "true" | undefined;
+  if (error) {
+    ariaInvalid = "true";
   }
 
   const handleDateChange = (nextDate: string) => {
@@ -53,7 +57,11 @@ export function LocalDateTimePicker({
     if (!datePart) {
       return;
     }
-    onChange(`${datePart}T${nextTime}`);
+    if (!nextTime) {
+      onChange(datePart);
+      return;
+    }
+    onChange(`${datePart}T${nextTime.slice(0, 5)}`);
   };
 
   return (
@@ -61,7 +69,9 @@ export function LocalDateTimePicker({
       label={label}
       htmlFor={`${baseId}-date`}
       hint={hint}
+      hintId={hintId}
       error={error}
+      errorId={errorId}
       className={fieldClassName}
     >
       <div className="role-datetime-row">
@@ -69,18 +79,22 @@ export function LocalDateTimePicker({
           id={`${baseId}-date`}
           value={datePart}
           min={minDate}
+          error={error}
           disabled={disabled}
           placeholder="Select date"
           onChange={handleDateChange}
         />
-        <DropdownSelect
+        <input
           id={`${baseId}-time`}
+          type="time"
+          step={60}
           value={timePart}
-          options={timeOptions}
-          placeholder="Time"
           disabled={disabled || !datePart}
-          align="end"
-          onChange={handleTimeChange}
+          aria-label={`${label} time`}
+          aria-invalid={ariaInvalid}
+          aria-describedby={describedBy}
+          className={cn("input tabular-val", Boolean(error) && "is-invalid")}
+          onChange={(e) => handleTimeChange(e.target.value)}
         />
       </div>
     </FormField>

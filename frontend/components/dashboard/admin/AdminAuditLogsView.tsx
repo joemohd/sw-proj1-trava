@@ -25,8 +25,15 @@ import {
   listAdminAuditLogs,
   type AuditLogEntry,
 } from "@/lib/api";
-import { formatAuditAction, formatShortDate } from "@/lib/format";
-import { DropdownSelect, ErrorPanel, RolePageHeader } from "../shared";
+import { cn } from "@/lib/cn";
+import { formatAuditAction } from "@/lib/format";
+import {
+  DropdownSelect,
+  ErrorPanel,
+  readUrlQueryParams,
+  RolePageHeader,
+  syncUrlQueryParams,
+} from "../shared";
 
 const ACTION_OPTIONS = [
   { value: "", label: "All actions" },
@@ -53,6 +60,24 @@ const TARGET_TYPE_OPTIONS = [
   { value: "report", label: "Report" },
 ];
 
+const AUDIT_DATE_UTC = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+function formatAuditTimestampUtc(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+  const dateLabel = AUDIT_DATE_UTC.format(date);
+  const hours = String(date.getUTCHours()).padStart(2, "0");
+  const minutes = String(date.getUTCMinutes()).padStart(2, "0");
+  return `${dateLabel} · ${hours}:${minutes} UTC`;
+}
+
 export function AdminAuditLogsView() {
   const [page, setPage] = useState(1);
   const [actionFilter, setActionFilter] = useState("");
@@ -62,11 +87,45 @@ export function AdminAuditLogsView() {
   const [appliedFrom, setAppliedFrom] = useState("");
   const [appliedTo, setAppliedTo] = useState("");
   const [dateError, setDateError] = useState<string | undefined>(undefined);
+  const [hydrated, setHydrated] = useState(false);
 
   const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [entries, setEntries] = useState<AuditLogEntry[]>([]);
   const [total, setTotal] = useState(0);
+
+  useEffect(() => {
+    const params = readUrlQueryParams();
+    const initialPage = Math.max(1, Number(params.get("page") ?? 1) || 1);
+    const initialAction = params.get("action") ?? "";
+    const initialTargetType = params.get("targetType") ?? "";
+    const initialFrom = params.get("from") ?? "";
+    const initialTo = params.get("to") ?? "";
+    void Promise.resolve().then(() => {
+      setPage(initialPage);
+      setActionFilter(initialAction);
+      setTargetTypeFilter(initialTargetType);
+      setFromInput(initialFrom);
+      setToInput(initialTo);
+      setAppliedFrom(initialFrom);
+      setAppliedTo(initialTo);
+      setHydrated(true);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) {
+      return;
+    }
+    syncUrlQueryParams({
+      page,
+      action: actionFilter,
+      targetType: targetTypeFilter,
+      from: appliedFrom,
+      to: appliedTo,
+    });
+  }, [hydrated, page, actionFilter, targetTypeFilter, appliedFrom, appliedTo]);
 
   const loadLogs = useCallback(
     async (signal?: AbortSignal) => {
@@ -99,6 +158,7 @@ export function AdminAuditLogsView() {
       } finally {
         if (!signal?.aborted) {
           setLoading(false);
+          setUpdating(false);
         }
       }
     },
@@ -106,15 +166,30 @@ export function AdminAuditLogsView() {
   );
 
   useEffect(() => {
+    if (!hydrated) {
+      return;
+    }
     const controller = new AbortController();
     void Promise.resolve().then(() => loadLogs(controller.signal));
     return () => controller.abort();
-  }, [loadLogs]);
+  }, [hydrated, loadLogs]);
 
   const handleRetry = () => {
     setLoading(true);
     setError(null);
     void loadLogs();
+  };
+
+  const handleResetFilters = () => {
+    setUpdating(true);
+    setActionFilter("");
+    setTargetTypeFilter("");
+    setFromInput("");
+    setToInput("");
+    setAppliedFrom("");
+    setAppliedTo("");
+    setDateError(undefined);
+    setPage(1);
   };
 
   const handleApplyDates = (e: FormEvent) => {
@@ -124,18 +199,25 @@ export function AdminAuditLogsView() {
       return;
     }
     setDateError(undefined);
+    if (fromInput !== appliedFrom || toInput !== appliedTo || page !== 1) {
+      setUpdating(true);
+    }
     setPage(1);
     setAppliedFrom(fromInput);
     setAppliedTo(toInput);
   };
 
+  const hasActiveFilters = Boolean(
+    actionFilter || targetTypeFilter || appliedFrom || appliedTo,
+  );
+
   const columns: DataTableColumn<AuditLogEntry>[] = [
     {
       key: "createdAt",
-      header: "Date",
+      header: "Timestamp (UTC)",
       tabular: true,
       isRowHeader: true,
-      render: (e) => formatShortDate(e.createdAt),
+      render: (e) => formatAuditTimestampUtc(e.createdAt),
     },
     {
       key: "actor",
@@ -167,8 +249,8 @@ export function AdminAuditLogsView() {
       render: (e) => (
         <div className="flex items-center gap-2">
           <Tag>{e.targetType}</Tag>
-          <span className="code-mono text-text-muted">
-            {e.targetId.slice(-8)}
+          <span className="text-text-secondary">
+            {e.targetLabel || `#${e.targetId.slice(-8)}`}
           </span>
         </div>
       ),
@@ -177,13 +259,41 @@ export function AdminAuditLogsView() {
       key: "reason",
       header: "Reason / Note",
       render: (e) => {
+        const metadataKeys = Object.keys(e.metadata ?? {});
+        let reasonNode: ReactNode = (
+          <span className="text-xs text-text-muted">—</span>
+        );
         if (e.reason) {
-          return <span className="text-sm text-text-secondary">{e.reason}</span>;
+          reasonNode = (
+            <span className="text-sm text-text-secondary">{e.reason}</span>
+          );
         }
-        return <span className="text-xs text-text-muted">—</span>;
+        if (metadataKeys.length === 0) {
+          return reasonNode;
+        }
+        return (
+          <div>
+            {reasonNode}
+            <details className="role-audit-details">
+              <summary>Metadata ({metadataKeys.length})</summary>
+              <pre className="role-audit-metadata">
+                {JSON.stringify(e.metadata, null, 2)}
+              </pre>
+            </details>
+          </div>
+        );
       },
     },
   ];
+
+  let emptyAction: ReactNode = null;
+  if (hasActiveFilters) {
+    emptyAction = (
+      <Button variant="secondary" size="sm" onClick={handleResetFilters}>
+        Reset filters
+      </Button>
+    );
+  }
 
   let logsContent: ReactNode;
   if (loading) {
@@ -192,26 +302,43 @@ export function AdminAuditLogsView() {
     logsContent = <ErrorPanel message={error} onRetry={handleRetry} />;
   } else {
     logsContent = (
-      <>
+      <div
+        className={cn("role-stack", updating && "role-table-updating")}
+        aria-busy={updating}
+      >
+        {updating && (
+          <div
+            className="role-updating-indicator"
+            role="status"
+            aria-live="polite"
+          >
+            Updating…
+          </div>
+        )}
         <DataTable
           columns={columns}
           rows={entries}
           getRowKey={(e) => e.id}
           ariaLabel="Administrator audit log table"
+          stackOnMobile
           emptyState={
             <EmptyState
               title="No audit entries found"
               description="Administrative actions matching your filters will appear here."
+              action={emptyAction}
             />
           }
         />
         <Pagination
           page={page}
           totalItems={total}
-          onPageChange={setPage}
+          onPageChange={(nextPage) => {
+            setUpdating(true);
+            setPage(nextPage);
+          }}
           ariaLabel="Audit logs pagination"
         />
-      </>
+      </div>
     );
   }
 
@@ -233,6 +360,7 @@ export function AdminAuditLogsView() {
                   options={ACTION_OPTIONS}
                   value={actionFilter}
                   onChange={(val) => {
+                    setUpdating(true);
                     setActionFilter(val);
                     setPage(1);
                   }}
@@ -243,6 +371,7 @@ export function AdminAuditLogsView() {
                   options={TARGET_TYPE_OPTIONS}
                   value={targetTypeFilter}
                   onChange={(val) => {
+                    setUpdating(true);
                     setTargetTypeFilter(val);
                     setPage(1);
                   }}
@@ -282,21 +411,12 @@ export function AdminAuditLogsView() {
                 <Button type="submit" variant="primary" size="sm">
                   Apply dates
                 </Button>
-                {(actionFilter || targetTypeFilter || appliedFrom || appliedTo) && (
+                {hasActiveFilters && (
                   <Button
                     type="button"
                     variant="secondary"
                     size="sm"
-                    onClick={() => {
-                      setActionFilter("");
-                      setTargetTypeFilter("");
-                      setFromInput("");
-                      setToInput("");
-                      setAppliedFrom("");
-                      setAppliedTo("");
-                      setDateError(undefined);
-                      setPage(1);
-                    }}
+                    onClick={handleResetFilters}
                   >
                     Reset
                   </Button>

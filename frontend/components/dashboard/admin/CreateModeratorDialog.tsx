@@ -1,8 +1,20 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { Button, Dialog, Input, useToast } from "@/components/ui";
-import { DropdownSelect } from "../shared";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import {
+  Button,
+  Dialog,
+  Input,
+  SegmentedControl,
+  useToast,
+  type SelectOption,
+} from "@/components/ui";
 import {
   ApiError,
   createModerator,
@@ -15,8 +27,19 @@ import {
   USERNAME_MIN,
   validateEmail,
 } from "@/lib/auth/validation";
+import { DropdownSelect, focusFirstInvalidField } from "../shared";
+import {
+  TemporaryPasswordField,
+  TemporaryPasswordHandoff,
+} from "./TemporaryPasswordControls";
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9._]+$/;
+
+interface CreatedModeratorHandoff {
+  fullName: string;
+  emailAddress: string;
+  temporaryPassword: string;
+}
 
 export interface CreateModeratorDialogProps {
   open: boolean;
@@ -30,6 +53,7 @@ export function CreateModeratorDialog({
   onCreated,
 }: CreateModeratorDialogProps) {
   const { toast } = useToast();
+  const formRef = useRef<HTMLFormElement>(null);
   const [providers, setProviders] = useState<AdminProviderItem[]>([]);
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
@@ -39,8 +63,22 @@ export function CreateModeratorDialog({
   );
   const [providerId, setProviderId] = useState("");
   const [temporaryPassword, setTemporaryPassword] = useState("");
+  const [createdHandoff, setCreatedHandoff] =
+    useState<CreatedModeratorHandoff | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const clearFieldError = (field: string) => {
+    setErrors((prev) => {
+      if (!prev[field]) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!open) {
@@ -81,7 +119,9 @@ export function CreateModeratorDialog({
     setRole("hotel moderator");
     setProviderId("");
     setTemporaryPassword("");
+    setCreatedHandoff(null);
     setErrors({});
+    setSubmitError(null);
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -120,10 +160,12 @@ export function CreateModeratorDialog({
 
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
+      focusFirstInvalidField(formRef.current);
       return;
     }
 
     setErrors({});
+    setSubmitError(null);
     setSubmitting(true);
     try {
       const payload: Parameters<typeof createModerator>[0] = {
@@ -142,50 +184,101 @@ export function CreateModeratorDialog({
       toast(
         "Moderator account created. They must change their password at first login.",
       );
-      handleOpenChange(false);
+      setCreatedHandoff({
+        fullName: fullName.trim(),
+        emailAddress: emailAddress.trim(),
+        temporaryPassword,
+      });
       onCreated();
     } catch (err) {
       let message = "Could not create moderator account.";
       if (err instanceof ApiError) {
         message = err.message;
       }
-      toast(message);
+      setSubmitError(message);
     } finally {
       setSubmitting(false);
     }
   };
 
-  const filteredProviders = providers.filter((p) => {
-    if (role === "airline moderator") {
-      return p.type === "airline";
-    }
-    return p.type === "hotel";
-  });
+  const filteredProviders = providers
+    .filter((p) => {
+      if (p.moderatorId || p.moderator) {
+        return false;
+      }
+      if (role === "airline moderator") {
+        return p.type === "airline";
+      }
+      return p.type === "hotel";
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const providerOptions: SelectOption[] = [
+    { value: "", label: "Assign later" },
+    ...filteredProviders.map((p) => {
+      const annotations: string[] = [];
+      if (p.iataCode) {
+        annotations.push(p.iataCode);
+      }
+      if (p.status === "deactivated") {
+        annotations.push("Deactivated");
+      }
+      let label = p.name;
+      if (annotations.length > 0) {
+        label = `${p.name} (${annotations.join(" · ")})`;
+      }
+      return {
+        value: p.id,
+        label,
+      };
+    }),
+  ];
 
   let submitStatus: "pending" | "idle" = "idle";
   if (submitting) {
     submitStatus = "pending";
   }
 
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={handleOpenChange}
-      label="New Moderator"
-      title="Create Moderator Account"
-      lightDismiss={!submitting}
-    >
+  let dialogBody: ReactNode;
+  if (createdHandoff) {
+    dialogBody = (
+      <TemporaryPasswordHandoff
+        summary={
+          <>
+            Moderator account created for{" "}
+            <strong className="text-text-primary">
+              {createdHandoff.fullName}
+            </strong>{" "}
+            ({createdHandoff.emailAddress}). Share this temporary password
+            securely—they will be required to change it at first login.
+          </>
+        }
+        temporaryPassword={createdHandoff.temporaryPassword}
+        onDone={() => handleOpenChange(false)}
+      />
+    );
+  } else {
+    dialogBody = (
       <form
+        ref={formRef}
         className="role-form-stack"
         noValidate
         onSubmit={(e) => void handleSubmit(e)}
       >
+        {submitError && (
+          <div className="role-dialog-error" role="alert">
+            {submitError}
+          </div>
+        )}
         <div className="role-form-grid-2">
           <Input
             label="Full name"
             required
             value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
+            onChange={(e) => {
+              setFullName(e.target.value);
+              clearFieldError("fullName");
+            }}
             error={errors.fullName}
             disableNativeValidation
           />
@@ -193,7 +286,10 @@ export function CreateModeratorDialog({
             label="Username (optional)"
             placeholder="Derived from email if blank"
             value={username}
-            onChange={(e) => setUsername(e.target.value)}
+            onChange={(e) => {
+              setUsername(e.target.value);
+              clearFieldError("username");
+            }}
             error={errors.username}
             disableNativeValidation
           />
@@ -203,12 +299,16 @@ export function CreateModeratorDialog({
           type="email"
           required
           value={emailAddress}
-          onChange={(e) => setEmailAddress(e.target.value)}
+          onChange={(e) => {
+            setEmailAddress(e.target.value);
+            clearFieldError("emailAddress");
+          }}
           error={errors.emailAddress}
           disableNativeValidation
         />
         <div className="role-form-grid-2">
-          <DropdownSelect
+          <SegmentedControl
+            name="moderator-role"
             label="Moderator role"
             value={role}
             options={[
@@ -223,31 +323,19 @@ export function CreateModeratorDialog({
           <DropdownSelect
             label="Assigned provider (optional)"
             value={providerId}
-            options={[
-              { value: "", label: "Assign later" },
-              ...filteredProviders.map((p) => {
-                let label = p.name;
-                if (p.iataCode) {
-                  label = `${p.name} (${p.iataCode})`;
-                }
-                return {
-                  value: p.id,
-                  label,
-                };
-              }),
-            ]}
+            options={providerOptions}
             onChange={setProviderId}
           />
         </div>
-        <Input
-          label="Temporary password"
-          type="password"
-          required
-          hint="Min 8 characters, at least 1 letter and 1 digit. Required to change on first login."
+        <TemporaryPasswordField
           value={temporaryPassword}
-          onChange={(e) => setTemporaryPassword(e.target.value)}
+          hint="Min 8 characters, at least 1 letter and 1 digit. Required to change on first login."
+          disabled={submitting}
+          onChange={(val) => {
+            setTemporaryPassword(val);
+            clearFieldError("temporaryPassword");
+          }}
           error={errors.temporaryPassword}
-          disableNativeValidation
         />
         <div className="role-actions-row pt-2">
           <Button
@@ -268,6 +356,19 @@ export function CreateModeratorDialog({
           </Button>
         </div>
       </form>
+    );
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={handleOpenChange}
+      label="New Moderator"
+      title="Create Moderator Account"
+      lightDismiss={!submitting}
+      dismissDisabled={submitting}
+    >
+      {dialogBody}
     </Dialog>
   );
 }

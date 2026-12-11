@@ -17,6 +17,18 @@ import {
   type HotelRoomItem,
 } from "@/lib/api";
 
+interface ScheduleDateRange {
+  startDate: string;
+  endDate: string;
+}
+
+function dateRangesOverlap(
+  a: ScheduleDateRange,
+  b: ScheduleDateRange,
+): boolean {
+  return a.startDate < b.endDate && a.endDate > b.startDate;
+}
+
 export interface RoomScheduleDrawerProps {
   room: HotelRoomItem | null;
   hotelId: string;
@@ -37,6 +49,9 @@ export function RoomScheduleDrawer({
   const [availSubmitting, setAvailSubmitting] = useState(false);
 
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [confirmRemoveIndex, setConfirmRemoveIndex] = useState<number | null>(
+    null,
+  );
   const [editStart, setEditStart] = useState("");
   const [editEnd, setEditEnd] = useState("");
   const [editSaving, setEditSaving] = useState(false);
@@ -46,11 +61,26 @@ export function RoomScheduleDrawer({
   const [blockAction, setBlockAction] = useState<"block" | "unblock">("block");
   const [blockError, setBlockError] = useState<string | undefined>(undefined);
   const [blockSubmitting, setBlockSubmitting] = useState(false);
+  const [unblockingIndex, setUnblockingIndex] = useState<number | null>(null);
+
+  const isBusy =
+    availSubmitting ||
+    blockSubmitting ||
+    editSaving ||
+    unblockingIndex !== null;
 
   const handleClose = () => {
+    setAvailStart("");
+    setAvailEnd("");
+    setEditStart("");
+    setEditEnd("");
+    setBlockStart("");
+    setBlockEnd("");
+    setBlockAction("block");
     setAvailError(undefined);
     setBlockError(undefined);
     setEditingIndex(null);
+    setConfirmRemoveIndex(null);
     onClose();
   };
 
@@ -63,6 +93,7 @@ export function RoomScheduleDrawer({
       return;
     }
     setAvailError(undefined);
+    setConfirmRemoveIndex(null);
     setEditingIndex(index);
     setEditStart(target.startDate);
     setEditEnd(target.endDate);
@@ -76,9 +107,20 @@ export function RoomScheduleDrawer({
       setAvailError("End date must be after start date.");
       return;
     }
+    const editedRange: ScheduleDateRange = {
+      startDate: editStart,
+      endDate: editEnd,
+    };
+    const overlapsExisting = room.availability.some(
+      (range, i) => i !== index && dateRangesOverlap(range, editedRange),
+    );
+    if (overlapsExisting) {
+      setAvailError("This window overlaps another bookable date range.");
+      return;
+    }
     const nextAvailability = room.availability.map((range, i) => {
       if (i === index) {
-        return { startDate: editStart, endDate: editEnd };
+        return editedRange;
       }
       return { startDate: range.startDate, endDate: range.endDate };
     });
@@ -89,7 +131,7 @@ export function RoomScheduleDrawer({
         availability: nextAvailability,
       });
       setEditingIndex(null);
-      toast("Bookable window updated.");
+      toast("Bookable window updated");
       onUpdated(updated);
     } catch (err) {
       let errorMessage = "Could not update availability.";
@@ -118,7 +160,8 @@ export function RoomScheduleDrawer({
       if (editingIndex === index) {
         setEditingIndex(null);
       }
-      toast("Bookable window removed.");
+      setConfirmRemoveIndex(null);
+      toast("Bookable window removed");
       onUpdated(updated);
     } catch (err) {
       let errorMessage = "Could not remove availability.";
@@ -140,16 +183,28 @@ export function RoomScheduleDrawer({
       setAvailError("End date must be after start date.");
       return;
     }
+    const candidateRange: ScheduleDateRange = {
+      startDate: availStart,
+      endDate: availEnd,
+    };
+    const overlapsExisting = room.availability.some((existing) =>
+      dateRangesOverlap(existing, candidateRange),
+    );
+    if (overlapsExisting) {
+      setAvailError("This window overlaps an existing bookable date range.");
+      return;
+    }
     setAvailError(undefined);
     setAvailSubmitting(true);
     try {
-      const updated = await addRoomAvailability(hotelId, room.id, {
-        startDate: availStart,
-        endDate: availEnd,
-      });
+      const updated = await addRoomAvailability(
+        hotelId,
+        room.id,
+        candidateRange,
+      );
       setAvailStart("");
       setAvailEnd("");
-      toast("Bookable window added.");
+      toast("Bookable window added");
       onUpdated(updated);
     } catch (err) {
       let errorMessage = "Could not add availability.";
@@ -198,6 +253,34 @@ export function RoomScheduleDrawer({
     }
   };
 
+  const handleQuickUnblock = async (
+    range: ScheduleDateRange,
+    index: number,
+  ) => {
+    if (!room) {
+      return;
+    }
+    setBlockError(undefined);
+    setUnblockingIndex(index);
+    try {
+      const updated = await updateRoomBlockedDates(hotelId, room.id, {
+        startDate: range.startDate,
+        endDate: range.endDate,
+        action: "unblock",
+      });
+      toast("Dates unblocked for this room");
+      onUpdated(updated);
+    } catch (err) {
+      let errorMessage = "Could not unblock dates.";
+      if (err instanceof ApiError) {
+        errorMessage = err.message;
+      }
+      setBlockError(errorMessage);
+    } finally {
+      setUnblockingIndex(null);
+    }
+  };
+
   let availButtonStatus: "pending" | "idle" = "idle";
   if (availSubmitting) {
     availButtonStatus = "pending";
@@ -211,6 +294,11 @@ export function RoomScheduleDrawer({
   let blockButtonLabel = "Unblock dates";
   if (blockAction === "block") {
     blockButtonLabel = "Block dates";
+  }
+
+  let editSaveStatus: "pending" | "idle" = "idle";
+  if (editSaving) {
+    editSaveStatus = "pending";
   }
 
   let drawerBody: ReactNode = null;
@@ -228,7 +316,10 @@ export function RoomScheduleDrawer({
           {room.availability.map((range, i) => {
             if (editingIndex === i) {
               return (
-                <li key={i} className="role-mini-item flex-col items-stretch gap-2">
+                <li
+                  key={`${range.startDate}-${range.endDate}-${i}`}
+                  className="role-mini-item flex-col items-stretch gap-2"
+                >
                   <div className="role-form-grid-2">
                     <DatePicker
                       label="Edit start date"
@@ -253,7 +344,8 @@ export function RoomScheduleDrawer({
                       type="button"
                       variant="primary"
                       size="sm"
-                      disabled={editSaving}
+                      status={editSaveStatus}
+                      pendingLabel="Saving…"
                       onClick={() => void handleSaveEditAvailability(i)}
                     >
                       Save
@@ -274,8 +366,51 @@ export function RoomScheduleDrawer({
                 </li>
               );
             }
+            if (confirmRemoveIndex === i) {
+              return (
+                <li
+                  key={`${range.startDate}-${range.endDate}-${i}`}
+                  className="role-mini-item flex-col items-stretch gap-2"
+                >
+                  <div className="role-inline-confirm" role="alert">
+                    <span>
+                      Remove bookable window{" "}
+                      <strong className="tabular-val">
+                        {range.startDate} → {range.endDate}
+                      </strong>
+                      ? Existing reservations remain unaffected, but guests will
+                      no longer be able to book this window.
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        status={editSaveStatus}
+                        pendingLabel="Removing…"
+                        onClick={() => void handleRemoveAvailability(i)}
+                      >
+                        Confirm remove
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={editSaving}
+                        onClick={() => setConfirmRemoveIndex(null)}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                </li>
+              );
+            }
             return (
-              <li key={i} className="role-mini-item tabular-val">
+              <li
+                key={`${range.startDate}-${range.endDate}-${i}`}
+                className="role-mini-item tabular-val"
+              >
                 <span>
                   {range.startDate} → {range.endDate}
                 </span>
@@ -284,7 +419,7 @@ export function RoomScheduleDrawer({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    disabled={editSaving}
+                    disabled={isBusy}
                     onClick={() => handleStartEditAvailability(i)}
                   >
                     Edit
@@ -293,8 +428,11 @@ export function RoomScheduleDrawer({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    disabled={editSaving}
-                    onClick={() => void handleRemoveAvailability(i)}
+                    disabled={isBusy}
+                    onClick={() => {
+                      setEditingIndex(null);
+                      setConfirmRemoveIndex(i);
+                    }}
                   >
                     Remove
                   </Button>
@@ -316,13 +454,33 @@ export function RoomScheduleDrawer({
     } else {
       blockedDatesContent = (
         <ul className="role-mini-list">
-          {room.blockedDates.map((range, i) => (
-            <li key={i} className="role-mini-item tabular-val">
-              <span>
-                {range.startDate} → {range.endDate}
-              </span>
-            </li>
-          ))}
+          {room.blockedDates.map((range, i) => {
+            let unblockStatus: "pending" | "idle" = "idle";
+            if (unblockingIndex === i) {
+              unblockStatus = "pending";
+            }
+            return (
+              <li
+                key={`${range.startDate}-${range.endDate}-${i}`}
+                className="role-mini-item tabular-val"
+              >
+                <span>
+                  {range.startDate} → {range.endDate}
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={isBusy && unblockingIndex !== i}
+                  status={unblockStatus}
+                  pendingLabel="Unblocking…"
+                  onClick={() => void handleQuickUnblock(range, i)}
+                >
+                  Unblock
+                </Button>
+              </li>
+            );
+          })}
         </ul>
       );
     }
@@ -346,7 +504,12 @@ export function RoomScheduleDrawer({
                 rangeStart={availStart}
                 rangeEnd={availEnd}
                 placeholder="Start date"
-                onChange={setAvailStart}
+                onChange={(val) => {
+                  setAvailStart(val);
+                  if (availError) {
+                    setAvailError(undefined);
+                  }
+                }}
               />
               <DatePicker
                 label="End date"
@@ -355,7 +518,12 @@ export function RoomScheduleDrawer({
                 rangeStart={availStart}
                 rangeEnd={availEnd}
                 placeholder="End date"
-                onChange={setAvailEnd}
+                onChange={(val) => {
+                  setAvailEnd(val);
+                  if (availError) {
+                    setAvailError(undefined);
+                  }
+                }}
               />
             </div>
             <FieldError message={availError} />
@@ -440,6 +608,8 @@ export function RoomScheduleDrawer({
       variant="drawer"
       label="Room Schedule"
       title={`Room #${room?.number ?? ""} Dates`}
+      lightDismiss={!isBusy}
+      dismissDisabled={isBusy}
     >
       {drawerBody}
     </Dialog>

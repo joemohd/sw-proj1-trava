@@ -222,3 +222,22 @@
     max-inline-size: 36ch;
   }
 }
+
+@media print {
+  .skip-link,
+  .app-navbar,
+  .app-footer,
+  .breadcrumbs,
+  .toast-stack {
+    display: none !important;
+  }
+
+  .app-main-offset {
+    padding-block-start: 0 !important;
+  }
+
+  body {
+    background-color: #ffffff;
+    color: #000000;
+  }
+}

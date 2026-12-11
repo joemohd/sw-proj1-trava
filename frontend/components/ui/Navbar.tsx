@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type HTMLAttributes, type ReactNode } from "react";
+import type { UserRole } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { supportsScrollTimeline } from "@/lib/css-features";
 import { ROUTES } from "@/lib/routes";
@@ -35,8 +36,9 @@ export interface NavLinkItem {
   current?: boolean;
 }
 
-interface NavbarUser {
+export interface NavbarUser {
   username: string;
+  role?: UserRole;
   profileHref?: string;
 }
 
@@ -70,6 +72,7 @@ export function Navbar({
   ...props
 }: NavbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -97,14 +100,17 @@ export function Navbar({
     if (mobile) {
       usernameClass = "app-navbar-drawer-username";
     }
-    if (user.profileHref) {
-      return (
-        <Link href={user.profileHref} className={usernameClass} onClick={() => setMenuOpen(false)}>
-          {user.username}
-        </Link>
-      );
-    }
-    return <span className={usernameClass}>{user.username}</span>;
+    const resolvedProfileHref = user.profileHref ?? ROUTES.profile;
+    return (
+      <Link
+        href={resolvedProfileHref}
+        className={usernameClass}
+        aria-label={`${user.username} — Profile and preferences`}
+        onClick={() => setMenuOpen(false)}
+      >
+        {user.username}
+      </Link>
+    );
   };
 
   const renderDesktopAuth = () => {
@@ -127,7 +133,6 @@ export function Navbar({
       }
       return (
         <>
-          <NotificationBell />
           {renderUsername()}
           {onSignOut && (
             <LinkButton
@@ -258,29 +263,35 @@ export function Navbar({
             </nav>
           )}
 
-          {hasActions && (
-            <div
-              className={cn(
-                "app-navbar-actions",
-                !showMobileDrawer && "is-always-visible",
-              )}
-            >
-              {desktopActionsContent}
-            </div>
-          )}
+          <div className="app-navbar-trailing">
+            {actions === undefined && authReady && user && (
+              <NotificationBell role={user.role} />
+            )}
 
-          {showMobileDrawer && (
-            <Button
-              variant="icon"
-              className="app-navbar-menu-toggle"
-              aria-expanded={menuOpen}
-              aria-haspopup="dialog"
-              aria-label="Open menu"
-              onClick={() => setMenuOpen(true)}
-            >
-              <MenuIcon size={18} />
-            </Button>
-          )}
+            {hasActions && (
+              <div
+                className={cn(
+                  "app-navbar-actions",
+                  !showMobileDrawer && "is-always-visible",
+                )}
+              >
+                {desktopActionsContent}
+              </div>
+            )}
+
+            {showMobileDrawer && (
+              <Button
+                variant="icon"
+                className="app-navbar-menu-toggle"
+                aria-expanded={menuOpen}
+                aria-haspopup="dialog"
+                aria-label="Open menu"
+                onClick={() => setMenuOpen(true)}
+              >
+                <MenuIcon size={18} />
+              </Button>
+            )}
+          </div>
         </div>
       </header>
 

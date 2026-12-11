@@ -38,11 +38,9 @@ import {
   type PaymentBookingType,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { formatShortDateUtc } from "@/lib/format";
+import { formatShortDateUtc, parseLocalTime } from "@/lib/format";
 import { flightSearchForBooking, hotelSearchForBooking } from "@/lib/bookings/recovery";
 import { ROUTES } from "@/lib/routes";
-import { flightBookingSearchHref } from "@/lib/flights/booking-search";
-import { hotelBookingRecheckHref } from "@/lib/hotels/booking";
 import { guestsLabel, roomLabel } from "@/lib/hotels/reservations";
 import { isStripeTestKey } from "@/lib/stripe";
 import { ProviderPoliciesCard } from "./ProviderPoliciesCard";
@@ -702,7 +700,6 @@ function CheckoutContent({
               policiesAccepted={policiesAccepted}
               expired={expired}
               payment={payment}
-              amountLabel={amountLabel}
               stripeReady={stripeConfigured}
               onRetryPrepare={handleRetryPrepare}
             >
@@ -731,7 +728,6 @@ interface PaymentStepBodyProps {
   policiesAccepted: boolean;
   expired: boolean;
   payment: Payment | null;
-  amountLabel: string;
   stripeReady: boolean;
   onRetryPrepare: () => void;
   children: ReactNode;
@@ -742,7 +738,6 @@ function PaymentStepBody({
   policiesAccepted,
   expired,
   payment,
-  amountLabel,
   stripeReady,
   onRetryPrepare,
   children,
@@ -786,12 +781,8 @@ function PaymentStepBody({
   if (!stripeReady) {
     return (
       <div className="pay-alert is-warning" role="alert">
-        <p className="pay-alert-title">Card payments aren&apos;t configured</p>
-        <p>
-          Set <code>NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY</code> to a Stripe test key
-          (<code>pk_test_…</code>) in <code>frontend/.env.local</code> and restart the dev
-          server to take a payment of {amountLabel}.
-        </p>
+        <p className="pay-alert-title">Card payments unavailable</p>
+        <p>Card payments are temporarily unavailable. Please try again later.</p>
       </div>
     );
   }
@@ -832,8 +823,6 @@ function OrderSummary({
   if (type === "flight") {
     Icon = PlaneIcon;
   }
-  const first = flight?.segments[0];
-  const last = flight?.segments[flight.segments.length - 1];
   const hotelPolicy = policies?.providers[0];
 
   const rows: LedgerRow[] = [
@@ -892,23 +881,49 @@ function OrderSummary({
   });
 
   let routeNode: ReactNode;
-  if (first && last) {
-    let cabinSuffix = "";
-    if (first.cabinName) {
-      cabinSuffix = ` · ${first.cabinName}`;
-    }
+  if (flight && flight.segments.length > 0) {
+    const multiLeg = flight.segments.length > 1;
     routeNode = (
-      <div className="pay-route">
-        <Icon size={16} aria-hidden="true" />
-        <p className="pay-route-codes">
-          {first.departure.iataCode}
-          <span className="pay-route-line" role="img" aria-label="to" />
-          {last.arrival.iataCode}
-        </p>
-        <p className="meta-text">
-          {flight?.segments.map((segment) => segment.flightNumber).join(" · ")}
-          {cabinSuffix}
-        </p>
+      <div className="pay-route-list">
+        {flight.segments.map((segment, index) => {
+          const dep = parseLocalTime(segment.departure.localTime);
+          const arr = parseLocalTime(segment.arrival.localTime);
+          let legLabel = "";
+          if (multiLeg) {
+            if (index === 0) {
+              legLabel = "Outbound";
+            } else if (index === 1) {
+              legLabel = "Return";
+            } else {
+              legLabel = `Leg ${index + 1}`;
+            }
+          }
+          let cabinSuffix = "";
+          if (segment.cabinName) {
+            cabinSuffix = ` · ${segment.cabinName}`;
+          }
+          return (
+            <div key={`${segment.flightId}-${index}`} className="pay-route">
+              <Icon size={16} aria-hidden="true" />
+              <div>
+                {legLabel && <p className="card-label m-0">{legLabel}</p>}
+                <p className="pay-route-codes">
+                  {segment.departure.iataCode}
+                  <span className="pay-route-line" role="img" aria-label="to" />
+                  {segment.arrival.iataCode}
+                </p>
+                <p className="meta-text m-0">
+                  {segment.flightNumber}
+                  {cabinSuffix}
+                </p>
+                <p className="meta-text tabular-val m-0">
+                  {formatShortDateUtc(dep.date)} {dep.time} ({segment.departure.timeZone}) →{" "}
+                  {formatShortDateUtc(arr.date)} {arr.time} ({segment.arrival.timeZone})
+                </p>
+              </div>
+            </div>
+          );
+        })}
       </div>
     );
   } else if (hotel) {

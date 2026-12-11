@@ -1,21 +1,17 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { HotelResultCardLayout } from "@/components/hotels/HotelResultCard";
 import { SearchError, SearchResultsHeader } from "@/components/search/SearchPresentation";
 import type {
-  CabinType,
   FlightSearchItem,
   SearchFlightsResponse,
 } from "@/lib/api";
 import {
   Button,
   ButtonLink,
-  Card,
   EmptyState,
-  FlightRoute,
-  Heading,
   Pagination,
 } from "@/components/ui";
 import { formatCents, formatDuration, formatShortDateUtc, parseLocalTime } from "@/lib/format";
@@ -32,15 +28,6 @@ interface FlightResultsProps {
   browsing?: boolean;
 }
 
-function timeLabel(flight: FlightSearchItem, leg: "departure" | "arrival") {
-  const stop = flight[leg];
-  const { date, time } = parseLocalTime(stop.localTime);
-  return {
-    time,
-    label: `${stop.iataCode} · ${formatShortDateUtc(date)} · ${stop.timeZone}`,
-  };
-}
-
 function flightHref(flightId: string, search: FlightSearchValues): string {
   const params = serializeFlightSearchValues(search);
   return `${ROUTES.flightDetails(flightId)}?${params.toString()}`;
@@ -49,83 +36,47 @@ function flightHref(flightId: string, search: FlightSearchValues): string {
 interface FlightOptionProps {
   flight: FlightSearchItem;
   search: FlightSearchValues;
-  onSelect: (cabin: CabinType) => void;
 }
 
 function FlightOption({
   flight,
   search,
-  onSelect,
 }: FlightOptionProps) {
-  let airlineBadge: ReactNode;
-  if (flight.airline.logoUrl) {
-    airlineBadge = (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={flight.airline.logoUrl} alt="" className="flight-airline-logo" />
-    );
-  } else {
-    airlineBadge = (
-      <span className="flight-airline-monogram" aria-hidden="true">
-        {flight.airline.iataCode}
-      </span>
-    );
+  const departure = parseLocalTime(flight.departure.localTime);
+  const arrival = parseLocalTime(flight.arrival.localTime);
+  let arrivalDate: string | undefined;
+  if (arrival.date && arrival.date !== departure.date) {
+    arrivalDate = formatShortDateUtc(arrival.date);
   }
 
   return (
-    <Card className="search-result-card flight-result">
-      <header className="flight-result-header">
-        <div className="flight-airline">
-          {airlineBadge}
-          <div>
-            <Heading as="h3" scale="h3" className="flight-airline-name">{flight.airline.name}</Heading>
-            <p className="meta-text">{flight.airline.iataCode} {flight.number}</p>
-          </div>
-        </div>
-        <Link className="flight-details-link" href={flightHref(flight.id, search)}>
-          Flight details
-          <span className="sr-only"> for {flight.airline.iataCode} {flight.number}</span>
-        </Link>
-      </header>
-
-      <FlightRoute
-        className="flight-result-route"
-        departure={timeLabel(flight, "departure")}
-        arrival={timeLabel(flight, "arrival")}
-        duration={formatDuration(flight.departure.timestamp, flight.arrival.timestamp)}
-      />
-
-      <div className="flight-cabin-options" role="group" aria-label="Available cabin options">
-        {flight.cabins.map((cabin) => {
-          let seatNoun = "seats";
-          if (cabin.availableSeats === 1) {
-            seatNoun = "seat";
-          }
-          return (
-            <div className="flight-cabin-option" key={cabin.name}>
-              <div className="flight-cabin-copy">
-                <span className="flight-cabin-name">{cabin.name}</span>
-                <span className="meta-text">
-                  {cabin.availableSeats} {seatNoun} available
-                </span>
-              </div>
-              <div className="flight-cabin-action">
-                <span className="search-result-price">{formatCents(cabin.totalFare)}</span>
-                <span className="meta-text">for your party</span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="flight-select-cabin"
-                  aria-label={`Select ${cabin.name} on ${flight.airline.iataCode} ${flight.number}`}
-                  onClick={() => onSelect(cabin.name)}
-                >
-                  Select
-                </Button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </Card>
+    <HotelResultCardLayout
+      href={flightHref(flight.id, search)}
+      title={flight.airline.name}
+      headingLevel="h3"
+      linkContext={`flight ${flight.airline.iataCode} ${flight.number} from ${flight.departure.iataCode} to ${flight.arrival.iataCode}`}
+      imageUrl={flight.airline.logoUrl}
+      placeholder={flight.airline.iataCode}
+      summary={
+        <p className="flight-result-times tabular-val">
+          <span>{flight.departure.iataCode} <strong>{departure.time}</strong></span>
+          <span aria-hidden="true">→</span>
+          <span><span className="sr-only">to </span>{flight.arrival.iataCode} <strong>{arrival.time}</strong></span>
+        </p>
+      }
+      meta={
+        <p className="meta-text">
+          {formatShortDateUtc(departure.date)} · {formatDuration(flight.departure.timestamp, flight.arrival.timestamp)}
+          {arrivalDate && <span> · Arrives {arrivalDate}</span>}
+        </p>
+      }
+      fare={
+        <>
+          <span className="search-result-price">From {formatCents(flight.lowestTotalFare)}</span>
+          <span className="meta-text">for your party</span>
+        </>
+      }
+    />
   );
 }
 
@@ -156,41 +107,6 @@ export function FlightResults({ results, search, error, browsing = false }: Flig
       params.delete("selectedOutboundPage");
     }
     router.push(`${ROUTES.flights}?${params.toString()}`);
-  };
-
-  const selectCabin = (flight: FlightSearchItem, cabin: CabinType) => {
-    if (selectingReturn) {
-      const params = new URLSearchParams({
-        outboundFlightId: search.selectedOutboundId,
-        outboundCabin: search.selectedOutboundCabin,
-        returnFlightId: flight.id,
-        returnCabin: cabin,
-        adults: String(search.adults),
-        children: String(search.children),
-        infants: String(search.infants),
-      });
-      router.push(`${ROUTES.flightBook}?${params.toString()}`);
-      return;
-    }
-
-    if (roundTrip) {
-      updateQuery({
-        selectedOutboundId: flight.id,
-        selectedOutboundCabin: cabin,
-        selectedOutboundPage: String(search.page),
-        page: "1",
-      });
-      return;
-    }
-
-    const params = new URLSearchParams({
-      outboundFlightId: flight.id,
-      outboundCabin: cabin,
-      adults: String(search.adults),
-      children: String(search.children),
-      infants: String(search.infants),
-    });
-    router.push(`${ROUTES.flightBook}?${params.toString()}`);
   };
 
   if (error) {
@@ -297,7 +213,7 @@ export function FlightResults({ results, search, error, browsing = false }: Flig
       <ol className="search-results-list" aria-label="Flights">
         {flights.map((flight) => (
           <li key={flight.id}>
-            <FlightOption flight={flight} search={search} onSelect={(cabin) => selectCabin(flight, cabin)} />
+            <FlightOption flight={flight} search={search} />
           </li>
         ))}
       </ol>

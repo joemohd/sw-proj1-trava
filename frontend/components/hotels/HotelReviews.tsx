@@ -136,7 +136,7 @@ export function HotelReviews({ hotelId, initialPage, averageRating }: HotelRevie
                 </div>
               )}
               {review.id && !(user && reviewerId(review.user) === user.id) && (
-                <LinkButton tone="quiet" className="hotel-review-report" onClick={() => handleReport(review)}>
+                <LinkButton tone="quiet" className="hotel-review-report" aria-label={`Report review by ${reviewerName(review.user)}`} onClick={() => handleReport(review)}>
                   Report
                 </LinkButton>
               )}

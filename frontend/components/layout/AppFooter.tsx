@@ -1,10 +1,15 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/ui";
 import type { UserRole } from "@/lib/api";
-import { ROLE_NAV_ITEMS, ROUTES } from "@/lib/routes";
+import { GUEST_NAV_ITEMS, ROLE_NAV_ITEMS, ROUTES } from "@/lib/routes";
 
 export interface AppFooterProps {
   role?: UserRole;
+}
+
+interface FooterLinkItem {
+  href: string;
+  label: string;
 }
 
 const ROLE_FOOTER_HEADING: Record<UserRole, string> = {
@@ -39,24 +44,35 @@ const ROLE_STANDARDS: Record<UserRole, readonly string[]> = {
 
 export function AppFooter({ role }: AppFooterProps) {
   const navRole = role ?? "user";
-  const navLinks = ROLE_NAV_ITEMS[navRole];
+  let navLinks: readonly FooterLinkItem[];
+  if (role) {
+    navLinks = ROLE_NAV_ITEMS[role];
+  } else {
+    navLinks = GUEST_NAV_ITEMS;
+  }
   const navHeading = ROLE_FOOTER_HEADING[navRole];
   const standards = ROLE_STANDARDS[navRole];
 
   let brandHref: string;
   let brandAriaLabel: string;
-  let accountHref: string;
-  let accountLabel: string;
   if (role) {
     brandHref = ROUTES.dashboard;
     brandAriaLabel = "Trava dashboard";
-    accountHref = ROUTES.dashboard;
-    accountLabel = "Dashboard";
   } else {
     brandHref = ROUTES.home;
     brandAriaLabel = "Trava home";
-    accountHref = ROUTES.login;
-    accountLabel = "Sign in";
+  }
+
+  const accountLinks: FooterLinkItem[] = [];
+  if (role) {
+    accountLinks.push({ href: ROUTES.dashboard, label: "Dashboard" });
+    if (role === "user") {
+      accountLinks.push({ href: ROUTES.bookings, label: "Bookings" });
+    }
+    accountLinks.push({ href: ROUTES.profile, label: "Profile & preferences" });
+  } else {
+    accountLinks.push({ href: ROUTES.login, label: "Sign in" });
+    accountLinks.push({ href: ROUTES.register, label: "Create account" });
   }
 
   return (
@@ -93,11 +109,11 @@ export function AppFooter({ role }: AppFooterProps) {
           <div>
             <h2 className="app-footer-heading">Account</h2>
             <ul className="app-footer-links">
-              <li>
-                <Link href={accountHref}>
-                  {accountLabel}
-                </Link>
-              </li>
+              {accountLinks.map((item) => (
+                <li key={item.href}>
+                  <Link href={item.href}>{item.label}</Link>
+                </li>
+              ))}
             </ul>
           </div>
 

@@ -2,6 +2,7 @@
 
 import "@/styles/role-workspace.css";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { cn } from "@/lib/cn";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Button,
@@ -24,6 +25,7 @@ import { formatCents } from "@/lib/format";
 import {
   ConfirmActionDialog,
   ErrorPanel,
+  ProviderDeactivatedBanner,
   readUrlQueryParams,
   RolePageHeader,
   StatusBadge,
@@ -39,6 +41,7 @@ export function HotelRoomsView() {
   const [hydrated, setHydrated] = useState(false);
 
   const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rooms, setRooms] = useState<HotelRoomItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -94,6 +97,7 @@ export function HotelRoomsView() {
       } finally {
         if (!signal?.aborted) {
           setLoading(false);
+          setUpdating(false);
         }
       }
     },
@@ -120,7 +124,7 @@ export function HotelRoomsView() {
       return;
     }
     await deleteHotelRoom(hotel.id, deleteTarget.id);
-    toast(`Room ${deleteTarget.number} deleted.`);
+    toast(`Room ${deleteTarget.number} deleted`);
     void loadRooms();
   };
 
@@ -180,6 +184,7 @@ export function HotelRoomsView() {
           <Button
             variant="secondary"
             size="sm"
+            aria-label={`Manage dates for room ${r.number}`}
             onClick={() => setAvailTarget(r)}
           >
             Dates
@@ -187,6 +192,7 @@ export function HotelRoomsView() {
           <Button
             variant="secondary"
             size="sm"
+            aria-label={`Edit room ${r.number}`}
             onClick={() => setEditTarget(r)}
           >
             Edit
@@ -194,6 +200,7 @@ export function HotelRoomsView() {
           <Button
             variant="destructive"
             size="sm"
+            aria-label={`Delete room ${r.number}`}
             onClick={() => setDeleteTarget(r)}
           >
             Delete
@@ -222,6 +229,7 @@ export function HotelRoomsView() {
                 rows={rooms}
                 getRowKey={(r) => r.id}
                 ariaLabel="Hotel room inventory table"
+                stackOnMobile
                 emptyState={
                   <EmptyState
                     title="No rooms configured yet"
@@ -233,12 +241,22 @@ export function HotelRoomsView() {
                 page={page}
                 totalItems={total}
                 onPageChange={(nextPage) => {
-                  setLoading(true);
+                  setUpdating(true);
                   setPage(nextPage);
                 }}
                 ariaLabel="Rooms pagination"
               />
             </>
+          );
+        }
+
+        let deactivatedBanner: ReactNode = null;
+        if (hotel?.status === "deactivated") {
+          deactivatedBanner = (
+            <ProviderDeactivatedBanner
+              provider="hotel"
+              providerName={hotel.name}
+            />
           );
         }
 
@@ -258,10 +276,15 @@ export function HotelRoomsView() {
                   Add room
                 </Button>
               }
+              banner={deactivatedBanner}
             />
 
             <div className="role-workspace">
-              <div className="app-container role-stack">{bodyContent}</div>
+              <div className="app-container role-stack">
+                {updating && <p role="status" className="role-updating-indicator">Updating…</p>}
+                <div aria-busy={updating} className={cn(updating && "role-table-updating")}>
+                  {bodyContent}
+                </div></div>
             </div>
 
             {hotel && (
@@ -282,6 +305,7 @@ export function HotelRoomsView() {
                   onSaved={() => void loadRooms()}
                 />
                 <RoomScheduleDrawer
+                  key={availTarget?.id ?? "closed"}
                   room={availTarget}
                   hotelId={hotel.id}
                   onClose={() => setAvailTarget(null)}

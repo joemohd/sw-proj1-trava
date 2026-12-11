@@ -11,6 +11,7 @@ import {
   Heading,
   Pagination,
   PenLineIcon,
+  SegmentedControl,
   SkeletonBlock,
   SkeletonLine,
   useToast,
@@ -28,6 +29,8 @@ import { buildQueryHref, parsePositivePage } from "@/lib/query";
 import { DeletePostDialog } from "./DeletePostDialog";
 import { MyPostRow } from "./MyPostRow";
 import { expirePostCache } from "../expire-cache";
+
+type PostStatusFilter = "all" | "published" | "draft";
 
 interface MyPostsFetchState {
   key: string | null;
@@ -72,6 +75,7 @@ function MyPostsContent() {
   } else {
     errorMessage = fetchState.errorMessage;
   }
+  const [statusFilter, setStatusFilter] = useState<PostStatusFilter>("all");
   const [deleteTarget, setDeleteTarget] = useState<MyPostSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -201,10 +205,56 @@ function MyPostsContent() {
     );
   }
 
-  return (
-    <>
+  let visiblePosts: MyPostSummary[];
+  if (statusFilter === "all") {
+    visiblePosts = data.items;
+  } else {
+    visiblePosts = data.items.filter((post) => post.status === statusFilter);
+  }
+
+  let filteredEmptyTitle: string;
+  let filteredEmptyDescription: string;
+  if (statusFilter === "published") {
+    if (data.totalPages > 1) {
+      filteredEmptyTitle = "No published posts on this page";
+    } else {
+      filteredEmptyTitle = "No published posts yet";
+    }
+    filteredEmptyDescription =
+      "Drafts stay private until you publish them from the editor.";
+  } else {
+    if (data.totalPages > 1) {
+      filteredEmptyTitle = "No drafts on this page";
+    } else {
+      filteredEmptyTitle = "No drafts right now";
+    }
+    filteredEmptyDescription =
+      "Start a new post to save a private draft while you write.";
+  }
+
+  let listContent;
+  if (visiblePosts.length === 0) {
+    listContent = (
+      <div className="je-state-panel">
+        <EmptyState
+          title={filteredEmptyTitle}
+          description={filteredEmptyDescription}
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setStatusFilter("all")}
+            >
+              Show all posts
+            </Button>
+          }
+        />
+      </div>
+    );
+  } else {
+    listContent = (
       <ul className="jm-list">
-        {data.items.map((post) => (
+        {visiblePosts.map((post) => (
           <MyPostRow
             key={post.id}
             post={post}
@@ -212,6 +262,26 @@ function MyPostsContent() {
           />
         ))}
       </ul>
+    );
+  }
+
+  return (
+    <>
+      <div className="jm-filter-bar">
+        <SegmentedControl<PostStatusFilter>
+          name="my-posts-status-filter"
+          label="Status"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            { value: "all", label: "All" },
+            { value: "published", label: "Published" },
+            { value: "draft", label: "Drafts" },
+          ]}
+        />
+      </div>
+
+      {listContent}
 
       {data.total > (data.pageSize || JOURNAL_PAGE_SIZE) && (
         <Pagination

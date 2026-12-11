@@ -97,13 +97,23 @@ function differenceLabel(cents: number): string {
   return `−${formatCents(-cents)} refund`;
 }
 
+function dayOffsetLabel(fromDate: string, toDate: string): string | undefined {
+  const from = Date.parse(`${fromDate}T00:00:00Z`);
+  const to = Date.parse(`${toDate}T00:00:00Z`);
+  if (Number.isNaN(from) || Number.isNaN(to)) {
+    return undefined;
+  }
+  const diff = Math.round((to - from) / 86_400_000);
+  if (diff > 0) {
+    return `+${diff}`;
+  }
+  return undefined;
+}
+
 function stopEndpoints(flight: FlightSearchItem) {
   const dep = parseLocalTime(flight.departure.localTime);
   const arr = parseLocalTime(flight.arrival.localTime);
-  let dayOffset: string | undefined = undefined;
-  if (arr.date > dep.date) {
-    dayOffset = "+1";
-  }
+  const dayOffset = dayOffsetLabel(dep.date, arr.date);
   return {
     dateLabel: formatShortDateUtc(dep.date || flight.departure.timestamp),
     departure: { time: dep.time, label: `${flight.departure.iataCode} · ${flight.departure.timeZone}` },
@@ -431,6 +441,12 @@ export function ChangeFlightView({ bookingId, initialBooking }: ChangeFlightView
                   payError={payError}
                   holdExpired={holdExpired}
                   onHoldExpire={onHoldExpire}
+                  onRestart={() => {
+                    setResult(null);
+                    setHoldExpired(false);
+                    setPayError("");
+                    setSearch({ kind: "idle" });
+                  }}
                   onPaymentError={setPayError}
                   onPaymentSubmitted={verifyPayment}
                 />
@@ -628,13 +644,17 @@ export function ChangeFlightView({ bookingId, initialBooking }: ChangeFlightView
             <Dialog
               open={chosen !== null}
               onOpenChange={(open) => {
-                if (!open && !submitting) {
+                if (submitting) {
+                  return;
+                }
+                if (!open) {
                   setChosen(null);
                 }
               }}
               label="3. Confirm change"
               title="Move to this flight?"
               lightDismiss={!submitting}
+              dismissDisabled={submitting}
               footer={
                 <>
                   <Button
@@ -715,6 +735,7 @@ interface ChangeResultProps {
   payError: string;
   holdExpired: boolean;
   onHoldExpire: () => void;
+  onRestart: () => void;
   onPaymentError: (message: string) => void;
   onPaymentSubmitted: () => Promise<void>;
 }
@@ -727,6 +748,7 @@ function ChangeResult({
   payError,
   holdExpired,
   onHoldExpire,
+  onRestart,
   onPaymentError,
   onPaymentSubmitted,
 }: ChangeResultProps) {
@@ -737,10 +759,16 @@ function ChangeResult({
     const expired = holdExpired || secondsLeft === 0;
     let holdState: "expired" | undefined = undefined;
     let holdDescription = `Seats on the new ${segmentLabel(segmentIndex).toLowerCase()} flight are held while you pay. Your original flight stays booked until Stripe confirms.`;
+    let holdAction: ReactNode = null;
     if (expired) {
       holdState = "expired";
       holdDescription =
         "The hold on the new seats ended, so the change was dropped. Your original flight is still booked.";
+      holdAction = (
+        <Button type="button" variant="secondary" size="sm" onClick={onRestart}>
+          Re-check available flights
+        </Button>
+      );
     }
     let paymentFormContent: ReactNode = (
       <Button type="button" variant="primary" onClick={() => void onPaymentSubmitted()}>
@@ -769,6 +797,7 @@ function ChangeResult({
           state={holdState}
           onExpire={onHoldExpire}
           description={holdDescription}
+          action={holdAction}
         />
         {!expired && (
           <section className="booking-dossier-card" aria-labelledby="pay-heading">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button, DatePicker, Input } from "@/components/ui";
 import {
   ITINERARY_TITLE_MAX_LENGTH,
@@ -32,6 +32,7 @@ export function TripDetailsPanel({ itinerary, run, onApply, onRequestDelete }: T
   const [errors, setErrors] = useState<TripFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [userOpen, setUserOpen] = useState(false);
 
   const changes: UpdateItineraryPayload = {};
   if (title.trim() !== itinerary.title) {
@@ -44,6 +45,20 @@ export function TripDetailsPanel({ itinerary, run, onApply, onRequestDelete }: T
     changes.startDate = startDate;
   }
   const dirty = Object.keys(changes).length > 0;
+  const isOpen = userOpen || dirty || Boolean(formError);
+
+  useEffect(() => {
+    if (!dirty || pending) {
+      return;
+    }
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [dirty, pending]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -95,83 +110,95 @@ export function TripDetailsPanel({ itinerary, run, onApply, onRequestDelete }: T
   }
 
   return (
-    <section className="itn-panel" aria-labelledby="itn-trip-details">
-      <div className="itn-panel-head">
-        <h2 id="itn-trip-details" className="itn-panel-title">
-          Trip details
-        </h2>
-        <PdfExportButton itineraryId={itinerary.id} title={itinerary.title} />
-      </div>
+    <details
+      className="itn-panel itn-details-disclosure"
+      open={isOpen}
+      onToggle={(event) => {
+        setUserOpen(event.currentTarget.open);
+      }}
+    >
+      <summary className="itn-details-summary">
+        Trip settings · title, dates, visibility &amp; delete
+      </summary>
 
-      <form className="itn-form" onSubmit={handleSubmit} noValidate>
-        <Input
-          label="Title"
-          value={title}
-          onChange={(event) => {
-            setTitle(event.target.value);
-            setErrors((previous) => ({ ...previous, title: undefined }));
-          }}
-          maxLength={ITINERARY_TITLE_MAX_LENGTH}
-          hint={`${title.trim().length} / ${ITINERARY_TITLE_MAX_LENGTH} characters`}
-          error={errors.title}
-          required
-          disabled={pending}
-          disableNativeValidation
-        />
-        <CountryPicker
-          value={countries}
-          onChange={(next) => {
-            setCountries(next);
-            setErrors((previous) => ({ ...previous, countries: undefined }));
-          }}
-          error={errors.countries}
-          disabled={pending}
-        />
-        <DatePicker
-          label="Start date"
-          value={startDate}
-          onChange={(next) => {
-            setStartDate(next);
-            setErrors((previous) => ({ ...previous, startDate: undefined }));
-          }}
-          hint="Day dates follow from the start date, so changing it moves every day."
-          error={errors.startDate}
-          disabled={pending}
-          clearable={false}
-        />
-        {formError && (
-          <p className="itn-form-error" role="alert">
-            {formError}
-          </p>
-        )}
-        <div className="itn-form-actions">
-          <Button
-            type="submit"
-            size="sm"
-            disabled={pending || !dirty}
-            status={submitStatus}
-            pendingLabel="Saving…"
-          >
-            Save details
-          </Button>
-          {dirty && (
-            <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={resetForm}>
-              Discard changes
-            </Button>
-          )}
+      <div className="itn-details-body" role="region" aria-labelledby="itn-trip-details">
+        <div className="itn-panel-head">
+          <h2 id="itn-trip-details" className="itn-panel-title">
+            Trip details
+          </h2>
+          <PdfExportButton itineraryId={itinerary.id} title={itinerary.title} />
         </div>
-      </form>
 
-      <VisibilitySwitch itinerary={itinerary} onUpdated={onApply} />
+        <form className="itn-form" onSubmit={handleSubmit} noValidate>
+          <Input
+            label="Title"
+            value={title}
+            onChange={(event) => {
+              setTitle(event.target.value);
+              setErrors((previous) => ({ ...previous, title: undefined }));
+            }}
+            maxLength={ITINERARY_TITLE_MAX_LENGTH}
+            hint={`${title.trim().length} / ${ITINERARY_TITLE_MAX_LENGTH} characters`}
+            error={errors.title}
+            required
+            disabled={pending}
+            disableNativeValidation
+          />
+          <CountryPicker
+            value={countries}
+            onChange={(next) => {
+              setCountries(next);
+              setErrors((previous) => ({ ...previous, countries: undefined }));
+            }}
+            error={errors.countries}
+            disabled={pending}
+          />
+          <DatePicker
+            label="Start date"
+            value={startDate}
+            onChange={(next) => {
+              setStartDate(next);
+              setErrors((previous) => ({ ...previous, startDate: undefined }));
+            }}
+            hint="Day dates follow from the start date, so changing it moves every day."
+            error={errors.startDate}
+            disabled={pending}
+            clearable={false}
+          />
+          {formError && (
+            <p className="itn-form-error" role="alert">
+              {formError}
+            </p>
+          )}
+          <div className="itn-form-actions">
+            <Button
+              type="submit"
+              size="sm"
+              disabled={pending || !dirty}
+              status={submitStatus}
+              pendingLabel="Saving…"
+            >
+              Save details
+            </Button>
+            {dirty && (
+              <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={resetForm}>
+                Discard changes
+              </Button>
+            )}
+          </div>
+        </form>
 
-      <div className="itn-danger-zone">
-        <p className="itn-budget-foot m-0">
-          Deleting removes the itinerary for good. Copies others cloned are not affected.
-        </p>
-        <Button variant="destructive" size="sm" onClick={onRequestDelete}>
-          Delete itinerary
-        </Button>
+        <VisibilitySwitch itinerary={itinerary} onUpdated={onApply} />
+
+        <div className="itn-danger-zone">
+          <p className="itn-budget-foot m-0">
+            Deleting removes the itinerary for good. Copies others cloned are not affected.
+          </p>
+          <Button variant="destructive" size="sm" onClick={onRequestDelete}>
+            Delete itinerary
+          </Button>
+        </div>
       </div>
-    </section>
+    </details>
   );
 }

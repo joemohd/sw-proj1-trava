@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, Dialog, Input, useToast } from "@/components/ui";
-import { DropdownSelect } from "../shared";
+import { Button, Dialog, Input, SegmentedControl, useToast } from "@/components/ui";
+import { focusFirstInvalidField } from "../shared";
 import {
   ApiError,
   createHotelRoom,
@@ -31,6 +31,7 @@ export function AddRoomDialog({
   const [maxOcc, setMaxOcc] = useState("2");
   const [priceDollars, setPriceDollars] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const resetForm = () => {
@@ -49,7 +50,7 @@ export function AddRoomDialog({
     onOpenChange(nextOpen);
   };
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
     const num = Number(roomNum);
@@ -74,10 +75,12 @@ export function AddRoomDialog({
     }
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
+      focusFirstInvalidField(e.currentTarget);
       return;
     }
 
     setErrors({});
+    setSubmitError(null);
     setSubmitting(true);
     try {
       await createHotelRoom(hotelId, {
@@ -87,7 +90,7 @@ export function AddRoomDialog({
         maxOccupancy: occ,
         pricePerNight: priceCents,
       });
-      toast(`Room ${num} added.`);
+      toast(`Room ${num} added`);
       handleOpenChange(false);
       onCreated();
     } catch (err) {
@@ -95,7 +98,7 @@ export function AddRoomDialog({
       if (err instanceof ApiError) {
         message = err.message;
       }
-      toast(message);
+      setSubmitError(message);
     } finally {
       setSubmitting(false);
     }
@@ -113,12 +116,18 @@ export function AddRoomDialog({
       label="New Room"
       title="Add Room"
       lightDismiss={!submitting}
+      dismissDisabled={submitting}
     >
       <form
         className="role-form-stack"
         noValidate
         onSubmit={(e) => void handleSubmit(e)}
       >
+        {submitError && (
+          <div className="role-dialog-error" role="alert">
+            {submitError}
+          </div>
+        )}
         <div className="role-form-grid-2">
           <Input
             type="number"
@@ -126,7 +135,10 @@ export function AddRoomDialog({
             label="Room number"
             placeholder="e.g. 205"
             value={roomNum}
-            onChange={(e) => setRoomNum(e.target.value)}
+            onChange={(e) => {
+              setRoomNum(e.target.value);
+              setErrors((previous) => ({ ...previous, number: "" }));
+            }}
             error={errors.number}
             disableNativeValidation
           />
@@ -134,7 +146,10 @@ export function AddRoomDialog({
             label="Room type"
             placeholder="e.g. Deluxe Double"
             value={roomType}
-            onChange={(e) => setRoomType(e.target.value)}
+            onChange={(e) => {
+              setRoomType(e.target.value);
+              setErrors((previous) => ({ ...previous, type: "" }));
+            }}
             error={errors.type}
             disableNativeValidation
           />
@@ -145,7 +160,10 @@ export function AddRoomDialog({
             min={1}
             label="Beds"
             value={bedCount}
-            onChange={(e) => setBedCount(e.target.value)}
+            onChange={(e) => {
+              setBedCount(e.target.value);
+              setErrors((previous) => ({ ...previous, bedCount: "" }));
+            }}
             error={errors.bedCount}
             disableNativeValidation
           />
@@ -154,7 +172,10 @@ export function AddRoomDialog({
             min={1}
             label="Max occupancy"
             value={maxOcc}
-            onChange={(e) => setMaxOcc(e.target.value)}
+            onChange={(e) => {
+              setMaxOcc(e.target.value);
+              setErrors((previous) => ({ ...previous, maxOccupancy: "" }));
+            }}
             error={errors.maxOccupancy}
             disableNativeValidation
           />
@@ -165,7 +186,10 @@ export function AddRoomDialog({
             label="Price / night (USD)"
             placeholder="145.00"
             value={priceDollars}
-            onChange={(e) => setPriceDollars(e.target.value)}
+            onChange={(e) => {
+              setPriceDollars(e.target.value);
+              setErrors((previous) => ({ ...previous, pricePerNight: "" }));
+            }}
             error={errors.pricePerNight}
             disableNativeValidation
           />
@@ -211,7 +235,9 @@ export function EditRoomDialog({
   const [occ, setOcc] = useState("");
   const [priceDollars, setPriceDollars] = useState("");
   const [status, setStatus] = useState<RoomStatus>("active");
+  const [confirmDeactivate, setConfirmDeactivate] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -223,11 +249,15 @@ export function EditRoomDialog({
       setOcc(String(room.maxOccupancy));
       setPriceDollars((room.pricePerNight / 100).toFixed(2));
       setStatus(room.status);
+      setConfirmDeactivate(false);
       setErrors({});
+      setSubmitError(null);
     });
   }, [room]);
 
-  const handleSubmit = async (e: FormEvent) => {
+  const isDeactivating = room?.status === "active" && status === "deactivated";
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!room) {
       return;
@@ -250,10 +280,19 @@ export function EditRoomDialog({
 
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
+      focusFirstInvalidField(e.currentTarget);
+      return;
+    }
+
+    if (isDeactivating && !confirmDeactivate) {
+      setErrors({});
+      setSubmitError(null);
+      setConfirmDeactivate(true);
       return;
     }
 
     setErrors({});
+    setSubmitError(null);
     setSubmitting(true);
     try {
       await updateHotelRoom(hotelId, room.id, {
@@ -262,7 +301,8 @@ export function EditRoomDialog({
         pricePerNight: priceCents,
         status,
       });
-      toast(`Room ${room.number} updated.`);
+      toast(`Room ${room.number} updated`);
+      setConfirmDeactivate(false);
       onClose();
       onSaved();
     } catch (err) {
@@ -270,7 +310,7 @@ export function EditRoomDialog({
       if (err instanceof ApiError) {
         message = err.message;
       }
-      toast(message);
+      setSubmitError(message);
     } finally {
       setSubmitting(false);
     }
@@ -281,23 +321,37 @@ export function EditRoomDialog({
     submitButtonStatus = "pending";
   }
 
+  let submitButtonVariant: "primary" | "destructive" = "primary";
+  let submitButtonLabel = "Save changes";
+  if (confirmDeactivate && isDeactivating) {
+    submitButtonVariant = "destructive";
+    submitButtonLabel = "Confirm & deactivate room";
+  }
+
   return (
     <Dialog
       open={Boolean(room)}
       onOpenChange={(open) => {
         if (!open) {
+          setConfirmDeactivate(false);
           onClose();
         }
       }}
       label="Edit Room"
       title={`Edit Room #${room?.number ?? ""}`}
       lightDismiss={!submitting}
+      dismissDisabled={submitting}
     >
       <form
         className="role-form-stack"
         noValidate
         onSubmit={(e) => void handleSubmit(e)}
       >
+        {submitError && (
+          <div className="role-dialog-error" role="alert">
+            {submitError}
+          </div>
+        )}
         <p className="m-0 text-xs text-text-secondary">
           Nightly rate changes apply only to future bookings and do not affect
           existing reservations.
@@ -308,7 +362,10 @@ export function EditRoomDialog({
             min={1}
             label="Beds"
             value={beds}
-            onChange={(e) => setBeds(e.target.value)}
+            onChange={(e) => {
+              setBeds(e.target.value);
+              setErrors((previous) => ({ ...previous, bedCount: "" }));
+            }}
             error={errors.bedCount}
             disableNativeValidation
           />
@@ -317,7 +374,10 @@ export function EditRoomDialog({
             min={1}
             label="Max occupancy"
             value={occ}
-            onChange={(e) => setOcc(e.target.value)}
+            onChange={(e) => {
+              setOcc(e.target.value);
+              setErrors((previous) => ({ ...previous, maxOccupancy: "" }));
+            }}
             error={errors.maxOccupancy}
             disableNativeValidation
           />
@@ -329,36 +389,66 @@ export function EditRoomDialog({
             min={1}
             label="Price / night (USD)"
             value={priceDollars}
-            onChange={(e) => setPriceDollars(e.target.value)}
+            onChange={(e) => {
+              setPriceDollars(e.target.value);
+              setErrors((previous) => ({ ...previous, pricePerNight: "" }));
+            }}
             error={errors.pricePerNight}
             disableNativeValidation
           />
-          <DropdownSelect
+          <SegmentedControl<RoomStatus>
             label="Status"
             value={status}
             options={[
               { value: "active", label: "Active" },
               { value: "deactivated", label: "Deactivated" },
             ]}
-            onChange={(val) => setStatus(val as RoomStatus)}
+            onChange={(val) => {
+              setStatus(val);
+              if (val === "active") {
+                setConfirmDeactivate(false);
+              }
+            }}
           />
         </div>
+        {isDeactivating && (
+          <div className="role-inline-confirm" role="alert">
+            <strong>Deactivating Room #{room?.number}</strong>
+            <span>
+              Deactivating hides this room from guest search and blocks new
+              bookings. Saving will fail if any overlapping Confirmed or Pending
+              Payment reservations exist.
+            </span>
+            {confirmDeactivate && (
+              <span className="font-medium">
+                Click &ldquo;Confirm &amp; deactivate room&rdquo; below to apply
+                this change.
+              </span>
+            )}
+          </div>
+        )}
         <div className="role-actions-row pt-2">
           <Button
             type="button"
             variant="secondary"
             disabled={submitting}
-            onClick={onClose}
+            onClick={() => {
+              if (confirmDeactivate) {
+                setConfirmDeactivate(false);
+              } else {
+                onClose();
+              }
+            }}
           >
             Cancel
           </Button>
           <Button
             type="submit"
-            variant="primary"
+            variant={submitButtonVariant}
             status={submitButtonStatus}
             pendingLabel="Saving…"
           >
-            Save changes
+            {submitButtonLabel}
           </Button>
         </div>
       </form>
