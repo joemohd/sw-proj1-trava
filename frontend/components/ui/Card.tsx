@@ -1,0 +1,154 @@
+import Link, { type LinkProps } from "next/link";
+import type { AnchorHTMLAttributes, HTMLAttributes, ReactNode } from "react";
+import { cn } from "@/lib/cn";
+
+export type CardSurface = "elevated" | "linen" | "frosted";
+type CardElement = "article" | "section" | "aside" | "div";
+
+export interface CardProps extends HTMLAttributes<HTMLElement> {
+  as?: CardElement;
+  surface?: CardSurface;
+  borderless?: boolean;
+  interactive?: boolean;
+  children: ReactNode;
+}
+
+export function Card({
+  as: Tag = "article",
+  surface = "elevated",
+  borderless = false,
+  interactive = false,
+  className,
+  children,
+  ...props
+}: CardProps) {
+  return (
+    <Tag
+      className={cn(
+        "ui-card",
+        surface === "linen" && "ui-card-linen",
+        surface === "frosted" && "ui-card-frosted",
+        borderless && "is-borderless",
+        interactive && "ui-card-interactive",
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </Tag>
+  );
+}
+
+interface CardHeaderProps extends Omit<HTMLAttributes<HTMLElement>, "title"> {
+  label?: ReactNode;
+  title?: ReactNode;
+  accessory?: ReactNode;
+  children?: ReactNode;
+}
+
+function CardHeader({
+  label,
+  title,
+  accessory,
+  className,
+  children,
+  ...props
+}: CardHeaderProps) {
+  return (
+    <header className={cn("ui-card-header", className)} {...props}>
+      {children ?? (
+        <>
+          <div>
+            {label && <span className="card-label">{label}</span>}
+            {title && <h4 className="ui-card-title">{title}</h4>}
+          </div>
+          {accessory}
+        </>
+      )}
+    </header>
+  );
+}
+
+interface CardMediaProps extends HTMLAttributes<HTMLDivElement> {
+  bleed?: boolean;
+  children?: ReactNode;
+}
+
+function CardMedia({
+  bleed = false,
+  className,
+  children,
+  ...props
+}: CardMediaProps) {
+  return (
+    <div className={cn("card-media-frame", bleed && "is-bleed", className)} {...props}>
+      {children}
+    </div>
+  );
+}
+
+function CardBody({
+  className,
+  children,
+  ...props
+}: HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={cn("ui-card-body", className)} {...props}>
+      {children}
+    </div>
+  );
+}
+
+function CardTitle({
+  className,
+  children,
+  ...props
+}: HTMLAttributes<HTMLHeadingElement>) {
+  return (
+    <h4 className={cn("ui-card-title", className)} {...props}>
+      {children}
+    </h4>
+  );
+}
+
+function CardFooter({
+  className,
+  children,
+  ...props
+}: HTMLAttributes<HTMLElement>) {
+  return (
+    <footer className={cn("ui-card-footer", className)} {...props}>
+      {children}
+    </footer>
+  );
+}
+
+export interface CardStretchedLinkProps
+  extends LinkProps,
+    Omit<AnchorHTMLAttributes<HTMLAnchorElement>, keyof LinkProps> {
+  children: ReactNode;
+}
+
+export function CardStretchedLink({
+  className,
+  children,
+  ...props
+}: CardStretchedLinkProps) {
+  return (
+    <Link className={cn("card-stretched-link", className)} {...props}>
+      {children}
+    </Link>
+  );
+}
+
+interface CardArrowProps {
+  className?: string;
+}
+
+function CardArrow({ className }: CardArrowProps) {
+  return (
+    <span className={cn("card-arrow", className)} aria-hidden="true">
+      →
+    </span>
+  );
+}

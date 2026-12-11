@@ -25,7 +25,6 @@ import { CancellationPolicyResponseDto, UpdateCancellationPolicyDto } from './dt
 export class AirlinesController {
   constructor(private readonly airlinesService: AirlinesService) {}
 
-  // GET /api/airlines/:id/baggage-policy (FLT-08, FLT-17, PAY-02)
   @Public()
   @Get(':id/baggage-policy')
   @ApiOperation({ summary: "Get an airline's extra-baggage policy (FLT-08, FLT-17, PAY-02)" })
@@ -34,7 +33,6 @@ export class AirlinesController {
     return this.airlinesService.getBaggagePolicy(airlineId);
   }
 
-  // PUT /api/airlines/:id/baggage-policy (FLT-08)
   @Put(':id/baggage-policy')
   @Roles(UserRole.AIRLINE_MODERATOR)
   @ApiCookieAuth()
@@ -51,7 +49,6 @@ export class AirlinesController {
     return this.airlinesService.updateBaggagePolicy(airlineId, moderatorId, dto);
   }
 
-  // GET /api/airlines/:id/cancellation-policy (FLT-09, FLT-17, PAY-02)
   @Public()
   @Get(':id/cancellation-policy')
   @ApiOperation({ summary: "Get an airline's cancellation refund tiers (FLT-09, FLT-17, PAY-02)" })
@@ -60,7 +57,6 @@ export class AirlinesController {
     return this.airlinesService.getCancellationPolicy(airlineId);
   }
 
-  // PUT /api/airlines/:id/cancellation-policy (FLT-09)
   @Put(':id/cancellation-policy')
   @Roles(UserRole.AIRLINE_MODERATOR)
   @ApiCookieAuth()

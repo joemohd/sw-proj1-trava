@@ -2,6 +2,10 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { IsInt, IsString, MaxLength, Min } from 'class-validator';
 
+interface StringTransformParams {
+  value: string;
+}
+
 export class CreateRoomDto {
   @ApiProperty({
     example: 205,
@@ -13,9 +17,12 @@ export class CreateRoomDto {
   number: number;
 
   @ApiProperty({ example: 'Deluxe Double' })
-  @Transform(({ value }: { value: string }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Transform(({ value }: StringTransformParams) => {
+    if (typeof value === 'string') {
+      return value.trim();
+    }
+    return value;
+  })
   @IsString()
   @MaxLength(100)
   type: string;

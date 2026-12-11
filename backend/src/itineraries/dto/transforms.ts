@@ -1,17 +1,30 @@
 import { Transform } from 'class-transformer';
 
-/** Trims strings; leaves other values for the validators to reject. */
 export const TrimString = () =>
-  Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
+  Transform(({ value }) => {
+    if (typeof value === 'string') {
+      return value.trim();
+    }
+    return value;
+  });
 
-/** Trims and upper-cases codes such as "usd" -> "USD" or "eg" -> "EG". */
 export const UpperCode = () =>
-  Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value));
+  Transform(({ value }) => {
+    if (typeof value === 'string') {
+      return value.trim().toUpperCase();
+    }
+    return value;
+  });
 
-/** Same as UpperCode, for arrays of codes. */
 export const UpperCodes = () =>
-  Transform(({ value }) =>
-    Array.isArray(value)
-      ? value.map((item) => (typeof item === 'string' ? item.trim().toUpperCase() : item))
-      : value,
-  );
+  Transform(({ value }) => {
+    if (Array.isArray(value)) {
+      return value.map((item) => {
+        if (typeof item === 'string') {
+          return item.trim().toUpperCase();
+        }
+        return item;
+      });
+    }
+    return value;
+  });

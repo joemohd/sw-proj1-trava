@@ -174,6 +174,11 @@ export class PublicItineraryDto extends ItineraryDetailDto {
   @ApiProperty({ type: BudgetSummaryDto }) budget: BudgetSummaryDto;
 }
 
+export class CurrencyOptionDto {
+  @ApiProperty({ example: 'EGP' }) code: string;
+  @ApiProperty({ example: 'Egyptian Pound' }) name: string;
+}
+
 export class SearchLinkDto {
   @ApiProperty({ example: 'GET' }) method: string;
   @ApiProperty({ example: '/api/hotels/search' }) path: string;
@@ -195,6 +200,12 @@ export class AirportRefDto {
   @ApiProperty() name: string;
 }
 
+export interface FlightSearchPassengers {
+  adults: number;
+  children: number;
+  infants: number;
+}
+
 export class ItineraryFlightSearchDto {
   @ApiProperty({ type: AirportRefDto }) origin: AirportRefDto;
   @ApiProperty({ type: CityRefDto }) destinationCity: CityRefDto;
@@ -202,7 +213,7 @@ export class ItineraryFlightSearchDto {
   @ApiProperty({ enum: ['one-way', 'round-trip'] }) tripType: 'one-way' | 'round-trip';
   @ApiProperty() outboundDate: string;
   @ApiProperty({ nullable: true, type: String }) returnDate: string | null;
-  @ApiProperty() passengers: { adults: number; children: number; infants: number };
+  @ApiProperty() passengers: FlightSearchPassengers;
   @ApiProperty({ nullable: true, type: String }) cabinClass: string | null;
   @ApiProperty({ type: [SearchLinkDto], description: 'One flight search (FLT-11/12) per destination airport.' }) searches: SearchLinkDto[];
 }

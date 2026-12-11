@@ -11,7 +11,6 @@ const valid = {
   countryOfOriginId: '665f1c2a9b1e4a0012345678',
 };
 
-/** Same steps as the global ValidationPipe: transform, then validate. */
 const check = async (body: Record<string, unknown>) => {
   const dto = plainToInstance(RegisterDto, body);
   const errors = await validate(dto, { whitelist: true, forbidNonWhitelisted: true });

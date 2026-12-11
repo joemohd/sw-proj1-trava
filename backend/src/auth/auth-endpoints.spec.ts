@@ -296,9 +296,7 @@ describe('Section 1: Auth Endpoints', () => {
     });
 
     it('Boundary: emailAddress len 254 accepted vs len 255 rejected', async () => {
-      // 64 + 1 + 60 + 1 + 60 + 1 + 63 + 4 = 254 chars
       const e254 = `${'a'.repeat(64)}@${'b'.repeat(60)}.${'c'.repeat(60)}.${'d'.repeat(63)}.com`;
-      // 64 + 1 + 61 + 1 + 60 + 1 + 63 + 4 = 255 chars
       const e255 = `${'a'.repeat(64)}@${'b'.repeat(61)}.${'c'.repeat(60)}.${'d'.repeat(63)}.com`;
       await request(harness.app.getHttpServer())
         .post('/api/auth/forgot-password')

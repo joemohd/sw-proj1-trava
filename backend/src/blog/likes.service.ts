@@ -10,10 +10,12 @@ import { User } from '../database/schemas/user.schema.js';
 import { findPublicPost, toObjectIdOr404 } from './blog.helpers.js';
 import type { LikeStatusDto } from './dto/post-response.dto.js';
 
-/** MongoDB error code for a unique-index violation. */
 const DUPLICATE_KEY = 11000;
 
-/** BLG-06: a user likes a published post at most once and can remove the like. */
+interface MongoErrorWithCode {
+  code?: number;
+}
+
 @Injectable()
 export class LikesService {
   constructor(
@@ -25,13 +27,12 @@ export class LikesService {
   async like(postId: string, userId: string): Promise<LikeStatusDto> {
     const post = await findPublicPost(this.postModel, this.userModel, postId);
     try {
-      // The unique (userId, postId) index makes a second like fail even under concurrent requests
       await this.likeModel.create({
         postId: post._id,
         userId: new Types.ObjectId(userId),
       });
     } catch (error) {
-      if ((error as { code?: number }).code === DUPLICATE_KEY) {
+      if ((error as MongoErrorWithCode).code === DUPLICATE_KEY) {
         throw new ConflictException('You have already liked this post.');
       }
       throw error;

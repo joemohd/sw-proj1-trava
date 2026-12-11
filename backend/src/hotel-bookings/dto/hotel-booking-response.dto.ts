@@ -2,7 +2,6 @@ import { ApiProperty } from '@nestjs/swagger';
 import { BookingStatus, Payment } from '../../database/schemas/expense.schema.js';
 import { RefundResponseDto } from '../../payments/dto/payment.dto.js';
 
-// HTL-16: one booked room with its guests and price
 export class HotelBookingRoomResponseDto {
   @ApiProperty() roomId: string;
   @ApiProperty({ example: 101 }) number: number;
@@ -18,7 +17,6 @@ export class HotelBookingHotelDto {
   @ApiProperty({ example: 'Nile View Hotel' }) name: string;
 }
 
-// HTL-16, HTL-18: the booking held for payment
 export class HotelBookingResponseDto {
   @ApiProperty() id: string;
   @ApiProperty({ enum: BookingStatus, example: BookingStatus.PENDING_PAYMENT }) status: BookingStatus;
@@ -40,6 +38,24 @@ export class HotelReservationRoomSummaryDto {
 
   @ApiProperty({ example: 2 })
   guests: number;
+
+  @ApiProperty({ type: Number, nullable: true, example: 101 })
+  number: number | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Double' })
+  type: string | null;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'Price per night in cents, at booking time', example: 12000 })
+  pricePerNight: number | null;
+
+  @ApiProperty({ example: 2 })
+  adults: number;
+
+  @ApiProperty({ type: [Number], example: [7] })
+  childAges: number[];
+
+  @ApiProperty({ type: Number, nullable: true, description: 'nights x pricePerNight in cents', example: 36000 })
+  price: number | null;
 }
 
 export class HotelReservationGuestCountsDto {
@@ -83,9 +99,15 @@ export class HotelReservationSummaryDto {
 
   @ApiProperty({ example: BookingStatus.CONFIRMED })
   status: string;
+
+  @ApiProperty({ type: Date, nullable: true })
+  holdExpiresAt: Date | null;
 }
 
 export class HotelReservationGroupsResponseDto {
+  @ApiProperty({ type: [HotelReservationSummaryDto] })
+  pendingPayment: HotelReservationSummaryDto[];
+
   @ApiProperty({ type: [HotelReservationSummaryDto] })
   upcoming: HotelReservationSummaryDto[];
 
@@ -124,6 +146,14 @@ export class ReviewResponseDto {
   reply: ReviewReplyResponseDto | null;
 }
 
+export class HotelCancellationQuoteDto {
+  @ApiProperty({ example: 75 })
+  percent: number;
+
+  @ApiProperty({ example: 27000, description: 'Refund amount in cents.' })
+  amount: number;
+}
+
 export class HotelReservationDetailDto extends HotelReservationSummaryDto {
   @ApiProperty({ type: Date, nullable: true })
   policiesAcceptedAt: Date | null;
@@ -133,6 +163,12 @@ export class HotelReservationDetailDto extends HotelReservationSummaryDto {
 
   @ApiProperty({ type: ReviewResponseDto, nullable: true })
   review: ReviewResponseDto | null;
+
+  @ApiProperty({ type: RefundResponseDto, nullable: true })
+  refund: RefundResponseDto | null;
+
+  @ApiProperty({ type: () => HotelCancelRefundSummaryDto, nullable: true })
+  cancellationRefund?: HotelCancelRefundSummaryDto | null;
 }
 
 export class HotelCancelRefundSummaryDto {
@@ -149,7 +185,7 @@ export class HotelCancelRefundSummaryDto {
   currency: string;
 
   @ApiProperty({ example: 'Pending', enum: ['Pending', 'Refunded', 'Failed', 'none'] })
-  status: string;
+  status: "Pending" | "Refunded" | "Failed" | "none";
 
   @ApiProperty({ type: RefundResponseDto, nullable: true })
   details?: RefundResponseDto | null;

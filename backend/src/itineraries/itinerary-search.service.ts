@@ -11,13 +11,13 @@ import { ItinerariesService } from './itineraries.service.js';
 import { ItineraryPresenter } from './itinerary-presenter.service.js';
 import { addDays, dayDate, isoDate } from './itinerary-rules.js';
 
-type AirportRecord = { _id: Types.ObjectId; iataCode: string; name: string; cityId: Types.ObjectId };
+interface AirportRecord {
+  _id: Types.ObjectId;
+  iataCode: string;
+  name: string;
+  cityId: Types.ObjectId;
+}
 
-/**
- * ITN-25, ITN-26: search hotels / flights from the itinerary context.
- * The dates and places are derived from the itinerary; the actual search is the shared
- * hotel search (HTL-11) and flight search (FLT-11, FLT-12), returned as ready-to-run requests.
- */
 @Injectable()
 export class ItinerarySearchService {
   constructor(
@@ -26,7 +26,6 @@ export class ItinerarySearchService {
     private readonly presenter: ItineraryPresenter,
   ) { }
 
-  // ITN-25: check-in = first day of the city group, check-out = the day after its last day
   async hotels(userId: string, itineraryId: string, query: ItineraryHotelsQueryDto): Promise<ItineraryHotelSearchDto> {
     const itinerary = await this.itineraries.findOwned(userId, itineraryId);
     const names = await this.presenter.cityNames(itinerary.days.map((day) => day.cityId));
@@ -51,7 +50,6 @@ export class ItinerarySearchService {
     };
   }
 
-  // ITN-26: from a chosen origin airport to any airport in the city of the itinerary's first day
   async flights(userId: string, itineraryId: string, query: ItineraryFlightsQueryDto): Promise<ItineraryFlightSearchDto> {
     const itinerary = await this.itineraries.findOwned(userId, itineraryId);
     if (!itinerary.days.length) {
@@ -73,16 +71,18 @@ export class ItinerarySearchService {
         .exec(),
       this.presenter.cityNames([firstCityId]),
     ]);
-    if (!origin) throw new BadRequestException(`Unknown origin airport ${query.origin}.`);
+    if (!origin) {
+      throw new BadRequestException(`Unknown origin airport ${query.origin}.`);
+    }
     if (!destinations.length) {
       throw new NotFoundException("The first day's city has no airport.");
     }
 
     const outboundDate = query.outboundDate ?? isoDate(itinerary.startDate);
-    const returnDate =
-      query.tripType === 'round-trip'
-        ? (query.returnDate ?? isoDate(dayDate(itinerary.startDate, itinerary.days.length)))
-        : null;
+    let returnDate: string | null = null;
+    if (query.tripType === 'round-trip') {
+      returnDate = query.returnDate ?? isoDate(dayDate(itinerary.startDate, itinerary.days.length));
+    }
     if (returnDate && returnDate < outboundDate) {
       throw new BadRequestException('returnDate must not be before outboundDate.');
     }
@@ -101,20 +101,27 @@ export class ItinerarySearchService {
       returnDate,
       passengers: { adults: query.adults, children: query.children, infants: query.infants },
       cabinClass: query.cabinClass ?? null,
-      searches: destinations.map((destination) => ({
-        method: 'GET',
-        path: '/api/flights/search',
-        query: {
+      searches: destinations.map((destination) => {
+        const searchQuery: ItineraryFlightSearchDto['searches'][number]['query'] = {
           departureAirportId: origin._id.toString(),
           arrivalAirportId: destination._id.toString(),
           departureDate: outboundDate,
-          ...(returnDate ? { returnDate } : {}),
           adults: query.adults,
           children: query.children,
           infants: query.infants,
-          ...(query.cabinClass ? { cabin: query.cabinClass } : {}),
-        },
-      })),
+        };
+        if (returnDate) {
+          searchQuery.returnDate = returnDate;
+        }
+        if (query.cabinClass) {
+          searchQuery.cabin = query.cabinClass;
+        }
+        return {
+          method: 'GET',
+          path: '/api/flights/search',
+          query: searchQuery,
+        };
+      }),
     };
   }
 }

@@ -20,6 +20,8 @@ import { HotelBookingsService } from './hotel-bookings.service.js';
 import { CreateReviewDto } from './dto/create-review.dto.js';
 import {
   CancelHotelBookingResponseDto,
+  HotelCancellationQuoteDto,
+  HotelCancelRefundSummaryDto,
   HotelReservationDetailDto,
   HotelReservationGroupsResponseDto,
   ReviewResponseDto,
@@ -48,6 +50,21 @@ export class HotelBookingsController {
   @ApiNotFoundResponse({ description: "Reservation not found (also when it belongs to another user)" })
   getMine(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser): Promise<HotelReservationDetailDto> {
     return this.bookingsService.getMine(id, user);
+  }
+
+  @Get(':id/cancellation')
+  @ApiOperation({ summary: 'HTL-21: preview the refund for cancelling my reservation' })
+  @ApiOkResponse({ type: HotelCancellationQuoteDto })
+  cancellationQuote(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser): Promise<HotelCancellationQuoteDto> {
+    return this.bookingsService.cancellationQuote(id, user);
+  }
+
+  @Post(':id/refund/retry')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'PAY-03: retry initiating the cancellation refund for my reservation' })
+  @ApiOkResponse({ type: HotelCancelRefundSummaryDto })
+  retryRefund(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser): Promise<HotelCancelRefundSummaryDto> {
+    return this.bookingsService.retryCancellationRefund(id, user);
   }
 
   @Post(':id/cancel')

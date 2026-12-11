@@ -16,9 +16,13 @@ export const IMAGE_URL_OPTIONS = { protocols: ['http', 'https'], require_protoco
 
 export function rethrowProviderError(error: unknown): never {
   if (isDuplicateKeyError(error)) {
-    throw new ConflictException(error.keyPattern?.iataCode
-      ? 'This airline code is already registered.'
-      : 'This moderator is already assigned to a provider.');
+    let message: string;
+    if (error.keyPattern?.iataCode) {
+      message = 'This airline code is already registered.';
+    } else {
+      message = 'This moderator is already assigned to a provider.';
+    }
+    throw new ConflictException(message);
   }
   throw error;
 }

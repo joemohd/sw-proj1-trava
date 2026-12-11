@@ -1,7 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsMongoId, ValidateIf } from 'class-validator';
 
-// BLG-13
 export class AttachItineraryDto {
   @ApiProperty({
     type: String,

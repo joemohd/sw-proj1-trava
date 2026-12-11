@@ -11,7 +11,6 @@ export class BookingAirportDto {
   @ApiProperty({ example: 'Africa/Cairo' }) timeZone: string;
 }
 
-// FLT-21: one flight of the booking with its agreed price
 export class BookingSegmentResponseDto {
   @ApiProperty() flightId: string;
   @ApiProperty({ example: 'MS 123' }) flightNumber: string;
@@ -31,7 +30,6 @@ export class PassengerSeatDto {
   @ApiProperty({ example: '12A' }) seat: string;
 }
 
-// FLT-21: one passenger with their type and seats (infants have none)
 export class BookingPassengerResponseDto {
   @ApiProperty() fullName: string;
   @ApiProperty({ example: '1990-05-31' }) dateOfBirth: string;
@@ -41,7 +39,6 @@ export class BookingPassengerResponseDto {
   @ApiProperty({ type: [PassengerSeatDto] }) seats: PassengerSeatDto[];
 }
 
-// FLT-27: a flight change waiting for its fare difference to be paid
 export class PendingFlightChangeDto {
   @ApiProperty({ description: '0 = outbound, 1 = return', example: 0 }) segmentIndex: number;
   @ApiProperty() flightId: string;
@@ -51,7 +48,6 @@ export class PendingFlightChangeDto {
   @ApiProperty({ description: 'The new seats are released after this (UTC)' }) holdExpiresAt: string;
 }
 
-// FLT-21: booking summary shown before payment
 export class FlightBookingResponseDto {
   @ApiProperty() id: string;
   @ApiProperty({ example: 'K7M2QX', nullable: true, type: String, description: 'Shown once the booking is Confirmed; null before' })
@@ -71,9 +67,10 @@ export class FlightBookingResponseDto {
   holdExpiresAt: string | null;
   @ApiProperty({ type: PendingFlightChangeDto, nullable: true, description: 'FLT-27: a change waiting for payment, or null' })
   pendingChange: PendingFlightChangeDto | null;
+  @ApiProperty({ type: [RefundResponseDto], required: false, description: 'PAY-03: persisted refund records for this booking' })
+  refunds?: RefundResponseDto[];
 }
 
-// FLT-25: one page of one group
 export class FlightBookingGroupPageDto {
   @ApiProperty({ type: [FlightBookingResponseDto] }) items: FlightBookingResponseDto[];
   @ApiProperty({ example: 1 }) page: number;
@@ -81,14 +78,12 @@ export class FlightBookingGroupPageDto {
   @ApiProperty({ example: 3 }) total: number;
 }
 
-// FLT-25: the user's bookings grouped as Upcoming, Past and Cancelled (Expired counts as Cancelled), newest first
 export class FlightBookingListResponseDto {
   @ApiProperty({ type: FlightBookingGroupPageDto }) upcoming: FlightBookingGroupPageDto;
   @ApiProperty({ type: FlightBookingGroupPageDto }) past: FlightBookingGroupPageDto;
   @ApiProperty({ type: FlightBookingGroupPageDto }) cancelled: FlightBookingGroupPageDto;
 }
 
-// FLT-26: what cancelling now would refund, shown before the user confirms
 export class CancellationQuoteDto {
   @ApiProperty() bookingId: string;
   @ApiProperty({ description: 'Whether the booking can be cancelled now' }) cancellable: boolean;
@@ -99,7 +94,6 @@ export class CancellationQuoteDto {
   @ApiProperty({ description: 'Refund in cents', example: 49750 }) refundAmount: number;
 }
 
-// FLT-26, PAY-03: the cancelled booking and its refund
 export class CancelFlightBookingResponseDto {
   @ApiProperty({ type: FlightBookingResponseDto }) booking: FlightBookingResponseDto;
   @ApiProperty({ example: 50 }) refundPercentage: number;

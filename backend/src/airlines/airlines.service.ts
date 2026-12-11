@@ -5,11 +5,13 @@ import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { rethrowProviderError } from '../common/providers/profile.rules.js';
 import { Airline, ProviderStatus } from '../database/schemas/provider.schema.js';
 import { User, UserRole } from '../database/schemas/user.schema.js';
-import { AirlineProfileDto } from './dto/airline-profile.dto.js';
+import { AirlineProfileDto, MyAirlineProfileDto } from './dto/airline-profile.dto.js';
 import { CreateAirlineDto } from './dto/create-airline.dto.js';
 import { UpdateAirlineDto } from './dto/update-airline.dto.js';
 
-type AirlineRecord = Airline & { _id: Types.ObjectId };
+interface AirlineRecord extends Airline {
+  _id: Types.ObjectId;
+}
 
 @Injectable()
 export class AirlinesService {
@@ -19,14 +21,17 @@ export class AirlinesService {
     @InjectConnection() private readonly connection: Connection,
   ) {}
 
-  // FLT-01, GEN-07
   async create(admin: AuthenticatedUser, dto: CreateAirlineDto): Promise<AirlineProfileDto> {
-    if (admin.role !== UserRole.ADMIN) throw new ForbiddenException('Administrator access is required.');
+    if (admin.role !== UserRole.ADMIN) {
+      throw new ForbiddenException('Administrator access is required.');
+    }
     try {
       return await this.connection.transaction(async (session) => {
         const moderatorId = new Types.ObjectId(dto.moderatorId);
         const moderator = await this.userModel.exists({ _id: moderatorId, role: UserRole.AIRLINE_MODERATOR }).session(session).exec();
-        if (!moderator) throw new BadRequestException('moderatorId must refer to an airline moderator.');
+        if (!moderator) {
+          throw new BadRequestException('moderatorId must refer to an airline moderator.');
+        }
         const [airline] = await this.airlineModel.create([{
           name: dto.name, iataCode: dto.iataCode, logoUrl: dto.logoUrl, moderatorId,
         }], { session });
@@ -37,27 +42,59 @@ export class AirlinesService {
     }
   }
 
-  // FLT-01: only active airlines have a public profile.
+  async findMine(user: AuthenticatedUser): Promise<MyAirlineProfileDto> {
+    if (user.role !== UserRole.AIRLINE_MODERATOR) {
+      throw new ForbiddenException('Airline moderator access is required.');
+    }
+    const airline = await this.airlineModel
+      .findOne({ moderatorId: new Types.ObjectId(user.id) })
+      .lean<AirlineRecord>()
+      .exec();
+    if (!airline) {
+      throw new NotFoundException('No airline is assigned to your account.');
+    }
+    return {
+      id: airline._id.toString(),
+      name: airline.name,
+      iataCode: airline.iataCode,
+      logoUrl: airline.logoUrl,
+      status: airline.status,
+    };
+  }
+
   async findOne(id: string): Promise<AirlineProfileDto> {
     const airline = await this.airlineModel.findOne({ _id: id, status: ProviderStatus.ACTIVE }).lean<AirlineRecord>().exec();
-    if (!airline) throw new NotFoundException('Airline not found.');
+    if (!airline) {
+      throw new NotFoundException('Airline not found.');
+    }
     return this.toProfile(airline);
   }
 
-  // FLT-01, ACC-11: the moderator identity always comes from @CurrentUser().
   async update(user: AuthenticatedUser, id: string, dto: UpdateAirlineDto): Promise<AirlineProfileDto> {
-    if (user.role !== UserRole.AIRLINE_MODERATOR) throw new ForbiddenException('Airline moderator access is required.');
-    if (Object.keys(dto).length === 0) throw new BadRequestException('Provide at least one profile field to update.');
+    if (user.role !== UserRole.AIRLINE_MODERATOR) {
+      throw new ForbiddenException('Airline moderator access is required.');
+    }
+    if (Object.keys(dto).length === 0) {
+      throw new BadRequestException('Provide at least one profile field to update.');
+    }
     const fields: Partial<Airline> = {};
-    if (dto.name !== undefined) fields.name = dto.name;
-    if (dto.iataCode !== undefined) fields.iataCode = dto.iataCode;
-    if (dto.logoUrl !== undefined) fields.logoUrl = dto.logoUrl;
+    if (dto.name !== undefined) {
+      fields.name = dto.name;
+    }
+    if (dto.iataCode !== undefined) {
+      fields.iataCode = dto.iataCode;
+    }
+    if (dto.logoUrl !== undefined) {
+      fields.logoUrl = dto.logoUrl;
+    }
     try {
       const airline = await this.airlineModel.findOneAndUpdate(
         { _id: id, moderatorId: new Types.ObjectId(user.id) }, { $set: fields },
         { returnDocument: 'after', runValidators: true },
       ).lean<AirlineRecord>().exec();
-      if (!airline) throw new NotFoundException('Airline not found or not assigned to you.');
+      if (!airline) {
+        throw new NotFoundException('Airline not found or not assigned to you.');
+      }
       return this.toProfile(airline);
     } catch (error) {
       rethrowProviderError(error);

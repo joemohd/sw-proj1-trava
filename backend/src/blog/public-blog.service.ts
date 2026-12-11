@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, PipelineStage, Types } from 'mongoose';
+import { isValidObjectId, Model, PipelineStage, Types } from 'mongoose';
 import {
   BlogPost,
   PostLike,
@@ -22,7 +22,7 @@ import {
   toImages,
   toObjectIdOr404,
 } from './blog.helpers.js';
-import { CommentsService } from './comments.service.js';
+import { CommentsService, type CommentViewer } from './comments.service.js';
 import type {
   AuthorPageDto,
   PublicPostDto,
@@ -32,23 +32,75 @@ import type {
 
 export interface ListPublishedOptions {
   page: number;
-  q?: string; // BLG-09 keyword
-  tag?: string; // BLG-02, BLG-08 tag filter
-  authorId?: Types.ObjectId; // BLG-12 author page
+  q?: string;
+  tag?: string;
+  authorId?: Types.ObjectId;
 }
 
-type AggregatedPost = {
+interface AggregatedTag {
+  name: string;
+}
+
+interface AggregatedAuthor {
+  _id: Types.ObjectId;
+  fullName: string;
+}
+
+interface AggregatedPost {
   _id: Types.ObjectId;
   title: string;
   body: string;
   createdAt: Date;
-  tags: { name: string }[];
-  author: { _id: Types.ObjectId; fullName: string };
+  tags: AggregatedTag[];
+  author: AggregatedAuthor;
   likeCount: number;
   commentCount: number;
-};
+}
 
-/** What guests can read: BLG-02, BLG-08, BLG-09, BLG-12. */
+interface LeanTagId {
+  _id: Types.ObjectId;
+}
+
+interface AggregationCount {
+  n: number;
+}
+
+interface PublishedPostsFacetResult {
+  items: AggregatedPost[];
+  total: AggregationCount[];
+}
+
+interface LeanTagName {
+  _id: Types.ObjectId;
+  name: string;
+}
+
+interface LeanPublicItinerarySummary {
+  _id: Types.ObjectId;
+  title: string;
+  startDate: Date;
+}
+
+interface PostTimestamps {
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+interface LeanAuthorProfile {
+  _id: Types.ObjectId;
+  fullName: string;
+  username: string;
+  status: UserActivityStatus;
+  createdAt: Date;
+}
+
+interface LeanAuthorItinerary {
+  _id: Types.ObjectId;
+  title: string;
+  startDate: Date;
+  days: unknown[];
+}
+
 @Injectable()
 export class PublicBlogService {
   constructor(
@@ -62,26 +114,23 @@ export class PublicBlogService {
     private readonly commentsService: CommentsService,
   ) {}
 
-  /**
-   * BLG-02, BLG-08, BLG-09: published posts, 10 per page.
-   * Only Published posts by authors who haven't deactivated their account are listed (ACC-12);
-   * Archived posts are hidden ones (GEN-10) and never appear.
-   * With a keyword the results are ordered by likes + comments, newest first on ties (BLG-09);
-   * without one the newest posts come first.
-   */
   async listPublished(
     options: ListPublishedOptions,
   ): Promise<PublicPostsPageDto> {
     const match: Record<string, unknown> = { status: PostStatus.PUBLISHED };
-    if (options.authorId) match.userId = options.authorId;
+    if (options.authorId) {
+      match.userId = options.authorId;
+    }
 
     if (options.tag) {
       const tag = await this.tagModel
         .findOne({ name: options.tag.toLowerCase() })
         .select('_id')
-        .lean<{ _id: Types.ObjectId }>()
+        .lean<LeanTagId>()
         .exec();
-      if (!tag) return { items: [], ...pageInfo(options.page, 0) };
+      if (!tag) {
+        return { items: [], ...pageInfo(options.page, 0) };
+      }
       match.tagIds = tag._id;
     }
 
@@ -122,6 +171,13 @@ export class PublicBlogService {
       });
     }
 
+    let sortStage: Record<string, 1 | -1>;
+    if (options.q) {
+      sortStage = { score: -1, createdAt: -1, _id: -1 };
+    } else {
+      sortStage = { createdAt: -1, _id: -1 };
+    }
+
     pipeline.push(
       {
         $lookup: {
@@ -138,7 +194,10 @@ export class PublicBlogService {
           localField: '_id',
           foreignField: 'postId',
           as: 'commentStats',
-          pipeline: [{ $count: 'n' }],
+          pipeline: [
+            { $match: { isHidden: { $ne: true } } },
+            { $count: 'n' },
+          ],
         },
       },
       {
@@ -147,12 +206,9 @@ export class PublicBlogService {
           commentCount: { $ifNull: [{ $first: '$commentStats.n' }, 0] },
         },
       },
-      // BLG-09 interaction score
       { $addFields: { score: { $add: ['$likeCount', '$commentCount'] } } },
       {
-        $sort: options.q
-          ? { score: -1, createdAt: -1, _id: -1 }
-          : { createdAt: -1, _id: -1 },
+        $sort: sortStage,
       },
       {
         $facet: {
@@ -166,7 +222,7 @@ export class PublicBlogService {
     );
 
     const [result] = await this.postModel
-      .aggregate<{ items: AggregatedPost[]; total: { n: number }[] }>(pipeline)
+      .aggregate<PublishedPostsFacetResult>(pipeline)
       .exec();
     const total = result?.total[0]?.n ?? 0;
 
@@ -176,41 +232,63 @@ export class PublicBlogService {
     };
   }
 
-  // BLG-02, BLG-13: the public post page with its like count, comments and public itinerary
   async getPublicPost(
     postId: string,
     commentsPage: number,
+    viewer?: CommentViewer,
   ): Promise<PublicPostDto> {
     const post = await findPublicPost(this.postModel, this.userModel, postId);
 
-    const [author, tags, likeCount, comments, itinerary] = await Promise.all([
+    let itineraryPromise: Promise<LeanPublicItinerarySummary | null>;
+    if (post.itineraryId) {
+      itineraryPromise = this.itineraryModel
+        .findOne({
+          _id: post.itineraryId,
+          visibility: ItineraryVisibility.PUBLIC,
+        })
+        .select('title startDate')
+        .lean<LeanPublicItinerarySummary>()
+        .exec();
+    } else {
+      itineraryPromise = Promise.resolve(null);
+    }
+
+    let likedPromise: Promise<unknown>;
+    if (viewer?.id && isValidObjectId(viewer.id)) {
+      likedPromise = this.likeModel
+        .exists({ postId: post._id, userId: new Types.ObjectId(viewer.id) })
+        .exec();
+    } else {
+      likedPromise = Promise.resolve(null);
+    }
+
+    const [author, tags, likeCount, likedDoc, comments, itinerary] = await Promise.all([
       this.userModel
         .findById(post.userId)
         .select('fullName')
-        .lean<{ _id: Types.ObjectId; fullName: string }>()
+        .lean<AggregatedAuthor>()
         .exec(),
       this.tagModel
         .find({ _id: { $in: post.tagIds } })
         .select('name')
-        .lean<{ _id: Types.ObjectId; name: string }[]>()
+        .lean<LeanTagName[]>()
         .exec(),
       this.likeModel.countDocuments({ postId: post._id }).exec(),
-      this.commentsService.listForPost(post._id, commentsPage),
-      post.itineraryId
-        ? this.itineraryModel
-            .findOne({
-              _id: post.itineraryId,
-              visibility: ItineraryVisibility.PUBLIC,
-            })
-            .select('title startDate')
-            .lean<{ _id: Types.ObjectId; title: string; startDate: Date }>()
-            .exec()
-        : null,
+      likedPromise,
+      this.commentsService.listForPost(post._id, commentsPage, viewer),
+      itineraryPromise,
     ]);
 
-    // Keep the order the author gave the tags in
     const nameById = new Map(tags.map((tag) => [tag._id.toString(), tag.name]));
-    const timestamps = post as unknown as { createdAt: Date; updatedAt: Date };
+    const timestamps = post as unknown as PostTimestamps;
+    let itineraryDto: PublicPostDto['itinerary'] = null;
+    if (itinerary) {
+      itineraryDto = {
+        id: itinerary._id.toString(),
+        title: itinerary.title,
+        startDate: itinerary.startDate,
+      };
+    }
 
     return {
       id: post._id.toString(),
@@ -224,18 +302,12 @@ export class PublicBlogService {
       createdAt: timestamps.createdAt,
       updatedAt: timestamps.updatedAt,
       likeCount,
+      liked: Boolean(likedDoc),
       comments,
-      itinerary: itinerary
-        ? {
-            id: itinerary._id.toString(),
-            title: itinerary.title,
-            startDate: itinerary.startDate,
-          }
-        : null,
+      itinerary: itineraryDto,
     };
   }
 
-  // BLG-12: public author page with name, join date, published posts and public itineraries
   async getAuthorPage(
     authorId: string,
     postsPage: number,
@@ -245,15 +317,8 @@ export class PublicBlogService {
     const author = await this.userModel
       .findById(id)
       .select('fullName username status createdAt')
-      .lean<{
-        _id: Types.ObjectId;
-        fullName: string;
-        username: string;
-        status: UserActivityStatus;
-        createdAt: Date;
-      }>()
+      .lean<LeanAuthorProfile>()
       .exec();
-    // ACC-12: a deactivated author's page is gone along with their posts
     if (!author || author.status === UserActivityStatus.INACTIVE) {
       throw new NotFoundException('Author not found.');
     }
@@ -271,14 +336,7 @@ export class PublicBlogService {
         .skip((itinerariesPage - 1) * PAGE_SIZE)
         .limit(PAGE_SIZE)
         .select('title startDate days')
-        .lean<
-          {
-            _id: Types.ObjectId;
-            title: string;
-            startDate: Date;
-            days: unknown[];
-          }[]
-        >()
+        .lean<LeanAuthorItinerary[]>()
         .exec(),
     ]);
 

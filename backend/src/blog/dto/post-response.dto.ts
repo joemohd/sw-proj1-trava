@@ -1,7 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PostStatus } from '../../database/schemas/blog-post.schema.js';
 
-// Shared page fields (GEN-05)
 class PageMetaDto {
   @ApiProperty()
   page: number;
@@ -16,7 +15,6 @@ class PageMetaDto {
   totalPages: number;
 }
 
-// BLG-10: an attached image; "id" is what DELETE /api/posts/:id/images/:imageId expects
 export class PostImageDto {
   @ApiProperty()
   id: string;
@@ -25,7 +23,6 @@ export class PostImageDto {
   url: string;
 }
 
-// The author of a post or comment. A deactivated author shows as "Deleted user" with a null id (ACC-12).
 export class AuthorSummaryDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   id: string | null;
@@ -34,7 +31,6 @@ export class AuthorSummaryDto {
   name: string;
 }
 
-// BLG-01, BLG-04, BLG-10, BLG-13: a post as returned to its author
 export class PostResponseDto {
   @ApiProperty()
   id: string;
@@ -67,7 +63,6 @@ export class PostResponseDto {
   updatedAt: Date;
 }
 
-// BLG-03: one row of the "my posts" list
 export class MyPostSummaryDto {
   @ApiProperty()
   id: string;
@@ -99,7 +94,6 @@ export class MyPostsPageDto extends PageMetaDto {
   items: MyPostSummaryDto[];
 }
 
-// BLG-02, BLG-08, BLG-09, BLG-12: one published post in a public list or search result
 export class PublicPostSummaryDto {
   @ApiProperty()
   id: string;
@@ -134,7 +128,6 @@ export class PublicPostsPageDto extends PageMetaDto {
   items: PublicPostSummaryDto[];
 }
 
-// BLG-05, BLG-07
 export class CommentResponseDto {
   @ApiProperty()
   id: string;
@@ -160,7 +153,6 @@ export class CommentsPageDto extends PageMetaDto {
   items: CommentResponseDto[];
 }
 
-// BLG-13: the itinerary shown on a post page (only when it is public)
 export class AttachedItineraryDto {
   @ApiProperty()
   id: string;
@@ -172,7 +164,6 @@ export class AttachedItineraryDto {
   startDate: Date;
 }
 
-// BLG-02: the full public post page
 export class PublicPostDto {
   @ApiProperty()
   id: string;
@@ -201,6 +192,9 @@ export class PublicPostDto {
   @ApiProperty()
   likeCount: number;
 
+  @ApiProperty()
+  liked: boolean;
+
   @ApiProperty({
     type: CommentsPageDto,
     description: 'Comments in chronological order.',
@@ -211,7 +205,6 @@ export class PublicPostDto {
   itinerary: AttachedItineraryDto | null;
 }
 
-// BLG-06
 export class LikeStatusDto {
   @ApiProperty()
   liked: boolean;
@@ -220,7 +213,6 @@ export class LikeStatusDto {
   likeCount: number;
 }
 
-// BLG-12: a public itinerary listed on the author page
 export class AuthorItineraryDto {
   @ApiProperty()
   id: string;
@@ -240,7 +232,6 @@ export class AuthorItinerariesPageDto extends PageMetaDto {
   items: AuthorItineraryDto[];
 }
 
-// BLG-12: the public author page
 export class AuthorPageDto {
   @ApiProperty()
   id: string;

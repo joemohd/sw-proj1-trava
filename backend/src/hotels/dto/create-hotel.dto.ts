@@ -4,7 +4,6 @@ import { ArrayMaxSize, ArrayUnique, IsArray, IsInt, IsMongoId, IsNotEmpty, IsStr
 import { Trim } from '../../auth/dto/trim.transform.js';
 import { IMAGE_URL_OPTIONS, PROFILE_LIMITS } from '../../common/providers/profile.rules.js';
 
-// HTL-01, GEN-08
 export class CreateHotelDto {
   @ApiProperty({ maxLength: PROFILE_LIMITS.name })
   @Trim()
@@ -54,11 +53,26 @@ export class CreateHotelDto {
   starClass: number;
 
   @ApiPropertyOptional({ type: [String], maxItems: PROFILE_LIMITS.amenities })
-  @Transform(({ value }) => Array.isArray(value) ? value.map((item: unknown) => typeof item === 'string' ? item.trim() : item) : value)
+  @Transform(({ value }) => {
+    if (!Array.isArray(value)) {
+      return value;
+    }
+    return value.map((item: unknown) => {
+      if (typeof item === 'string') {
+        return item.trim();
+      }
+      return item;
+    });
+  })
   @ValidateIf((_object, value) => value !== undefined)
   @IsArray()
   @ArrayMaxSize(PROFILE_LIMITS.amenities)
-  @ArrayUnique((value: unknown) => typeof value === 'string' ? value.toLowerCase() : value)
+  @ArrayUnique((value: unknown) => {
+    if (typeof value === 'string') {
+      return value.toLowerCase();
+    }
+    return value;
+  })
   @IsString({ each: true })
   @IsNotEmpty({ each: true })
   @MaxLength(PROFILE_LIMITS.amenity, { each: true })

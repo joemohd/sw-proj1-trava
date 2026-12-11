@@ -13,11 +13,9 @@ import { FlightSearchService } from './flight-search.service.js';
 import { FlightsController } from './flights.controller.js';
 import { FlightsService } from './flights.service.js';
 
-// Airports, airlines' flight policies, flights, cabins and search (FLT-02 to FLT-09, FLT-11, FLT-12, FLT-15, FLT-17, FLT-29).
-// Flight bookings are imported here so app.module.ts doesn't need to change.
 @Module({
   imports: [DatabaseModule, FlightBookingsModule, PaymentsModule, NotificationsModule],
-  controllers: [AirportsController, AirlinesController, FlightSearchController, FlightsController],
+  controllers: [AirportsController, AirlinesController, FlightsController, FlightSearchController],
   providers: [AirportsService, AirlinesService, FlightsService, FlightManifestService, FlightSearchService],
   exports: [FlightSearchService, FlightsService],
 })

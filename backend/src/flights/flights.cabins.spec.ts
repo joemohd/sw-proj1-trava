@@ -6,10 +6,15 @@ import { generateSeats } from './cabin-seats.js';
 import { CreateCabinDto } from './dto/create-flight.dto.js';
 import { FlightsService, resizeCabinStage } from './flights.service.js';
 
-/** Mimics a chainable mongoose query resolved by exec(). */
+interface MockAirlinesService {
+  findOwnedAirline: ReturnType<typeof vi.fn>;
+}
+
 const query = (result: unknown) => {
   const q: Record<string, ReturnType<typeof vi.fn>> = { exec: vi.fn().mockResolvedValue(result) };
-  for (const method of ['select', 'lean']) q[method] = vi.fn().mockReturnValue(q);
+  for (const method of ['select', 'lean']) {
+    q[method] = vi.fn().mockReturnValue(q);
+  }
   return q;
 };
 
@@ -22,12 +27,15 @@ describe('FlightsService cabins (FLT-04, FLT-05)', () => {
   const cai = { _id: new Types.ObjectId(), cityId: cairoCity._id };
   const hrg = { _id: new Types.ObjectId(), cityId: cairoCity._id };
 
-  // Business rows 1-4, Economy rows 10-12 with 11B held and 12A booked
   const flight = (overrides: Record<string, unknown> = {}) => {
     const economySeats = generateSeats(10, 12, 'AB-CD');
     for (const seat of economySeats) {
-      if (seat.row === 11 && seat.column === 'B') seat.availability = SeatAvailability.HELD;
-      if (seat.row === 12 && seat.column === 'A') seat.availability = SeatAvailability.BOOKED;
+      if (seat.row === 11 && seat.column === 'B') {
+        seat.availability = SeatAvailability.HELD;
+      }
+      if (seat.row === 12 && seat.column === 'A') {
+        seat.availability = SeatAvailability.BOOKED;
+      }
     }
     return {
       _id: flightId,
@@ -55,7 +63,7 @@ describe('FlightsService cabins (FLT-04, FLT-05)', () => {
   } satisfies CreateCabinDto;
 
   let flightModel: Record<string, ReturnType<typeof vi.fn>>;
-  let airlinesService: { findOwnedAirline: ReturnType<typeof vi.fn> };
+  let airlinesService: MockAirlinesService;
   let service: FlightsService;
 
   beforeEach(() => {

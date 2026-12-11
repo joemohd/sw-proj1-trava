@@ -1,0 +1,156 @@
+:root {
+  color-scheme: light;
+
+  --color-paper: #fdfdfc;
+  --color-linen: #f5f4ef;
+  --color-white: #ffffff;
+  --color-ink: #1c1e22;
+  --color-fjord: #425159;
+  --color-fjord-deep: #333f46;
+  --color-fjord-wash: #eef1f3;
+  --color-fjord-mist: #c2ccd1;
+
+  --bg-primary: var(--color-paper);
+  --bg-secondary: var(--color-linen);
+  --bg-elevated: var(--color-white);
+  --bg-accent-tint: var(--color-fjord-wash);
+  --bg-frosted: color-mix(in oklab, var(--bg-primary) 76%, transparent);
+  --blur-frosted: blur(4px);
+  --blur-frosted-strong: blur(6px);
+
+  --text-primary: var(--color-ink);
+  --text-secondary: #52565d;
+  --text-muted: #666a71;
+  --text-on-accent: var(--color-paper);
+
+  --accent: var(--color-fjord);
+  --accent-hover: var(--color-fjord-deep);
+  --accent-on-ink: var(--color-fjord-mist);
+
+  --border-subtle: #e4e2da;
+  --border-default: #cdc9be;
+  --border-strong: #878983;
+
+  --status-success: #315a45;
+  --status-success-bg: #eef4f0;
+  --status-warning: #875818;
+  --status-warning-bg: #f8f2e6;
+  --status-error: #8f342e;
+  --status-error-bg: #f8eceb;
+
+  --font-display: var(--font-konkhmer, "Konkhmer Sleokchher"), Georgia, serif;
+  --font-editorial: var(--font-betania, "Betania Patmos"), Georgia, cursive;
+  --font-sans-fallback: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: var(--font-inter, "Inter"), var(--font-sans-fallback);
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+
+  --text-display: clamp(2.25rem, 1.45rem + 3.4vw, 4.5rem);
+  --text-h1: clamp(1.875rem, 1.35rem + 2.2vw, 3.25rem);
+  --text-h2: clamp(1.5rem, 1.15rem + 1.4vw, 2.375rem);
+  --text-h3: clamp(1.25rem, 1.05rem + 0.8vw, 1.75rem);
+  --text-editorial-lg: clamp(1.375rem, 1.12rem + 1vw, 2rem);
+  --text-editorial-sm: clamp(1.125rem, 1.02rem + 0.4vw, 1.375rem);
+  --text-lead: clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem);
+  --text-body: clamp(0.96875rem, 0.94rem + 0.15vw, 1.0625rem);
+  --text-small: 0.875rem;
+  --text-caption: 0.8125rem;
+  --text-micro: 0.75rem;
+
+  --leading-display: 1.08;
+  --leading-heading: 1.16;
+  --leading-editorial: 1.45;
+  --leading-lead: 1.55;
+  --leading-body: 1.65;
+  --leading-ui: 1.35;
+
+  --tracking-display: -0.025em;
+  --tracking-heading: -0.018em;
+  --tracking-editorial: 0.005em;
+  --tracking-eyebrow: 0.08em;
+
+  --measure-prose: 62ch;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-8: 3rem;
+  --space-10: 4rem;
+  --space-12: 6rem;
+
+  --page-gutter: clamp(1.125rem, 4vw, 4rem);
+  --section-space: clamp(3.5rem, 7vw, 6.5rem);
+  --card-padding: clamp(1.25rem, 2.2vw, 2rem);
+  --grid-gap: clamp(1rem, 2.4vw, 2rem);
+  --container-max: 78rem;
+  --nav-height: 4.25rem;
+  --nav-offset: calc(var(--nav-height) + env(safe-area-inset-top, 0px));
+
+  --radius: 0px;
+  --radius-round: 50%;
+  --radius-pill: 999px;
+
+  --shadow-color: 38deg 14% 32%;
+  --shadow-card:
+    0.3px 0.5px 0.7px hsl(var(--shadow-color) / 0.24),
+    0.8px 1.6px 2px -0.8px hsl(var(--shadow-color) / 0.24),
+    2.1px 4.2px 5.3px -1.6px hsl(var(--shadow-color) / 0.24),
+    5px 10px 12.6px -2.4px hsl(var(--shadow-color) / 0.24);
+  --shadow-elevated:
+    0.3px 0.5px 0.7px hsl(var(--shadow-color) / 0.24),
+    1.2px 2.4px 3px -0.6px hsl(var(--shadow-color) / 0.24),
+    2.8px 5.6px 7px -1.2px hsl(var(--shadow-color) / 0.24),
+    6px 12px 15px -1.8px hsl(var(--shadow-color) / 0.22),
+    11px 22px 28px -2.5px hsl(var(--shadow-color) / 0.2);
+  --shadow-object:
+    drop-shadow(0.5px 1px 1.5px hsl(var(--shadow-color) / 0.34))
+    drop-shadow(2px 4px 5px hsl(var(--shadow-color) / 0.24))
+    drop-shadow(5px 12px 14px hsl(var(--shadow-color) / 0.2));
+  --shadow-object-hover:
+    drop-shadow(1px 2px 2px hsl(var(--shadow-color) / 0.3))
+    drop-shadow(4px 8px 9px hsl(var(--shadow-color) / 0.24))
+    drop-shadow(8px 18px 20px hsl(var(--shadow-color) / 0.22));
+
+  --shadow-thumb: 0 1px 2px color-mix(in oklab, var(--text-primary) 22%, transparent);
+  --shadow-card-hover: 0 4px 12px color-mix(in oklab, var(--text-primary) 5%, transparent);
+
+  --z-sticky: 20;
+  --z-popover: 30;
+  --z-toast: 50;
+  --z-skip: 100;
+
+  --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-detent: 50ms;
+  --duration-hover: 90ms;
+  --duration-fast: 160ms;
+  --duration-base: 220ms;
+  --duration-slow: 280ms;
+  --duration-page: 320ms;
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --text-secondary: #2e3137;
+    --text-muted: #3c4047;
+    --border-subtle: #9e9b91;
+    --border-default: #75736c;
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --bg-primary: Canvas;
+    --bg-secondary: Canvas;
+    --bg-elevated: Canvas;
+    --bg-accent-tint: Canvas;
+    --text-primary: CanvasText;
+    --text-secondary: CanvasText;
+    --text-muted: GrayText;
+    --accent: LinkText;
+    --border-subtle: ButtonBorder;
+    --border-default: ButtonBorder;
+    --border-strong: ButtonBorder;
+  }
+}

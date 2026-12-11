@@ -1,0 +1,118 @@
+import type { HTMLAttributes, ReactNode } from "react";
+import { cn } from "@/lib/cn";
+
+type HeadingScale = "display" | "h1" | "h2" | "h3";
+type HeadingElement = "h1" | "h2" | "h3" | "h4";
+
+export interface HeadingProps extends HTMLAttributes<HTMLHeadingElement> {
+  as?: HeadingElement;
+  scale?: HeadingScale;
+  children: ReactNode;
+}
+
+const HEADING_SCALE_CLASS: Record<HeadingScale, string> = {
+  display: "heading-display",
+  h1: "heading-h1",
+  h2: "heading-h2",
+  h3: "heading-h3",
+};
+
+export function Heading({
+  as: Tag = "h2",
+  scale,
+  className,
+  children,
+  ...props
+}: HeadingProps) {
+  let defaultScale: HeadingScale = "h3";
+  if (Tag === "h1") {
+    defaultScale = "h1";
+  } else if (Tag === "h2") {
+    defaultScale = "h2";
+  }
+  const resolvedScale: HeadingScale = scale ?? defaultScale;
+
+  return (
+    <Tag className={cn(HEADING_SCALE_CLASS[resolvedScale], className)} {...props}>
+      {children}
+    </Tag>
+  );
+}
+
+export function Eyebrow({
+  className,
+  children,
+  ...props
+}: HTMLAttributes<HTMLSpanElement>) {
+  return (
+    <span className={cn("eyebrow", className)} {...props}>
+      {children}
+    </span>
+  );
+}
+
+export function CardLabel({
+  className,
+  children,
+  ...props
+}: HTMLAttributes<HTMLSpanElement>) {
+  return (
+    <span className={cn("card-label", className)} {...props}>
+      {children}
+    </span>
+  );
+}
+
+export interface MetaTextProps extends HTMLAttributes<HTMLSpanElement> {
+  tabular?: boolean;
+}
+
+export function MetaText({
+  tabular = false,
+  className,
+  children,
+  ...props
+}: MetaTextProps) {
+  return (
+    <span className={cn("meta-text", tabular && "tabular-val", className)} {...props}>
+      {children}
+    </span>
+  );
+}
+
+export interface ProseProps extends HTMLAttributes<HTMLParagraphElement> {
+  variant?: "body" | "lead";
+}
+
+export function Prose({
+  variant = "body",
+  className,
+  children,
+  ...props
+}: ProseProps) {
+  let proseClass = "prose-body";
+  if (variant === "lead") {
+    proseClass = "prose-lead";
+  }
+
+  return (
+    <p
+      className={cn(proseClass, className)}
+      {...props}
+    >
+      {children}
+    </p>
+  );
+}
+
+function PullQuote({
+  className,
+  children,
+  ...props
+}: HTMLAttributes<HTMLQuoteElement>) {
+  return (
+    <blockquote className={cn("editorial-pullquote", className)} {...props}>
+      {children}
+    </blockquote>
+  );
+}

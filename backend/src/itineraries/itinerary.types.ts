@@ -5,9 +5,7 @@ import type {
   ItineraryVisibility,
 } from '../database/schemas/itinerary.schema.js';
 
-// Plain (lean / toObject) shapes of an itinerary and its embedded parts
-
-export interface ActivityRecord {
+interface ActivityRecord {
   _id: Types.ObjectId;
   name: string;
   description: string;
@@ -17,7 +15,7 @@ export interface ActivityRecord {
   imageUrls: string[];
 }
 
-export interface BudgetRecord {
+interface BudgetRecord {
   _id: Types.ObjectId;
   category: BudgetCategory;
   amount: number;
@@ -25,7 +23,7 @@ export interface BudgetRecord {
   note: string;
 }
 
-export interface DayRecord {
+interface DayRecord {
   _id: Types.ObjectId;
   cityId: Types.ObjectId;
   notes: string;
@@ -34,7 +32,7 @@ export interface DayRecord {
   bookingIds: Types.ObjectId[];
 }
 
-export interface TransportRecord {
+interface TransportRecord {
   _id: Types.ObjectId;
   mode: string;
   fromCityId: Types.ObjectId;
@@ -42,6 +40,13 @@ export interface TransportRecord {
   amount: number;
   currency: string;
   dayId: Types.ObjectId;
+}
+
+export interface ClonedFromRecord {
+  itineraryId: Types.ObjectId;
+  authorId: Types.ObjectId;
+  authorName: string;
+  title: string;
 }
 
 export interface ItineraryRecord {
@@ -53,24 +58,19 @@ export interface ItineraryRecord {
   visibility: ItineraryVisibility;
   days: DayRecord[];
   transportCosts: TransportRecord[];
-  clonedFrom: {
-    itineraryId: Types.ObjectId;
-    authorId: Types.ObjectId;
-    authorName: string;
-    title: string;
-  } | null;
+  clonedFrom: ClonedFromRecord | null;
   isHidden?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
 
-/** Turns a route id into an ObjectId, or answers 404 when it can't be one. */
 export function toObjectIdOr404(id: string, entity: string): Types.ObjectId {
-  if (!isValidObjectId(id)) throw new NotFoundException(`${entity} not found.`);
+  if (!isValidObjectId(id)) {
+    throw new NotFoundException(`${entity} not found.`);
+  }
   return new Types.ObjectId(id);
 }
 
-/** ITN-12: the id of an image is the last part of its URL without the extension (a UUID from the upload service). */
 export function imageIdFromUrl(url: string): string {
   try {
     const fileName = new URL(url).pathname.split('/').pop() ?? '';
@@ -80,7 +80,6 @@ export function imageIdFromUrl(url: string): string {
   }
 }
 
-/** Escapes a user-typed keyword so it is matched literally inside a regular expression. */
 export function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

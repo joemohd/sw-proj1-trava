@@ -9,9 +9,26 @@ import {
   UpdateCancellationPolicyDto,
 } from './dto/update-cancellation-policy.dto.js';
 
-export type OwnedAirline = { _id: Types.ObjectId; moderatorId: Types.ObjectId; status: ProviderStatus };
-type BagPolicyRecord = { _id: Types.ObjectId; bagPolicy: { priceExtraBag: number; maxExtraBagCount: number } };
-type CancellationPolicyRecord = { _id: Types.ObjectId; cancellationPolicies: CancellationPolicy[] };
+export interface OwnedAirline {
+  _id: Types.ObjectId;
+  moderatorId: Types.ObjectId;
+  status: ProviderStatus;
+}
+
+interface AirlineBagPolicy {
+  priceExtraBag: number;
+  maxExtraBagCount: number;
+}
+
+interface BagPolicyRecord {
+  _id: Types.ObjectId;
+  bagPolicy: AirlineBagPolicy;
+}
+
+interface CancellationPolicyRecord {
+  _id: Types.ObjectId;
+  cancellationPolicies: CancellationPolicy[];
+}
 
 const AIRLINE_NOT_FOUND = 'Airline not found.';
 
@@ -19,22 +36,36 @@ const AIRLINE_NOT_FOUND = 'Airline not found.';
 export class AirlinesService {
   constructor(@InjectModel(Airline.name) private readonly airlineModel: Model<Airline>) {}
 
-  /**
-   * Ownership check shared by every moderator write on an airline and its flights (ACC-11, GEN-13).
-   * 404 if the id is malformed or is not an airline; 403 if the airline belongs to another moderator.
-   */
   async findOwnedAirline(airlineId: string, moderatorId: string): Promise<OwnedAirline> {
-    if (!isValidObjectId(airlineId)) throw new NotFoundException(AIRLINE_NOT_FOUND);
+    if (!isValidObjectId(airlineId)) {
+      throw new NotFoundException(AIRLINE_NOT_FOUND);
+    }
 
     const airline = await this.airlineModel.findById(airlineId).select('moderatorId status').lean<OwnedAirline>().exec();
-    if (!airline) throw new NotFoundException(AIRLINE_NOT_FOUND);
+    if (!airline) {
+      throw new NotFoundException(AIRLINE_NOT_FOUND);
+    }
     if (airline.moderatorId.toString() !== moderatorId) {
       throw new ForbiddenException('You can only manage your own airline.');
     }
     return airline;
   }
 
-  // FLT-08: price per extra bag (> 0, cents) and max extra bags per passenger (>= 0)
+  async findAirlineForModerator(moderatorId: string): Promise<OwnedAirline> {
+    if (!isValidObjectId(moderatorId)) {
+      throw new NotFoundException('No airline is assigned to your account.');
+    }
+    const airline = await this.airlineModel
+      .findOne({ moderatorId: new Types.ObjectId(moderatorId) })
+      .select('moderatorId status')
+      .lean<OwnedAirline>()
+      .exec();
+    if (!airline) {
+      throw new NotFoundException('No airline is assigned to your account.');
+    }
+    return airline;
+  }
+
   async updateBaggagePolicy(
     airlineId: string,
     moderatorId: string,
@@ -44,7 +75,6 @@ export class AirlinesService {
 
     const updated = await this.airlineModel
       .findOneAndUpdate(
-        // Filtering on moderatorId again closes the gap if ownership changed after the check
         { _id: airline._id, moderatorId: airline.moderatorId },
         { $set: { bagPolicy: { priceExtraBag: dto.priceExtraBag, maxExtraBagCount: dto.maxExtraBagCount } } },
         { returnDocument: 'after', runValidators: true },
@@ -52,12 +82,13 @@ export class AirlinesService {
       .select('bagPolicy')
       .lean<BagPolicyRecord>()
       .exec();
-    if (!updated) throw new NotFoundException(AIRLINE_NOT_FOUND);
+    if (!updated) {
+      throw new NotFoundException(AIRLINE_NOT_FOUND);
+    }
 
     return { airlineId: updated._id.toString(), ...updated.bagPolicy };
   }
 
-  // FLT-09: replaces all cancellation tiers
   async updateCancellationPolicy(
     airlineId: string,
     moderatorId: string,
@@ -75,20 +106,25 @@ export class AirlinesService {
       .select('cancellationPolicies')
       .lean<CancellationPolicyRecord>()
       .exec();
-    if (!updated) throw new NotFoundException(AIRLINE_NOT_FOUND);
+    if (!updated) {
+      throw new NotFoundException(AIRLINE_NOT_FOUND);
+    }
 
     return { airlineId: updated._id.toString(), tiers: toCancellationTiers(updated.cancellationPolicies) };
   }
 
-  // FLT-08, FLT-17, PAY-02: read an airline's extra-baggage policy
   async getBaggagePolicy(airlineId: string): Promise<BaggagePolicyResponseDto> {
-    if (!isValidObjectId(airlineId)) throw new NotFoundException(AIRLINE_NOT_FOUND);
+    if (!isValidObjectId(airlineId)) {
+      throw new NotFoundException(AIRLINE_NOT_FOUND);
+    }
     const airline = await this.airlineModel
       .findById(airlineId)
       .select('bagPolicy')
       .lean<BagPolicyRecord>()
       .exec();
-    if (!airline) throw new NotFoundException(AIRLINE_NOT_FOUND);
+    if (!airline) {
+      throw new NotFoundException(AIRLINE_NOT_FOUND);
+    }
     return {
       airlineId: airline._id.toString(),
       priceExtraBag: airline.bagPolicy?.priceExtraBag ?? 0,
@@ -96,15 +132,18 @@ export class AirlinesService {
     };
   }
 
-  // FLT-09, FLT-17, PAY-02: read an airline's cancellation refund tiers
   async getCancellationPolicy(airlineId: string): Promise<CancellationPolicyResponseDto> {
-    if (!isValidObjectId(airlineId)) throw new NotFoundException(AIRLINE_NOT_FOUND);
+    if (!isValidObjectId(airlineId)) {
+      throw new NotFoundException(AIRLINE_NOT_FOUND);
+    }
     const airline = await this.airlineModel
       .findById(airlineId)
       .select('cancellationPolicies')
       .lean<CancellationPolicyRecord>()
       .exec();
-    if (!airline) throw new NotFoundException(AIRLINE_NOT_FOUND);
+    if (!airline) {
+      throw new NotFoundException(AIRLINE_NOT_FOUND);
+    }
     return {
       airlineId: airline._id.toString(),
       tiers: toCancellationTiers(airline.cancellationPolicies ?? []),
@@ -112,12 +151,6 @@ export class AirlinesService {
   }
 }
 
-/**
- * FLT-09 tiers -> stored intervals. Each threshold becomes startDay (inclusive) and the next higher
- * threshold becomes endDay (exclusive); the highest tier is open-ended (endDay null). So "the tier with
- * the highest threshold not exceeding the days remaining" is exactly the interval containing that day,
- * and fewer days than the lowest threshold match no interval, i.e. a 0% refund.
- */
 export function toCancellationPolicies(tiers: AirlineCancellationTierDto[]): CancellationPolicy[] {
   const sorted = [...tiers].sort((a, b) => a.daysBeforeDeparture - b.daysBeforeDeparture);
 
@@ -139,7 +172,6 @@ export function toCancellationPolicies(tiers: AirlineCancellationTierDto[]): Can
   }));
 }
 
-/** Stored intervals -> FLT-09 tiers, sorted by threshold. */
 export function toCancellationTiers(policies: CancellationPolicy[]): AirlineCancellationTierDto[] {
   return policies
     .map((policy) => ({

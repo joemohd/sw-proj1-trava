@@ -30,19 +30,60 @@ import {
 } from './cabin-seats.js';
 import { CreateCabinDto, CreateFlightDto } from './dto/create-flight.dto.js';
 import { FlightResponseDto } from './dto/flight-response.dto.js';
+import {
+  ListMyFlightsQueryDto,
+  ModeratorFlightItemDto,
+  ModeratorFlightsPageDto,
+} from './dto/list-my-flights.dto.js';
 import { UpdateCabinDto } from './dto/update-cabin.dto.js';
 import { UpdateFlightDto } from './dto/update-flight.dto.js';
 import { localDayBoundsUtc, localToUtc, utcToLocal } from './flight-time.js';
 
-type AirportCityRecord = { _id: Types.ObjectId; cityId: Types.ObjectId };
-type CityZoneRecord = { _id: Types.ObjectId; timeZone?: string };
-type FlightRecord = Flight & { _id: Types.ObjectId };
+interface AirportCityRecord {
+  _id: Types.ObjectId;
+  cityId: Types.ObjectId;
+}
+
+interface AirportSummaryRecord {
+  _id: Types.ObjectId;
+  name: string;
+  iataCode: string;
+  cityId: Types.ObjectId;
+}
+
+interface CityZoneRecord {
+  _id: Types.ObjectId;
+  timeZone?: string;
+}
+
+interface FlightRecord extends Flight {
+  _id: Types.ObjectId;
+}
+
+interface FlightBookingRecord extends FlightBooking {
+  _id: Types.ObjectId;
+}
+
+interface MongoErrorLike {
+  code?: number;
+}
+
+interface AirportTimeZones {
+  departure: string;
+  arrival: string;
+}
+
+interface ConfirmedBookingNoticeRecord {
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+  reference?: string;
+  name?: string;
+}
 
 const FLIGHT_NOT_FOUND = 'Flight not found.';
-// Seats a passenger is holding or has paid for: their rows can't be removed (FLT-05)
 const TAKEN_SEATS = [SeatAvailability.HELD, SeatAvailability.BOOKED];
 
-const isDuplicateKeyError = (error: unknown) => (error as { code?: number } | null)?.code === 11000;
+const isDuplicateKeyError = (error: unknown) => (error as MongoErrorLike | null)?.code === 11000;
 const existingRanges = (cabins: Cabin[]) => cabins.map(rowRangeOf).filter((range): range is RowRange => range !== null);
 const flightChangedError = () =>
   new ConflictException(
@@ -63,9 +104,157 @@ export class FlightsService {
     @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
-  // FLT-03 (with its FLT-04 cabins): a moderator creates a Scheduled flight for their own active airline
+  async listMine(moderatorId: string, query: ListMyFlightsQueryDto): Promise<ModeratorFlightsPageDto> {
+    const airline = await this.airlinesService.findAirlineForModerator(moderatorId);
+    const page = query.page ?? 1;
+    const pageSize = 10;
+    const now = new Date();
+
+    const filter: Record<string, unknown> = { airlineId: airline._id };
+    if (query.status === FlightStatus.SCHEDULED) {
+      filter.status = FlightStatus.SCHEDULED;
+      filter['departure.timestamp'] = { $gt: now };
+    } else if (query.status === FlightStatus.DEPARTED) {
+      filter.$or = [
+        { status: FlightStatus.DEPARTED },
+        { status: FlightStatus.SCHEDULED, 'departure.timestamp': { $lte: now } },
+      ];
+    } else if (query.status === FlightStatus.CANCELLED) {
+      filter.status = FlightStatus.CANCELLED;
+    }
+
+    const [flights, total] = await Promise.all([
+      this.flightModel
+        .find(filter)
+        .sort({ 'departure.timestamp': -1 })
+        .skip((page - 1) * pageSize)
+        .limit(pageSize)
+        .lean<FlightRecord[]>()
+        .exec(),
+      this.flightModel.countDocuments(filter).exec(),
+    ]);
+
+    const items = await this.toModeratorFlightItems(flights, now);
+    return {
+      items,
+      page,
+      pageSize,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    };
+  }
+
+  async getMineById(flightId: string, moderatorId: string): Promise<ModeratorFlightItemDto> {
+    if (!isValidObjectId(flightId)) {
+      throw new NotFoundException(FLIGHT_NOT_FOUND);
+    }
+    const flight = await this.flightModel.findById(flightId).lean<FlightRecord>().exec();
+    if (!flight) {
+      throw new NotFoundException(FLIGHT_NOT_FOUND);
+    }
+    await this.airlinesService.findOwnedAirline(flight.airlineId.toString(), moderatorId);
+    const [item] = await this.toModeratorFlightItems([flight], new Date());
+    return item;
+  }
+
+  private async toModeratorFlightItems(flights: FlightRecord[], now: Date): Promise<ModeratorFlightItemDto[]> {
+    if (!flights.length) {
+      return [];
+    }
+
+    const airportIds = [
+      ...new Set(
+        flights.flatMap((f) => [f.departure.airportId.toString(), f.arrival.airportId.toString()]),
+      ),
+    ].map((id) => new Types.ObjectId(id));
+
+    const airports = await this.airportModel
+      .find({ _id: { $in: airportIds } })
+      .select('name iataCode cityId')
+      .lean<AirportSummaryRecord[]>()
+      .exec();
+    const airportMap = new Map(airports.map((a) => [a._id.toString(), a]));
+
+    const cityIds = [...new Set(airports.map((a) => a.cityId.toString()))].map((id) => new Types.ObjectId(id));
+    const cities = await this.cityModel
+      .find({ _id: { $in: cityIds } })
+      .select('timeZone')
+      .lean<CityZoneRecord[]>()
+      .exec();
+    const zoneByCityId = new Map(cities.map((c) => [c._id.toString(), c.timeZone || 'UTC']));
+
+    return flights.map((flight) => {
+      const depAirport = airportMap.get(flight.departure.airportId.toString());
+      const arrAirport = airportMap.get(flight.arrival.airportId.toString());
+      let depZone = 'UTC';
+      if (depAirport) {
+        depZone = zoneByCityId.get(depAirport.cityId.toString()) ?? 'UTC';
+      }
+      let arrZone = 'UTC';
+      if (arrAirport) {
+        arrZone = zoneByCityId.get(arrAirport.cityId.toString()) ?? 'UTC';
+      }
+      let effectiveStatus = flight.status;
+      if (flight.status === FlightStatus.SCHEDULED && flight.departure.timestamp <= now) {
+        effectiveStatus = FlightStatus.DEPARTED;
+      }
+
+      return {
+        id: flight._id.toString(),
+        airlineId: flight.airlineId.toString(),
+        number: flight.number,
+        status: effectiveStatus,
+        departure: {
+          airportId: flight.departure.airportId.toString(),
+          iataCode: depAirport?.iataCode ?? '---',
+          airportName: depAirport?.name ?? 'Unknown airport',
+          timestamp: flight.departure.timestamp.toISOString(),
+          localTime: utcToLocal(flight.departure.timestamp, depZone),
+          timeZone: depZone,
+        },
+        arrival: {
+          airportId: flight.arrival.airportId.toString(),
+          iataCode: arrAirport?.iataCode ?? '---',
+          airportName: arrAirport?.name ?? 'Unknown airport',
+          timestamp: flight.arrival.timestamp.toISOString(),
+          localTime: utcToLocal(flight.arrival.timestamp, arrZone),
+          timeZone: arrZone,
+        },
+        maxBagWeight: flight.maxBagWeight,
+        cabins: flight.cabins.map((cabin) => {
+          const range = rowRangeOf(cabin);
+          let layout: string | null = null;
+          if (cabin.seats.length > 0) {
+            const cols = layoutOf(cabin);
+            layout = cols
+              .map((col, idx) => {
+                if (idx > 0 && col.type === 'aisle' && cols[idx - 1].type === 'aisle') {
+                  return `-${col.column}`;
+                }
+                return col.column;
+              })
+              .join('');
+          }
+          const cabinItem = {
+            name: cabin.name,
+            seatPrice: cabin.seatPrice,
+            freeBagWeight: cabin.freeBagWeight,
+            seatCount: cabin.seats.length,
+            availableSeats: cabin.seats.filter((seat) => seat.availability === SeatAvailability.AVAILABLE).length,
+            firstRow: range?.firstRow ?? null,
+            lastRow: range?.lastRow ?? null,
+            layout,
+          };
+          if (cabin.freeBagCount !== undefined) {
+            return { ...cabinItem, freeBagCount: cabin.freeBagCount };
+          }
+          return cabinItem;
+        }),
+      };
+    });
+  }
+
   async create(moderatorId: string, dto: CreateFlightDto): Promise<FlightResponseDto> {
-    // Checks that need no database first
     if (dto.departureAirportId === dto.arrivalAirportId) {
       throw new BadRequestException('Departure and arrival airports must be different.');
     }
@@ -95,18 +284,15 @@ export class FlightsService {
         cabins,
       });
     } catch (error) {
-      // The schema's unique index (airline, number, exact departure time) catches a concurrent duplicate
-      if (isDuplicateKeyError(error)) throw this.duplicateNumberError(dto.number, departureAt, zones.departure);
+      if (isDuplicateKeyError(error)) {
+        throw this.duplicateNumberError(dto.number, departureAt, zones.departure);
+      }
       throw error;
     }
 
     return toFlightResponse(flight, zones.departure, zones.arrival);
   }
 
-  /**
-   * FLT-05: change departure/arrival times (and airports, until the first seat is held or booked).
-   * Same conversion and checks as on creation; a side whose local time isn't sent keeps its stored UTC time.
-   */
   async update(flightId: string, moderatorId: string, dto: UpdateFlightDto): Promise<FlightResponseDto> {
     if (Object.values(dto).every((value) => value === undefined)) {
       throw new BadRequestException('Send at least one of departureAirportId, departureLocalTime, arrivalAirportId or arrivalLocalTime.');
@@ -122,7 +308,6 @@ export class FlightsService {
     if (departureAirportId === arrivalAirportId) {
       throw new BadRequestException('Departure and arrival airports must be different.');
     }
-    // A local time only means something together with its airport
     if (departureAirportChanged && !dto.departureLocalTime) {
       throw new BadRequestException('Send departureLocalTime when changing the departure airport.');
     }
@@ -134,25 +319,28 @@ export class FlightsService {
     }
 
     const zones = await this.airportTimeZones(departureAirportId, arrivalAirportId);
-    const departureAt = dto.departureLocalTime
-      ? localToUtc(dto.departureLocalTime, zones.departure, 'Departure time')
-      : flight.departure.timestamp;
-    const arrivalAt = dto.arrivalLocalTime
-      ? localToUtc(dto.arrivalLocalTime, zones.arrival, 'Arrival time')
-      : flight.arrival.timestamp;
+    let departureAt = flight.departure.timestamp;
+    if (dto.departureLocalTime) {
+      departureAt = localToUtc(dto.departureLocalTime, zones.departure, 'Departure time');
+    }
+    let arrivalAt = flight.arrival.timestamp;
+    if (dto.arrivalLocalTime) {
+      arrivalAt = localToUtc(dto.arrivalLocalTime, zones.arrival, 'Arrival time');
+    }
     assertSchedule(departureAt, arrivalAt);
 
     await this.assertNumberFreeOnLocalDate(flight.airlineId, flight.number, departureAt, zones.departure, flight._id);
+
+    const updateFilter: Record<string, unknown> = { ...editableFilter(flight._id) };
+    if (airportsChanged) {
+      updateFilter.cabins = { $not: { $elemMatch: { 'seats.availability': { $in: TAKEN_SEATS } } } };
+    }
 
     let updated: FlightRecord | null;
     try {
       updated = await this.flightModel
         .findOneAndUpdate(
-          {
-            ...editableFilter(flight._id),
-            // Atomic with the write: still no held/booked seat if the airports change
-            ...(airportsChanged ? { cabins: { $not: { $elemMatch: { 'seats.availability': { $in: TAKEN_SEATS } } } } } : {}),
-          },
+          updateFilter,
           {
             $set: {
               departure: { airportId: new Types.ObjectId(departureAirportId), timestamp: departureAt },
@@ -164,12 +352,15 @@ export class FlightsService {
         .lean<FlightRecord>()
         .exec();
     } catch (error) {
-      if (isDuplicateKeyError(error)) throw this.duplicateNumberError(flight.number, departureAt, zones.departure);
+      if (isDuplicateKeyError(error)) {
+        throw this.duplicateNumberError(flight.number, departureAt, zones.departure);
+      }
       throw error;
     }
-    if (!updated) throw flightChangedError();
+    if (!updated) {
+      throw flightChangedError();
+    }
 
-    // FLT-05, GEN-01, GEN-01-B: if a departure or arrival time changed, notify passengers with Confirmed bookings
     const timeChanged =
       departureAt.getTime() !== flight.departure.timestamp.getTime() ||
       arrivalAt.getTime() !== flight.arrival.timestamp.getTime();
@@ -180,11 +371,6 @@ export class FlightsService {
     return toFlightResponse(updated, zones.departure, zones.arrival);
   }
 
-  /**
-   * FLT-06: cancel a Scheduled flight. Sets the flight status to cancelled (hidden from search), releases all held
-   * seats and expires Pending Payment bookings, cancels all Confirmed bookings on this flight with a 100% refund
-   * through Stripe (PAY-03), and sends in-app and SMTP email notifications to affected passengers (GEN-01, GEN-01-B).
-   */
   async cancel(flightId: string, moderatorId: string): Promise<FlightResponseDto> {
     const flight = await this.findEditableFlight(flightId, moderatorId);
 
@@ -194,7 +380,6 @@ export class FlightsService {
         {
           $set: {
             status: FlightStatus.CANCELLED,
-            // $[] = every cabin, $[held] = only the seats matched by the array filter below
             'cabins.$[].seats.$[held].availability': SeatAvailability.AVAILABLE,
           },
         },
@@ -202,23 +387,26 @@ export class FlightsService {
       )
       .lean<FlightRecord>()
       .exec();
-    if (!cancelled) throw flightChangedError();
+    if (!cancelled) {
+      throw flightChangedError();
+    }
 
     await this.handleCancelledFlightBookings(cancelled);
 
     return this.toResponse(cancelled);
   }
 
-  /** FLT-05, GEN-01, GEN-01-B: notifies passengers with Confirmed bookings when flight departure/arrival times change. */
   private async notifyConfirmedPassengersOfTimeChange(
     flight: FlightRecord,
-    zones: { departure: string; arrival: string },
+    zones: AirportTimeZones,
   ): Promise<void> {
-    if (!this.bookingModel || !this.notificationsService) return;
+    if (!this.bookingModel || !this.notificationsService) {
+      return;
+    }
     const bookings = await this.bookingModel
       .find({ status: BookingStatus.CONFIRMED, 'segments.flightId': flight._id })
       .select('userId reference name')
-      .lean<{ _id: Types.ObjectId; userId: Types.ObjectId; reference?: string; name?: string }[]>()
+      .lean<ConfirmedBookingNoticeRecord[]>()
       .exec();
 
     const newDepLocal = utcToLocal(flight.departure.timestamp, zones.departure);
@@ -240,12 +428,10 @@ export class FlightsService {
     }
   }
 
-  /**
-   * FLT-06, PAY-03, GEN-01, GEN-01-B: expires Pending Payment holds on the cancelled flight and cancels all
-   * Confirmed bookings on it with a 100% refund and in-app/email notification.
-   */
   private async handleCancelledFlightBookings(flight: FlightRecord): Promise<void> {
-    if (!this.bookingModel) return;
+    if (!this.bookingModel) {
+      return;
+    }
 
     await this.bookingModel
       .updateMany(
@@ -256,11 +442,7 @@ export class FlightsService {
 
     const confirmedBookings = await this.bookingModel
       .find({ status: BookingStatus.CONFIRMED, 'segments.flightId': flight._id })
-      .lean<
-        (FlightBooking & {
-          _id: Types.ObjectId;
-        })[]
-      >()
+      .lean<FlightBookingRecord[]>()
       .exec();
 
     for (const booking of confirmedBookings) {
@@ -270,9 +452,11 @@ export class FlightsService {
           { $set: { status: BookingStatus.CANCELLED, pendingChange: null } },
           { returnDocument: 'after' },
         )
-        .lean<FlightBooking & { _id: Types.ObjectId }>()
+        .lean<FlightBookingRecord>()
         .exec();
-      if (!updated) continue;
+      if (!updated) {
+        continue;
+      }
 
       if (this.refundsService && updated.payment?.paymentIntentId) {
         const sources = [
@@ -288,8 +472,14 @@ export class FlightsService {
               totalPaid,
             );
           } catch (error) {
+            let errorMessage: string;
+            if (error instanceof Error) {
+              errorMessage = error.message;
+            } else {
+              errorMessage = String(error);
+            }
             this.logger.error(
-              `100% refund for flight-cancelled booking ${updated._id.toString()} failed: ${error instanceof Error ? error.message : String(error)}`,
+              `100% refund for flight-cancelled booking ${updated._id.toString()} failed: ${errorMessage}`,
             );
           }
         }
@@ -312,7 +502,6 @@ export class FlightsService {
     }
   }
 
-  // FLT-04: add a cabin type the flight doesn't have yet (same seat generation and row rules as on creation)
   async addCabin(flightId: string, moderatorId: string, dto: CreateCabinDto): Promise<FlightResponseDto> {
     const flight = await this.findEditableFlight(flightId, moderatorId);
     if (flight.cabins.some((cabin) => cabin.name === dto.name)) {
@@ -325,7 +514,6 @@ export class FlightsService {
       .findOneAndUpdate(
         {
           ...editableFilter(flight._id),
-          // The same two checks again inside the write, in case the flight changed after it was read
           $and: [
             { 'cabins.name': { $ne: dto.name } },
             { cabins: { $not: { $elemMatch: { seats: { $elemMatch: { row: { $gte: dto.firstRow, $lte: dto.lastRow } } } } } } },
@@ -336,16 +524,13 @@ export class FlightsService {
       )
       .lean<FlightRecord>()
       .exec();
-    if (!updated) throw flightChangedError();
+    if (!updated) {
+      throw flightChangedError();
+    }
 
     return this.toResponse(updated);
   }
 
-  /**
-   * FLT-05: change a cabin's seat price and/or row range. Added rows reuse the cabin's seat layout; rows can only be
-   * removed if none of their seats is held or booked. Bookings keep the price they were made at, so a new price only
-   * affects later bookings.
-   */
   async updateCabin(
     flightId: string,
     cabinName: string,
@@ -357,9 +542,13 @@ export class FlightsService {
     }
     const flight = await this.findEditableFlight(flightId, moderatorId);
     const cabin = flight.cabins.find((candidate) => candidate.name === cabinName);
-    if (!cabin) throw new NotFoundException(`This flight has no "${cabinName}" cabin.`);
+    if (!cabin) {
+      throw new NotFoundException(`This flight has no "${cabinName}" cabin.`);
+    }
     const current = rowRangeOf(cabin);
-    if (!current) throw new BadRequestException(`${cabin.name} has no seats, so it can't be edited here.`);
+    if (!current) {
+      throw new BadRequestException(`${cabin.name} has no seats, so it can't be edited here.`);
+    }
 
     const firstRow = dto.firstRow ?? current.firstRow;
     const lastRow = dto.lastRow ?? current.lastRow;
@@ -371,8 +560,12 @@ export class FlightsService {
     const taken = cabin.seats.filter((seat) => outsideRange(seat) && TAKEN_SEATS.includes(seat.availability));
     if (taken.length) {
       const labels = taken.slice(0, 10).map((seat) => `${seat.row}${seat.column}`);
+      let overflowSuffix = '';
+      if (taken.length > 10) {
+        overflowSuffix = ', ...';
+      }
       throw new ConflictException(
-        `Can't remove those rows: ${taken.length} seat(s) are held or booked (${labels.join(', ')}${taken.length > 10 ? ', ...' : ''}).`,
+        `Can't remove those rows: ${taken.length} seat(s) are held or booked (${labels.join(', ')}${overflowSuffix}).`,
       );
     }
 
@@ -385,7 +578,6 @@ export class FlightsService {
         {
           ...editableFilter(flight._id),
           $and: [
-            // Atomic with the write: no seat in the rows being removed was held or booked after we read the flight
             {
               cabins: {
                 $elemMatch: {
@@ -401,7 +593,6 @@ export class FlightsService {
                 },
               },
             },
-            // ...and no other cabin took any of the new rows
             {
               cabins: {
                 $not: {
@@ -416,19 +607,21 @@ export class FlightsService {
       )
       .lean<FlightRecord>()
       .exec();
-    if (!updated) throw flightChangedError();
+    if (!updated) {
+      throw flightChangedError();
+    }
 
     return this.toResponse(updated);
   }
 
-  /**
-   * FLT-04/05/06: the flight exists (404), belongs to the moderator's airline (403/404, checked before revealing its
-   * state), is Scheduled and hasn't departed yet (409).
-   */
   private async findEditableFlight(flightId: string, moderatorId: string): Promise<FlightRecord> {
-    if (!isValidObjectId(flightId)) throw new NotFoundException(FLIGHT_NOT_FOUND);
+    if (!isValidObjectId(flightId)) {
+      throw new NotFoundException(FLIGHT_NOT_FOUND);
+    }
     const flight = await this.flightModel.findById(flightId).lean<FlightRecord>().exec();
-    if (!flight) throw new NotFoundException(FLIGHT_NOT_FOUND);
+    if (!flight) {
+      throw new NotFoundException(FLIGHT_NOT_FOUND);
+    }
 
     await this.airlinesService.findOwnedAirline(flight.airlineId.toString(), moderatorId);
 
@@ -446,11 +639,7 @@ export class FlightsService {
     return toFlightResponse(flight, zones.departure, zones.arrival);
   }
 
-  /**
-   * FLT-02/FLT-03: both airports must be in the predefined list, and their cities need an IANA time zone,
-   * otherwise local times can't be converted to UTC.
-   */
-  private async airportTimeZones(departureId: string, arrivalId: string): Promise<{ departure: string; arrival: string }> {
+  private async airportTimeZones(departureId: string, arrivalId: string): Promise<AirportTimeZones> {
     const airports = await this.airportModel
       .find({ _id: { $in: [departureId, arrivalId] } })
       .select('cityId')
@@ -464,7 +653,9 @@ export class FlightsService {
 
     const zoneOf = (airportId: string, label: string) => {
       const airport = airports.find((candidate) => candidate._id.toString() === airportId);
-      if (!airport) throw new BadRequestException(`${label} airport is not in the airport list (GET /api/airports).`);
+      if (!airport) {
+        throw new BadRequestException(`${label} airport is not in the airport list (GET /api/airports).`);
+      }
       const timeZone = cities.find((city) => city._id.toString() === airport.cityId?.toString())?.timeZone;
       if (!timeZone) {
         throw new BadRequestException(`${label} airport's city has no time zone set, so its local time can't be converted.`);
@@ -475,9 +666,6 @@ export class FlightsService {
     return { departure: zoneOf(departureId, 'Departure'), arrival: zoneOf(arrivalId, 'Arrival') };
   }
 
-  // FLT-03: one flight number per airline per local departure date (local to the departure airport).
-  // Cancelled flights don't count, so a cancelled flight's number can be reused that day.
-  // When editing (FLT-05), the flight being edited is excluded so it doesn't clash with itself.
   private async assertNumberFreeOnLocalDate(
     airlineId: Types.ObjectId,
     number: string,
@@ -486,16 +674,19 @@ export class FlightsService {
     excludeFlightId?: Types.ObjectId,
   ) {
     const { start, end } = localDayBoundsUtc(departureAt, timeZone);
-    const taken = await this.flightModel
-      .exists({
-        ...(excludeFlightId ? { _id: { $ne: excludeFlightId } } : {}),
-        airlineId,
-        number,
-        status: { $ne: FlightStatus.CANCELLED },
-        'departure.timestamp': { $gte: start, $lt: end },
-      })
-      .exec();
-    if (taken) throw this.duplicateNumberError(number, departureAt, timeZone);
+    const existsFilter: Record<string, unknown> = {
+      airlineId,
+      number,
+      status: { $ne: FlightStatus.CANCELLED },
+      'departure.timestamp': { $gte: start, $lt: end },
+    };
+    if (excludeFlightId) {
+      existsFilter._id = { $ne: excludeFlightId };
+    }
+    const taken = await this.flightModel.exists(existsFilter).exec();
+    if (taken) {
+      throw this.duplicateNumberError(number, departureAt, timeZone);
+    }
   }
 
   private duplicateNumberError(number: string, departureAt: Date, timeZone: string) {
@@ -504,7 +695,6 @@ export class FlightsService {
   }
 }
 
-// FLT-03/FLT-05: arrival strictly after departure (both UTC), and departure still in the future
 function assertSchedule(departureAt: Date, arrivalAt: Date): void {
   if (arrivalAt <= departureAt) {
     throw new BadRequestException('Arrival must be after departure (compared in UTC).');
@@ -514,21 +704,14 @@ function assertSchedule(departureAt: Date, arrivalAt: Date): void {
   }
 }
 
-// FLT-05: true once any seat in any cabin is held or booked
 function hasTakenSeat(flight: FlightRecord): boolean {
   return flight.cabins.some((cabin) => cabin.seats.some((seat) => TAKEN_SEATS.includes(seat.availability)));
 }
 
-// Only a Scheduled flight that hasn't departed can be changed (FLT-05, FLT-30)
 function editableFilter(flightId: Types.ObjectId) {
   return { _id: flightId, status: FlightStatus.SCHEDULED, 'departure.timestamp': { $gt: new Date() } };
 }
 
-/**
- * FLT-05 as one atomic update stage: in the named cabin keep the seats inside firstRow..lastRow (with their current
- * availability, so a seat held meanwhile stays held), append the seats of the new rows and set the price.
- * Other cabins are left as they are.
- */
 export function resizeCabinStage(name: string, firstRow: number, lastRow: number, addedSeats: Seat[], seatPrice: number) {
   const keptSeats = {
     $filter: {
@@ -544,7 +727,6 @@ export function resizeCabinStage(name: string, firstRow: number, lastRow: number
           input: '$cabins',
           as: 'cabin',
           in: {
-            // $cond: [if this is the cabin, the updated cabin, otherwise unchanged]
             $cond: [
               { $eq: ['$$cabin.name', name] },
               {
@@ -562,7 +744,7 @@ export function resizeCabinStage(name: string, firstRow: number, lastRow: number
   };
 }
 
-export function toFlightResponse(flight: FlightRecord, departureZone: string, arrivalZone: string): FlightResponseDto {
+function toFlightResponse(flight: FlightRecord, departureZone: string, arrivalZone: string): FlightResponseDto {
   return {
     id: flight._id.toString(),
     airlineId: flight.airlineId.toString(),
@@ -581,13 +763,18 @@ export function toFlightResponse(flight: FlightRecord, departureZone: string, ar
       timeZone: arrivalZone,
     },
     maxBagWeight: flight.maxBagWeight,
-    cabins: flight.cabins.map((cabin) => ({
-      name: cabin.name,
-      seatPrice: cabin.seatPrice,
-      ...(cabin.freeBagCount !== undefined ? { freeBagCount: cabin.freeBagCount } : {}),
-      freeBagWeight: cabin.freeBagWeight,
-      seatCount: cabin.seats.length,
-      availableSeats: cabin.seats.filter((seat) => seat.availability === SeatAvailability.AVAILABLE).length,
-    })),
+    cabins: flight.cabins.map((cabin) => {
+      const cabinDto = {
+        name: cabin.name,
+        seatPrice: cabin.seatPrice,
+        freeBagWeight: cabin.freeBagWeight,
+        seatCount: cabin.seats.length,
+        availableSeats: cabin.seats.filter((seat) => seat.availability === SeatAvailability.AVAILABLE).length,
+      };
+      if (cabin.freeBagCount !== undefined) {
+        return { ...cabinDto, freeBagCount: cabin.freeBagCount };
+      }
+      return cabinDto;
+    }),
   };
 }

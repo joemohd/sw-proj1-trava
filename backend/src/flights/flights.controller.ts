@@ -21,6 +21,11 @@ import { UserRole } from '../database/schemas/user.schema.js';
 import { CreateCabinDto, CreateFlightDto } from './dto/create-flight.dto.js';
 import { FlightBookingsQueryDto, FlightBookingsReportDto } from './dto/flight-bookings-report.dto.js';
 import { FlightResponseDto } from './dto/flight-response.dto.js';
+import {
+  ListMyFlightsQueryDto,
+  ModeratorFlightItemDto,
+  ModeratorFlightsPageDto,
+} from './dto/list-my-flights.dto.js';
 import { UpdateCabinDto } from './dto/update-cabin.dto.js';
 import { UpdateFlightDto } from './dto/update-flight.dto.js';
 import { FlightManifestService } from './flight-manifest.service.js';
@@ -37,7 +42,36 @@ export class FlightsController {
     private readonly flightManifestService: FlightManifestService,
   ) {}
 
-  // GET /api/flights/:id/bookings (FLT-29)
+  @Get('mine')
+  @ApiOperation({
+    summary: "List your assigned airline's flights, 10 per page, filterable by status (FLT-03, FLT-30)",
+  })
+  @ApiOkResponse({ type: ModeratorFlightsPageDto })
+  @ApiBadRequestResponse({ description: 'Invalid page or status filter' })
+  @ApiForbiddenResponse({ description: 'Airline moderator access required' })
+  @ApiNotFoundResponse({ description: 'No airline assigned to this moderator' })
+  listMine(
+    @CurrentUser('id') moderatorId: string,
+    @Query() query: ListMyFlightsQueryDto,
+  ): Promise<ModeratorFlightsPageDto> {
+    return this.flightsService.listMine(moderatorId, query);
+  }
+
+  @Get('mine/:id')
+  @ApiOperation({
+    summary: "Get details of one of your airline's flights (including cancelled or departed flights)",
+  })
+  @ApiParam({ name: 'id', description: 'Flight id' })
+  @ApiOkResponse({ type: ModeratorFlightItemDto })
+  @ApiForbiddenResponse({ description: "Not a moderator, or not your airline's flight" })
+  @ApiNotFoundResponse({ description: 'Flight not found' })
+  getMineById(
+    @Param('id') flightId: string,
+    @CurrentUser('id') moderatorId: string,
+  ): Promise<ModeratorFlightItemDto> {
+    return this.flightsService.getMineById(flightId, moderatorId);
+  }
+
   @Get(':id/bookings')
   @ApiOperation({
     summary: "Your flight's Confirmed and Cancelled bookings, with seats remaining per cabin",
@@ -56,7 +90,6 @@ export class FlightsController {
     return this.flightManifestService.listBookings(flightId, moderatorId, query);
   }
 
-  // GET /api/flights/:id/passengers/export (FLT-29)
   @Get(':id/passengers/export')
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @ApiProduces('text/csv')
@@ -80,7 +113,6 @@ export class FlightsController {
     return csv;
   }
 
-  // POST /api/flights (FLT-03, FLT-04)
   @Post()
   @ApiOperation({
     summary: 'Create a Scheduled flight for your airline',
@@ -99,7 +131,6 @@ export class FlightsController {
     return this.flightsService.create(moderatorId, dto);
   }
 
-  // PATCH /api/flights/:id (FLT-05)
   @Patch(':id')
   @ApiOperation({
     summary: 'Change departure/arrival times (and airports, until a seat is held or booked) (FLT-05)',
@@ -124,7 +155,6 @@ export class FlightsController {
     return this.flightsService.update(flightId, moderatorId, dto);
   }
 
-  // POST /api/flights/:id/cancel (FLT-06)
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -141,7 +171,6 @@ export class FlightsController {
     return this.flightsService.cancel(flightId, moderatorId);
   }
 
-  // POST /api/flights/:id/cabins (FLT-04)
   @Post(':id/cabins')
   @ApiOperation({ summary: 'Add a cabin type the flight does not have yet (Scheduled flights only)' })
   @ApiParam({ name: 'id', description: 'Flight id' })
@@ -158,7 +187,6 @@ export class FlightsController {
     return this.flightsService.addCabin(flightId, moderatorId, dto);
   }
 
-  // PATCH /api/flights/:id/cabins/:cabinId (FLT-05); cabins have no _id, so :cabinId is the cabin name
   @Patch(':id/cabins/:cabinId')
   @ApiOperation({
     summary: "Change a cabin's seat price and/or row range (Scheduled flights only)",

@@ -3,7 +3,6 @@ import { Transform } from 'class-transformer';
 import { IsNotEmpty, IsString, Matches, MaxLength, ValidateIf } from 'class-validator';
 import { Trim } from '../../auth/dto/trim.transform.js';
 
-// ACC-09
 export class UpdateProfileDto {
   @ApiPropertyOptional({ maxLength: 100 })
   @Trim()
@@ -21,7 +20,12 @@ export class UpdateProfileDto {
   phoneNumber?: string;
 
   @ApiPropertyOptional({ description: 'An existing ISO 4217 currency code', example: 'USD' })
-  @Transform(({ value }) => typeof value === 'string' ? value.trim().toUpperCase() : value)
+  @Transform(({ value }) => {
+    if (typeof value === 'string') {
+      return value.trim().toUpperCase();
+    }
+    return value;
+  })
   @ValidateIf((_object, value) => value !== undefined)
   @IsString()
   @Matches(/^[A-Z]{3}$/)

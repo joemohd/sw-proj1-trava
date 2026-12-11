@@ -24,9 +24,17 @@ import {
   PASSPORT_NUMBER_PATTERN,
 } from '../flight-bookings.constants.js';
 
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+interface TransformValueParams {
+  value: unknown;
+}
 
-// FLT-19/FLT-21: one flight of the booking and the cabin to sit in
+const trim = ({ value }: TransformValueParams) => {
+  if (typeof value === 'string') {
+    return value.trim();
+  }
+  return value;
+};
+
 export class BookingSegmentDto {
   @ApiProperty({ description: 'Flight id', example: '6740c0ffee0000000000a001' })
   @IsMongoId()
@@ -35,9 +43,25 @@ export class BookingSegmentDto {
   @ApiProperty({ enum: CabinType, example: CabinType.ECONOMY })
   @IsEnum(CabinType)
   cabinName: CabinType;
+
+  @ApiPropertyOptional({
+    description:
+      'Optional seat codes (e.g. ["12A", "12B"]) aligned with seated passengers in order. When omitted, available seats are assigned automatically.',
+    type: [String],
+    example: ['12A', '12B'],
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_PASSENGERS_PER_BOOKING)
+  @IsString({ each: true })
+  @Matches(/^[1-9]\d*[A-Za-z]$/, {
+    each: true,
+    message: 'Each seat must be a row number followed by a seat letter (e.g. "12A").',
+  })
+  seats?: string[];
 }
 
-// FLT-19: one passenger; the type (adult/child/infant) is worked out from the date of birth
 export class BookingPassengerDto {
   @ApiProperty({ example: 'Mona Hassan', minLength: 1, maxLength: 100 })
   @Transform(trim)
@@ -78,7 +102,6 @@ export class BookingPassengerDto {
   extraBagWeights?: number[];
 }
 
-// FLT-19, FLT-21: one segment = one-way, two segments = round trip (outbound first)
 export class CreateFlightBookingDto {
   @ApiProperty({ type: [BookingSegmentDto], minItems: 1, maxItems: 2, description: '1 = one-way, 2 = round trip (outbound, then return)' })
   @IsArray()

@@ -1,16 +1,15 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsEnum, IsIn, IsInt, IsMongoId, IsOptional, IsString, Matches, Min } from 'class-validator';
 import { CabinType, FlightStatus, SeatAvailability, SeatType } from '../../database/schemas/flight.schema.js';
 import { AirlineCancellationTierDto } from './update-cancellation-policy.dto.js';
 
-export const FLIGHT_SORT_FIELDS = ['price', 'duration', 'departureTime'] as const;
+const FLIGHT_SORT_FIELDS = ['price', 'duration', 'departureTime'] as const;
 export type FlightSortBy = (typeof FLIGHT_SORT_FIELDS)[number];
 
-export const SORT_ORDERS = ['asc', 'desc'] as const;
+const SORT_ORDERS = ['asc', 'desc'] as const;
 export type SortOrder = (typeof SORT_ORDERS)[number];
 
-// FLT-11, FLT-12, FLT-15: query parameters for GET /api/flights/search
 export class SearchFlightsQueryDto {
   @ApiProperty({
     description: 'Departure airport id from GET /api/airports (FLT-02, FLT-11)',
@@ -146,7 +145,12 @@ export class SearchFlightsQueryDto {
   page: number = 1;
 }
 
-export class FlightSearchAirlineDto {
+export class UpcomingFlightsQueryDto extends PickType(SearchFlightsQueryDto, [
+  'adults', 'children', 'infants', 'cabin', 'minPrice', 'maxPrice', 'sortBy', 'sortOrder', 'page',
+] as const) {}
+
+export class FlightSearchAirlineDto
+ {
   @ApiProperty({ example: '665f1c2e9b1e8a0012345678' })
   id: string;
 
@@ -269,7 +273,6 @@ export class FlightSearchPassengersDto {
   seatsRequired: number;
 }
 
-// FLT-11, FLT-12, FLT-15: search response for one-way or round-trip flight search
 export class SearchFlightsResponseDto {
   @ApiProperty({ enum: ['one-way', 'round-trip'], example: 'one-way' })
   tripType: 'one-way' | 'round-trip';
@@ -292,7 +295,6 @@ export class SearchFlightsResponseDto {
   message: string | null;
 }
 
-// FLT-17, FLT-28: seat state on a flight details page
 export class FlightDetailsSeatDto {
   @ApiProperty({ example: 10 })
   row: number;
@@ -307,7 +309,6 @@ export class FlightDetailsSeatDto {
   availability: SeatAvailability;
 }
 
-// FLT-04, FLT-17: cabin details with price, seats remaining, baggage allowance and seat map
 export class FlightDetailsCabinDto {
   @ApiProperty({ enum: CabinType, example: CabinType.ECONOMY })
   name: CabinType;
@@ -339,7 +340,6 @@ export class FlightDetailsBaggagePolicyDto {
   maxExtraBagCount: number;
 }
 
-// FLT-17: GET /api/flights/:id full flight details response
 export class FlightDetailsResponseDto {
   @ApiProperty({ example: '665f1c2e9b1e8a0012345680' })
   id: string;

@@ -26,7 +26,6 @@ import {
 
 const CABIN_TYPE_COUNT = Object.values(CabinType).length;
 
-// FLT-04: one cabin; its seats are generated from the row range and the layout
 export class CreateCabinDto {
   @ApiProperty({ enum: CabinType, example: CabinType.ECONOMY, description: 'Each cabin type at most once per flight' })
   @IsEnum(CabinType)
@@ -94,7 +93,6 @@ export class CreateCabinDto {
   layout: string;
 }
 
-// FLT-03: body for POST /api/flights
 export class CreateFlightDto {
   @ApiProperty({ description: 'Your airline', example: '665f1c2e9b1e8a0012345678' })
   @IsMongoId()

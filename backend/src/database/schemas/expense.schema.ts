@@ -22,7 +22,6 @@ export class ActivityCategory {
     })
     name: string;
 
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: User.name,
@@ -39,7 +38,6 @@ export class ActivityCategory {
     discriminatorKey: 'expenseType'
 })
 export class Expense {
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: User.name,
@@ -66,7 +64,6 @@ export class Expense {
     })
     description: string;
 
-    // TODO: Model monetary amounts as integers representing the smallest currency unit (USD)
     @Prop({
         type: Number,
         min: 0,
@@ -83,7 +80,6 @@ export enum BookingStatus {
     CANCELLED = 'cancelled'
 }
 
-// PAY-01: Stripe PaymentIntent statuses (https://docs.stripe.com/payments/paymentintents/lifecycle)
 export enum PaymentIntentStatus {
     REQUIRES_PAYMENT_METHOD = 'requires_payment_method',
     REQUIRES_CONFIRMATION = 'requires_confirmation',
@@ -94,7 +90,6 @@ export enum PaymentIntentStatus {
     SUCCEEDED = 'succeeded'
 }
 
-// PAY-01: only the Stripe payment id, amount, currency and status are stored (never card details)
 @Schema({ _id: false })
 export class Payment {
     @Prop({
@@ -106,7 +101,6 @@ export class Payment {
     })
     paymentIntentId: string;
 
-    // Integer cents
     @Prop({
         type: Number,
         required: true,
@@ -132,7 +126,6 @@ export class Payment {
     })
     status: PaymentIntentStatus;
 
-    // Why the last attempt failed (Stripe's message), shown so the user can retry
     @Prop({ type: String, default: null, maxlength: 500 })
     lastError: string | null;
 }
@@ -144,14 +137,12 @@ export class Payment {
     minimize: true
 })
 export class Refund {
-    // PAY-03: the cancelled booking this refund belongs to, and its owner (for GET /api/refunds/:id)
     @Prop({ type: Types.ObjectId, required: true, index: true })
     bookingId: Types.ObjectId;
 
     @Prop({ type: String, enum: ['flight', 'hotel'], required: true })
     bookingType: 'flight' | 'hotel';
 
-    // FLT-27: set when the refund is for a flight change (lower fare); null for a cancellation refund
     @Prop({ type: Types.ObjectId, default: null })
     changeId: Types.ObjectId | null;
 
@@ -215,7 +206,7 @@ export class Refund {
     minimize: true,
     _id: true,
 })
-export class Booking extends Expense {
+class Booking extends Expense {
 
     @Prop({
         type: Number,
@@ -225,7 +216,6 @@ export class Booking extends Expense {
     })
     rating: number;
 
-    // TODO: Enforce the state-transition description
     @Prop({
         type: String,
         enum: Object.values(BookingStatus),
@@ -233,7 +223,6 @@ export class Booking extends Expense {
     })
     status: BookingStatus;
 
-    // PAY-01: the Stripe PaymentIntent for this booking; null until the user starts paying
     @Prop({
         type: Payment,
         default: null
@@ -246,7 +235,6 @@ export class Booking extends Expense {
 
 @Schema({ _id: false })
 export class RoomBooking {
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: Room.name,
@@ -254,7 +242,6 @@ export class RoomBooking {
     })
     roomId: Types.ObjectId;
 
-    // HTL-16: integer cents, the room's price per night at booking time
     @Prop({
         type: Number,
         min: 0,
@@ -262,7 +249,6 @@ export class RoomBooking {
     })
     pricePerNight: number;
 
-    // HTL-16: one age per guest; adults are stored as 18 (ADULT_AGE) because only children's ages (0-17) are asked for
     @Prop({
         type: [Number],
         required: true,
@@ -275,7 +261,6 @@ export class RoomBooking {
     guestAges: number[];
 }
 
-// HTL-26: a hotel moderator's reply to a review.
 @Schema({ _id: false })
 export class ReviewReply {
     @Prop({
@@ -287,7 +272,6 @@ export class ReviewReply {
     })
     text: string;
 
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: User.name,
@@ -302,9 +286,6 @@ export class ReviewReply {
     repliedAt: Date;
 }
 
-// HTL-23 / HTL-24: the single review a user may leave for a Completed hotel
-// reservation. Stored as a sub-document on its HotelBooking (one review per
-// reservation). It carries its own _id so it can be addressed via /reviews/:id.
 @Schema({ _id: true, timestamps: true })
 export class HotelReview {
     @Prop({
@@ -330,12 +311,26 @@ export class HotelReview {
     })
     reply: ReviewReply | null;
 
-    // GEN-10: hidden reviews stay visible only to their author and admins
     @Prop({
         type: Boolean,
         default: false
     })
     isHidden?: boolean;
+}
+
+@Schema({ _id: false })
+export class HotelCancellationRefund {
+    @Prop({ type: Number, required: true })
+    amount: number;
+
+    @Prop({ type: Number, required: true })
+    percent: number;
+
+    @Prop({ type: Date, required: true })
+    requestedAt: Date;
+
+    @Prop({ type: Boolean, default: false })
+    initiationFailed?: boolean;
 }
 
 @Schema({
@@ -345,8 +340,6 @@ export class HotelReview {
     _id: true
 })
 export class HotelBooking extends Booking {
-    // TODO: The backend must prevent overlapping active booking dates for each room, including concurrent booking attempts.
-    // TODO: Make sure it is a future date
     @Prop({
         type: Date,
         required: true
@@ -361,7 +354,6 @@ export class HotelBooking extends Booking {
     })
     nightsCount: number;
 
-    // HTL-18: the rooms are held until this time while the user pays; null once Confirmed
     @Prop({ type: Date, default: null })
     holdExpiresAt: Date | null;
 
@@ -378,12 +370,15 @@ export class HotelBooking extends Booking {
     })
     rooms: RoomBooking[];
 
-    // HTL-23: the user's review for this reservation (null until reviewed).
     @Prop({
         type: HotelReview,
         default: null
     })
     review: HotelReview | null;
+
+    // PAY-03: retain the amount owed even when Stripe cannot create a refund record.
+    @Prop({ type: HotelCancellationRefund, default: null })
+    cancellationRefund?: HotelCancellationRefund | null;
 }
 
 export enum PassengerType {
@@ -421,7 +416,6 @@ export class FlightSeatAssignment {
 
 @Schema({ _id: false })
 export class FlightSegment {
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: Flight.name,
@@ -436,7 +430,6 @@ export class FlightSegment {
     })
     cabinName: CabinType;
 
-    // Integer cents, copied from the cabin at booking time
     @Prop({
         type: Number,
         required: true,
@@ -496,25 +489,20 @@ export class FlightPassenger {
     extraBagWeights: number[];
 }
 
-// FLT-27: a change to another flight that costs more, waiting for the fare difference to be paid.
-// The new seats are held until holdExpiresAt; the booking keeps its current flight until the payment succeeds.
 @Schema({ _id: false })
 export class PendingFlightChange {
     @Prop({ type: Types.ObjectId, required: true })
     changeId: Types.ObjectId;
 
-    // 0 = outbound, 1 = return
     @Prop({ type: Number, required: true, min: 0, max: 1, validate: Number.isInteger })
     segmentIndex: number;
 
     @Prop({ type: FlightSegment, required: true })
     segment: FlightSegment;
 
-    // Integer cents: the booking's fare total once the change is applied
     @Prop({ type: Number, required: true, min: 0, validate: Number.isSafeInteger })
     fareTotal: number;
 
-    // Integer cents: the fare difference to pay
     @Prop({ type: Number, required: true, min: 1, validate: Number.isSafeInteger })
     amountDue: number;
 
@@ -531,13 +519,11 @@ export class PendingFlightChange {
     holdExpiresAt: Date;
 }
 
-// FLT-27: a fare difference paid for a flight change (its own Stripe PaymentIntent), kept so refunds can use it
 @Schema({ _id: false })
 export class ExtraPayment {
     @Prop({ type: String, required: true, maxlength: 255 })
     paymentIntentId: string;
 
-    // Integer cents
     @Prop({ type: Number, required: true, min: 0, validate: Number.isSafeInteger })
     amount: number;
 }
@@ -579,7 +565,6 @@ export class FlightBooking extends Booking {
     })
     passengers: FlightPassenger[];
 
-    // Integer cents
     @Prop({
         type: Number,
         required: true,
@@ -588,7 +573,6 @@ export class FlightBooking extends Booking {
     })
     fareTotal: number;
 
-    // Integer cents
     @Prop({
         type: Number,
         min: 0,
@@ -600,11 +584,9 @@ export class FlightBooking extends Booking {
     @Prop({ type: Date, default: null })
     holdExpiresAt: Date | null;
 
-    // FLT-27: a flight change waiting for its fare difference to be paid
     @Prop({ type: PendingFlightChange, default: null })
     pendingChange: PendingFlightChange | null;
 
-    // FLT-27: fare differences paid for flight changes
     @Prop({ type: [ExtraPayment], default: [] })
     extraPayments: ExtraPayment[];
 }
@@ -619,7 +601,6 @@ export class Activity extends Expense {
     @Prop({ type: Date })
     time: Date;
 
-    // TODO: Enforce security measures later to make sure that the image URLs only come from our account on whatever cloud storage service we will use
     @Prop({
         type: [String],
         default: [],
@@ -649,9 +630,6 @@ export class Activity extends Expense {
     })
     imageUrls: string[];
 
-    // TODO: Perform referential integrity checks in the backend application
-
-    // TODO: Verify that the user owns the category
     @Prop({
         type: Types.ObjectId,
         ref: ActivityCategory.name,
@@ -660,7 +638,6 @@ export class Activity extends Expense {
     })
     categoryId: Types.ObjectId;
 
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: City.name,
@@ -686,7 +663,6 @@ export class Transport extends Expense {
     })
     mode: string;
 
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: City.name,
@@ -695,7 +671,6 @@ export class Transport extends Expense {
     })
     fromCityId: Types.ObjectId;
 
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: City.name,
@@ -711,30 +686,28 @@ export class Transport extends Expense {
     flightBookingId?: Types.ObjectId;
 }
 
-export type ActivityCategoryDocument = HydratedDocument<ActivityCategory>;
-export type ActivityDocument = HydratedDocument<Activity>;
-export type TransportDocument = HydratedDocument<Transport>;
-export type RefundDocument = HydratedDocument<Refund>;
-export type HotelBookingDocument = HydratedDocument<HotelBooking>;
-export type FlightBookingDocument = HydratedDocument<FlightBooking>;
+type ActivityCategoryDocument = HydratedDocument<ActivityCategory>;
+type ActivityDocument = HydratedDocument<Activity>;
+type TransportDocument = HydratedDocument<Transport>;
+type RefundDocument = HydratedDocument<Refund>;
+type HotelBookingDocument = HydratedDocument<HotelBooking>;
+type FlightBookingDocument = HydratedDocument<FlightBooking>;
 export const ActivityCategorySchema = SchemaFactory.createForClass(ActivityCategory);
 export const ExpenseSchema = SchemaFactory.createForClass(Expense);
 export const ActivitySchema = SchemaFactory.createForClass(Activity);
 export const TransportSchema = SchemaFactory.createForClass(Transport);
-export const PaymentSchema = SchemaFactory.createForClass(Payment);
+const PaymentSchema = SchemaFactory.createForClass(Payment);
 export const RefundSchema = SchemaFactory.createForClass(Refund);
 export const HotelBookingSchema = SchemaFactory.createForClass(HotelBooking);
-export const HotelReviewSchema = SchemaFactory.createForClass(HotelReview);
-export const ReviewReplySchema = SchemaFactory.createForClass(ReviewReply);
+const HotelReviewSchema = SchemaFactory.createForClass(HotelReview);
+const ReviewReplySchema = SchemaFactory.createForClass(ReviewReply);
 export const FlightBookingSchema = SchemaFactory.createForClass(FlightBooking);
-export const BookingRoomSchema = SchemaFactory.createForClass(RoomBooking);
-export const FlightPassengerSchema = SchemaFactory.createForClass(FlightPassenger);
-export const FlightSegmentSchema = SchemaFactory.createForClass(FlightSegment);
+const BookingRoomSchema = SchemaFactory.createForClass(RoomBooking);
+const FlightPassengerSchema = SchemaFactory.createForClass(FlightPassenger);
+const FlightSegmentSchema = SchemaFactory.createForClass(FlightSegment);
 
 ExpenseSchema.index({ userId: 1, createdAt: -1 });
 
-// The expenses collection is shared by all expense types, so the unique index only covers
-// documents that have a reference; otherwise every non-flight expense would collide on null.
 FlightBookingSchema.index(
     { reference: 1 },
     { unique: true, partialFilterExpression: { reference: { $type: 'string' } } }
@@ -747,6 +720,5 @@ ActivityCategorySchema.index(
     { unique: true }
 );
 
-// HTL-18: finding a room's overlapping reservations, and expiring overdue holds
 HotelBookingSchema.index({ 'rooms.roomId': 1, status: 1 });
 HotelBookingSchema.index({ status: 1, holdExpiresAt: 1 });

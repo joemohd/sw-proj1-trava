@@ -639,3 +639,232 @@ RESPONSE: Created branch `feat/ACC-13-14-15-16-17-FLT-28` from `origin/dev` and 
 2. Added seat selection (`PATCH /api/flight-bookings/:id/seat`) in `FlightBookingsController` and `FlightBookingsService` (`FLT-28`) with atomic seat reservation on the flight and release of previous seats.
 
 ================================================
+
+STUDENT: Eyad Nader
+DATE: 2026-12-09
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: Make lib/api/server.ts server-only, confirm index.ts has no duplicate exports, commit the API client and the server helper and push. Then build page 1 (/hotels search & results), run npm run lint and npm run build in frontend/, and show the diff before committing.
+
+------------------------------------------------
+
+RESPONSE: Added import "server-only" (resolved internally by Next.js 16, no install) and verified 261 unique exports. Built /hotels as a dynamic SSR page under cacheComponents: lib/hotels/search-params.ts maps the URL (q or city/country, dates, guests, rooms, prices in cents, rating, sort, page) to criteria and back so every action preserves the search; HotelSearchForm (destination combobox, date pickers, guests/rooms with inline validation), HotelFilters (dollar price range converted to cents, minimum rating with unrated-hotel note, price/rating sort), HotelResultCard, URL pagination, skeleton, empty/error states and styles/hotels.css using design tokens only. Free-text destinations are resolved to city or country via a cached GET /api/hotels/cities. Lint and build pass.
+
+
+STUDENT: Eyad Nader
+DATE: 2026-12-09
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: Test /hotels with Playwright (installed outside the repo, using my installed Chrome) against the local stack at 1280px and 375px: empty state, Santorini search, price/sort filters, q=Egypt, check-out before check-in, min > max, scroll 600px to check content overlapping the navbar, and clicking a result card keeps the stay params. Review every screenshot, fix only bugs in my files and commit fixes separately.
+
+------------------------------------------------
+
+RESPONSE: All eight scenarios passed functionally at both widths. Screenshot review found three bugs in my files, fixed in two commits: the search button dropped out of line when a date error appeared, and the destination field never spanned its intended width (fieldClassName vs className); on mobile the full filter form pushed results ~1,150px down, so filters now collapse behind an accessible "Filters & sort" toggle (with active count), and the Refine header no longer jumps when "Clear filters" appears. The navbar "overlap" is a shared issue, not in my files: the navbar's backdrop-filter blur is missing from the served CSS, so content scrolls visibly under its 76%-opaque background; reported rather than fixed.
+
+
+STUDENT: Eyad Nader
+DATE: 2026-12-10
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: Push the two fix commits. Then build page 2, /hotels/[id]: generateMetadata with the hotel name and notFound() on 404; profile (photos, stars, address, description, amenities, rating) and policies (check-in/out times, cancellation tiers, 0% note); stay dates from the URL or a prompt to choose them; free rooms with multi-room selection and per-room adults/children (ages 0-17) validated like the backend, with a sticky summary; "Reserve & proceed to payment" sending guests to login?next and holding rooms for signed-in users, then going to the PAY branch's hotel checkout route, handling 403 unverified and 409; reviews 10 per page with replies and a Report dialog (409 already reported, guests to login, reviewer shown as "Guest"). Lint, tsc, Playwright at 1280 and 375 (seeded hotel, nadia holds 2 rooms, same room again gives 409, validation errors, guest Reserve to login, bad id to 404), review screenshots, fix bugs in my files, show the diff before committing.
+
+------------------------------------------------
+
+RESPONSE: Built /hotels/[id] as dynamic SSR with a cached hotel profile ('use cache', minutes) and uncached per-request availability inside Suspense; generateMetadata uses the hotel name and notFound() renders for missing or deactivated hotels (soft 404 with noindex, since it runs inside Suspense). Added lib/hotels/booking.ts (selection validation mirroring the backend DTO, tier wording, reviewer name fallback, PAY checkout route), lib/hotels/server-data.ts (shared cached hotel/cities), HotelProfile, HotelPoliciesPanel, RoomBooking, HotelReviews and ReportReviewDialog (the journal ReportDialog only supports posts and comments). Local holds returned 500 because the standalone Mongo container doesn't support transactions; with approval, recreated trava-local as a single-node replica set and reseeded. Playwright then passed all scenarios at both widths; screenshot review fixed a stale validation message after a 409, "0 adults"/"0 reviews" wording, an unexplained disabled "Add a child", a too-wide child-age select and raw 5xx text in the error banner.
+
+
+STUDENT: Eyad Nader
+DATE: 2026-12-10
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: In the local database only, insert a completed past hotel booking for nadia with a review and a hotel moderator reply, then test the reviews list and the Report dialog with Playwright (report once succeeds, report again gives 409 "already reported", guest goes to login) and fix bugs in my files.
+
+------------------------------------------------
+
+RESPONSE: Inserted three completed LOCAL TEST stays with reviews (one with a moderator reply, one hidden by an admin) into trava-local. Playwright passed at 1280 and 375: the list with reply, guest Report to login with next, empty-reason validation, a successful report, 409 already reported, and Escape closing the dialog. Fixed one issue: users could report their own review, so the Report action is now hidden on the signed-in user's own review. The only console error was a missing /favicon.ico in the shared app.
+
+
+STUDENT: Eyad Nader
+DATE: 2026-12-10
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: New branch fix/HTL-hotels-backend-gaps from dev with 6 additive backend changes for the hotels frontend: reviewer names on hotel reviews, exclude hidden reviews, booking detail with holdExpiresAt/refund/per-room details, a pendingPayment group in the reservations list, daysBeforeCheckIn next to daysBefore in hotel policies, and reviewCount plus city/country names on hotel details. DTOs, Swagger, openapi.yaml (add only), tests, full backend test suite, lint and build, verify on the local database, show the diff before committing.
+
+------------------------------------------------
+
+RESPONSE: Implemented all six as additive changes. Reviews populate fullName/status (deactivated accounts show "Deleted user" with a null id, ACC-12) and filter review.isHidden in the list and counts (GEN-10); hotel details add city, country and reviewCount; reservation summaries add holdExpiresAt and per-room number/type/pricePerNight/adults/childAges/price, the detail adds the cancellation refund, and the list adds a pendingPayment group for holds still inside their 10 minutes; hotel policy tiers add daysBeforeCheckIn. Split HotelDetailsResponseDto into a shared base so the moderator response and the generated openapi.yaml stay unchanged apart from added lines (+73, no removals). Added 15 unit tests; 761 unit tests, 9 e2e tests (against a local replica-set database), lint (no new findings) and build pass; verified every field against the local database.
+
+================================================
+
+STUDENT: Eyad Nader
+DATE: 2026-12-10
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: Pages 3 and 4, ahead of payments PR #51: new branch feature/HTL-hotels-pay from feature/HTL-hotels-frontend with origin/feature/PAY-payments-frontend merged in (local only; stop if conflicts touch their files). Build /bookings/hotels/[id]/pay and /bookings/hotels/[id]/confirmation as thin pages reusing their components per section 3 of the spec, and switch Reserve to /pay. Test with Playwright: pay with 4242 -> Confirmed + reference; declined 0002 -> error + retry; hold expiry -> payment disabled. Never print or store the Stripe keys. Show the diff before committing; push but no PR yet.
+
+------------------------------------------------
+
+RESPONSE: The merge had one conflict (lib/routes.ts, both sides added ROUTES helpers); stopped, asked, and kept both blocks. Their checkout and confirmation views lacked the hotel summary, early countdown and booking reference, so with approval I composed their parts (StripePaymentForm, ProviderPoliciesCard, payment API, helpers, payments.css) into HotelCheckoutView and HotelConfirmationView without editing their files. Added useHold (re-reads the deadline when the tab becomes visible) and StaySummary; Reserve and both "Complete payment" links now go to /bookings/hotels/[id]/pay. Lint, tsc and build pass. The Stripe keys in the environment were placeholders that Stripe rejected, so Playwright ran with only Stripe.js and /api/payments stubbed (real backend, database, holds and policies): all scenarios passed at 1280 and 375, with and without the backend PR #52 fields. The run against real Stripe test mode is still to be done.
+
+================================================
+
+STUDENT: Eyad Nader
+DATE: 2026-12-10
+AGENT: Claude Code
+
+------------------------------------------------
+
+PROMPT: Two leftover checks from the spec on the local stack. ACC-02: create an unverified LOCAL TEST user in trava-local only, try to reserve a room, expect the 403 "verify your email" banner with a recovery link and no hold. GEN-16: keyboard-only Playwright pass over the search form and date pickers, room selection and child ages, the Report, cancel and review delete dialogs and the star rating; check visible focus, Escape closing dialogs and focus returning to the opener. Fix bugs in my files, committing pages 1/2/5/6 on feature/HTL-hotels-frontend and merging it into feature/HTL-hotels-pay. Show the diff before committing.
+
+------------------------------------------------
+
+RESPONSE: ACC-02 already worked. The keyboard pass found focus being lost whenever the focused control was disabled, removed or unmounted: failed Reserve, adding/removing children, Report Cancel/Send, after cancelling a reservation, posting/editing/deleting a review, and accepting the policies on /pay. Fixed by keeping pending buttons focusable, keeping the Report dialog mounted, and moving focus to the next logical element. Also fixed dialogs that couldn't reopen after Escape during a failing request, and added a scroll offset so the fixed navbar never covers the focused control. All checks pass at 1280 and 375. Reported, not changed (shared files): DatePicker doesn't move focus into the calendar and loses its Tab stop after changing month with the header buttons; /verify-email says "This link did not work" when opened without a token.
+
+================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Mohamed Ali
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related Requirement: ITN-01..ITN-28 (analysis for the Milestone 2 itineraries frontend; no code written)
+Prompt:
+go throgh the whaole project to fully understand what we are building , focus on the the itineraire cmponents couse this ia the part of the project i am implementing , i have implemented it in the backend in milestone_1 and now i should implement it in the frontend as asked in milestone_2 of the project, take your time i dont mind but when we start to implement i do not want any mistakes or misunderstanding
+@docs/project-description.md @docs/milestone-2.md @docs/milestone-1.md
+How the output was used:
+Claude read the project description, both milestone documents, SPEC.md and the functional requirements, my itineraries backend module (controllers, DTOs, constants and services), and the existing frontend (the journal pages as the reference implementation, the UI kit, the API client, routes and the design-system docs). It explained what the itineraries frontend must cover, the Milestone 2 rendering strategy for each itinerary page (public detail = cached/static, search and private pages = dynamic), and how the frontend has to follow the backend contract exactly (every change returns the whole itinerary, money in major units with at most 2 decimals, 1-based day positions, null clears an optional activity field, linked bookings stay in USD). I used this as the plan for the next prompt. No files were changed in this step.
+================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Mohamed Ali
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related Requirement: ITN-01, ITN-03, ITN-05, ITN-07..ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-20, ITN-21, ITN-25..ITN-28, GEN-05, GEN-08, GEN-09, GEN-13, ACC-10, ACC-19, PAY-04
+Prompt:
+do what you recommend and see that is not break the instructions of the project or the milestone , i also got a spec fom my team leader as follows , read it and retell me what we have got to do :
+[Followed by my team leader's pasted spec for the Itineraries frontend module: required pre-reading (AGENTS.md, frontend/AGENTS.md, SPEC.md, the functional requirements, the Milestone 2 rendering table, the image upload rules, the backend itinerary controllers and DTOs, the journal pages as the reference implementation, the UI kit and the design skills); exact API types and wrappers for every itinerary endpoint; new routes newItinerary, myItinerary(id) and editItinerary(id); six pages (/itineraries, /itineraries/[id], /itineraries/mine, /itineraries/new, /itineraries/mine/[id], /itineraries/mine/[id]/edit); security rules (no tokens in browser storage, always apiFetch with cookies, guests go through loginWithNext, show the backend's validation errors); and a checklist (design tokens only, PublicShell or AuthenticatedShell, inline validation, a confirmation before every destructive action, skeletons, retry, empty states, toasts, responsive layout, accessibility, requirement IDs in comments and commits, lint and build passing).]
+How the output was used:
+Claude restated the spec, then implemented it on feat/ITN-itineraries-frontend:
+- Backend (small additions to my Milestone 1 module): a public GET /api/itineraries/currencies for the currency pickers (ITN-18), and public search now rejects minDays > maxDays with a 400. Tests were added for both; the itinerary tests pass. Three older backend spec files (itinerary-rules, itinerary-pdf, exchange-rate.service) fail the same way on a clean dev, so they were left unchanged.
+- frontend/lib/api/itineraries.ts rewritten so its types match the backend DTOs exactly, with a wrapper for every itinerary endpoint (including the PDF download as a file); old export names kept for existing callers. New routes added to frontend/lib/routes.ts.
+- The six pages under frontend/app/itineraries/ and their components under frontend/components/itineraries/: public search (SSR, filters in the URL, pagination), public detail (cached with cacheLife/cacheTag, metadata, not-found page, clone and report), my itineraries list, new itinerary form, the private dossier (with PDF, visibility and delete), and the planner (days with move/undo, activities with photos, budget entries, transport costs, linked bookings, budget panel with currency switch, hotel and flight search launchers). Every change refreshes the public page's cache through a server action. Styling lives in frontend/styles/itineraries.css using design tokens only.
+- Fixed two existing bugs outside the module: the dashboard itinerary card compared visibility with "Public" (the API returns "public") and now links to the private itinerary page, and the landing page read a cities field the public itinerary does not have (now uses cityGroups).
+Checks run: npm run lint clean and npm run build passing in frontend; backend build passing.
+My review: I went through the changes against my team leader's spec and the milestone rules before keeping them. Once I had my backend/.env set up and access to the team database, I ran both servers on my machine and opened the pages myself (that is how I learned that cloning is a button on the itinerary page, not part of search). I kept the design and the structure as they are, and I can explain how each page loads its data and why the public detail page is cached while the private ones are not.
+================================================
+
+================================================
+Date: 2026-12-10
+Student: Ahmed Mohamed Ali
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related Requirement: ITN-01, ITN-03, ITN-05, ITN-07..ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-20, ITN-21, ITN-25, ITN-26, ITN-28, GEN-13, ACC-19
+Prompt:
+can you do all the test and evaluation and report me
+How the output was used:
+Claude tested the itineraries module end to end against the team database with the seeded demo travellers, using scripts kept outside the repository (they are not part of the submission):
+- API test through the frontend's /api proxy: 67 checks, all passing. Covered public search and filters, the public detail and currency conversion, create/edit/delete for itineraries, days, activities, budget entries and transport costs, reorder and undo, photo upload to Cloudinary and removal, the budget summary in USD and EUR, the hotel and flight launchers, the PDF, cloning, and access rules (another user gets 404 on my private itinerary; private itineraries are hidden from public pages and cannot be cloned). Two first-run failures were wrong expectations in the test script, not app bugs.
+- Browser test in headless Chrome: 40 checks, all passing, as a guest, as two travellers and at phone width (390px, no horizontal scrolling). Confirmed that auth cookies are httpOnly and nothing is kept in localStorage or sessionStorage (ACC-19).
+- Bug found and fixed: the flight search drawer said "1 travelers"; it now uses the singular for one traveller.
+- Not tested: linking a real booking (the demo travellers have no confirmed bookings), submitting a report (it would create a real moderation case), uploading a photo by clicking in the planner (tested through the API), and the 60-day limit.
+- All test data (titled "[TEST] ...") was deleted afterwards.
+The test run also showed that my PC is close to its memory limit (the Next.js dev server crashed twice with "memory allocation failed"); this is a machine issue, not a code issue.
+My review: I read the full test report, including which first-run failures were mistakes in the test script rather than app bugs (for example, the publish message says "published" while the test looked for "public"). I agreed with leaving booking linking and report submission for a manual check later, because the demo accounts have no confirmed bookings and a real report would land in the admins' moderation queue. I kept the "1 traveler" fix.
+================================================
+
+================================================
+Date: 2026-12-11
+Student: Eyad Azab
+Tool: Claude Code (desktop app, Claude Opus 5.5)
+Related Requirement: FLT-23, FLT-25, FLT-26, FLT-27, FLT-28, PAY-01, PAY-03, PAY-04, ACC-10, ACC-11, ACC-19, GEN-02..GEN-06, GEN-11, GEN-13..GEN-17
+Prompt:
+[My team leader's spec for Part 2 of the Flights frontend module: pre-reading (AGENTS.md, frontend/AGENTS.md, SPEC.md sections 2, 4 and 7, the functional requirements, the Milestone 2 rendering table, the flight-bookings, flights and payments backend controllers and DTOs, the existing frontend API layer and UI kit, the design skills); owned paths frontend/app/bookings/flights/**, frontend/components/flight-bookings/** and frontend/lib/api/flight-bookings.ts so it doesn't clash with the teammate building search and checkout; four pages: My Flight Bookings, booking detail with e-ticket, cancellation and refund status, interactive seat selection, and change flight/date with fare-difference payment or refund; hard rules on airport-local times, USD cents, ownership and no tokens in browser storage; lint and build must pass.]
+How the output was used:
+Claude implemented it on feat/FLT-flight-bookings-frontend:
+- frontend/lib/api/flight-bookings.ts: typed wrappers for seat selection (PATCH /seat, batch form), change flight (PATCH /change-flight with the changed / payment_required outcomes) and GET /api/refunds/:id, plus re-exports of the existing booking, e-ticket, quote and cancel calls. New route flightBookingChange(id) in lib/routes.ts.
+- /bookings/flights (was a redirect to /bookings): Upcoming / Past / Cancelled tabs with counts, each group paged on its own (10 per page, state in the URL), cards with every leg in airport-local time, status, party size, cabin, USD total, and complete-payment / e-ticket actions.
+- /bookings/flights/[id]: the existing detail view and cancel dialog were moved from components/bookings/flights into components/flight-bookings and extended: passenger table (type, date of birth, passport, extra bags, seat per flight), fare summary, actions for e-ticket, seats, change and cancel, a banner for an unpaid flight change, the airline tier that applies in the cancel dialog, and refund status cards with refresh after a cancellation or a cheaper change.
+- /bookings/flights/[id]/seats: seat map built from the booked cabin's seats (rows, columns, aisle gaps, legend, arrow-key navigation, aria-labels), passenger picker (infants shown as lap infants), swapping seats inside the party, saving all changes in one request, and reloading the map on a 409.
+- /bookings/flights/[id]/change: choose the flight (outbound before return), pick a date, see same-airline same-cabin alternatives with the fare difference, confirm in a dialog, then either show the refund or pay the difference with the existing FlightStripePaymentForm and re-read the booking until the backend has applied the change.
+Checks run: eslint clean on the new files and npm run lint clean; npm run build compiles all four routes. The build on dev currently fails on an unrelated import in components/bookings/MyBookingsView.tsx (hotelCheckoutHref is not exported by lib/hotels/booking.ts); it was patched locally only to check the build and left unchanged.
+End-to-end test (prompt: "test everything"): Claude ran the backend against a separate local database with seeded bookings and clicked through all four pages in the browser, including a cancellation, a seat conflict (a seat taken in the database just before saving), a cheaper flight change and 375px phone width. It found and fixed: refund cards without styles (payments.css not loaded), "Pending payment hold" on expired unpaid bookings, a seat draft that kept retrying a seat someone else took after a 409, "is being refunded" shown when the refund had failed, flight numbers written two ways in the change dialog, and a 19px sideways overflow on the change page. Not tested: paying a fare difference and real refunds, because only a placeholder Stripe key was available.
+My review: [what you checked yourself]
+================================================
+================================================
+
+Date: 2026-12-11
+Student: Youssef Mohamed
+Tool: Codex
+Related Requirement: ACC-11, FLT-21, FLT-22, GEN-10, GEN-16, HTL-11, HTL-18, HTL-24
+Prompt: Fix the frontend UX audit findings except adding the profile route or forgot-password functionality. Preserve code cleanliness and single sources of truth; do not test in the browser.
+How the output was used: Implemented the scoped UX fixes and added the administrator-only content preview and rating consistency changes needed to support them.
+
+================================================
+
+Date: 2026-12-11
+Student: Youssef Mohamed
+Tool: Codex
+Related Requirement: FLT-11, FLT-12, FLT-15, HTL-11, GEN-05, GEN-16
+Prompt: Show available Flights and Hotels results on entry and narrow the results automatically only when dependent criteria are valid. Remove the misleading initial “One-way” label and duplicate route/date prompts.
+How the output was used: Added the public upcoming-flights query with the existing cabin/availability matcher, default hotel stay dates, shared debounced navigation, and a regression test for flight discovery and fare filtering.
+
+================================================
+
+DATE: 2026-12-11
+STUDENT: Youssef Mohamed
+Tool: Google Antigravity
+
+------------------------------------------------
+
+PROMPT: Let's change the convention. I want to use interfaces across the codebase instead on inline. Can you do that for me? Find all inline interfaces and make them explicit.
+
+------------------------------------------------
+
+RESPONSE:
+
+All inline object types across both `frontend/` and `backend/` have been refactored into explicit named `interface` declarations, and the convention is now documented in [AGENTS.md](file:///Users/joemohd/Projects/trava/AGENTS.md#L26).
+
+### Summary
+- **Documentation**: Added the TypeScript interface rule to [AGENTS.md](file:///Users/joemohd/Projects/trava/AGENTS.md#L26) covering hook state (`useState<...>`), component props, function parameters, return types, and nested object shapes across both apps.
+- **Frontend (`122` files)**: Converted all inline object types (`270` total—including `useState`, component props, API client types, helpers, and nested shapes, such as [MyPostsView.tsx](file:///Users/joemohd/Projects/trava/frontend/components/journal/mine/MyPostsView.tsx) and [layout.tsx](file:///Users/joemohd/Projects/trava/frontend/app/(auth)/layout.tsx)) into named interfaces with no runtime behavior changes.
+- **Backend (`74` files)**: Converted all inline object types (`273` total across services, controllers, DTOs, helpers, and tests) into named interfaces while preserving all exported type names.
+
+### Verification
+- **Inline object type AST audit (`frontend` + `backend`)**: `0 files, 0 inline object types` remaining.
+- **Frontend typecheck** (`tsc -p frontend/tsconfig.json --noEmit`): passed (`0` errors).
+- **Frontend lint** (`npm --prefix frontend run lint`): passed (`0` errors, `21` pre-existing warnings).
+- **Backend build** (`npm --prefix backend run build`): passed (`0` errors).
+- **Backend lint** (`npm --prefix backend run lint`): passed (`0` errors, `44` pre-existing warnings).
+- **Backend unit tests** (`npm --prefix backend test`): **55/55 test files, 767/767 tests passed**.
+
+All checks are complete and the checklist is updated. Let me know if you'd like to review any specific files or run a full Next.js production build as well.
+
+================================================
+
+Date: 2026-12-11 | Student: joemohd | Tool: Codex | Requirements: HTL-21, PAY-03, ACC-02, ACC-07–12, GEN-03/16
+Prompt: “Okay work on all issues to fix them. Remember to not break the UI.”
+Used to implement the findings in the user-flow analysis, keeping Trava’s existing component library and visual system.
+================================================
+Date: 2026-12-11 | Student: joemohd | Tool: Codex | Requirements: GEN-07, GEN-10, FLT-06, FLT-29
+Prompt: Verify and finish audit findings MED-20–MED-30 and LOW-01–LOW-14, run final typechecks, lint and build, and do not use the browser.
+Used to complete remaining usability fixes, including readable audit targets, moderation context links, and the flight cancellation impact count.
+================================================
+
+================================================
+DATE: 2026-12-11
+STUDENT: Youssef Mohamed
+TOOL: Codex
+REQUIREMENTS: GEN-12, ACC-05, FLT-22, HTL-18, HTL-23, PAY-01, ITN-18, BLG-09
+================================================
+PROMPT: “I want a lot of seeded data. Use this as your guide as to not under-do them.” A course evaluation seed-list CSV was provided.
+RESPONSE USED FOR: Extending the seed with a date-scoped evaluation database, named travel and community fixtures, and optional preparation through the existing Stripe test and FX integrations.

@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { ProviderStatus } from '../../database/schemas/provider.schema.js';
 
-// FLT-01: public profile; no moderator account or private configuration.
 export class AirlineProfileDto {
   @ApiProperty()
   id: string;
@@ -13,4 +13,9 @@ export class AirlineProfileDto {
 
   @ApiProperty()
   logoUrl: string;
+}
+
+export class MyAirlineProfileDto extends AirlineProfileDto {
+  @ApiProperty({ enum: ProviderStatus, example: ProviderStatus.ACTIVE })
+  status: ProviderStatus;
 }

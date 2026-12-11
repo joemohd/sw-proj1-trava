@@ -5,7 +5,6 @@ import { AdminAction, AuditTargetType } from '../../database/schemas/audit-log.s
 
 const ISO_DATE_OR_DATETIME = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})?)?$/;
 
-// GEN-07: query for GET /api/admin/audit-logs
 export class ListAuditLogsQueryDto {
   @ApiPropertyOptional({ description: 'Page number (10 items per page)', default: 1, minimum: 1 })
   @IsOptional()
@@ -58,7 +57,6 @@ export class AuditActorDto {
   email: string;
 }
 
-// GEN-07: one audit log record
 export class AuditLogEntryDto {
   @ApiProperty({ example: '665f1c2e9b1e8a0012345690' })
   id: string;
@@ -78,6 +76,9 @@ export class AuditLogEntryDto {
   @ApiProperty({ example: '665f1c2e9b1e8a0012345672' })
   targetId: string;
 
+  @ApiPropertyOptional({ type: String })
+  targetLabel?: string;
+
   @ApiProperty({ nullable: true, type: String, example: 'Spam content removed' })
   reason: string | null;
 
@@ -88,7 +89,6 @@ export class AuditLogEntryDto {
   createdAt: Date;
 }
 
-// GEN-05, GEN-07: paginated list of audit logs (page size 10)
 export class AuditLogsPageDto {
   @ApiProperty({ type: [AuditLogEntryDto] })
   items: AuditLogEntryDto[];

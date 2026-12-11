@@ -4,6 +4,16 @@ import { CabinType } from '../database/schemas/flight.schema.js';
 import { ItineraryVisibility } from '../database/schemas/itinerary.schema.js';
 import { ItinerarySearchService } from './itinerary-search.service.js';
 
+interface MockItinerariesService {
+  findOwned: ReturnType<typeof vi.fn>;
+}
+
+interface MockItineraryPresenter {
+  cityNames: ReturnType<typeof vi.fn>;
+  cityRef: ReturnType<typeof vi.fn>;
+  groupsOf: ReturnType<typeof vi.fn>;
+}
+
 const chainQuery = (result: unknown) => {
   const q: Record<string, ReturnType<typeof vi.fn>> = {
     exec: vi.fn().mockResolvedValue(result),
@@ -23,12 +33,8 @@ describe('ItinerarySearchService (ITN-25, ITN-26)', () => {
   const lgwAirportId = new Types.ObjectId();
 
   let airportModel: Record<string, ReturnType<typeof vi.fn>>;
-  let itinerariesService: { findOwned: ReturnType<typeof vi.fn> };
-  let presenter: {
-    cityNames: ReturnType<typeof vi.fn>;
-    cityRef: ReturnType<typeof vi.fn>;
-    groupsOf: ReturnType<typeof vi.fn>;
-  };
+  let itinerariesService: MockItinerariesService;
+  let presenter: MockItineraryPresenter;
   let service: ItinerarySearchService;
 
   beforeEach(() => {

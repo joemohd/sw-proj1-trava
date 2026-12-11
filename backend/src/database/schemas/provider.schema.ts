@@ -15,7 +15,6 @@ export enum RoomStatus {
 
 @Schema({ _id: false })
 export class DaysBeforeService {
-    // inclusive
     @Prop({
         type: Number,
         required: true,
@@ -24,7 +23,6 @@ export class DaysBeforeService {
     })
     startDay: number;
 
-    // exclusive, may be null for open-ended intervals
     @Prop({
         type: Number,
         default: null,
@@ -57,7 +55,6 @@ export class CancellationPolicy {
 
 @Schema({ _id: false })
 export class BagPolicy {
-    // TODO: Model monetary amounts as integers representing the smallest currency unit (USD)
     @Prop({
         type: Number,
         required: true,
@@ -75,7 +72,6 @@ export class BagPolicy {
     maxExtraBagCount: number;
 }
 
-// Time is stored as minutes after midnight
 @Schema({ _id: false })
 export class CheckingPolicies {
     @Prop({
@@ -119,9 +115,7 @@ export class Provider {
         required: true
     })
     status: ProviderStatus;
-    // TODO: Perform referential integrity checks in the backend application
 
-    // TODO: Make sure that the user is a moderator in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: User.name,
@@ -146,7 +140,6 @@ export class Provider {
     })
     description?: string;
 
-    // TODO: Auto-calculated upon new reviews
     @Prop({
         type: Number,
         min: 0,
@@ -161,7 +154,9 @@ export class Provider {
         required: function (this: Provider) { return this.providerType === 'airline'; },
         validate: [{
             validator: (value: string) => {
-                if (!value) return true;
+                if (!value) {
+                  return true;
+                }
 
                 try {
                     const parsed = new URL(value);
@@ -219,7 +214,6 @@ export class Airline extends Provider {
     _id: true
 })
 export class Hotel extends Provider {
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: City.name,
@@ -236,7 +230,6 @@ export class Hotel extends Provider {
     })
     address: string;
 
-    // TODO: Enforce security measures later to make sure that the image URLs only come from our account on whatever cloud storage service we will use
     @Prop({
         type: [String],
         default: [],
@@ -306,7 +299,7 @@ export class Hotel extends Provider {
     @Prop({
         type: CheckingPolicies
     })
-    checkingPolicy?: CheckingPolicies; // HTL-09: configured separately after profile creation.
+    checkingPolicy?: CheckingPolicies;
 }
 
 @Schema({
@@ -316,7 +309,6 @@ export class Hotel extends Provider {
     minimize: true
 })
 export class RoomType {
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: Hotel.name,
@@ -336,14 +328,12 @@ export class RoomType {
 
 @Schema({ _id: false })
 export class BlockedDateRange {
-    // inclusive
     @Prop({
         type: Date,
         required: true
     })
     startDate: Date;
 
-    // exclusive
     @Prop({
         type: Date,
         required: true
@@ -358,7 +348,6 @@ export class BlockedDateRange {
     minimize: true
 })
 export class Room {
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: Hotel.name,
@@ -374,7 +363,6 @@ export class Room {
     })
     number: number;
 
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: RoomType.name,
@@ -398,7 +386,6 @@ export class Room {
     })
     maxOccupancy: number;
 
-    // TODO: Model monetary amounts as integers representing the smallest currency unit (USD)
     @Prop({
         type: Number,
         required: true,
@@ -448,17 +435,17 @@ export class Room {
     status: RoomStatus;
 }
 
-export type ProviderDocument = HydratedDocument<Provider>;
-export type AirlineDocument = HydratedDocument<Airline>;
-export type HotelDocument = HydratedDocument<Hotel>;
-export type RoomTypeDocument = HydratedDocument<RoomType>;
-export type RoomDocument = HydratedDocument<Room>;
+type ProviderDocument = HydratedDocument<Provider>;
+type AirlineDocument = HydratedDocument<Airline>;
+type HotelDocument = HydratedDocument<Hotel>;
+type RoomTypeDocument = HydratedDocument<RoomType>;
+type RoomDocument = HydratedDocument<Room>;
 export const ProviderSchema = SchemaFactory.createForClass(Provider);
 export const AirlineSchema = SchemaFactory.createForClass(Airline);
 export const HotelSchema = SchemaFactory.createForClass(Hotel);
 export const RoomTypeSchema = SchemaFactory.createForClass(RoomType);
 export const RoomSchema = SchemaFactory.createForClass(Room);
-export const DaysBeforeServiceSchema = SchemaFactory.createForClass(DaysBeforeService);
+const DaysBeforeServiceSchema = SchemaFactory.createForClass(DaysBeforeService);
 
 AirlineSchema.index(
     { iataCode: 1 },

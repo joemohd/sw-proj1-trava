@@ -27,6 +27,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { Public } from '../auth/decorators/public.decorator.js';
 import { imageUploadOptions } from '../common/upload/image-upload.options.js';
@@ -51,7 +52,6 @@ import { UpdatePostDto } from './dto/update-post.dto.js';
 import { LikesService } from './likes.service.js';
 import { PublicBlogService } from './public-blog.service.js';
 
-// Static paths ("mine") are declared before ":id" so they aren't read as a post id
 @ApiTags('Blog')
 @Controller('posts')
 export class BlogController {
@@ -62,7 +62,6 @@ export class BlogController {
     private readonly likesService: LikesService,
   ) {}
 
-  // GET /api/posts (BLG-02, BLG-09)
   @Public()
   @Get()
   @ApiOperation({
@@ -75,7 +74,6 @@ export class BlogController {
     return this.publicBlogService.listPublished(query);
   }
 
-  // POST /api/posts (BLG-01)
   @Post()
   @LoginRequired()
   @ApiOperation({ summary: 'Create a post as Draft or Published (BLG-01)' })
@@ -88,7 +86,6 @@ export class BlogController {
     return this.blogService.createPost(userId, dto);
   }
 
-  // GET /api/posts/mine (BLG-03)
   @Get('mine')
   @LoginRequired()
   @ApiOperation({ summary: 'List my own posts, drafts included (BLG-03)' })
@@ -100,7 +97,6 @@ export class BlogController {
     return this.blogService.listMyPosts(userId, query.page);
   }
 
-  // GET /api/posts/mine/:id (BLG-03, BLG-04) - added so an author can open a draft to edit it
   @Get('mine/:id')
   @LoginRequired()
   @ApiOperation({
@@ -116,7 +112,6 @@ export class BlogController {
     return this.blogService.getOwnPost(postId, userId);
   }
 
-  // GET /api/posts/:id (BLG-02)
   @Public()
   @Get(':id')
   @ApiOperation({
@@ -129,11 +124,11 @@ export class BlogController {
   getPost(
     @Param('id') postId: string,
     @Query() query: PostPageQueryDto,
+    @CurrentUser() user?: AuthenticatedUser,
   ): Promise<PublicPostDto> {
-    return this.publicBlogService.getPublicPost(postId, query.commentsPage);
+    return this.publicBlogService.getPublicPost(postId, query.commentsPage, user);
   }
 
-  // PATCH /api/posts/:id (BLG-04, BLG-08)
   @Patch(':id')
   @LoginRequired()
   @ApiOperation({
@@ -151,7 +146,6 @@ export class BlogController {
     return this.blogService.updatePost(postId, userId, dto);
   }
 
-  // DELETE /api/posts/:id (BLG-04)
   @Delete(':id')
   @LoginRequired()
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -168,7 +162,6 @@ export class BlogController {
     return this.blogService.deletePost(postId, userId);
   }
 
-  // POST /api/posts/:id/comments (BLG-05)
   @Post(':id/comments')
   @LoginRequired()
   @ApiOperation({ summary: 'Comment on a published post (BLG-05)' })
@@ -185,7 +178,6 @@ export class BlogController {
     return this.commentsService.addComment(postId, userId, dto.text);
   }
 
-  // POST /api/posts/:id/like (BLG-06)
   @Post(':id/like')
   @LoginRequired()
   @ApiOperation({ summary: 'Like a published post once (BLG-06)' })
@@ -199,7 +191,6 @@ export class BlogController {
     return this.likesService.like(postId, userId);
   }
 
-  // DELETE /api/posts/:id/like (BLG-06)
   @Delete(':id/like')
   @LoginRequired()
   @ApiOperation({ summary: 'Remove my like from a post (BLG-06)' })
@@ -212,7 +203,6 @@ export class BlogController {
     return this.likesService.unlike(postId, userId);
   }
 
-  // POST /api/posts/:id/images (BLG-10, GEN-08)
   @Post(':id/images')
   @LoginRequired()
   @UseInterceptors(FileInterceptor('file', imageUploadOptions))
@@ -240,11 +230,12 @@ export class BlogController {
     @CurrentUser('id') userId: string,
     @UploadedFile() file: Express.Multer.File | undefined,
   ): Promise<PostResponseDto> {
-    if (!file) throw new BadRequestException('Image file is required.');
+    if (!file) {
+      throw new BadRequestException('Image file is required.');
+    }
     return this.blogService.addImage(postId, userId, file);
   }
 
-  // DELETE /api/posts/:id/images/:imageId (BLG-10)
   @Delete(':id/images/:imageId')
   @LoginRequired()
   @ApiOperation({ summary: 'Remove an image from my post (BLG-10)' })
@@ -259,7 +250,6 @@ export class BlogController {
     return this.blogService.removeImage(postId, userId, imageId);
   }
 
-  // PATCH /api/posts/:id/itinerary (BLG-13)
   @Patch(':id/itinerary')
   @LoginRequired()
   @ApiOperation({

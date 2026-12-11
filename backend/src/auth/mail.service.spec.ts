@@ -1,7 +1,6 @@
 import nodemailer from 'nodemailer';
 import { MailService } from './mail.service.js';
 
-// Spies on the shared nodemailer object (the service uses the same one), so no real connection is ever made
 const mocked = {
   createTransport: vi.spyOn(nodemailer, 'createTransport'),
   createTestAccount: vi.spyOn(nodemailer, 'createTestAccount'),
@@ -10,7 +9,13 @@ const mocked = {
 
 const message = { to: 'mona@example.com', subject: 'Verify your email address', text: 'hi', html: '<p>hi</p>' };
 
-const configWith = (smtp: Partial<{ host: string; user: string; pass: string }>, isProduction = false) =>
+interface SmtpTestConfig {
+  host: string;
+  user: string;
+  pass: string;
+}
+
+const configWith = (smtp: Partial<SmtpTestConfig>, isProduction = false) =>
   ({
     isProduction,
     smtp: { port: 587, secure: false, from: 'Travel Planner <no-reply@test>', ...smtp },

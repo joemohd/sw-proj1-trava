@@ -16,7 +16,6 @@ import { PublicBlogService } from './public-blog.service.js';
 export class AuthorsController {
   constructor(private readonly publicBlogService: PublicBlogService) {}
 
-  // GET /api/authors/:id (BLG-12)
   @Get(':id')
   @ApiOperation({
     summary:

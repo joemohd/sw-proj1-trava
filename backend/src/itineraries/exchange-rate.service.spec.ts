@@ -2,11 +2,19 @@ import { ServiceUnavailableException } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ExchangeRateService } from './exchange-rate.service.js';
 
-// A tiny stand-in for the Mongoose model: findOne(...).sort(...).lean().exec() and updateOne(...).exec()
+interface ExchangeRateFilter {
+  fetchedOn?: string;
+}
+
 function fakeModel(today: unknown, latest: unknown) {
   const updateOne = vi.fn(() => ({ exec: () => Promise.resolve({}) }));
-  const findOne = vi.fn((filter: { fetchedOn?: string }) => {
-    const result = filter.fetchedOn ? today : latest;
+  const findOne = vi.fn((filter: ExchangeRateFilter) => {
+    let result: unknown;
+    if (filter.fetchedOn) {
+      result = today;
+    } else {
+      result = latest;
+    }
     const query = {
       sort: () => query,
       lean: () => query,

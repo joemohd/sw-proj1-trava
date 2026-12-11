@@ -3,10 +3,17 @@ import { Transform } from 'class-transformer';
 import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { COMMENT_MAX_LENGTH } from '../blog.constants.js';
 
-const trim = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim() : value;
+interface TransformValueParams {
+  value: unknown;
+}
 
-// BLG-05 (create), BLG-07 (edit): same body for both
+const trim = ({ value }: TransformValueParams) => {
+  if (typeof value === 'string') {
+    return value.trim();
+  }
+  return value;
+};
+
 export class CommentDto {
   @ApiProperty({
     example: 'Great tips, thanks!',

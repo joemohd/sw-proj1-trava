@@ -19,9 +19,6 @@ export class Country {
     })
     name: string;
 
-    // ISO 3166-1 alpha-2 country codes
-
-    // TODO: Validate against an authoritative countries list (e.g., ISO 3166-1: Country codes)
     @Prop({
         type: String,
         required: true,
@@ -48,7 +45,6 @@ export class Country {
     })
     currencyIds: Types.ObjectId[];
 
-    // TODO: Enforce security measures later to make sure that the image URLs only come from our account on whatever cloud storage service we will use
     @Prop({
         type: [String],
         default: [],
@@ -79,5 +75,5 @@ export class Country {
     imageUrls: string[];
 }
 
-export type CountryDocument = HydratedDocument<Country>;
+type CountryDocument = HydratedDocument<Country>;
 export const CountrySchema = SchemaFactory.createForClass(Country);

@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BookingStatus } from '../../database/schemas/expense.schema.js';
-import { RoomStatus } from '../../database/schemas/provider.schema.js';
+import { ProviderStatus, RoomStatus } from '../../database/schemas/provider.schema.js';
 import { DateRangeDto } from './date-range.dto.js';
 import { CancellationTierDto } from './update-hotel-policies.dto.js';
 
@@ -38,7 +38,7 @@ export class AvailableRoomItemDto extends RoomResponseDto {
   totalStayPrice: number;
 }
 
-export class HotelDetailsResponseDto {
+class HotelDetailsBaseDto {
   @ApiProperty({ example: '665f1c2e9b1e8a0012345678' })
   id: string;
 
@@ -83,6 +83,17 @@ export class HotelDetailsResponseDto {
 
   @ApiPropertyOptional({ type: [RoomResponseDto] })
   availableRooms?: RoomResponseDto[];
+}
+
+export class HotelDetailsResponseDto extends HotelDetailsBaseDto {
+  @ApiPropertyOptional({ type: String, nullable: true, example: 'Cairo', description: 'City name.' })
+  city?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, example: 'Egypt', description: 'Country name.' })
+  country?: string | null;
+
+  @ApiPropertyOptional({ example: 12, description: 'Reviews shown publicly; hidden ones excluded (GEN-10).' })
+  reviewCount?: number;
 }
 
 export class AvailableRoomsResponseDto {
@@ -165,6 +176,12 @@ export class HotelReviewReplySummaryDto {
   repliedAt: Date;
 }
 
+export interface HotelReviewUserSummary {
+  _id: string;
+  id: string | null;
+  fullName: string;
+}
+
 export class HotelReviewItemDto {
   @ApiProperty({ type: String, nullable: true, example: '665f1c2e9b1e8a0012345690' })
   id: string | null;
@@ -181,8 +198,12 @@ export class HotelReviewItemDto {
   @ApiProperty({ type: Date, nullable: true })
   createdAt: Date | null;
 
-  @ApiProperty({ type: Object, nullable: true })
-  user: unknown;
+  @ApiProperty({
+    type: Object,
+    nullable: true,
+    description: 'Reviewer: { _id, id, fullName }. A deactivated account has id null and fullName "Deleted user".',
+  })
+  user: HotelReviewUserSummary | null;
 }
 
 export class HotelReviewsPageDto {
@@ -301,4 +322,49 @@ export class HotelPoliciesResponseDto {
 export class DeleteRoomResponseDto {
   @ApiProperty({ example: 'Room deleted.' })
   message: string;
+}
+
+export class MyHotelResponseDto extends HotelDetailsBaseDto {
+  @ApiProperty({ example: '665f1c2e9b1e8a0012345671' })
+  countryId: string;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Cairo' })
+  city: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Egypt' })
+  country: string | null;
+
+  @ApiProperty({ enum: ProviderStatus, example: ProviderStatus.ACTIVE })
+  status: ProviderStatus;
+}
+
+export class HotelRoomsPageDto {
+  @ApiProperty({ example: 1 })
+  page: number;
+
+  @ApiProperty({ example: 10 })
+  pageSize: number;
+
+  @ApiProperty({ example: 12 })
+  total: number;
+
+  @ApiProperty({ example: 2 })
+  totalPages: number;
+
+  @ApiProperty({ type: [RoomResponseDto] })
+  items: RoomResponseDto[];
+}
+
+export class CityOptionDto {
+  @ApiProperty({ example: '665f1c2e9b1e8a0012345670' })
+  id: string;
+
+  @ApiProperty({ example: 'Cairo' })
+  name: string;
+
+  @ApiProperty({ example: '665f1c2e9b1e8a0012345671' })
+  countryId: string;
+
+  @ApiProperty({ example: 'Egypt' })
+  countryName: string;
 }

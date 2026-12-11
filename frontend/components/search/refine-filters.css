@@ -1,0 +1,201 @@
+@layer components {
+  .refine-results-layout {
+    display: grid;
+    gap: var(--grid-gap);
+  }
+
+  @media (min-width: 64rem) {
+    .refine-results-layout {
+      grid-template-columns: 16rem minmax(0, 1fr);
+      align-items: start;
+    }
+
+    .refine-results-aside {
+      position: sticky;
+      inset-block-start: calc(var(--space-10) + var(--space-4));
+    }
+  }
+
+  .refine-filters {
+    position: relative;
+    display: grid;
+    gap: var(--space-4);
+    padding-block-end: var(--space-5);
+    border-block-end: 1px solid var(--border-subtle);
+  }
+
+  @media (min-width: 64rem) {
+    .refine-filters {
+      padding-block-end: 0;
+      border-block-end: 0;
+    }
+  }
+
+  .refine-filters-disclosure {
+    display: grid;
+  }
+
+  .refine-filters-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-block-size: 44px;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .refine-filters-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .refine-filters-panel {
+    display: grid;
+    gap: var(--space-4);
+    padding-block-start: var(--space-4);
+  }
+
+  .refine-filters-toggle {
+    display: none;
+  }
+
+  .refine-filters-disclosure[open] .refine-label-closed,
+  .refine-filters-disclosure:not([open]) .refine-label-open {
+    display: none;
+  }
+
+  @media (min-width: 64rem) {
+    .refine-filters-summary {
+      pointer-events: none;
+      cursor: default;
+    }
+
+    @supports selector(::details-content) {
+      .refine-filters-disclosure::details-content {
+        content-visibility: visible;
+        block-size: auto;
+        opacity: 1;
+      }
+    }
+  }
+
+  @media (max-width: 63.99rem) {
+    .refine-filters-toggle {
+      display: inline-flex;
+    }
+
+    .refine-filters-title {
+      display: none;
+    }
+  }
+
+  .refine-filters-title {
+    margin: 0;
+    font-size: var(--text-micro);
+    font-weight: 500;
+    letter-spacing: var(--tracking-eyebrow);
+    text-transform: uppercase;
+    color: var(--text-secondary);
+  }
+
+  .refine-filters-group {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-inline-size: 0;
+  }
+
+  .refine-price-range {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+  }
+
+  .refine-filters-note {
+    margin: 0;
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+  }
+
+  .refine-results-main {
+    min-inline-size: 0;
+  }
+
+  .refine-clear {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 36px;
+    font-size: var(--text-caption);
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .refine-clear::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
+
+  .refine-active-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .refine-chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: 36px;
+    padding-inline: var(--space-3);
+    padding-block: var(--space-1);
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius);
+    font-size: var(--text-caption);
+    color: var(--text-primary);
+    text-decoration: none;
+    transition:
+      background-color var(--duration-hover) var(--ease-calm),
+      border-color var(--duration-hover) var(--ease-calm),
+      color var(--duration-hover) var(--ease-calm);
+  }
+
+  .refine-chip::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
+
+  .refine-chip:hover {
+    background-color: var(--bg-elevated);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .refine-chip-remove {
+    font-size: var(--text-small);
+    line-height: 1;
+    color: var(--text-muted);
+  }
+
+  .refine-chip:hover .refine-chip-remove {
+    color: var(--accent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .refine-chip {
+      transition: none;
+    }
+  }
+}
