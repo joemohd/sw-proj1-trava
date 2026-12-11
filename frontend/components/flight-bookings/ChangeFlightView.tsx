@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import { RefundStatusCard } from "@/components/payments";
-import { FlightStripePaymentForm } from "@/components/payments/FlightStripePaymentForm";
+import { StripePaymentForm } from "@/components/payments/StripePaymentForm";
 import {
   Breadcrumbs,
   Button,
@@ -29,6 +29,7 @@ import {
 import { searchFlights, type FlightSearchItem } from "@/lib/api/flights";
 import { formatCents, formatDuration, formatShortDateUtc, parseLocalTime } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
+import { isStripeTestKey } from "@/lib/stripe";
 import { FlightBookingUnavailable, FlightBookingsSkeleton } from "./FlightBookingStates";
 import {
   bookingStatus,
@@ -633,13 +634,15 @@ function ChangeResult({
             <h2 id="pay-heading" className="booking-dossier-heading">
               Card payment (test mode)
             </h2>
-            {payment.clientSecret ? (
-              <FlightStripePaymentForm
+            {payment.clientSecret && isStripeTestKey() ? (
+              <StripePaymentForm
                 clientSecret={payment.clientSecret}
                 paymentId={payment.paymentIntentId}
+                amountLabel={formatCents(payment.amount)}
                 disabled={verifying}
-                onPaymentSubmitted={onPaymentSubmitted}
+                onStripeSuccess={() => void onPaymentSubmitted()}
                 onError={onPaymentError}
+                onHoldExpired={onHoldExpire}
               />
             ) : (
               <Button type="button" variant="primary" onClick={() => void onPaymentSubmitted()}>

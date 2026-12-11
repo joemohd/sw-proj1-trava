@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Button, Dialog, LinkButton, Textarea, useToast } from "@/components/ui";
+import { Button, Dialog, LinkButton, StarRating, Textarea, useToast } from "@/components/ui";
 import {
   ApiError,
   deleteReview,
@@ -12,7 +12,7 @@ import {
 import { formatShortDateUtc } from "@/lib/format";
 import { StarRatingInput } from "./StarRatingInput";
 
-export const REVIEW_COMMENT_MAX = 1000;
+const REVIEW_COMMENT_MAX = 1000;
 
 export interface ReservationReviewProps {
   bookingId: string;
@@ -91,12 +91,11 @@ export function ReservationReview({ bookingId, review, onChange }: ReservationRe
         />
       ) : (
         <div className="hotel-my-review">
-          <p className="hotel-review-rating" aria-label={`You rated ${review.rating} out of 5`}>
-            <span aria-hidden="true">{"★".repeat(review.rating)}</span>
-            <span aria-hidden="true" className="hotel-stars-empty">
-              {"★".repeat(5 - review.rating)}
-            </span>
-          </p>
+          <StarRating
+            value={review.rating}
+            label={`You rated ${review.rating} out of 5`}
+            className="hotel-review-rating"
+          />
           {review.comment ? (
             <p className="hotel-review-comment">{review.comment}</p>
           ) : (

@@ -39,7 +39,7 @@ export class AvailableRoomItemDto extends RoomResponseDto {
 }
 
 /** Fields shared by the public hotel details and the moderator's own-hotel response. */
-export class HotelDetailsBaseDto {
+class HotelDetailsBaseDto {
   @ApiProperty({ example: '665f1c2e9b1e8a0012345678' })
   id: string;
 

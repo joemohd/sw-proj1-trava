@@ -95,7 +95,7 @@
     color: var(--text-primary);
     font-weight: 500;
     text-decoration: none;
-    transition: color var(--duration-hover) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm);
   }
 
   .itn-link:hover {
@@ -155,11 +155,9 @@
     gap: var(--space-3);
   }
 
-  .itn-result-count {
-    margin: 0;
-    font-size: var(--text-caption);
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
+  .ui-card.itn-result-card {
+    display: grid;
+    padding: var(--card-padding);
   }
 
   /* ------------------------------------------------------------------------
@@ -178,7 +176,7 @@
     gap: var(--space-3) var(--space-6);
     padding-block: var(--space-5);
     border-block-end: 1px solid var(--border-subtle);
-    transition: background-color var(--duration-hover) ease-out;
+    transition: background-color var(--duration-hover) var(--ease-calm);
   }
 
   @media (min-width: 48rem) {
@@ -212,7 +210,7 @@
   .itn-row-title-link {
     color: inherit;
     text-decoration: none;
-    transition: color var(--duration-hover) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm);
   }
 
   .itn-row-title-link:hover {
@@ -610,7 +608,7 @@
     backdrop-filter: var(--blur-frosted);
     border: 1px solid var(--border-default);
     cursor: pointer;
-    transition: color var(--duration-hover) ease-out, border-color var(--duration-hover) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm), border-color var(--duration-hover) var(--ease-calm);
   }
 
   .itn-thumb-remove:hover:not(:disabled) {
@@ -707,7 +705,7 @@
 
   .itn-budget-busy {
     opacity: 0.55;
-    transition: opacity var(--duration-fast) ease-out;
+    transition: opacity var(--duration-fast) var(--ease-calm);
   }
 
   /* ------------------------------------------------------------------------

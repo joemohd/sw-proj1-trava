@@ -1,4 +1,4 @@
-import { Card, CardStretchedLink, HotelIcon } from "@/components/ui";
+import { Card, CardStretchedLink, HotelIcon, StarRating } from "@/components/ui";
 import type { HotelSearchItem } from "@/lib/api";
 import { formatCents } from "@/lib/format";
 import { ROUTES, type HotelStayQuery } from "@/lib/routes";
@@ -13,14 +13,7 @@ export interface HotelResultCardProps {
 /** "★★★★☆" plus an accessible text equivalent (HTL-02 star class). */
 export function StarClass({ stars }: { stars: number }) {
   const count = Math.max(0, Math.min(5, Math.round(stars)));
-  return (
-    <span className="hotel-stars" aria-label={`${count}-star hotel`}>
-      <span aria-hidden="true">{"★".repeat(count)}</span>
-      <span aria-hidden="true" className="hotel-stars-empty">
-        {"★".repeat(5 - count)}
-      </span>
-    </span>
-  );
+  return <StarRating value={count} label={`${count}-star hotel`} className="hotel-stars" />;
 }
 
 export function formatRating(rating: number): string | null {
@@ -43,7 +36,7 @@ export function HotelResultCard({
   const roomsLabel = `${hotel.freeRoomsCount} ${hotel.freeRoomsCount === 1 ? "room" : "rooms"} free`;
 
   return (
-    <Card as="article" interactive className="hotel-result">
+    <Card as="article" interactive className="search-result-card hotel-result">
       <div className="hotel-result-media">
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element -- hotel photos are hosted by the backend/Cloudinary outside next/image remotePatterns
@@ -81,7 +74,7 @@ export function HotelResultCard({
       <div className="hotel-result-price">
         <p className="hotel-price-night">
           <span className="hotel-price-from">from</span>{" "}
-          <span className="hotel-price-amount">{formatCents(hotel.cheapestRoomPrice)}</span>
+          <span className="search-result-price">{formatCents(hotel.cheapestRoomPrice)}</span>
           <span className="hotel-price-unit"> / night</span>
         </p>
         <p className="hotel-price-total">

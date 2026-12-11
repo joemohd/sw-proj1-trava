@@ -448,17 +448,17 @@ export class Room {
     status: RoomStatus;
 }
 
-export type ProviderDocument = HydratedDocument<Provider>;
-export type AirlineDocument = HydratedDocument<Airline>;
-export type HotelDocument = HydratedDocument<Hotel>;
-export type RoomTypeDocument = HydratedDocument<RoomType>;
-export type RoomDocument = HydratedDocument<Room>;
+type ProviderDocument = HydratedDocument<Provider>;
+type AirlineDocument = HydratedDocument<Airline>;
+type HotelDocument = HydratedDocument<Hotel>;
+type RoomTypeDocument = HydratedDocument<RoomType>;
+type RoomDocument = HydratedDocument<Room>;
 export const ProviderSchema = SchemaFactory.createForClass(Provider);
 export const AirlineSchema = SchemaFactory.createForClass(Airline);
 export const HotelSchema = SchemaFactory.createForClass(Hotel);
 export const RoomTypeSchema = SchemaFactory.createForClass(RoomType);
 export const RoomSchema = SchemaFactory.createForClass(Room);
-export const DaysBeforeServiceSchema = SchemaFactory.createForClass(DaysBeforeService);
+const DaysBeforeServiceSchema = SchemaFactory.createForClass(DaysBeforeService);
 
 AirlineSchema.index(
     { iataCode: 1 },

@@ -36,7 +36,7 @@ export type ServerFetchResult<T> =
   | { kind: "not-found" };
 
 /** apiFetch with the caller's access token forwarded and caching disabled. */
-export async function serverApiFetch<T>(
+async function serverApiFetch<T>(
   path: string,
   { headers, ...options }: ApiFetchOptions = {},
 ): Promise<T> {

@@ -9,7 +9,7 @@ import {
   KpiDeck,
   Pagination,
   SkeletonBlock,
-  Tag,
+  StarRating,
   Textarea,
   useToast,
 } from "@/components/ui";
@@ -165,7 +165,10 @@ export function HotelReviewsView() {
                       <article key={key} className="review-card">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <Tag>{review.rating} / 5 ★</Tag>
+                            <StarRating
+                              value={review.rating}
+                              label={`Rated ${review.rating} out of 5`}
+                            />
                             <strong className="text-sm font-medium text-text-primary">
                               {reviewer}
                             </strong>

@@ -84,11 +84,15 @@
     margin-inline: auto;
   }
 
+  #main-content {
+    scroll-margin-block-start: var(--nav-offset);
+  }
+
   .skip-link {
-    position: absolute;
+    position: fixed;
     inset-block-start: -100%;
     inset-inline-start: var(--page-gutter);
-    z-index: 100;
+    z-index: var(--z-skip);
     background-color: var(--accent);
     color: var(--text-on-accent);
     padding: var(--space-3) var(--space-4);

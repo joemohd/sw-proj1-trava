@@ -19,6 +19,7 @@ import { UserRole } from '../database/schemas/user.schema.js';
 import { AdminModerationService } from './admin-moderation.service.js';
 import { AuditLogsPageDto, ListAuditLogsQueryDto } from './dto/list-audit-logs.dto.js';
 import {
+  AdminContentPreviewDto,
   ContentParamDto,
   DeleteContentQueryDto,
   DeleteContentResponseDto,
@@ -88,6 +89,18 @@ export class AdminModerationController {
     @Body() dto: ResolveReportDto,
   ): Promise<ReportEntryDto> {
     return this.moderationService.resolveReport(admin, params.id, dto);
+  }
+
+  @Get('content/:type/:id')
+  @ApiOperation({ summary: 'Preview a content item before direct removal (GEN-10)' })
+  @ApiOkResponse({ type: AdminContentPreviewDto })
+  @ApiBadRequestResponse({ description: 'Invalid content type or id' })
+  @ApiNotFoundResponse({ description: 'Content item not found' })
+  previewContent(
+    @CurrentUser() admin: AuthenticatedUser,
+    @Param() params: ContentParamDto,
+  ): Promise<AdminContentPreviewDto> {
+    return this.moderationService.previewContent(admin, params.type, params.id);
   }
 
   // DELETE /api/admin/content/:type/:id (GEN-10)

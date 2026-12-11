@@ -89,17 +89,17 @@ export class ResolveReportDto {
   note?: string;
 }
 
-// GEN-10: route params for DELETE /api/admin/content/:type/:id
+// GEN-10: route params for GET and DELETE /api/admin/content/:type/:id
 export class ContentParamDto {
   @ApiProperty({
     enum: ModeratedContentType,
     example: ModeratedContentType.POST,
-    description: 'Type of content to delete (post, comment, review or itinerary)',
+    description: 'Type of content (post, comment, review or itinerary)',
   })
   @IsEnum(ModeratedContentType)
   type: ModeratedContentType;
 
-  @ApiProperty({ description: 'Id of the content item to delete', example: '665f1c2e9b1e8a0012345682' })
+  @ApiProperty({ description: 'Id of the content item', example: '665f1c2e9b1e8a0012345682' })
   @IsMongoId()
   id: string;
 }
@@ -129,6 +129,12 @@ export class ReportedContentPreviewDto {
 
   @ApiProperty({ example: false })
   isHidden: boolean;
+}
+
+// GEN-10: content identity shown to an administrator before direct removal.
+export class AdminContentPreviewDto extends ReportedContentPreviewDto {
+  @ApiProperty({ type: AuditActorDto, nullable: true })
+  author: AuditActorDto | null;
 }
 
 // GEN-09, GEN-10: one report item returned to admins

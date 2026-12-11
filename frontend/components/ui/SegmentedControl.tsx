@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { cn } from "@/lib/cn";
 
-export interface SegmentedOption<T extends string = string> {
+interface SegmentedOption<T extends string = string> {
   value: T;
   label: string;
   disabled?: boolean;

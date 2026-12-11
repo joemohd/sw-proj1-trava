@@ -2,7 +2,7 @@
  * Single source of truth for airline and hotel provider validation & form options (FLT-01, HTL-01).
  */
 
-export const IATA_CODE_PATTERN = /^(?:[A-Z0-9]{2}|[A-Z]{3})$/;
+const IATA_CODE_PATTERN = /^(?:[A-Z0-9]{2}|[A-Z]{3})$/;
 
 export function validateIataCode(raw: string): string | undefined {
   const code = raw.trim().toUpperCase();

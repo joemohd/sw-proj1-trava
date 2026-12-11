@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import "@/styles/hotels.css";
+import { SearchError, SearchResultsHeader, TripSearchHeader } from "@/components/search/SearchPresentation";
 import { HotelFilters } from "@/components/hotels/HotelFilters";
 import { HotelResultCard } from "@/components/hotels/HotelResultCard";
 import { HotelResultsPagination } from "@/components/hotels/HotelResultsPagination";
@@ -12,9 +13,6 @@ import {
   ButtonLink,
   CalendarIcon,
   EmptyState,
-  Eyebrow,
-  Heading,
-  Prose,
 } from "@/components/ui";
 import {
   ApiError,
@@ -35,8 +33,7 @@ import {
   type HotelSearchCriteria,
 } from "@/lib/hotels/search-params";
 import { getCachedCities } from "@/lib/hotels/server-data";
-import { resolveDestination } from "@/lib/hotels/stay";
-import { ROUTES } from "@/lib/routes";
+import { resolveDestination, todayIsoUtc } from "@/lib/hotels/stay";
 
 export const metadata: Metadata = {
   title: "Hotels — Trava",
@@ -81,16 +78,12 @@ function ResultsSummary({
   const guests = `${criteria.guests} ${criteria.guests === 1 ? "guest" : "guests"}`;
   const rooms = `${criteria.rooms} ${criteria.rooms === 1 ? "room" : "rooms"}`;
   return (
-    <div className="hotel-results-summary">
-      <p role="status" className="hotel-results-count">
-        {stays}
-        {place ? ` in ${place}` : ""}
-      </p>
-      <p className="hotel-results-meta">
-        {formatShortDateUtc(criteria.checkIn)} – {formatShortDateUtc(criteria.checkOut)} ·{" "}
-        {guests} · {rooms}
-      </p>
-    </div>
+    <SearchResultsHeader
+      id="hotel-results-heading"
+      title={place ? `Stays in ${place}` : "Hotel results"}
+      count={stays}
+      description={`${formatShortDateUtc(criteria.checkIn)} – ${formatShortDateUtc(criteria.checkOut)} · ${guests} · ${rooms}`}
+    />
   );
 }
 
@@ -101,7 +94,7 @@ async function HotelResults({ criteria }: { criteria: HotelSearchCriteria }) {
   if (problems.needsDates) {
     return (
       <EmptyState
-        className="hotel-results-empty"
+        className="search-results-empty"
         mark={<CalendarIcon size={22} />}
         title="Choose your dates"
         description="Add check-in and check-out dates above to see which hotels have free rooms and what your stay costs."
@@ -112,7 +105,7 @@ async function HotelResults({ criteria }: { criteria: HotelSearchCriteria }) {
   if (!isSearchable(problems)) {
     return (
       <EmptyState
-        className="hotel-results-empty"
+        className="search-results-empty"
         title="Check your search"
         description="Fix the highlighted fields to see results."
       />
@@ -149,15 +142,11 @@ async function HotelResults({ criteria }: { criteria: HotelSearchCriteria }) {
 
   if (!data) {
     return (
-      <div className="hotel-error-panel" role="alert">
-        <h2 className="hotel-error-title">We couldn&apos;t load hotels</h2>
-        <p className="hotel-error-copy">
-          {errorMessage ?? "Something went wrong on our side. Please try again in a moment."}
-        </p>
-        <ButtonLink href={buildHotelSearchHref(criteria)} variant="secondary" size="sm">
-          Try again
-        </ButtonLink>
-      </div>
+      <SearchError
+        title="We couldn’t load hotels"
+        description={errorMessage ?? "Something went wrong. Please try again in a moment."}
+        action={<ButtonLink href={buildHotelSearchHref(criteria)} variant="secondary">Try again</ButtonLink>}
+      />
     );
   }
 
@@ -165,7 +154,7 @@ async function HotelResults({ criteria }: { criteria: HotelSearchCriteria }) {
     const filtered = hasActiveFilters(criteria);
     return (
       <EmptyState
-        className="hotel-results-empty"
+        className="search-results-empty"
         title={criteria.page > 1 ? "No more stays on this page" : "No stays match your search"}
         description={
           filtered
@@ -188,14 +177,14 @@ async function HotelResults({ criteria }: { criteria: HotelSearchCriteria }) {
     );
   }
 
-  const stay = stayOf(criteria);
+  const stay = { ...stayOf(criteria), search: buildHotelSearchHref(criteria).split("?")[1] };
   return (
-    <>
+    <section className="search-results-stack" aria-labelledby="hotel-results-heading">
       <ResultsSummary criteria={criteria} total={data.total} />
-      <ol className="hotel-results-list" aria-label="Hotels">
+      <ol className="search-results-list" aria-label="Hotels">
         {data.items.map((hotel) => (
           <li key={hotel.id}>
-            <HotelResultCard hotel={hotel} stay={stay} />
+            <HotelResultCard hotel={hotel} stay={stay} headingLevel="h3" />
           </li>
         ))}
       </ol>
@@ -206,33 +195,54 @@ async function HotelResults({ criteria }: { criteria: HotelSearchCriteria }) {
       {data.total > HOTEL_PAGE_SIZE && (
         <HotelResultsPagination criteria={criteria} totalItems={data.total} />
       )}
-    </>
+    </section>
   );
 }
 
 /** Reads searchParams inside <Suspense> as cacheComponents requires. */
 async function HotelSearchSection({ searchParams }: HotelsPageProps) {
-  const criteria = parseHotelSearchParams(await searchParams);
+  const requested = parseHotelSearchParams(await searchParams);
   // Date validation reads "today", which must be request time. With
   // partialPrefetching, searchParams alone doesn't mark that, so opt in
   // explicitly (next/dist/docs/messages/next-prerender-runtime-current-time.md).
   await connection();
+  const browsing = !requested.checkIn && !requested.checkOut;
+  const tomorrow = new Date();
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  const checkIn = todayIsoUtc(tomorrow);
+  const checkOut = new Date(tomorrow);
+  checkOut.setUTCDate(checkOut.getUTCDate() + 2);
+  const criteria = browsing
+    ? { ...requested, checkIn, checkOut: todayIsoUtc(checkOut) }
+    : requested;
+  const cities = await getCachedCities().catch(() => []);
+  const destinationNames = [...new Set(cities.flatMap((city) => [city.name, city.countryName]))];
   const problems = checkCriteria(criteria);
   const formKey = buildHotelSearchHref(criteria);
 
   return (
     <>
-      <div className="hotel-search-band">
+      <div className="trip-search-band">
         <div className="app-container">
-          <HotelSearchForm key={formKey} criteria={criteria} initialErrors={problems.stay} />
+          <div className="trip-search-card">
+            <HotelSearchForm
+              key={buildHotelSearchHref(withoutFilters(criteria))}
+              criteria={criteria}
+              initialErrors={problems.stay}
+              destinationNames={destinationNames}
+            />
+          </div>
         </div>
       </div>
 
-      <div className="app-container hotel-results-layout">
-        <aside className="hotel-results-aside" aria-label="Filters and sorting">
+      <div className="app-container refine-results-layout trip-results-layout">
+        <aside className="refine-results-aside" aria-label="Filters and sorting">
           <HotelFilters key={formKey} criteria={criteria} initialPriceError={problems.price} />
         </aside>
-        <section className="hotel-results-main" aria-label="Search results">
+        <section className="refine-results-main search-results-main search-results-stack" aria-label="Search results">
+          {browsing && (
+            <p className="meta-text m-0">Browsing a two-night stay starting {formatShortDateUtc(criteria.checkIn)}. Change the dates to check another stay.</p>
+          )}
           <Suspense key={formKey} fallback={<HotelResultsSkeleton />}>
             <HotelResults criteria={criteria} />
           </Suspense>
@@ -244,19 +254,11 @@ async function HotelSearchSection({ searchParams }: HotelsPageProps) {
 
 export default function HotelsPage({ searchParams }: HotelsPageProps) {
   return (
-    <PublicShell mainLabel="Hotel search" activeHref={ROUTES.hotels}>
-      <section className="hotel-page-header" aria-labelledby="hotels-heading">
-        <div className="app-container hotel-header-copy">
-          <Eyebrow>Hotels</Eyebrow>
-          <Heading as="h1" id="hotels-heading">
-            Somewhere to stay
-          </Heading>
-          <Prose variant="lead" className="m-0">
-            Search by city or country, compare what a night costs, and reserve
-            the rooms that fit your party.
-          </Prose>
-        </div>
-      </section>
+    <PublicShell mainLabel="Hotel search">
+      <TripSearchHeader
+        title="Search hotels"
+        description="Browse by city or country and compare nightly rates and total stay prices for your dates."
+      />
 
       <Suspense fallback={<HotelSearchFallback />}>
         <HotelSearchSection searchParams={searchParams} />
@@ -267,9 +269,9 @@ export default function HotelsPage({ searchParams }: HotelsPageProps) {
 
 function HotelSearchFallback() {
   return (
-    <div className="app-container hotel-results-layout">
-      <div className="hotel-results-aside" />
-      <div className="hotel-results-main">
+    <div className="app-container refine-results-layout trip-results-layout">
+      <div className="refine-results-aside" />
+      <div className="refine-results-main search-results-main search-results-stack">
         <HotelResultsSkeleton />
       </div>
     </div>

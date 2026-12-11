@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { DESIGN_TOKENS } from "@/lib/design-tokens";
 import { Badge, type BadgeTone } from "./Badge";
 
-export type HoldState = "normal" | "warning" | "expired";
+type HoldState = "normal" | "warning" | "expired";
 
 export interface HoldBannerProps {
   /** Remaining hold seconds (e.g. 600 for 10m hold). Automatically counts down when `live` is true. */
@@ -99,15 +99,12 @@ export function HoldBanner({
 
       <div>
         <Badge tone={badge.tone}>{badge.label}</Badge>
-        <p
-          className="meta-text"
-          style={{ marginBlockStart: "var(--space-2)", color: "var(--text-primary)" }}
-        >
+        <p className="meta-text hold-banner-note">
           {description}
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-4" style={{ textAlign: "end" }}>
+      <div className="flex flex-wrap items-center gap-4 text-end">
         <div>
           <div className="meta-text">Expires in</div>
           <div className="hold-timer-value">{formatCountdown(seconds)}</div>

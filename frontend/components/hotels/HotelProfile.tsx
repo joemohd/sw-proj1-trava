@@ -15,7 +15,7 @@ export interface HotelProfileProps {
 const MAX_PHOTOS = 5;
 
 /** Up to five photos: one lead image plus a quiet grid (HTL-02). */
-export function HotelGallery({ name, imageUrls }: { name: string; imageUrls: string[] }) {
+function HotelGallery({ name, imageUrls }: { name: string; imageUrls: string[] }) {
   const photos = imageUrls.slice(0, MAX_PHOTOS);
   if (photos.length === 0) {
     return (
@@ -47,7 +47,7 @@ export function HotelGallery({ name, imageUrls }: { name: string; imageUrls: str
  */
 export function HotelProfile({ hotel, city, country, reviewCount, aside }: HotelProfileProps) {
   const location = [hotel.address, city, country].filter(Boolean).join(", ");
-  const rating = formatRating(hotel.averageRating);
+  const rating = reviewCount > 0 ? formatRating(hotel.averageRating) : null;
 
   return (
     <section className="hotel-profile" aria-labelledby="hotel-name">

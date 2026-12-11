@@ -132,7 +132,7 @@ function RefundStatusLoader({ refundId, className }: { refundId: string; classNa
 
 function RefundSkeleton({ className }: { className?: string }) {
   return (
-    <div className={cn("pay-panel pay-refund", className)} aria-busy="true" aria-label="Loading refund">
+    <div className={cn("pay-panel pay-refund", className)} role="status" aria-busy="true" aria-label="Loading refund">
       <SkeletonLine variant="short" />
       <SkeletonLine variant="title" />
       <SkeletonBlock className="pay-skeleton-ledger" />

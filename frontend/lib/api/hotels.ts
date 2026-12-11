@@ -98,7 +98,7 @@ export interface HotelDetailsCancellationTier {
 }
 
 /** A free room for the requested stay (HTL-15). */
-export interface AvailableHotelRoom {
+interface AvailableHotelRoom {
   id: string;
   number: number;
   /** Room type name, e.g. "Deluxe King"; null when the type was removed. */

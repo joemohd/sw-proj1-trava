@@ -26,7 +26,8 @@ import {
 } from "@/lib/api";
 import { formatCents, formatDuration, parseLocalTime } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
-import { buildItineraryQueryHref, describeApiError, formatDayDate } from "../itinerary-helpers";
+import { buildQueryHref } from "@/lib/query";
+import { describeApiError, formatDayDate } from "../itinerary-helpers";
 import { parseWholeNumber } from "./HotelSearchDialog";
 
 interface FlightCriteria {
@@ -242,7 +243,7 @@ export function FlightSearchDialog({ open, onOpenChange, itinerary }: FlightSear
     const airport = result.destinationAirports.find((item) => item.id === destination.airportId);
     const query = destination.query;
     // Same query keys /flights reads (readFlightSearchValues in components/flights)
-    return buildItineraryQueryHref(ROUTES.flights, {
+    return buildQueryHref(ROUTES.flights, {
       departureAirportId: result.origin.id,
       arrivalAirportId: airport?.id,
       departureDate: String(query.departureDate ?? result.outboundDate),
@@ -350,7 +351,7 @@ export function FlightSearchDialog({ open, onOpenChange, itinerary }: FlightSear
               </Button>
             </div>
           ) : !airportsSettled ? (
-            <div className="itn-skeleton-stack" aria-label="Loading airports">
+            <div className="itn-skeleton-stack" role="status" aria-busy="true" aria-label="Loading airports">
               <SkeletonLine variant="short" />
               <SkeletonLine />
             </div>

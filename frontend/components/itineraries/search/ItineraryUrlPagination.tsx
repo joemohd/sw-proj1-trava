@@ -1,9 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { Pagination } from "@/components/ui";
+import { UrlPagination } from "@/components/ui";
 import { ITINERARY_PAGE_SIZE } from "@/lib/api";
-import { buildItineraryQueryHref } from "../itinerary-helpers";
 
 export interface ItineraryUrlPaginationProps {
   basePath: string;
@@ -23,23 +21,15 @@ export function ItineraryUrlPagination({
   pageSize = ITINERARY_PAGE_SIZE,
   ariaLabel,
 }: ItineraryUrlPaginationProps) {
-  const router = useRouter();
-
   return (
-    <Pagination
+    <UrlPagination
       className="itn-pagination"
+      basePath={basePath}
+      preservedParams={preservedParams}
       page={page}
       totalItems={totalItems}
       pageSize={pageSize}
       ariaLabel={ariaLabel}
-      onPageChange={(nextPage) =>
-        router.push(
-          buildItineraryQueryHref(basePath, {
-            ...preservedParams,
-            page: nextPage > 1 ? nextPage : undefined,
-          }),
-        )
-      }
     />
   );
 }

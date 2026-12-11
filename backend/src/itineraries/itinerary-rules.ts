@@ -103,14 +103,14 @@ export class MissingRateError extends Error {
 
 // ---- ITN-14: budget aggregation ----
 
-export type SummaryCategory =
+type SummaryCategory =
   | 'food'
   | 'accommodation'
   | 'inCityTransport'
   | 'activities'
   | 'intercityTransport';
 
-export const SUMMARY_CATEGORIES: SummaryCategory[] = [
+const SUMMARY_CATEGORIES: SummaryCategory[] = [
   'food',
   'accommodation',
   'inCityTransport',
@@ -125,9 +125,9 @@ export interface MoneyLine {
   currency: string;
 }
 
-export type CategoryTotals = Record<SummaryCategory, number>;
+type CategoryTotals = Record<SummaryCategory, number>;
 
-export function emptyTotals(): CategoryTotals {
+function emptyTotals(): CategoryTotals {
   return { food: 0, accommodation: 0, inCityTransport: 0, activities: 0, intercityTransport: 0 };
 }
 

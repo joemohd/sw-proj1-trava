@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError, type BudgetSummary } from "@/lib/api";
 import { describeApiError } from "./itinerary-helpers";
 
-export type BudgetLoader = (
+type BudgetLoader = (
   currency: string | undefined,
   signal: AbortSignal,
 ) => Promise<BudgetSummary>;

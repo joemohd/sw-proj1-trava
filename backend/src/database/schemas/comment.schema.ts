@@ -55,7 +55,7 @@ export class Comment {
 }
 
 export const CommentSchema = SchemaFactory.createForClass(Comment);
-export type CommentDocument = HydratedDocument<Comment>;
+type CommentDocument = HydratedDocument<Comment>;
 
 CommentSchema.index({
     postId: 1,

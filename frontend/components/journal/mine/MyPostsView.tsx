@@ -24,15 +24,16 @@ import {
   type MyPostSummary,
 } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
+import { buildQueryHref, parsePositivePage } from "@/lib/query";
 import { DeletePostDialog } from "./DeletePostDialog";
 import { MyPostRow } from "./MyPostRow";
 import { expirePostCache } from "../expire-cache";
-import { buildQueryHref, parsePositivePage } from "../journal-helpers";
 
 function MyPostsSkeleton() {
   return (
     <div
       className="jm-skeleton-list"
+      role="status"
       aria-busy="true"
       aria-label="Loading your posts"
     >
@@ -194,7 +195,7 @@ function MyPostsContent() {
         ))}
       </ul>
 
-      {data.total > 0 && (
+      {data.total > (data.pageSize || JOURNAL_PAGE_SIZE) && (
         <Pagination
           className="jm-pagination"
           page={data.page}
@@ -232,7 +233,10 @@ export function MyPostsView() {
               <Heading as="h1">My posts</Heading>
             </div>
             <div className="je-header-actions">
-              <ButtonLink href={ROUTES.newJournal}>
+              <ButtonLink href={ROUTES.journal} variant="secondary" size="sm">
+                Explore journal
+              </ButtonLink>
+              <ButtonLink href={ROUTES.newJournal} size="sm">
                 <PenLineIcon size={15} />
                 New post
               </ButtonLink>

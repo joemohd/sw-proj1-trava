@@ -1,7 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { Pagination } from "@/components/ui";
+import { UrlPagination } from "@/components/ui";
 import {
   buildHotelSearchHref,
   HOTEL_PAGE_SIZE,
@@ -16,16 +15,13 @@ export function HotelResultsPagination({
   criteria: HotelSearchCriteria;
   totalItems: number;
 }) {
-  const router = useRouter();
   return (
-    <div className="hotel-pagination">
-      <Pagination
-        page={criteria.page}
-        totalItems={totalItems}
-        pageSize={HOTEL_PAGE_SIZE}
-        onPageChange={(page) => router.push(buildHotelSearchHref({ ...criteria, page }))}
-        ariaLabel="Hotel results pages"
-      />
-    </div>
+    <UrlPagination
+      page={criteria.page}
+      totalItems={totalItems}
+      pageSize={HOTEL_PAGE_SIZE}
+      buildHref={(page) => buildHotelSearchHref({ ...criteria, page })}
+      ariaLabel="Hotel results pages"
+    />
   );
 }

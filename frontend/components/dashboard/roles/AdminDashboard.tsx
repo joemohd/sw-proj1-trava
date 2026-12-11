@@ -1,6 +1,5 @@
 "use client";
 
-import "@/styles/customer-dashboard.css";
 import "@/styles/role-workspace.css";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -10,7 +9,6 @@ import {
   ButtonLink,
   HotelIcon,
   KpiDeck,
-  PlaneIcon,
   Tag,
   WalletIcon,
 } from "@/components/ui";
@@ -151,6 +149,7 @@ export function AdminDashboard({ user }: RoleDashboardProps) {
   return (
     <div
       className="role-shell"
+      role="region"
       aria-label={`Administrator dashboard for ${user.username}`}
     >
       <RolePageHeader
@@ -360,7 +359,7 @@ export function AdminDashboard({ user }: RoleDashboardProps) {
 
             <DashboardCard
               kicker="Audit Log"
-              icon={<PlaneIcon size={15} />}
+              icon={<BookOpenIcon size={15} />}
               headerLink={{
                 href: ROUTES.adminAuditLogs,
                 label: "Full trail",

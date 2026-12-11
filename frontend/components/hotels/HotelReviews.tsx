@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { EmptyState, LinkButton, Pagination } from "@/components/ui";
+import { EmptyState, LinkButton, Pagination, StarRating } from "@/components/ui";
 import { ApiError, listHotelReviews, type HotelReviewItem, type HotelReviewsPage } from "@/lib/api";
 import { useCachedAuthUser } from "@/lib/auth/session-store";
 import { formatShortDateUtc } from "@/lib/format";
@@ -63,7 +63,7 @@ export function HotelReviews({ hotelId, initialPage, averageRating }: HotelRevie
   };
 
   const total = data?.total ?? 0;
-  const rating = formatRating(data?.averageRating ?? averageRating);
+  const rating = total > 0 ? formatRating(data?.averageRating ?? averageRating) : null;
 
   return (
     <section className="hotel-reviews" id="reviews" aria-labelledby="hotel-reviews-heading" aria-busy={loading}>
@@ -103,12 +103,11 @@ export function HotelReviews({ hotelId, initialPage, averageRating }: HotelRevie
             {data.items.map((review, index) => (
               <li key={review.id ?? index} className="hotel-review">
                 <div className="hotel-review-meta">
-                  <span className="hotel-review-rating" aria-label={`Rated ${review.rating} out of 5`}>
-                    <span aria-hidden="true">{"★".repeat(review.rating)}</span>
-                    <span aria-hidden="true" className="hotel-stars-empty">
-                      {"★".repeat(Math.max(0, 5 - review.rating))}
-                    </span>
-                  </span>
+                  <StarRating
+                    value={review.rating}
+                    label={`Rated ${review.rating} out of 5`}
+                    className="hotel-review-rating"
+                  />
                   <span className="hotel-review-author">{reviewerName(review.user)}</span>
                   {review.createdAt && (
                     <time className="hotel-review-date" dateTime={review.createdAt}>

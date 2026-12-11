@@ -22,7 +22,6 @@
     color: var(--text-secondary);
   }
 
-  .flight-search-form,
   .flight-error-panel,
   .flight-verification-notice,
   .flight-checkout-section,
@@ -35,19 +34,10 @@
     background: var(--bg-elevated);
   }
 
-  .flight-search-form {
-    display: grid;
-    gap: var(--space-5);
-    padding: var(--card-padding);
-  }
-
-  .flight-search-heading,
   .flight-results-heading,
   .flight-detail-heading,
   .flight-passenger-heading,
   .flight-cabin-heading,
-  .flight-airline,
-  .flight-cabin-action,
   .flight-add-passenger,
   .flight-policy-actions,
   .flight-payment-status {
@@ -57,7 +47,6 @@
     gap: var(--space-4);
   }
 
-  .flight-search-heading h2,
   .flight-results-heading h2,
   .flight-detail-heading p,
   .flight-passenger-heading h2,
@@ -68,44 +57,6 @@
     margin: 0;
   }
 
-  .flight-route-fields {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4);
-  }
-
-  .flight-search-fields {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
-    align-items: start;
-    gap: var(--space-4);
-  }
-
-  .flight-filter-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-    gap: var(--space-5);
-    align-items: end;
-  }
-
-  .flight-price-filters,
-  .flight-sort-fields {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4);
-  }
-
-  .flight-sort-order {
-    min-block-size: 44px;
-    inline-size: 100%;
-    padding-inline: var(--space-3);
-    border: 1px solid var(--border-strong);
-    background: var(--bg-primary);
-    color: var(--text-primary);
-    text-align: start;
-  }
-
-  .flight-search-submit,
   .flight-detail-actions,
   .flight-confirmation-actions {
     display: flex;
@@ -137,45 +88,39 @@
     margin: 0;
   }
 
-  .flight-results-context {
+  .ui-card.flight-result {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--card-padding);
+  }
+
+  .skeleton-block.flight-result-skeleton-block {
+    inline-size: 100%;
+    block-size: 9rem;
+  }
+
+  .flight-result-header,
+
+  .flight-airline {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    color: var(--text-muted);
-    font-size: var(--text-caption);
-  }
-
-  .flight-results-section {
-    display: grid;
-    gap: var(--space-4);
-  }
-
-  .flight-result-count {
-    color: var(--text-muted);
-    font-size: var(--text-small);
-  }
-
-  .flight-results-list {
-    border-block-start: 1px solid var(--border-subtle);
-  }
-
-  .flight-result {
-    display: grid;
-    gap: var(--space-4);
-    padding-block: var(--space-5);
-    border-block-end: 1px solid var(--border-subtle);
-  }
-
-  .flight-result-main {
-    display: grid;
-    grid-template-columns: minmax(10rem, 0.8fr) minmax(16rem, 1.4fr) auto;
     align-items: center;
-    gap: var(--space-5);
+    gap: var(--space-3);
+  }
+
+  .flight-result-header {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .flight-route.flight-result-route {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    overflow-wrap: anywhere;
   }
 
   .flight-airline {
-    justify-content: flex-start;
     min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   .flight-airline-logo,
@@ -202,7 +147,7 @@
   }
 
   .flight-airline-name {
-    font-weight: 500;
+    font-size: var(--text-editorial-sm);
   }
 
   .flight-details-link,
@@ -215,20 +160,28 @@
     text-underline-offset: 0.25em;
   }
 
+  .flight-details-link {
+    text-decoration: underline;
+  }
+
+  .flight-details-link:hover {
+    color: var(--accent-hover);
+  }
+
   .flight-cabin-options {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
     gap: var(--space-3);
   }
 
   .flight-cabin-option {
     display: flex;
+    flex-wrap: wrap;
     min-inline-size: 0;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-3);
+    gap: var(--space-2);
     padding: var(--space-3);
-    border: 1px solid var(--border-subtle);
     background: var(--bg-secondary);
   }
 
@@ -240,6 +193,12 @@
 
   .flight-cabin-action {
     justify-items: end;
+    margin-inline-start: auto;
+    text-align: end;
+  }
+
+  .flight-cabin-action .flight-select-cabin {
+    min-block-size: 44px;
   }
 
   .flight-cabin-name {
@@ -263,10 +222,6 @@
     font-size: var(--text-small);
   }
 
-  .flight-empty-state {
-    border: 1px solid var(--border-subtle);
-  }
-
   .flight-search-prompt {
     max-inline-size: 52rem;
     justify-self: center;
@@ -276,10 +231,6 @@
     min-block-size: 12rem;
     border: 1px solid var(--border-subtle);
     background: var(--bg-secondary);
-  }
-
-  .flight-airport-error {
-    border-inline-start-color: var(--status-warning);
   }
 
   .flight-detail-heading {
@@ -629,15 +580,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .stripe-payment-form {
-    display: grid;
-    gap: var(--space-4);
-  }
-
-  .stripe-payment-form p {
-    margin: 0;
-  }
-
   .flight-payment-status {
     flex-wrap: wrap;
     justify-content: flex-start;
@@ -690,16 +632,9 @@
   }
 
   @media (max-width: 760px) {
-    .flight-filter-row,
     .flight-booking-layout,
     .flight-checkout-layout {
       grid-template-columns: minmax(0, 1fr);
-    }
-
-    .flight-result-main {
-      grid-template-columns: minmax(0, 1fr);
-      align-items: start;
-      gap: var(--space-3);
     }
 
     .flight-detail-policies {
@@ -718,7 +653,6 @@
   }
 
   @media (max-width: 520px) {
-    .flight-search-heading,
     .flight-results-heading,
     .flight-detail-heading,
     .flight-verification-notice {
@@ -726,9 +660,6 @@
       flex-direction: column;
     }
 
-    .flight-route-fields,
-    .flight-price-filters,
-    .flight-sort-fields,
     .flight-detail-airports,
     .flight-passenger-fields {
       grid-template-columns: minmax(0, 1fr);
@@ -738,18 +669,9 @@
       grid-column: auto;
     }
 
-    .flight-cabin-option,
     .flight-bag-row {
       align-items: flex-start;
       flex-direction: column;
-    }
-
-    .flight-cabin-action {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-items: start;
-      justify-content: flex-start;
     }
 
     .flight-policy-list li {

@@ -100,7 +100,7 @@ export function resendVerification(
 }
 
 /** POST /api/auth/refresh (ACC-06) */
-export function refreshSession(options?: ApiFetchOptions) {
+function refreshSession(options?: ApiFetchOptions) {
   return apiFetch<AuthUserResponse>("/auth/refresh", {
     ...options,
     method: "POST",
@@ -118,7 +118,7 @@ export async function logout(options?: ApiFetchOptions) {
 }
 
 /** GET /api/auth/me (ACC-19) */
-export function getAuthMe(options?: ApiFetchOptions) {
+function getAuthMe(options?: ApiFetchOptions) {
   return apiFetch<UserProfile>("/auth/me", options);
 }
 

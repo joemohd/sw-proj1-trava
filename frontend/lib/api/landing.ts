@@ -1,6 +1,12 @@
 import { cacheLife, cacheTag } from "next/cache";
 import type { LedgerRow } from "@/components/ui/LedgerList";
-import { ROUTES } from "@/lib/routes";
+import {
+  formatCents,
+  formatDurationMinutes,
+  formatMoney,
+  parseLocalTime,
+} from "@/lib/format";
+import { ROUTES, type HotelStayQuery } from "@/lib/routes";
 import {
   listAirports,
   searchFlights,
@@ -23,7 +29,7 @@ export interface LandingListingRow {
   readonly href: string;
 }
 
-export type LandingBudgetRow = LedgerRow;
+type LandingBudgetRow = LedgerRow;
 
 export interface LandingListingShowcase {
   readonly items: readonly LandingListingRow[];
@@ -40,7 +46,7 @@ export interface LandingItineraryShowcase {
   readonly isSample: boolean;
 }
 
-export interface LandingStoryItem {
+interface LandingStoryItem {
   readonly id: string;
   readonly meta: string;
   readonly title: string;
@@ -90,7 +96,7 @@ const FALLBACK_STAYS: readonly LandingListingRow[] = [
     id: "fallback-copenhagen",
     code: "Copenhagen",
     title: "Bredgade Courtyard Hotel",
-    meta: "2 nights · Check-in 15:00 · 4.9 guest rating",
+    meta: "2 nights · Check-in 15:00",
     href: ROUTES.hotels,
   },
   {
@@ -159,33 +165,6 @@ function formatIsoDateOffset(daysFromNow: number): string {
   return target.toISOString().slice(0, 10);
 }
 
-function formatCentsUsd(cents: number): string {
-  return `$${Math.round(cents / 100).toLocaleString("en-US")}`;
-}
-
-function formatAmount(amount: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 0,
-    }).format(amount);
-  } catch {
-    return `${currency} ${Math.round(amount).toLocaleString("en-US")}`;
-  }
-}
-
-function formatDuration(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return h > 0 ? `${h}h ${m}m` : `${m}m`;
-}
-
-function extractLocalClock(localTime: string): string {
-  const match = localTime.match(/T(\d{2}:\d{2})/);
-  return match ? match[1] : localTime;
-}
-
 function formatFlightRow(
   flight: FlightSearchItem,
   airportMap: Map<string, AirportItem>,
@@ -197,9 +176,9 @@ function formatFlightRow(
   const bagWeight = flight.cabins[0]?.freeBagWeight;
 
   const metaParts = [
-    `${extractLocalClock(flight.departure.localTime)} local`,
-    formatDuration(flight.durationMinutes),
-    `From ${formatCentsUsd(flight.lowestSeatPrice)}`,
+    `${parseLocalTime(flight.departure.localTime).time} local`,
+    formatDurationMinutes(flight.durationMinutes),
+    `From ${formatCents(Math.round(flight.lowestSeatPrice / 100) * 100)}`,
   ];
   if (bagWeight !== undefined) {
     metaParts.push(`${bagWeight}kg bag included`);
@@ -210,14 +189,14 @@ function formatFlightRow(
     code: `${flight.departure.iataCode} → ${flight.arrival.iataCode}`,
     title: `${fromLabel} to ${toLabel}`,
     meta: metaParts.join(" · "),
-    href: `/flights?from=${flight.departure.iataCode}&to=${flight.arrival.iataCode}`,
+    href: ROUTES.flightDetails(flight.id),
   };
 }
 
-function formatHotelRow(hotel: HotelSearchItem): LandingListingRow {
+function formatHotelRow(hotel: HotelSearchItem, stay: HotelStayQuery): LandingListingRow {
   const metaParts = [
     `${hotel.nights} nights`,
-    `${formatCentsUsd(hotel.totalStayPrice)} total`,
+    `${formatCents(hotel.totalStayPrice)} total`,
   ];
   if (hotel.averageRating > 0) {
     metaParts.push(`${hotel.averageRating.toFixed(1)} guest rating`);
@@ -228,7 +207,7 @@ function formatHotelRow(hotel: HotelSearchItem): LandingListingRow {
     code: hotel.city ?? hotel.country ?? "Featured",
     title: hotel.name,
     meta: metaParts.join(" · "),
-    href: `/hotels/${hotel.id}`,
+    href: ROUTES.hotel(hotel.id, stay),
   };
 }
 
@@ -243,31 +222,31 @@ function formatItineraryShowcase(
   if (byCategory.accommodation > 0) {
     rows.push({
       label: `Accommodation · ${itinerary.dayCount} days`,
-      value: formatAmount(byCategory.accommodation, budget.currency),
+      value: formatMoney(byCategory.accommodation, budget.currency),
     });
   }
   if (byCategory.food > 0) {
     rows.push({
       label: "Dining & cafés",
-      value: formatAmount(byCategory.food, budget.currency),
+      value: formatMoney(byCategory.food, budget.currency),
     });
   }
   if (byCategory.activities > 0) {
     rows.push({
       label: "Activities & entries",
-      value: formatAmount(byCategory.activities, budget.currency),
+      value: formatMoney(byCategory.activities, budget.currency),
     });
   }
   if (transportTotal > 0) {
     rows.push({
       label: "Local & intercity transport",
-      value: formatAmount(transportTotal, budget.currency),
+      value: formatMoney(transportTotal, budget.currency),
     });
   }
 
   rows.push({
     label: "Total estimate",
-    value: formatAmount(budget.total, budget.currency),
+    value: formatMoney(budget.total, budget.currency),
     tone: "total",
   });
 
@@ -378,11 +357,14 @@ export async function getLandingHotels(): Promise<LandingListingShowcase> {
   cacheTag("landing-hotels");
 
   try {
-    const response = await searchHotels({
+    const stay = {
       checkIn: formatIsoDateOffset(7),
       checkOut: formatIsoDateOffset(10),
       guests: 2,
       rooms: 1,
+    };
+    const response = await searchHotels({
+      ...stay,
       sortBy: "rating",
       sortOrder: "desc",
       limit: 3,
@@ -395,7 +377,7 @@ export async function getLandingHotels(): Promise<LandingListingShowcase> {
     }
 
     cacheLife("hours");
-    return { items: response.items.slice(0, 3).map(formatHotelRow), isSample: false };
+    return { items: response.items.slice(0, 3).map((hotel) => formatHotelRow(hotel, stay)), isSample: false };
   } catch {
     cacheLife({ stale: 300, revalidate: 30, expire: 300 });
     return { items: FALLBACK_STAYS, isSample: true };

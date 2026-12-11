@@ -54,7 +54,7 @@ export interface SearchFlightsParams {
   page?: number;
 }
 
-export interface FlightStop {
+interface FlightStop {
   airportId: string;
   iataCode: string;
   airportName: string;
@@ -63,7 +63,7 @@ export interface FlightStop {
   timeZone: string;
 }
 
-export interface FlightCabinSummary {
+interface FlightCabinSummary {
   name: CabinType;
   seatPrice: number;
   freeBagWeight: number;
@@ -98,7 +98,7 @@ export interface FlightDetailsSeat {
   availability: "available" | "held" | "booked" | "blocked";
 }
 
-export interface FlightDetailsCabin {
+interface FlightDetailsCabin {
   name: CabinType;
   seatPrice: number;
   freeBagCount: number;
@@ -108,7 +108,7 @@ export interface FlightDetailsCabin {
   seats: FlightDetailsSeat[];
 }
 
-export interface FlightCancellationTier {
+interface FlightCancellationTier {
   daysBeforeDeparture: number;
   refundPercentage: number;
 }
@@ -140,7 +140,7 @@ export interface CreateFlightBookingPayload {
   }[];
 }
 
-export interface FlightLegPage {
+interface FlightLegPage {
   items: FlightSearchItem[];
   page: number;
   pageSize: number;
@@ -191,6 +191,13 @@ export async function listAllAirports(
   return first.items.concat(...rest.map((r) => r.items));
 }
 
+export function listUpcomingFlights(
+  params: Omit<SearchFlightsParams, "departureAirportId" | "arrivalAirportId" | "departureDate" | "returnDate" | "passengers">,
+  options?: ApiFetchOptions,
+) {
+  return apiFetch<SearchFlightsResponse>("/flights/upcoming", { ...options, params });
+}
+
 /** GET /api/flights/search (FLT-11, FLT-12, FLT-15) */
 export function searchFlights(
   params: SearchFlightsParams,
@@ -223,7 +230,7 @@ export function createFlightBooking(
 }
 
 /** GET /api/flight-bookings/:id (FLT-21, PAY-01) */
-export function getFlightBooking(
+function getFlightBooking(
   bookingId: string,
   options?: ApiFetchOptions,
 ) {

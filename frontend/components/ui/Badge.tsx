@@ -1,7 +1,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-export type BadgeTone = "success" | "warning" | "error" | "accent";
+export type BadgeTone = "success" | "warning" | "error" | "accent" | "neutral";
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   tone?: BadgeTone;
@@ -15,6 +15,7 @@ const TONE_CLASS: Record<BadgeTone, string> = {
   warning: "badge-warning",
   error: "badge-error",
   accent: "badge-accent",
+  neutral: "badge-neutral",
 };
 
 /**

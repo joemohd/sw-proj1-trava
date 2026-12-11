@@ -86,10 +86,10 @@ export function selectFlightSeats(
  * FLT-27: change flight / date
  * ------------------------------------------------------------------------- */
 
-export type ChangeFlightOutcome = "changed" | "payment_required";
+type ChangeFlightOutcome = "changed" | "payment_required";
 
 /** The fare-difference PaymentIntent (PAY-01). */
-export interface ChangeFlightPayment {
+interface ChangeFlightPayment {
   /** Stripe PaymentIntent id (`pi_…`). */
   paymentIntentId: string;
   /** Integer cents */
@@ -135,7 +135,7 @@ export function changeFlight(
  * ------------------------------------------------------------------------- */
 
 /** GET /api/refunds/:id (PAY-03) */
-export function getFlightRefund(refundId: string, options?: ApiFetchOptions) {
+function getFlightRefund(refundId: string, options?: ApiFetchOptions) {
   return apiFetch<Refund>(`/refunds/${encodeURIComponent(refundId)}`, {
     cache: "no-store",
     ...options,

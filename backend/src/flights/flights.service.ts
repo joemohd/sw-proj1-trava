@@ -703,7 +703,7 @@ export function resizeCabinStage(name: string, firstRow: number, lastRow: number
   };
 }
 
-export function toFlightResponse(flight: FlightRecord, departureZone: string, arrivalZone: string): FlightResponseDto {
+function toFlightResponse(flight: FlightRecord, departureZone: string, arrivalZone: string): FlightResponseDto {
   return {
     id: flight._id.toString(),
     airlineId: flight.airlineId.toString(),

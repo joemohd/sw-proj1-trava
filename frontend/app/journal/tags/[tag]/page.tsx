@@ -3,11 +3,8 @@ import { Suspense } from "react";
 import "@/styles/journal.css";
 import { PostList } from "@/components/journal/PostList";
 import { PostListSkeleton } from "@/components/journal/PostListSkeleton";
-import {
-  buildQueryHref,
-  parsePositivePage,
-  safeDecodeSegment,
-} from "@/components/journal/journal-helpers";
+import { safeDecodeSegment } from "@/components/journal/journal-helpers";
+import { SearchError } from "@/components/search/SearchPresentation";
 import { PublicShell } from "@/components/layout/PublicShell";
 import {
   Breadcrumbs,
@@ -19,6 +16,7 @@ import {
 } from "@/components/ui";
 import { ApiError, listPostsByTag, type PublicPostsPage } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
+import { buildQueryHref, parsePositivePage } from "@/lib/query";
 
 interface TagArchivePageProps {
   params: Promise<{ tag: string }>;
@@ -41,7 +39,7 @@ function TagArchiveSkeleton() {
   return (
     <>
       <section className="journal-page-header">
-        <div className="app-container grid max-w-[28rem] gap-3">
+        <div className="app-container grid measure-narrow gap-3">
           <SkeletonLine variant="short" />
           <SkeletonLine variant="title" />
           <SkeletonLine variant="short" />
@@ -117,15 +115,11 @@ async function TagArchiveContent({
       <section className="journal-section">
         <div className="app-container">
           {errorMessage || !data ? (
-            <div className="journal-error-panel" role="alert">
-              <h2 className="journal-error-title">Unable to load stories</h2>
-              <p className="journal-error-copy">
-                {errorMessage ?? "Please try again in a moment."}
-              </p>
-              <ButtonLink href={retryHref} variant="secondary" size="sm">
-                Try again
-              </ButtonLink>
-            </div>
+            <SearchError
+              title="Unable to load stories"
+              description={errorMessage ?? "Please try again in a moment."}
+              action={<ButtonLink href={retryHref} variant="secondary">Try again</ButtonLink>}
+            />
           ) : (
             <PostList
               data={data}

@@ -21,6 +21,7 @@ import {
   type ItineraryDetail,
   type ItineraryTransportCost,
 } from "@/lib/api";
+import { plural } from "@/lib/format";
 import {
   ActivityList,
   BudgetEntryList,
@@ -67,10 +68,6 @@ export interface EditableDayProps {
   defaultCurrency: string;
   run: PlannerRun;
   requestConfirm: (request: ConfirmRequest) => void;
-}
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
 }
 
 /** One day in the planner (ITN-05, ITN-08, ITN-10, ITN-12, ITN-14, ITN-16, ITN-27). */

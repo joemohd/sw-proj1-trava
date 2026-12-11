@@ -127,7 +127,13 @@ export function RoomBooking({
     setDateErrors(nextErrors);
     if (nextErrors.checkIn || nextErrors.checkOut) return;
     router.replace(
-      ROUTES.hotel(hotelId, { checkIn, checkOut, guests: requested.guests, rooms: requested.rooms }),
+      ROUTES.hotel(hotelId, {
+        checkIn,
+        checkOut,
+        guests: requested.guests,
+        rooms: requested.rooms,
+        search: searchParams.get("search") ?? undefined,
+      }),
       { scroll: false },
     );
   };

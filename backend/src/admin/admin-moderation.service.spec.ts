@@ -209,6 +209,25 @@ describe('AdminModerationService (GEN-07, GEN-09, GEN-10)', () => {
     });
   });
 
+  describe('previewContent (GEN-10)', () => {
+    it('resolves the requested content without mutating it', async () => {
+      const preview = await service.previewContent(admin, ModeratedContentType.POST, targetId.toString());
+      expect(preview).toMatchObject({
+        authorId: authorId.toString(),
+        summary: 'Reported Post',
+        isHidden: false,
+      });
+      expect(postModel.findOneAndDelete).not.toHaveBeenCalled();
+    });
+
+    it('rejects preview requests from non-administrators', async () => {
+      await expect(
+        service.previewContent({ ...admin, role: UserRole.USER }, ModeratedContentType.POST, targetId.toString()),
+      ).rejects.toThrow('Administrator access is required.');
+      expect(postModel.find).not.toHaveBeenCalled();
+    });
+  });
+
   describe('resolveReport (GEN-10, GEN-07)', () => {
     it('dismisses an open report and writes an audit log entry', async () => {
       const result = await service.resolveReport(admin, reportId.toString(), {

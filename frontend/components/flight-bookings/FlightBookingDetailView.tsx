@@ -170,6 +170,7 @@ export function FlightBookingDetailView({
           <div className="app-container bookings-page fb-page">
             <Breadcrumbs
               items={[
+                { label: "My bookings", href: ROUTES.bookings },
                 { label: "My flights", href: ROUTES.myFlightBookings },
                 { label: refLabel },
               ]}

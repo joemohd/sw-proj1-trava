@@ -79,5 +79,5 @@ export class Country {
     imageUrls: string[];
 }
 
-export type CountryDocument = HydratedDocument<Country>;
+type CountryDocument = HydratedDocument<Country>;
 export const CountrySchema = SchemaFactory.createForClass(Country);

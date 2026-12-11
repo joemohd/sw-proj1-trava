@@ -5,13 +5,9 @@ import { JournalQuickLinks } from "@/components/journal/JournalQuickLinks";
 import { JournalSearchForm } from "@/components/journal/JournalSearchForm";
 import { PostList } from "@/components/journal/PostList";
 import { PostListSkeleton } from "@/components/journal/PostListSkeleton";
-import {
-  buildQueryHref,
-  parsePositivePage,
-  readQueryString,
-} from "@/components/journal/journal-helpers";
+import { SearchError, TripSearchHeader } from "@/components/search/SearchPresentation";
 import { PublicShell } from "@/components/layout/PublicShell";
-import { ButtonLink, Eyebrow, Heading, Prose } from "@/components/ui";
+import { ButtonLink } from "@/components/ui";
 import {
   ApiError,
   listPosts,
@@ -19,6 +15,7 @@ import {
   type PublicPostsPage,
 } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
+import { buildQueryHref, parsePositivePage, readQueryString } from "@/lib/query";
 
 export const metadata: Metadata = {
   title: "Journal — Trava",
@@ -74,15 +71,11 @@ async function JournalResults({
       <JournalSearchForm initialQuery={q} activeTag={tag} />
 
       {errorMessage || !data ? (
-        <div className="journal-error-panel" role="alert">
-          <h2 className="journal-error-title">Unable to load stories</h2>
-          <p className="journal-error-copy">
-            {errorMessage ?? "Please try again in a moment."}
-          </p>
-          <ButtonLink href={retryHref} variant="secondary" size="sm">
-            Try again
-          </ButtonLink>
-        </div>
+        <SearchError
+          title="Unable to load stories"
+          description={errorMessage ?? "Please try again in a moment."}
+          action={<ButtonLink href={retryHref} variant="secondary">Try again</ButtonLink>}
+        />
       ) : (
         <PostList
           data={data}
@@ -91,7 +84,8 @@ async function JournalResults({
             q: q || undefined,
             tag: tag || undefined,
           }}
-          headingLevel="h2"
+          headingLevel="h3"
+          resultsHeading="Journal stories"
           emptyTitle={hasFilters ? "No matching stories" : "No stories yet"}
           emptyDescription={
             hasFilters
@@ -101,7 +95,7 @@ async function JournalResults({
           emptyAction={
             hasFilters ? (
               <ButtonLink href={ROUTES.journal} variant="secondary" size="sm">
-                Reset filters
+                Clear filters
               </ButtonLink>
             ) : undefined
           }
@@ -115,24 +109,14 @@ async function JournalResults({
 export default function JournalPage({ searchParams }: JournalPageProps) {
   return (
     <PublicShell mainLabel="Travel journal">
-      <section className="journal-page-header" aria-labelledby="journal-heading">
-        <div className="app-container">
-          <div className="journal-header-row">
-            <div className="journal-header-copy">
-              <Eyebrow>Journal</Eyebrow>
-              <Heading as="h1" id="journal-heading">
-                Stories from the road
-              </Heading>
-              <Prose variant="lead" className="m-0">
-                Field notes, slow itineraries, and dispatches written by Trava
-                travellers.
-              </Prose>
-            </div>
-
-            <JournalQuickLinks />
-          </div>
-        </div>
-      </section>
+      <TripSearchHeader
+        eyebrow="Journal"
+        headingId="journal-heading"
+        title="Stories from the road"
+        description="Field notes, slow itineraries, and dispatches written by Trava travellers."
+        action={<JournalQuickLinks />}
+        bordered
+      />
 
       <section className="journal-section">
         <div className="app-container">

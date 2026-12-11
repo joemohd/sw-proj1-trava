@@ -12,13 +12,22 @@ import {
   type HotelReservationRoom,
   type HotelReservationSummary,
 } from "@/lib/api";
+import { DESIGN_TOKENS } from "@/lib/design-tokens";
+import {
+  bookingStatusTone,
+  formatDateTime,
+  holdSecondsLeft,
+  plural,
+} from "@/lib/format";
 import { todayIsoUtc } from "./stay";
 
-export const RESERVATIONS_PAGE_SIZE = 10;
+export { formatDateTime, holdSecondsLeft, plural };
+
+export const RESERVATIONS_PAGE_SIZE = DESIGN_TOKENS.DEFAULT_PAGE_SIZE;
 
 export type ReservationTab = "pendingPayment" | "upcoming" | "past" | "cancelled";
 
-export const RESERVATION_TAB_LABELS: Record<ReservationTab, string> = {
+const RESERVATION_TAB_LABELS: Record<ReservationTab, string> = {
   pendingPayment: "Pending payment",
   upcoming: "Upcoming",
   past: "Past",
@@ -49,19 +58,10 @@ export function reservationGroups(data: HotelReservationGroupsResponse): Reserva
 /** Status text plus a tone; the text always carries the meaning (not colour alone). */
 export function statusDisplay(status: string): { label: string; tone: BadgeTone } {
   const normalized: BookingStatus | null = normalizeHotelStatus(status);
-  switch (normalized) {
-    case "Pending Payment":
-      return { label: normalized, tone: "warning" };
-    case "Confirmed":
-      return { label: normalized, tone: "success" };
-    case "Completed":
-      return { label: normalized, tone: "accent" };
-    case "Cancelled":
-    case "Expired":
-      return { label: normalized, tone: "error" };
-    default:
-      return { label: status, tone: "accent" };
-  }
+  return {
+    label: normalized ?? status,
+    tone: bookingStatusTone(normalized),
+  };
 }
 
 export function isStatus(status: string, expected: BookingStatus): boolean {
@@ -100,10 +100,6 @@ export function roomLabel(room: HotelReservationRoom, index: number): string {
   return room.type ? `${name} · ${room.type}` : name;
 }
 
-export function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
 export function guestsLabel(guests: { adults: number; children: number }): string {
   const adults = plural(guests.adults, "adult", "adults");
   return guests.children > 0 ? `${adults}, ${plural(guests.children, "child", "children")}` : adults;
@@ -121,21 +117,6 @@ export function roomGuestsLabel(room: HotelReservationRoom): string {
   return plural(room.guests, "guest", "guests");
 }
 
-const DATE_TIME = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-/** A timestamp in the viewer's local time, e.g. "Dec 10, 2026, 02:46 PM". */
-export function formatDateTime(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? "—" : DATE_TIME.format(date);
-}
-
 const TIME = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit" });
 
 /** Local time of day, e.g. "02:46 PM". */
@@ -143,11 +124,4 @@ export function formatTime(iso: string | null | undefined): string {
   if (!iso) return "—";
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? "—" : TIME.format(date);
-}
-
-/** Seconds left on a hold, never negative; null when there is no hold time. */
-export function holdSecondsLeft(holdExpiresAt: string | null | undefined, now = Date.now()): number | null {
-  if (!holdExpiresAt) return null;
-  const expires = Date.parse(holdExpiresAt);
-  return Number.isNaN(expires) ? null : Math.max(0, Math.round((expires - now) / 1000));
 }

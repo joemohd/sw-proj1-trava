@@ -1,7 +1,7 @@
 import type { HTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
-export interface LogoMarkProps extends HTMLAttributes<HTMLSpanElement> {
+interface LogoMarkProps extends HTMLAttributes<HTMLSpanElement> {
   size?: number | string;
 }
 
@@ -9,17 +9,13 @@ export interface LogoMarkProps extends HTMLAttributes<HTMLSpanElement> {
  * Trava bird-and-wave geometric brand emblem rendered from `public/images/logo.svg`.
  * Inherits colour via `currentColor`.
  */
-export function LogoMark({ size = 32, className, style, ...props }: LogoMarkProps) {
-  const url = 'url("/images/logo.svg")';
+function LogoMark({ size = 32, className, style, ...props }: LogoMarkProps) {
   return (
     <span
       aria-hidden="true"
-      className={cn("ui-icon block shrink-0", className)}
+      className={cn("ui-icon ui-logo-mark", className)}
       style={{
         inlineSize: size,
-        aspectRatio: "120 / 82",
-        WebkitMaskImage: url,
-        maskImage: url,
         ...style,
       }}
       {...props}

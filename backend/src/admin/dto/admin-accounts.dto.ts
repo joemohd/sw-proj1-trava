@@ -19,7 +19,7 @@ import { Trim } from '../../auth/dto/trim.transform.js';
 import { ProviderStatus } from '../../database/schemas/provider.schema.js';
 import { UserActivityStatus, UserRole } from '../../database/schemas/user.schema.js';
 
-export const MODERATOR_ROLES = [UserRole.HOTEL_MODERATOR, UserRole.AIRLINE_MODERATOR] as const;
+const MODERATOR_ROLES = [UserRole.HOTEL_MODERATOR, UserRole.AIRLINE_MODERATOR] as const;
 export type ModeratorRole = (typeof MODERATOR_ROLES)[number];
 
 export enum AdminProviderType {

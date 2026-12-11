@@ -11,7 +11,6 @@ import {
   formatCompactDateUtc,
   formatJoinedMonthYear,
   JOURNAL_CACHE_TAGS,
-  parsePositivePage,
 } from "@/components/journal/journal-helpers";
 import { PublicShell } from "@/components/layout/PublicShell";
 import {
@@ -24,6 +23,7 @@ import {
 } from "@/components/ui";
 import { ApiError, getAuthor, type AuthorPage } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
+import { parsePositivePage } from "@/lib/query";
 
 interface AuthorProfilePageProps {
   params: Promise<{ id: string }>;
@@ -76,9 +76,9 @@ export async function generateMetadata({
 
 function AuthorProfileSkeleton() {
   return (
-    <>
+    <div role="status" aria-busy="true" aria-label="Loading author profile">
       <section className="journal-page-header journal-page-header-linen">
-        <div className="app-container grid max-w-[28rem] gap-3">
+        <div className="app-container grid measure-narrow gap-3">
           <SkeletonLine variant="short" />
           <SkeletonLine variant="title" />
           <SkeletonLine variant="short" />
@@ -86,10 +86,10 @@ function AuthorProfileSkeleton() {
       </section>
       <section className="journal-section">
         <div className="app-container">
-          <PostListSkeleton count={3} label="Loading author profile" />
+          <PostListSkeleton count={3} label="Loading author posts" />
         </div>
       </section>
-    </>
+    </div>
   );
 }
 
@@ -144,7 +144,7 @@ async function AuthorProfileContent({
               {joinedLabel && (
                 <>
                   <span className="meta-sep" aria-hidden="true">
-                    /
+                    ·
                   </span>
                   <span className="tabular-val">Joined {joinedLabel}</span>
                 </>
@@ -239,7 +239,7 @@ async function AuthorProfileContent({
                 })}
               </ul>
 
-              {author.itineraries.total > 0 && (
+              {author.itineraries.total > author.itineraries.pageSize && (
                 <UrlPagination
                   basePath={authorBasePath}
                   pageParam="itinerariesPage"

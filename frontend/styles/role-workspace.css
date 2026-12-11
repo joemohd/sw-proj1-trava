@@ -373,8 +373,8 @@
     background-color: var(--bg-elevated);
     display: grid;
     place-items: center;
-    transition: border-color var(--duration-hover) ease-out,
-      color var(--duration-hover) ease-out;
+    transition: border-color var(--duration-hover) var(--ease-calm),
+      color var(--duration-hover) var(--ease-calm);
   }
 
   .uploader-remove:hover .uploader-remove-glyph {
@@ -540,7 +540,7 @@
     flex-shrink: 0;
     font-size: 0.7rem;
     color: var(--text-muted);
-    transition: transform var(--duration-hover) ease-out;
+    transition: transform var(--duration-hover) var(--ease-calm);
   }
 
   .role-dropdown-trigger[aria-expanded="true"] .role-dropdown-chevron {

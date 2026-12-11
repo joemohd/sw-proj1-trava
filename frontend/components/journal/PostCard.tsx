@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Card } from "@/components/ui";
 import type { PublicPostSummary } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
 import { AuthorByline } from "./AuthorByline";
@@ -21,14 +22,14 @@ export function PostCard({ post, headingLevel = "h2" }: PostCardProps) {
   const commentLabel = post.commentCount === 1 ? "comment" : "comments";
 
   return (
-    <article className="journal-post-card">
+    <Card className="search-result-card journal-post-card">
       <div className="journal-post-meta">
         <AuthorByline author={post.author} />
 
         {formattedDate && (
           <>
             <span className="meta-sep" aria-hidden="true">
-              /
+              ·
             </span>
             <time dateTime={post.createdAt} className="tabular-val">
               {formattedDate}
@@ -69,7 +70,7 @@ export function PostCard({ post, headingLevel = "h2" }: PostCardProps) {
           <span />
         )}
 
-        <div className="journal-post-stats" aria-label="Post engagement">
+        <div className="journal-post-stats" role="group" aria-label="Post engagement">
           <span>
             {post.likeCount} {likeLabel}
           </span>
@@ -81,6 +82,6 @@ export function PostCard({ post, headingLevel = "h2" }: PostCardProps) {
           </span>
         </div>
       </div>
-    </article>
+    </Card>
   );
 }

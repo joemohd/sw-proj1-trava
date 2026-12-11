@@ -16,7 +16,7 @@ export type ManifestBooking = {
   passengers: Pick<FlightPassenger, 'fullName' | 'type' | 'extraBagWeights'>[];
 };
 
-export type ManifestPassenger = {
+type ManifestPassenger = {
   fullName: string;
   type: PassengerType;
   seat: string | null; // null for infants (no seat)

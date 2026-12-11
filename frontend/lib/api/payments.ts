@@ -11,7 +11,7 @@ import { BOOKING_STATUSES, type BookingStatus } from "./bookings";
 
 export type PaymentBookingType = "flight" | "hotel";
 
-export const PAYMENT_BOOKING_TYPES: readonly PaymentBookingType[] = ["flight", "hotel"];
+const PAYMENT_BOOKING_TYPES: readonly PaymentBookingType[] = ["flight", "hotel"];
 
 /** PAY-04: single platform currency for every booking, payment and refund amount. */
 export const PLATFORM_CURRENCY = "usd";
@@ -39,7 +39,7 @@ export interface RefundTier {
   refundPercentage: number;
 }
 
-export interface BaggagePolicy {
+interface BaggagePolicy {
   /** Price per extra bag in integer cents (PAY-04). */
   priceExtraBag: number;
   maxExtraBagCount: number;

@@ -156,7 +156,7 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
       return (
         <div className="app-container pay-page pay-page-narrow">
           {header("Checking your payment", "Payment")}
-          <div className="pay-panel" aria-busy="true" aria-label="Loading payment">
+          <div className="pay-panel" role="status" aria-busy="true" aria-label="Loading payment">
             <SkeletonLine variant="short" />
             <SkeletonLine variant="title" />
             <SkeletonBlock className="pay-skeleton-ledger" />
@@ -244,22 +244,42 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
             <span>We&apos;ve sent the booking details to your notifications.</span>
           </p>
           <footer className="pay-actions">
-            {payment.bookingType === "flight" && (
-              <a
-                className="btn btn-primary"
-                href={getFlightETicketUrl(payment.bookingId)}
-                download
-              >
-                <DownloadIcon aria-hidden="true" />
-                Download e-ticket (PDF)
-              </a>
+            {payment.bookingType === "flight" ? (
+              <>
+                <ButtonLink
+                  variant="primary"
+                  href={getFlightETicketUrl(payment.bookingId)}
+                  download
+                >
+                  <DownloadIcon aria-hidden="true" />
+                  Download e-ticket (PDF)
+                </ButtonLink>
+                <ButtonLink
+                  href={ROUTES.flightBookingSeats(payment.bookingId)}
+                  variant="secondary"
+                >
+                  Choose seats
+                </ButtonLink>
+                <ButtonLink
+                  href={ROUTES.flightBookingDetails(payment.bookingId)}
+                  variant="secondary"
+                >
+                  View booking
+                </ButtonLink>
+              </>
+            ) : (
+              <>
+                <ButtonLink
+                  href={ROUTES.hotelBooking(payment.bookingId)}
+                  variant="primary"
+                >
+                  View reservation
+                </ButtonLink>
+                <ButtonLink href={ROUTES.bookings} variant="secondary">
+                  View my bookings
+                </ButtonLink>
+              </>
             )}
-            <ButtonLink
-              href={ROUTES.bookings}
-              variant={payment.bookingType === "flight" ? "secondary" : "primary"}
-            >
-              View my bookings
-            </ButtonLink>
             <LinkButton href={ROUTES.dashboard}>Back to dashboard</LinkButton>
           </footer>
         </article>

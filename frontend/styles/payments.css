@@ -67,7 +67,7 @@
     .pay-layout > .pay-summary {
       grid-area: summary;
       position: sticky;
-      inset-block-start: calc(68px + var(--space-5));
+      inset-block-start: calc(var(--nav-offset) + var(--space-5));
     }
 
     .pay-layout > .pay-steps {

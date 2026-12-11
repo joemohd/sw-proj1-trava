@@ -1,4 +1,5 @@
-import { ApiError, apiFetch, type ApiFetchOptions } from "./client";
+import { DESIGN_TOKENS } from "@/lib/design-tokens";
+import { apiFetch, apiFetchBlob, type ApiFetchOptions } from "./client";
 
 /*
  * Itineraries API: mirrors backend/src/itineraries/dto/itinerary-response.dto.ts
@@ -37,7 +38,7 @@ export const TRANSPORT_MODE_MAX_LENGTH = 50;
 /** ITN-21 */
 export const ITINERARY_SEARCH_MAX_LENGTH = 100;
 /** GEN-05 */
-export const ITINERARY_PAGE_SIZE = 10;
+export const ITINERARY_PAGE_SIZE = DESIGN_TOKENS.DEFAULT_PAGE_SIZE;
 
 // ----------------------------------------------------------------- enums
 
@@ -57,18 +58,18 @@ export const BUDGET_CATEGORIES: readonly BudgetCategory[] = [
   "activities",
 ];
 
-export type LinkedBookingType = "flight" | "hotel";
+type LinkedBookingType = "flight" | "hotel";
 
 export type ItineraryTripType = "one-way" | "round-trip";
 
 // ----------------------------------------------------------------- responses
 
-export interface CityRef {
+interface CityRef {
   id: string;
   name: string;
 }
 
-export interface ItineraryAuthor {
+interface ItineraryAuthor {
   id: string;
   name: string;
 }
@@ -150,7 +151,7 @@ export interface ItineraryCityGroup {
   endDate: string;
 }
 
-export interface CloneAttribution {
+interface CloneAttribution {
   itineraryId: string;
   author: ItineraryAuthor;
   title: string;
@@ -206,7 +207,7 @@ export interface CategoryTotals {
   intercityTransport: number;
 }
 
-export interface DayBudget {
+interface DayBudget {
   dayId: string;
   dayNumber: number;
   date: string;
@@ -215,19 +216,19 @@ export interface DayBudget {
   total: number;
 }
 
-export interface GroupBudget {
+interface GroupBudget {
   index: number;
   city: CityRef;
   dayCount: number;
   subtotal: number;
 }
 
-export interface BookingDayTotal {
+interface BookingDayTotal {
   dayNumber: number;
   total: number;
 }
 
-export interface BookingTotals {
+interface BookingTotals {
   /** Platform currency (PAY-04). */
   currency: string;
   flights: number;
@@ -263,7 +264,7 @@ export interface CurrencyOption {
   name: string;
 }
 
-export interface SearchLink {
+interface SearchLink {
   method: string;
   path: string;
   query: Record<string, string | number>;
@@ -280,7 +281,7 @@ export interface ItineraryHotelSearch {
   search: SearchLink;
 }
 
-export interface AirportRef {
+interface AirportRef {
   id: string;
   iataCode: string;
   name: string;
@@ -302,7 +303,7 @@ export interface ItineraryFlightSearch {
 
 // Backward-compatible names used by the landing page, dashboard and search suggestions.
 export type PublicItinerarySummary = ItinerarySummary;
-export type PublicItinerariesPage = ItinerariesPage;
+type PublicItinerariesPage = ItinerariesPage;
 
 // ----------------------------------------------------------------- requests
 
@@ -667,35 +668,12 @@ export function getItineraryFlightSearch(
 // ----------------------------------------------------------------- PDF export
 
 /**
- * GET /api/itineraries/:id/pdf (ITN-28). apiFetch reads bodies as JSON or text,
- * which would corrupt a binary file, so this reads the response as a Blob.
- * Same-origin (/api rewrite) with cookies; retries once after a session refresh.
+ * GET /api/itineraries/:id/pdf (ITN-28).
  */
 export async function downloadItineraryPdf(itineraryId: string): Promise<Blob> {
-  const url = `/api${itineraryPath(itineraryId)}/pdf`;
-  const request = () => fetch(url, { credentials: "include" });
-
-  let response = await request();
-  if (response.status === 401) {
-    const refreshed = await fetch("/api/auth/refresh", {
-      method: "POST",
-      credentials: "include",
-    })
-      .then((res) => res.ok)
-      .catch(() => false);
-    if (refreshed) response = await request();
-  }
-
-  if (!response.ok) {
-    const contentType = response.headers.get("content-type") ?? "";
-    const data: unknown = contentType.includes("application/json")
-      ? await response.json().catch(() => null)
-      : null;
-    const message =
-      data && typeof data === "object" && "message" in data && typeof data.message === "string"
-        ? data.message
-        : response.statusText || "The PDF could not be created.";
-    throw new ApiError(response.status, message, data);
-  }
-  return response.blob();
+  return apiFetchBlob(
+    `${itineraryPath(itineraryId)}/pdf`,
+    {},
+    "The PDF could not be created.",
+  );
 }

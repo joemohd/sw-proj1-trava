@@ -1,0 +1,118 @@
+@layer components {
+  .trip-search-header {
+    padding-block: clamp(2.5rem, 5vw, 4rem) clamp(1.5rem, 3vw, 2.25rem);
+  }
+
+  .trip-search-header-band {
+    padding-block: clamp(2.5rem, 5vw, 4rem) clamp(1.75rem, 3.5vw, 2.5rem);
+    border-block-end: 1px solid var(--border-subtle);
+  }
+
+  .trip-search-header-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-4) var(--space-6);
+  }
+
+  .trip-search-header-copy {
+    display: grid;
+    gap: var(--space-2);
+    max-inline-size: var(--measure-prose);
+  }
+
+  .trip-search-header-copy > * {
+    margin: 0;
+  }
+
+  .trip-search-band {
+    padding-block: var(--space-5);
+    background: var(--bg-secondary);
+    border-block: 1px solid var(--border-subtle);
+  }
+
+  .trip-results-layout {
+    padding-block: clamp(1.75rem, 4vw, 3rem) var(--section-space);
+  }
+
+  .search-results-stack,
+  .search-results-list,
+  .search-results-heading {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .search-results-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .search-results-main {
+    container: search-results / inline-size;
+  }
+
+  .search-results-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-4);
+    padding-block-end: var(--space-3);
+    border-block-end: 1px solid var(--border-subtle);
+  }
+
+  .search-results-heading {
+    flex: 1 1 16rem;
+    gap: var(--space-1);
+  }
+
+  .search-results-heading > *,
+  .search-results-count,
+  .search-error > p,
+  .search-error > h2 {
+    margin: 0;
+  }
+
+  .search-results-count,
+  .search-error > p {
+    color: var(--text-secondary);
+  }
+
+  .search-results-count {
+    font-size: var(--text-small);
+  }
+
+  .ui-card.search-result-card {
+    border-color: var(--border-default);
+  }
+
+  .search-result-card.ui-card-interactive {
+    transition: border-color var(--duration-fast) var(--ease-calm);
+  }
+
+  .search-result-card.ui-card-interactive:is(:hover, :active) {
+    border-color: var(--border-strong);
+    box-shadow: none;
+    transform: none;
+  }
+
+  .search-result-price {
+    font-size: var(--text-editorial-sm);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .search-results-empty {
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-elevated);
+  }
+
+  .ui-card.search-error {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-3);
+    padding: var(--card-padding);
+    border-inline-start: 3px solid var(--status-error);
+  }
+}

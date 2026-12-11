@@ -35,6 +35,7 @@ function EditPostSkeleton() {
   return (
     <div
       className="je-editor-skeleton"
+      role="status"
       aria-busy="true"
       aria-label="Loading post editor"
     >

@@ -399,7 +399,6 @@ try {
                 address: hotelSpec.address,
                 description: hotelSpec.description,
                 starClass: hotelSpec.starClass,
-                averageRating: hotelSpec.averageRating,
                 imageUrls: hotelSpec.imageUrls,
                 amenities: hotelSpec.amenities,
                 checkingPolicy: {

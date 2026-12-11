@@ -18,7 +18,7 @@ export interface UpdateAirlinePayload {
   logoUrl?: string;
 }
 
-export interface ModeratorFlightStop {
+interface ModeratorFlightStop {
   airportId: string;
   iataCode: string;
   airportName: string;
@@ -93,7 +93,7 @@ export interface UpdateCabinPayload {
   lastRow?: number;
 }
 
-export interface FlightManifestPassenger {
+interface FlightManifestPassenger {
   fullName: string;
   type: string;
   seat: string | null;

@@ -6,7 +6,16 @@ import type {
   FlightBookingItem,
 } from "@/lib/api/bookings";
 import { normalizeBookingStatus } from "@/lib/api/payments";
-import { formatShortDateUtc, parseLocalTime } from "@/lib/format";
+import {
+  bookingStatusTone,
+  formatShortDateUtc,
+  formatShortDateWithYearUtc,
+  holdSecondsLeft,
+  parseLocalTime,
+  plural,
+} from "@/lib/format";
+
+export { holdSecondsLeft, plural };
 
 /** GEN-11: Title Case status (the backend sends lower case). */
 export function bookingStatus(booking: Pick<FlightBookingItem, "status">): BookingStatus {
@@ -14,21 +23,7 @@ export function bookingStatus(booking: Pick<FlightBookingItem, "status">): Booki
 }
 
 export function statusTone(status: BookingStatus): BadgeTone {
-  switch (status) {
-    case "Confirmed":
-      return "success";
-    case "Pending Payment":
-      return "warning";
-    case "Cancelled":
-    case "Expired":
-      return "error";
-    default:
-      return "accent";
-  }
-}
-
-export function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
+  return bookingStatusTone(status);
 }
 
 export function isInfant(passenger: Pick<BookingPassenger, "type">): boolean {
@@ -63,13 +58,6 @@ export function hasDeparted(segment: BookingSegment | undefined, now = Date.now(
 /** FLT-26/27/28 are only offered before the outbound flight leaves. */
 export function isBeforeDeparture(booking: FlightBookingItem, now = Date.now()): boolean {
   return !hasDeparted(booking.segments[0], now);
-}
-
-export function holdSecondsLeft(iso: string | null | undefined, now = Date.now()): number | null {
-  if (!iso) return null;
-  const ms = Date.parse(iso);
-  if (Number.isNaN(ms)) return null;
-  return Math.max(0, Math.floor((ms - now) / 1000));
 }
 
 export function segmentLabel(index: number): string {
@@ -141,16 +129,7 @@ export function todayIso(now = new Date()): string {
   return now.toISOString().slice(0, 10);
 }
 
-const DATE_ONLY = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
 /** A calendar date (YYYY-MM-DD) such as a date of birth, never shifted by time zone. */
 export function formatDateOnly(value: string): string {
-  const [y, m, d] = value.slice(0, 10).split("-").map(Number);
-  if (!y || !m || !d) return value;
-  return DATE_ONLY.format(new Date(Date.UTC(y, m - 1, d)));
+  return formatShortDateWithYearUtc(value);
 }

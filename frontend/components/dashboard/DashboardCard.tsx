@@ -76,7 +76,7 @@ export function DashboardCard({
       {loading ? (
         <div className="dash-card-body">
           <SkeletonLine variant="short" />
-          <SkeletonBlock style={{ height: "4.5rem" }} />
+          <SkeletonBlock className="skeleton-block-sm" />
         </div>
       ) : error ? (
         <>

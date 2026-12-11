@@ -1,9 +1,10 @@
 /**
- * Pure formatting, URL, status, and cache-tag helpers for Journal pages.
+ * Pure formatting, status, and cache-tag helpers for Journal pages.
  */
 
 import type { BadgeTone } from "@/components/ui";
 import type { PostStatus } from "@/lib/api";
+import { formatShortDateWithYearUtc, parseDateOnlyUtc } from "@/lib/format";
 
 /** Single source of truth for Next.js `'use cache'` / `updateTag` keys. */
 export const JOURNAL_CACHE_TAGS = {
@@ -36,13 +37,6 @@ const MONTH_YEAR_UTC = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-const SHORT_DATE_YEAR_UTC = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
 /** Formats an ISO timestamp as "December 7, 2026" in UTC (stable across SSR/hydration). */
 export function formatEditorialDate(iso: string): string {
   const date = new Date(iso);
@@ -52,10 +46,7 @@ export function formatEditorialDate(iso: string): string {
 
 /** Formats an ISO date-only or timestamp as "Dec 7, 2026" in UTC. */
 export function formatCompactDateUtc(iso: string): string {
-  const dateOnly = iso.slice(0, 10);
-  const [y, m, d] = dateOnly.split("-").map(Number);
-  if (!y || !m || !d) return formatEditorialDate(iso);
-  return SHORT_DATE_YEAR_UTC.format(new Date(Date.UTC(y, m - 1, d)));
+  return parseDateOnlyUtc(iso) ? formatShortDateWithYearUtc(iso) : formatEditorialDate(iso);
 }
 
 /** Formats an ISO join date as "December 2026" in UTC (BLG-12). */
@@ -75,27 +66,6 @@ export function hasMeaningfulUpdate(
   const updatedMs = Date.parse(updatedAt);
   if (Number.isNaN(createdMs) || Number.isNaN(updatedMs)) return false;
   return updatedMs - createdMs > thresholdMs;
-}
-
-/** Parses a query parameter into a positive 1-indexed page number. */
-export function parsePositivePage(
-  raw: string | string[] | null | undefined,
-): number {
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  if (!value) return 1;
-  const parsed = Number.parseInt(value, 10);
-  return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
-}
-
-/** Extracts a single trimmed string from a Next.js searchParam value. */
-export function readQueryString(
-  raw: string | string[] | undefined,
-  maxLength?: number,
-): string {
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  if (!value) return "";
-  const trimmed = value.trim();
-  return maxLength ? trimmed.slice(0, maxLength) : trimmed;
 }
 
 /** Safely decodes a URL path segment without throwing on malformed percent-encoding. */
@@ -124,19 +94,4 @@ export function estimateReadingTime(body: string): string {
   const words = body.trim().split(/\s+/).filter(Boolean).length;
   const minutes = Math.max(1, Math.round(words / WORDS_PER_MINUTE));
   return `${minutes} min read`;
-}
-
-/** Builds a URL with non-empty query parameters. */
-export function buildQueryHref(
-  basePath: string,
-  params: Record<string, string | number | undefined | null>,
-): string {
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== null && value !== "") {
-      search.set(key, String(value));
-    }
-  }
-  const query = search.toString();
-  return query ? `${basePath}?${query}` : basePath;
 }

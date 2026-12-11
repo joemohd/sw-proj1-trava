@@ -18,7 +18,7 @@ export class ChangeFlightDto extends TestPaymentMethodDto {
   flightId: string;
 }
 
-export const CHANGE_OUTCOMES = ['changed', 'payment_required'] as const;
+const CHANGE_OUTCOMES = ['changed', 'payment_required'] as const;
 export type ChangeOutcome = (typeof CHANGE_OUTCOMES)[number];
 
 // FLT-27: the payment for a fare difference

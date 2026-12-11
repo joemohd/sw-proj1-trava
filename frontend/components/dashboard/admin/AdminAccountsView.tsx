@@ -333,6 +333,7 @@ export function AdminAccountsView() {
                     rows={accounts}
                     getRowKey={(acc) => acc.id}
                     ariaLabel="Platform accounts table"
+                    stackOnMobile
                     emptyState={
                       <EmptyState
                         title="No matching accounts"

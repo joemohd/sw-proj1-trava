@@ -171,5 +171,5 @@ export class User {
     adminId?: Types.ObjectId;
 }
 
-export type UserDocument = HydratedDocument<User>;
+type UserDocument = HydratedDocument<User>;
 export const UserSchema = SchemaFactory.createForClass(User);

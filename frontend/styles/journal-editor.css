@@ -60,7 +60,7 @@
     gap: var(--space-4) var(--space-6);
     padding-block: var(--space-5);
     border-block-end: 1px solid var(--border-subtle);
-    transition: background-color var(--duration-hover) ease-out;
+    transition: background-color var(--duration-hover) var(--ease-calm);
   }
 
   .jm-row:hover {
@@ -94,7 +94,7 @@
   .jm-row-title-link {
     color: inherit;
     text-decoration: none;
-    transition: color var(--duration-hover) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm);
   }
 
   .jm-row-title-link:hover {
@@ -284,8 +284,8 @@
     padding: var(--space-2);
     background-color: color-mix(in oklab, var(--bg-primary) 97%, var(--bg-secondary));
     border: 1px solid var(--border-strong);
-    transition: border-color var(--duration-hover) ease-out,
-      background-color var(--duration-hover) ease-out;
+    transition: border-color var(--duration-hover) var(--ease-calm),
+      background-color var(--duration-hover) var(--ease-calm);
   }
 
   .je-tag-box:focus-within {
@@ -340,8 +340,8 @@
     font-size: 0.75rem;
     line-height: 1;
     cursor: pointer;
-    transition: color var(--duration-hover) ease-out,
-      background-color var(--duration-hover) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm),
+      background-color var(--duration-hover) var(--ease-calm);
   }
 
   .je-tag-remove::after {
@@ -410,9 +410,9 @@
     color: var(--text-primary);
     text-align: center;
     cursor: pointer;
-    transition: border-color var(--duration-hover) ease-out,
-      background-color var(--duration-hover) ease-out,
-      color var(--duration-hover) ease-out;
+    transition: border-color var(--duration-hover) var(--ease-calm),
+      background-color var(--duration-hover) var(--ease-calm),
+      color var(--duration-hover) var(--ease-calm);
   }
 
   .je-upload-trigger:hover:not(.is-disabled) {
@@ -496,9 +496,9 @@
     font-size: 0.75rem;
     line-height: 1;
     cursor: pointer;
-    transition: background-color var(--duration-hover) ease-out,
-      color var(--duration-hover) ease-out,
-      border-color var(--duration-hover) ease-out;
+    transition: background-color var(--duration-hover) var(--ease-calm),
+      color var(--duration-hover) var(--ease-calm),
+      border-color var(--duration-hover) var(--ease-calm);
   }
 
   .je-thumb-remove::after {
@@ -599,7 +599,7 @@
   @media (min-width: 60.0625rem) {
     .je-meta-col {
       position: sticky;
-      inset-block-start: calc(var(--nav-height, 4.5rem) + var(--space-5));
+      inset-block-start: calc(var(--nav-offset) + var(--space-5));
     }
   }
 

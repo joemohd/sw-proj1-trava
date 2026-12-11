@@ -17,7 +17,7 @@ import {
 } from '../blog.constants.js';
 
 // Authors may only choose Draft or Published (BLG-01); "archived" is not set through this API
-export const EDITABLE_POST_STATUSES = [
+const EDITABLE_POST_STATUSES = [
   PostStatus.DRAFT,
   PostStatus.PUBLISHED,
 ] as const;

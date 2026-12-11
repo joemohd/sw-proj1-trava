@@ -30,7 +30,7 @@ export interface BookingRecord {
   nightsCount?: number | null;
 }
 
-export const BOOKING_TYPES: Record<string, 'flight' | 'hotel'> = {
+const BOOKING_TYPES: Record<string, 'flight' | 'hotel'> = {
   flight_booking: 'flight',
   hotel_booking: 'hotel',
 };

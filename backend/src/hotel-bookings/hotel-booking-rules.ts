@@ -10,7 +10,7 @@ export type RoomGuests = { roomId: string; adults: number; childAges?: number[] 
 export type DateRange = { startDate: Date; endDate: Date };
 
 /** A calendar date "YYYY-MM-DD" as UTC midnight; rejects dates that don't exist (e.g. 2026-02-30). */
-export function parseDateOnly(value: string, field: string): Date {
+function parseDateOnly(value: string, field: string): Date {
   const parsed = DateTime.fromISO(value, { zone: 'utc' });
   if (!parsed.isValid || parsed.toISODate() !== value) throw new BadRequestException(`${field} "${value}" is not a valid date.`);
   return parsed.toJSDate();

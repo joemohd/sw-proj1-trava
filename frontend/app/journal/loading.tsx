@@ -8,7 +8,7 @@ export default function JournalLoading() {
     <PublicShell mainLabel="Loading travel journal">
       <section className="journal-page-header">
         <div className="app-container">
-          <div className="grid max-w-[32rem] gap-3">
+          <div className="grid measure-medium gap-3">
             <SkeletonLine variant="short" />
             <SkeletonLine variant="title" />
             <SkeletonLine />

@@ -13,7 +13,7 @@ import {
   writeSessionCache,
 } from "@/lib/session-cache";
 
-export type SearchSuggestionGroup =
+type SearchSuggestionGroup =
   | "Recent"
   | "Airports"
   | "Destinations"
@@ -123,7 +123,7 @@ async function getCachedBaseAirports(signal?: AbortSignal): Promise<AirportItem[
 /**
  * Instant synchronous lookup against cached airports for zero-latency UI updates.
  */
-export function getCachedAirportMatches(query: string): SearchSuggestion[] {
+function getCachedAirportMatches(query: string): SearchSuggestion[] {
   const q = normalizeQuery(query);
   const queryCached = q ? readSuggestCache<AirportItem[]>(`airports:q:${q}`) : null;
   if (queryCached) {
@@ -141,7 +141,7 @@ export function getCachedAirportMatches(query: string): SearchSuggestion[] {
 /**
  * Fetches airport suggestions with 2-tier caching (in-memory + sessionStorage).
  */
-export async function fetchAirportSuggestions(
+async function fetchAirportSuggestions(
   query: string,
   signal?: AbortSignal,
 ): Promise<SearchSuggestion[]> {
@@ -260,7 +260,7 @@ export async function fetchHotelDestinationSuggestions(
 /**
  * Fetches itinerary suggestions combining matching public itineraries + destinations.
  */
-export async function fetchItinerarySuggestions(
+async function fetchItinerarySuggestions(
   query: string,
   signal?: AbortSignal,
 ): Promise<SearchSuggestion[]> {
@@ -305,7 +305,7 @@ export async function fetchItinerarySuggestions(
 /**
  * Pre-warms reference caches (base airports + countries) quietly on idle/focus.
  */
-export function warmSearchCaches(): void {
+function warmSearchCaches(): void {
   void getCachedBaseAirports();
   void getCachedCountries();
 }

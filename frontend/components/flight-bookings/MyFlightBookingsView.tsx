@@ -6,8 +6,10 @@ import {
   Button,
   ButtonLink,
   EmptyState,
+  Eyebrow,
   Heading,
   Pagination,
+  Prose,
   SegmentedControl,
 } from "@/components/ui";
 import {
@@ -17,12 +19,13 @@ import {
   type FlightBookingGroup,
   type FlightBookingListResponse,
 } from "@/lib/api/flight-bookings";
+import { DESIGN_TOKENS } from "@/lib/design-tokens";
 import { ROUTES } from "@/lib/routes";
 import { FlightBookingCard } from "./FlightBookingCard";
 import { FlightBookingsSkeleton } from "./FlightBookingStates";
 import { errorCopy } from "./flight-booking-helpers";
 
-const PAGE_SIZE = 10; // GEN-05
+const PAGE_SIZE = DESIGN_TOKENS.DEFAULT_PAGE_SIZE; // GEN-05
 
 const GROUP_LABEL: Record<FlightBookingGroup, string> = {
   upcoming: "Upcoming",
@@ -145,12 +148,12 @@ export function MyFlightBookingsView({
           <div className="app-container bookings-page fb-page">
             <header className="bookings-masthead">
               <div className="bookings-masthead-copy">
-                <p className="eyebrow m-0">Bookings</p>
+                <Eyebrow>Bookings</Eyebrow>
                 <Heading as="h1">My flights</Heading>
-                <p className="prose-lead">
+                <Prose variant="lead" className="m-0">
                   Every flight you&apos;ve booked with Trava. Times are shown in each
                   airport&apos;s local time.
-                </p>
+                </Prose>
               </div>
               <ButtonLink href={ROUTES.flights} variant="secondary" size="sm">
                 Search flights
@@ -183,6 +186,7 @@ export function MyFlightBookingsView({
               ref={listRef}
               tabIndex={-1}
               className="fb-list"
+              role="region"
               aria-busy={loading}
               aria-label={`${GROUP_LABEL[tab]} flight bookings`}
             >

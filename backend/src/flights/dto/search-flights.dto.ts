@@ -1,13 +1,13 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsEnum, IsIn, IsInt, IsMongoId, IsOptional, IsString, Matches, Min } from 'class-validator';
 import { CabinType, FlightStatus, SeatAvailability, SeatType } from '../../database/schemas/flight.schema.js';
 import { AirlineCancellationTierDto } from './update-cancellation-policy.dto.js';
 
-export const FLIGHT_SORT_FIELDS = ['price', 'duration', 'departureTime'] as const;
+const FLIGHT_SORT_FIELDS = ['price', 'duration', 'departureTime'] as const;
 export type FlightSortBy = (typeof FLIGHT_SORT_FIELDS)[number];
 
-export const SORT_ORDERS = ['asc', 'desc'] as const;
+const SORT_ORDERS = ['asc', 'desc'] as const;
 export type SortOrder = (typeof SORT_ORDERS)[number];
 
 // FLT-11, FLT-12, FLT-15: query parameters for GET /api/flights/search
@@ -146,7 +146,12 @@ export class SearchFlightsQueryDto {
   page: number = 1;
 }
 
-export class FlightSearchAirlineDto {
+export class UpcomingFlightsQueryDto extends PickType(SearchFlightsQueryDto, [
+  'adults', 'children', 'infants', 'cabin', 'minPrice', 'maxPrice', 'sortBy', 'sortOrder', 'page',
+] as const) {}
+
+export class FlightSearchAirlineDto
+ {
   @ApiProperty({ example: '665f1c2e9b1e8a0012345678' })
   id: string;
 

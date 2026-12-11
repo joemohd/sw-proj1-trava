@@ -155,7 +155,7 @@ async function PostDetailContent({ params }: JournalPostPageProps) {
                 {publishedDate && (
                   <>
                     <span className="meta-sep" aria-hidden="true">
-                      /
+                      ·
                     </span>
                     <time dateTime={post.createdAt} className="tabular-val">
                       {publishedDate}
@@ -212,6 +212,7 @@ async function PostDetailContent({ params }: JournalPostPageProps) {
         {/* BLG-06, GEN-09: interactive like and report controls */}
         <div
           className="journal-engagement-bar"
+          role="group"
           aria-label="Story actions"
         >
           <LikeButton postId={post.id} initialLikeCount={post.likeCount} />

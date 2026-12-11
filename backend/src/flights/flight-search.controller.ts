@@ -5,6 +5,7 @@ import {
   FlightDetailsResponseDto,
   SearchFlightsQueryDto,
   SearchFlightsResponseDto,
+  UpcomingFlightsQueryDto,
 } from './dto/search-flights.dto.js';
 import { FlightSearchService } from './flight-search.service.js';
 
@@ -28,6 +29,14 @@ export class FlightSearchController {
   })
   search(@Query() query: SearchFlightsQueryDto): Promise<SearchFlightsResponseDto> {
     return this.flightSearchService.search(query);
+  }
+
+  @Public()
+  @Get('upcoming')
+  @ApiOperation({ summary: 'Browse available flights departing in the next 30 days (FLT-11, FLT-15)' })
+  @ApiOkResponse({ type: SearchFlightsResponseDto })
+  upcoming(@Query() query: UpcomingFlightsQueryDto): Promise<SearchFlightsResponseDto> {
+    return this.flightSearchService.upcoming(query);
   }
 
   // GET /api/flights/:id (FLT-17)

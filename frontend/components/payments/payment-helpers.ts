@@ -6,19 +6,24 @@ import {
   type RefundStatus,
   type RefundTier,
 } from "@/lib/api";
+import {
+  formatCents,
+  formatDateTime,
+  holdSecondsLeft,
+} from "@/lib/format";
 
 /** Time between automatic payment status checks while Stripe/backend verification settles. */
 export const VERIFY_POLL_INTERVAL_MS = 2500;
 /** Automatic status checks before falling back to the manual "Refresh status" button. */
 export const VERIFY_POLL_MAX_ATTEMPTS = 6;
+/** Backoff delays (ms) when verifying a payment right after Stripe confirms. */
+export const VERIFY_BACKOFF_MS = [0, 1000, 1500, 2500, 4000] as const;
 
-const TIMESTAMP_FORMAT = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
+export function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
 
 /**
  * PAY-04: integer cents in the single platform currency, always with two
@@ -28,32 +33,17 @@ export function formatPaymentAmount(
   cents: number | null | undefined,
   currency: string = PLATFORM_CURRENCY,
 ): string {
-  if (cents === null || cents === undefined) return "—";
-  const code = currency.toUpperCase();
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: code,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(cents / 100);
-  } catch {
-    return `${(cents / 100).toFixed(2)} ${code}`;
-  }
+  return formatCents(cents, currency, { exact: true });
 }
 
 /** Viewer-local date and time for UTC timestamps (acceptance, refund creation). */
 export function formatTimestamp(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? "—" : TIMESTAMP_FORMAT.format(date);
+  return formatDateTime(iso);
 }
 
 /** Whole seconds left on a hold deadline (0 when passed or unparseable). */
 export function secondsUntil(iso: string, nowMs: number): number {
-  const deadline = Date.parse(iso);
-  if (Number.isNaN(deadline)) return 0;
-  return Math.max(0, Math.floor((deadline - nowMs) / 1000));
+  return holdSecondsLeft(iso, nowMs) ?? 0;
 }
 
 export const BOOKING_TYPE_LABEL: Record<PaymentBookingType, string> = {

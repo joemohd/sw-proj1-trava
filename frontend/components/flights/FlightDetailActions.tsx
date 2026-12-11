@@ -80,12 +80,12 @@ export function FlightDetailActions({
           variant="primary"
           onClick={() => void handleBook(cabin)}
           disabled={pendingCabin !== null}
+          status={pendingCabin === cabin ? "pending" : "idle"}
+          pendingLabel="Continuing…"
         >
-          {pendingCabin === cabin
-            ? "Continuing"
-            : search.returnDate && !search.selectedOutboundId
-              ? `Choose ${cabin} outbound`
-              : `Select ${cabin} & book`}
+          {search.returnDate && !search.selectedOutboundId
+            ? `Choose ${cabin} outbound`
+            : `Select ${cabin} & book`}
         </Button>
       ))}
       {error && <p className="flight-field-error" role="alert">{error}</p>}

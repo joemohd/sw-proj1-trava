@@ -1,8 +1,8 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-export type HeadingScale = "display" | "h1" | "h2" | "h3";
-export type HeadingElement = "h1" | "h2" | "h3" | "h4";
+type HeadingScale = "display" | "h1" | "h2" | "h3";
+type HeadingElement = "h1" | "h2" | "h3" | "h4";
 
 export interface HeadingProps extends HTMLAttributes<HTMLHeadingElement> {
   as?: HeadingElement;
@@ -99,7 +99,7 @@ export function Prose({
   );
 }
 
-export function PullQuote({
+function PullQuote({
   className,
   children,
   ...props

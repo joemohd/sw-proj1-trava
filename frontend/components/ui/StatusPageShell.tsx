@@ -33,7 +33,7 @@ export function StatusPageShell({
       </header>
 
       <main className="app-container flex flex-1 items-center justify-center py-16">
-        <Card surface="elevated" className="w-full max-w-[30rem] p-8">
+        <Card surface="elevated" className="w-full measure-compact p-8">
           <CardLabel>{label}</CardLabel>
           <Heading as="h1" scale="h2" className="mt-2 mb-3">
             {title}

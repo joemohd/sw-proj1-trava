@@ -34,5 +34,5 @@ export class Currency {
     currency: string;
 }
 
-export type CurrencyDocument = HydratedDocument<Currency>;
+type CurrencyDocument = HydratedDocument<Currency>;
 export const CurrencySchema = SchemaFactory.createForClass(Currency);

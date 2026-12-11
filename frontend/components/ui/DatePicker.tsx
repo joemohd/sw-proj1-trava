@@ -3,6 +3,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -72,7 +73,8 @@ function parseIsoDate(
   const year = Number(match[1]);
   const month = Number(match[2]) - 1;
   const day = Number(match[3]);
-  if (month < 0 || month > 11 || day < 1 || day > 31) return null;
+  const date = new Date(Date.UTC(year, month, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month || date.getUTCDate() !== day) return null;
   return { year, month, day };
 }
 
@@ -103,14 +105,19 @@ function isOutOfBounds(iso: string, min?: string, max?: string): boolean {
   return false;
 }
 
-function getInitialViewMonth(
-  value: string,
-  min: string | undefined,
-  todayIso: string,
-): { year: number; month: number } {
-  const anchor =
-    parseIsoDate(value) ?? parseIsoDate(min) ?? parseIsoDate(todayIso)!;
-  return { year: anchor.year, month: anchor.month };
+function boundDate(iso: string, min?: string, max?: string): string {
+  if (min && iso < min) return min;
+  if (max && iso > max) return max;
+  return iso;
+}
+
+function shiftMonth(iso: string, delta: number): string {
+  const { year, month, day } = parseIsoDate(iso)!;
+  const target = new Date(Date.UTC(year, month + delta, 1));
+  const targetYear = target.getUTCFullYear();
+  const targetMonth = target.getUTCMonth();
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  return toIsoDate(targetYear, targetMonth, Math.min(day, lastDay));
 }
 
 /**
@@ -125,8 +132,8 @@ export function DatePicker({
   error,
   value,
   onChange,
-  min,
-  max,
+  min: earliest,
+  max: latest,
   rangeStart,
   rangeEnd,
   placeholder = "Select date",
@@ -136,6 +143,8 @@ export function DatePicker({
   className,
   fieldClassName,
 }: DatePickerProps) {
+  const min = parseIsoDate(earliest) ? earliest?.slice(0, 10) : undefined;
+  const max = parseIsoDate(latest) ? latest?.slice(0, 10) : undefined;
   const generatedId = useId();
   const id = providedId ?? generatedId;
   const dialogId = `${id}-calendar`;
@@ -144,15 +153,17 @@ export function DatePicker({
 
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
 
   const [todayIso] = useState(getTodayIso);
   const currentYear = Number(todayIso.slice(0, 4));
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState(() =>
-    getInitialViewMonth(value, min, todayIso),
+  const [cursor, setFocusedIso] = useState(() =>
+    boundDate(parseIsoDate(value) ? value.slice(0, 10) : todayIso, min, max),
   );
-  const [focusedIso, setFocusedIso] = useState<string>(() => value || min || todayIso);
+  const focusedIso = boundDate(cursor, min, max);
+  const view = parseIsoDate(focusedIso)!;
 
   const closeCalendar = (restoreFocus = false) => {
     setOpen(false);
@@ -163,12 +174,7 @@ export function DatePicker({
 
   const openCalendar = () => {
     if (disabled) return;
-    const nextView = getInitialViewMonth(value, min, todayIso);
-    const nextFocus =
-      (value && !isOutOfBounds(value, min, max) ? value : null) ??
-      (min && !isOutOfBounds(min, min, max) ? min : null) ??
-      todayIso;
-    setView(nextView);
+    const nextFocus = boundDate(parseIsoDate(value) ? value.slice(0, 10) : todayIso, min, max);
     setFocusedIso(nextFocus);
     setOpen(true);
   };
@@ -182,7 +188,7 @@ export function DatePicker({
       }
     };
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && rootRef.current?.contains(event.target as Node)) {
         event.preventDefault();
         setOpen(false);
         triggerRef.current?.focus();
@@ -196,21 +202,27 @@ export function DatePicker({
     };
   }, [open]);
 
-  // Move focus to the active day cell when navigating with keyboard
-  const focusDayCell = (iso: string) => {
-    window.requestAnimationFrame(() => {
-      const btn = gridRef.current?.querySelector<HTMLButtonElement>(
-        `button[data-iso="${iso}"]`,
-      );
-      btn?.focus();
-    });
-  };
+  useLayoutEffect(() => {
+    if (open) gridRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
+  }, [open, focusedIso]);
+
+  useLayoutEffect(() => {
+    const popover = popoverRef.current;
+    if (!open || !popover) return;
+    const fitViewport = () => {
+      popover.style.removeProperty("--datepicker-shift");
+      const { left, right } = popover.getBoundingClientRect();
+      const viewportWidth = document.documentElement.clientWidth;
+      const shift = Math.max(0, -left) - Math.max(0, right - viewportWidth);
+      popover.style.setProperty("--datepicker-shift", `${shift}px`);
+    };
+    fitViewport();
+    window.addEventListener("resize", fitViewport);
+    return () => window.removeEventListener("resize", fitViewport);
+  }, [open]);
 
   const stepMonth = (delta: number) => {
-    setView((prev) => {
-      const dt = new Date(Date.UTC(prev.year, prev.month + delta, 1));
-      return { year: dt.getUTCFullYear(), month: dt.getUTCMonth() };
-    });
+    setFocusedIso(boundDate(shiftMonth(focusedIso, delta), min, max));
   };
 
   const selectDate = (iso: string) => {
@@ -237,28 +249,14 @@ export function DatePicker({
         const dow = new Date(Date.UTC(parsed.year, parsed.month, parsed.day)).getUTCDay();
         nextIso = addDaysIso(iso, 6 - dow);
       }
-    } else if (event.key === "PageDown") {
-      const parsed = parseIsoDate(iso);
-      if (parsed) {
-        const dt = new Date(Date.UTC(parsed.year, parsed.month + 1, parsed.day));
-        nextIso = toIsoDate(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate());
-      }
-    } else if (event.key === "PageUp") {
-      const parsed = parseIsoDate(iso);
-      if (parsed) {
-        const dt = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day));
-        nextIso = toIsoDate(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate());
-      }
+    } else if (event.key === "PageDown" || event.key === "PageUp") {
+      const direction = event.key === "PageDown" ? 1 : -1;
+      nextIso = shiftMonth(iso, direction * (event.shiftKey ? 12 : 1));
     }
 
     if (nextIso) {
       event.preventDefault();
-      const parsed = parseIsoDate(nextIso);
-      if (parsed) {
-        setView({ year: parsed.year, month: parsed.month });
-      }
-      setFocusedIso(nextIso);
-      focusDayCell(nextIso);
+      setFocusedIso(boundDate(nextIso, min, max));
     }
   };
 
@@ -284,7 +282,15 @@ export function DatePicker({
   const todayDisabled = isOutOfBounds(todayIso, min, max);
 
   const control = (
-    <div ref={rootRef} className="datepicker-root">
+    <div
+      ref={rootRef}
+      className="datepicker-root"
+      onBlur={(event) => {
+        if (open && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+          closeCalendar();
+        }
+      }}
+    >
       <button
         ref={triggerRef}
         id={id}
@@ -310,6 +316,7 @@ export function DatePicker({
 
       {open && (
         <div
+          ref={popoverRef}
           id={dialogId}
           role="dialog"
           aria-label={label ? `Choose ${label.toLowerCase()}` : "Choose date"}
@@ -323,6 +330,7 @@ export function DatePicker({
               type="button"
               className="datepicker-nav-btn"
               aria-label="Previous month"
+              disabled={min?.slice(0, 7) === focusedIso.slice(0, 7)}
               onClick={() => stepMonth(-1)}
             >
               ‹
@@ -334,6 +342,7 @@ export function DatePicker({
               type="button"
               className="datepicker-nav-btn"
               aria-label="Next month"
+              disabled={max?.slice(0, 7) === focusedIso.slice(0, 7)}
               onClick={() => stepMonth(1)}
             >
               ›
@@ -348,7 +357,7 @@ export function DatePicker({
             ))}
           </div>
 
-          <div ref={gridRef} role="grid" className="datepicker-grid">
+          <div ref={gridRef} role="group" aria-label={monthLabel} className="datepicker-grid">
             {cells.map((cell, idx) => {
               if (!cell) {
                 return <span key={`empty-${idx}`} aria-hidden="true" />;

@@ -172,6 +172,24 @@ describe('FlightSearchService (FLT-11, FLT-12, FLT-15)', () => {
 
   afterEach(() => vi.useRealTimers());
 
+  it('browses upcoming flights without route input and applies cabin fare filters (FLT-11, FLT-15)', async () => {
+    flightModel.find.mockReturnValue(chainQuery([outboundFlight, fasterExpensiveFlight]));
+    const result = await service.upcoming({
+      adults: 1, children: 0, infants: 0, maxPrice: 0, sortOrder: 'asc', page: 1,
+    });
+
+    expect(flightModel.find).toHaveBeenCalledWith(expect.objectContaining({
+      status: FlightStatus.SCHEDULED,
+      'departure.timestamp': { $gt: new Date(NOW), $lt: expect.any(Date) },
+    }));
+    expect(flightBookingsService.expireOverdueHolds).toHaveBeenCalled();
+    expect(result.outbound.items).toEqual([]);
+    expect(result.return).toBeNull();
+
+    const available = await service.upcoming({ children: 0, infants: 0, sortOrder: 'asc', page: 1 });
+    expect(available.outbound.items).toHaveLength(2);
+  });
+
   it('searches one-way flights using departure airport local day bounds and calculates passenger fares (FLT-11, FLT-12)', async () => {
     // 2 adults, 1 child (3 seats required), 1 infant (0 seats, 10% fare)
     const res = await service.search({

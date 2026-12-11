@@ -1,6 +1,5 @@
 "use client";
 
-import "@/styles/customer-dashboard.css";
 import "@/styles/role-workspace.css";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -29,7 +28,12 @@ import {
 } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
 import { DashboardCard } from "../DashboardCard";
-import { ErrorPanel, RolePageHeader, StatusBadge } from "../shared";
+import {
+  ErrorPanel,
+  ProviderDeactivatedBanner,
+  RolePageHeader,
+  StatusBadge,
+} from "../shared";
 import type { RoleDashboardProps } from "./types";
 
 /**
@@ -109,6 +113,7 @@ export function HotelModeratorDashboard({ user }: RoleDashboardProps) {
   return (
     <div
       className="role-shell"
+      role="region"
       aria-label={`Hotel moderator dashboard for ${user.username}`}
     >
       <RolePageHeader
@@ -135,13 +140,7 @@ export function HotelModeratorDashboard({ user }: RoleDashboardProps) {
         }
         banner={
           hotel?.status === "deactivated" ? (
-            <div className="role-banner" data-tone="warning" role="alert">
-              <span>
-                <strong>This hotel is currently deactivated by an administrator.</strong>{" "}
-                Listings are hidden from public search and new reservations are
-                blocked. Existing Confirmed reservations remain valid.
-              </span>
-            </div>
+            <ProviderDeactivatedBanner provider="hotel" />
           ) : null
         }
       />

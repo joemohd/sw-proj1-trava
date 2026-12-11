@@ -1,10 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type FormEvent, type Ref } from "react";
-import eyeClosedIcon from "@/public/login/eye-closed.svg";
-import eyeOpenIcon from "@/public/login/eye-open.svg";
 import { resendVerification } from "@/lib/api";
 import { describeAuthError, type AlertTone } from "@/lib/auth/errors";
 import {
@@ -14,6 +11,8 @@ import {
 } from "@/lib/auth/validation";
 import {
   Button,
+  EyeClosedIcon,
+  EyeOpenIcon,
   Input,
   LinkButton,
   Navbar,
@@ -64,7 +63,7 @@ export function AuthAlert({ tone, messages }: { tone: AlertTone; messages: strin
   }
 }
 
-export function PasswordChecklist({ password }: { password: string }) {
+function PasswordChecklist({ password }: { password: string }) {
   const rules = passwordRules(password);
 
   return (
@@ -137,18 +136,12 @@ export function PasswordField({
             className={cn("auth-password-icon-stack", visible && "is-visible")}
             aria-hidden="true"
           >
-            <Image
-              src={eyeOpenIcon}
-              alt=""
-              width={18}
-              height={18}
+            <EyeOpenIcon
+              size={18}
               className="auth-password-icon is-open"
             />
-            <Image
-              src={eyeClosedIcon}
-              alt=""
-              width={18}
-              height={18}
+            <EyeClosedIcon
+              size={18}
               className="auth-password-icon is-closed"
             />
           </span>
@@ -259,7 +252,6 @@ export function ResendVerificationForm({ emailAddress }: { emailAddress?: string
 export function AuthTopbar() {
   const pathname = usePathname();
   const isLogin = pathname === ROUTES.login;
-  const isRegister = pathname === ROUTES.register;
 
   return (
     <Navbar
@@ -269,11 +261,11 @@ export function AuthTopbar() {
           <LinkButton href={ROUTES.register} className="px-0">
             Create account
           </LinkButton>
-        ) : isRegister ? (
+        ) : (
           <LinkButton href={ROUTES.login} className="px-0">
             Sign in
           </LinkButton>
-        ) : undefined
+        )
       }
     />
   );
@@ -281,7 +273,7 @@ export function AuthTopbar() {
 
 export function AuthCardSkeleton() {
   return (
-    <div className="flex flex-col gap-5" role="status" aria-label="Loading form">
+    <div className="flex flex-col gap-5" role="status" aria-busy="true" aria-label="Loading form">
       <div className="flex flex-col gap-2">
         <SkeletonLine variant="short" />
         <SkeletonLine variant="title" />

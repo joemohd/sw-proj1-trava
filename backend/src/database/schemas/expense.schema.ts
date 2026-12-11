@@ -215,7 +215,7 @@ export class Refund {
     minimize: true,
     _id: true,
 })
-export class Booking extends Expense {
+class Booking extends Expense {
 
     @Prop({
         type: Number,
@@ -711,25 +711,25 @@ export class Transport extends Expense {
     flightBookingId?: Types.ObjectId;
 }
 
-export type ActivityCategoryDocument = HydratedDocument<ActivityCategory>;
-export type ActivityDocument = HydratedDocument<Activity>;
-export type TransportDocument = HydratedDocument<Transport>;
-export type RefundDocument = HydratedDocument<Refund>;
-export type HotelBookingDocument = HydratedDocument<HotelBooking>;
-export type FlightBookingDocument = HydratedDocument<FlightBooking>;
+type ActivityCategoryDocument = HydratedDocument<ActivityCategory>;
+type ActivityDocument = HydratedDocument<Activity>;
+type TransportDocument = HydratedDocument<Transport>;
+type RefundDocument = HydratedDocument<Refund>;
+type HotelBookingDocument = HydratedDocument<HotelBooking>;
+type FlightBookingDocument = HydratedDocument<FlightBooking>;
 export const ActivityCategorySchema = SchemaFactory.createForClass(ActivityCategory);
 export const ExpenseSchema = SchemaFactory.createForClass(Expense);
 export const ActivitySchema = SchemaFactory.createForClass(Activity);
 export const TransportSchema = SchemaFactory.createForClass(Transport);
-export const PaymentSchema = SchemaFactory.createForClass(Payment);
+const PaymentSchema = SchemaFactory.createForClass(Payment);
 export const RefundSchema = SchemaFactory.createForClass(Refund);
 export const HotelBookingSchema = SchemaFactory.createForClass(HotelBooking);
-export const HotelReviewSchema = SchemaFactory.createForClass(HotelReview);
-export const ReviewReplySchema = SchemaFactory.createForClass(ReviewReply);
+const HotelReviewSchema = SchemaFactory.createForClass(HotelReview);
+const ReviewReplySchema = SchemaFactory.createForClass(ReviewReply);
 export const FlightBookingSchema = SchemaFactory.createForClass(FlightBooking);
-export const BookingRoomSchema = SchemaFactory.createForClass(RoomBooking);
-export const FlightPassengerSchema = SchemaFactory.createForClass(FlightPassenger);
-export const FlightSegmentSchema = SchemaFactory.createForClass(FlightSegment);
+const BookingRoomSchema = SchemaFactory.createForClass(RoomBooking);
+const FlightPassengerSchema = SchemaFactory.createForClass(FlightPassenger);
+const FlightSegmentSchema = SchemaFactory.createForClass(FlightSegment);
 
 ExpenseSchema.index({ userId: 1, createdAt: -1 });
 
