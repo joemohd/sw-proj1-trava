@@ -6,13 +6,18 @@ export type RefundPanelStatus = "Pending" | "Refunded" | "Failed" | "none";
 
 export interface RefundStatusPanelProps {
   status: RefundPanelStatus;
-  /** Integer cents */
   amount: number;
   percent?: number | null;
   createdAt?: string | null;
 }
 
-const STATUS: Record<RefundPanelStatus, { label: string; tone: BadgeTone; copy: string }> = {
+interface RefundStatusMeta {
+  label: string;
+  tone: BadgeTone;
+  copy: string;
+}
+
+const STATUS: Record<RefundPanelStatus, RefundStatusMeta> = {
   Pending: {
     label: "Pending",
     tone: REFUND_STATUS_TONE.Pending,
@@ -35,11 +40,6 @@ const STATUS: Record<RefundPanelStatus, { label: string; tone: BadgeTone; copy: 
   },
 };
 
-/**
- * Refund status after a cancellation (PAY-03): Pending, Refunded, Failed or none.
- * Payment-provider error text (e.g. Stripe's) is deliberately not shown to the
- * user; the copy says what happens next instead.
- */
 export function RefundStatusPanel({ status, amount, percent, createdAt }: RefundStatusPanelProps) {
   const info = STATUS[status];
   return (

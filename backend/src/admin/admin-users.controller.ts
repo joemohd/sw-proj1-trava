@@ -43,7 +43,6 @@ import { UserIdParamDto } from './dto/user-id-param.dto.js';
 export class AdminUsersController {
   constructor(private readonly adminService: AdminService) {}
 
-  // POST /api/admin/users/:id/reset-password (ACC-07a)
   @Post('users/:id/reset-password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -64,7 +63,6 @@ export class AdminUsersController {
     return this.adminService.resetUserPassword(admin, params.id, dto);
   }
 
-  // POST /api/admin/moderators (ACC-13)
   @Post('moderators')
   @ApiOperation({
     summary: 'Create a hotel or airline moderator account with a temporary password (ACC-13)',
@@ -82,7 +80,6 @@ export class AdminUsersController {
     return this.adminService.createModerator(admin, dto);
   }
 
-  // GET /api/admin/accounts (ACC-14)
   @Get('accounts')
   @ApiOperation({
     summary: 'List all accounts with search by name or email and filter by role and status, 10 per page (ACC-14)',
@@ -98,7 +95,6 @@ export class AdminUsersController {
     return this.adminService.listAccounts(admin, query);
   }
 
-  // PATCH /api/admin/accounts/:id/suspend (ACC-15, ACC-16)
   @Patch('accounts/:id/suspend')
   @ApiOperation({
     summary: 'Suspend a registered user or moderator account (ACC-15, ACC-16)',
@@ -119,7 +115,6 @@ export class AdminUsersController {
     return this.adminService.suspendAccount(admin, params.id, dto);
   }
 
-  // PATCH /api/admin/accounts/:id/reactivate (ACC-15, ACC-16)
   @Patch('accounts/:id/reactivate')
   @ApiOperation({
     summary: 'Reactivate a suspended user or moderator account (ACC-15, ACC-16)',
@@ -140,7 +135,6 @@ export class AdminUsersController {
     return this.adminService.reactivateAccount(admin, params.id, dto);
   }
 
-  // PATCH /api/admin/providers/:type/:id/deactivate (ACC-15)
   @Patch('providers/:type/:id/deactivate')
   @ApiOperation({
     summary: 'Deactivate a hotel or airline (ACC-15)',
@@ -161,7 +155,6 @@ export class AdminUsersController {
     return this.adminService.deactivateProvider(admin, params.type, params.id, dto);
   }
 
-  // PATCH /api/admin/providers/:type/:id/reactivate (ACC-15)
   @Patch('providers/:type/:id/reactivate')
   @ApiOperation({
     summary: 'Reactivate a deactivated hotel or airline (ACC-15)',
@@ -182,7 +175,6 @@ export class AdminUsersController {
     return this.adminService.reactivateProvider(admin, params.type, params.id, dto);
   }
 
-  // GET /api/admin/providers (ACC-13, ACC-15, FLT-01, HTL-01)
   @Get('providers')
   @ApiOperation({
     summary: 'List airlines and hotels with optional type, status and search filters, 10 per page (ACC-15)',
@@ -196,7 +188,6 @@ export class AdminUsersController {
     return this.adminService.listProviders(admin, query);
   }
 
-  // GET /api/admin/analytics (BON-01)
   @Get('analytics')
   @ApiOperation({
     summary: 'Bookings and revenue analytics per airline and hotel provider (BON-01)',
@@ -210,7 +201,6 @@ export class AdminUsersController {
     return this.adminService.getAnalytics(admin, query);
   }
 
-  // GET /api/admin/bookings (ACC-17)
   @Get('bookings')
   @ApiOperation({
     summary: 'List all flight and hotel bookings (read-only), filterable by type, status and date range, 10 per page (ACC-17)',

@@ -10,7 +10,6 @@ import {
   Min,
 } from 'class-validator';
 
-/** Query for GET /api/hotels/search (HTL-11 search + HTL-12 filter/sort). */
 export class SearchHotelsDto {
   @ApiPropertyOptional({ description: 'City name (case-insensitive).' })
   @IsOptional()

@@ -4,9 +4,17 @@ import { IsEnum, IsInt, IsMongoId, IsNotEmpty, IsOptional, IsString, MaxLength, 
 import { ModeratedContentType, ReportResolution, ReportStatus } from '../../database/schemas/report.schema.js';
 import { AuditActorDto } from './list-audit-logs.dto.js';
 
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+interface TransformValueInput {
+  value: unknown;
+}
 
-// GEN-09: body for POST /api/reports
+const trim = ({ value }: TransformValueInput) => {
+  if (typeof value === 'string') {
+    return value.trim();
+  }
+  return value;
+};
+
 export class CreateReportDto {
   @ApiProperty({
     enum: ModeratedContentType,
@@ -37,7 +45,6 @@ export class CreateReportDto {
   reason: string;
 }
 
-// GEN-09, GEN-10: query for GET /api/admin/reports (defaults to open reports)
 export class ListReportsQueryDto {
   @ApiPropertyOptional({ description: 'Page number (10 items per page)', default: 1, minimum: 1 })
   @IsOptional()
@@ -61,14 +68,12 @@ export class ListReportsQueryDto {
   targetType?: ModeratedContentType;
 }
 
-// GEN-10: route param for PATCH /api/admin/reports/:id
 export class ReportIdParamDto {
   @ApiProperty({ description: 'Id of the report to resolve', example: '665f1c2e9b1e8a0012345681' })
   @IsMongoId()
   id: string;
 }
 
-// GEN-10: body for PATCH /api/admin/reports/:id
 export class ResolveReportDto {
   @ApiProperty({
     enum: ReportResolution,
@@ -89,7 +94,6 @@ export class ResolveReportDto {
   note?: string;
 }
 
-// GEN-10: route params for GET and DELETE /api/admin/content/:type/:id
 export class ContentParamDto {
   @ApiProperty({
     enum: ModeratedContentType,
@@ -104,7 +108,6 @@ export class ContentParamDto {
   id: string;
 }
 
-// GEN-10: optional query for DELETE /api/admin/content/:type/:id
 export class DeleteContentQueryDto {
   @ApiPropertyOptional({
     description: 'Optional reason recorded in the admin audit log',
@@ -131,13 +134,11 @@ export class ReportedContentPreviewDto {
   isHidden: boolean;
 }
 
-// GEN-10: content identity shown to an administrator before direct removal.
 export class AdminContentPreviewDto extends ReportedContentPreviewDto {
   @ApiProperty({ type: AuditActorDto, nullable: true })
   author: AuditActorDto | null;
 }
 
-// GEN-09, GEN-10: one report item returned to admins
 export class ReportEntryDto {
   @ApiProperty({ example: '665f1c2e9b1e8a0012345681' })
   id: string;
@@ -176,7 +177,6 @@ export class ReportEntryDto {
   createdAt: Date;
 }
 
-// GEN-05, GEN-10: paginated list of reports (page size 10)
 export class ReportsPageDto {
   @ApiProperty({ type: [ReportEntryDto] })
   items: ReportEntryDto[];

@@ -11,11 +11,11 @@ import {
 } from "@/lib/hotels/reservations";
 import { ROUTES } from "@/lib/routes";
 
-/**
- * One reservation in "My hotel reservations" (HTL-20): reference, hotel,
- * dates, nights, rooms, guests, total and status, with next actions.
- */
-export function ReservationCard({ reservation }: { reservation: HotelReservationSummary }) {
+export interface ReservationCardProps {
+  reservation: HotelReservationSummary;
+}
+
+export function ReservationCard({ reservation }: ReservationCardProps) {
   const status = statusDisplay(reservation.status);
   const pending = isStatus(reservation.status, "Pending Payment");
   const detailHref = ROUTES.hotelBooking(reservation.id);

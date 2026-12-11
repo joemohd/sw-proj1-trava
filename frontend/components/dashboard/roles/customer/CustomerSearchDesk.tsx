@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { FlightSearchForm } from "@/components/flights/FlightSearchForm";
 import { readFlightSearchValues } from "@/components/flights/flight-search-helpers";
 import { HotelSearchForm } from "@/components/hotels/HotelSearchForm";
@@ -23,9 +23,17 @@ const SEARCH_MODES = [
   { value: "itineraries", label: "Itineraries", hint: "Day-by-day plans ready to clone", Icon: MapIcon },
 ] as const;
 
-type AirportResult =
-  | { airports: AirportItem[]; error?: never }
-  | { airports?: never; error: string };
+interface AirportResultSuccess {
+  airports: AirportItem[];
+  error?: never;
+}
+
+interface AirportResultError {
+  airports?: never;
+  error: string;
+}
+
+type AirportResult = AirportResultSuccess | AirportResultError;
 
 function carryFlightIntoHotelDraft(airports: AirportItem[]) {
   const arrivalId = readUiState(`${DRAFT_PREFIX}:destinationId`, "");
@@ -34,17 +42,22 @@ function carryFlightIntoHotelDraft(airports: AirportItem[]) {
   const returnDate = readUiState(`${DRAFT_PREFIX}:returnDate`, "");
   const checkIn = readUiState(`${DRAFT_PREFIX}:checkIn`, "") || departure;
 
-  // Seed only blank fields. A stay must end after check-in, unlike a flight.
   if (place && !readUiState(`${DRAFT_PREFIX}:hotelPlace`, "")) {
     writeUiState(`${DRAFT_PREFIX}:hotelPlace`, place);
   }
-  if (checkIn) writeUiState(`${DRAFT_PREFIX}:checkIn`, checkIn);
+  if (checkIn) {
+    writeUiState(`${DRAFT_PREFIX}:checkIn`, checkIn);
+  }
   if (returnDate > checkIn && !readUiState(`${DRAFT_PREFIX}:checkOut`, "")) {
     writeUiState(`${DRAFT_PREFIX}:checkOut`, returnDate);
   }
 }
 
-function SearchFormLoading({ label }: { label: string }) {
+interface SearchFormLoadingProps {
+  label: string;
+}
+
+function SearchFormLoading({ label }: SearchFormLoadingProps) {
   return (
     <div role="status" aria-busy="true">
       <span className="visually-hidden">{label}</span>
@@ -61,17 +74,26 @@ export function CustomerSearchDesk() {
   const loadAirports = mode === "flights" && !airportResult;
 
   useEffect(() => {
-    if (!loadAirports) return;
+    if (!loadAirports) {
+      return;
+    }
     const controller = new AbortController();
     const { signal } = controller;
 
     listAllAirports({ signal })
       .then((airports) => {
-        if (!signal.aborted) setAirportResult({ airports });
+        if (!signal.aborted) {
+          setAirportResult({ airports });
+        }
       })
       .catch((error: unknown) => {
-        if (signal.aborted) return;
-        const message = error instanceof ApiError ? error.messages[0] : undefined;
+        if (signal.aborted) {
+          return;
+        }
+        let message: string | undefined;
+        if (error instanceof ApiError) {
+          message = error.messages[0];
+        }
         setAirportResult({ error: message || "Airport choices could not be loaded." });
       });
 
@@ -89,11 +111,21 @@ export function CustomerSearchDesk() {
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     let nextIndex: number;
-    if (event.key === "ArrowRight") nextIndex = (index + 1) % SEARCH_MODES.length;
-    else if (event.key === "ArrowLeft") nextIndex = (index - 1 + SEARCH_MODES.length) % SEARCH_MODES.length;
-    else if (event.key === "Home") nextIndex = 0;
-    else if (event.key === "End") nextIndex = SEARCH_MODES.length - 1;
-    else return;
+    if (event.key === "ArrowRight") {
+      nextIndex = (index + 1) % SEARCH_MODES.length;
+    }
+    else if (event.key === "ArrowLeft") {
+      nextIndex = (index - 1 + SEARCH_MODES.length) % SEARCH_MODES.length;
+    }
+    else if (event.key === "Home") {
+      nextIndex = 0;
+    }
+    else if (event.key === "End") {
+      nextIndex = SEARCH_MODES.length - 1;
+    }
+    else {
+      return;
+    }
 
     event.preventDefault();
     switchMode(SEARCH_MODES[nextIndex].value);
@@ -103,28 +135,58 @@ export function CustomerSearchDesk() {
   const tabId = (value: SearchMode) => `${idPrefix}-tab-${value}`;
   const panelId = (value: SearchMode) => `${idPrefix}-panel-${value}`;
 
+  let flightPanelContent: ReactNode = null;
+  if (mode === "flights") {
+    if (airportResult?.airports) {
+      flightPanelContent = (
+        <FlightSearchForm
+          airports={airportResult.airports}
+          initial={INITIAL_FLIGHT_SEARCH}
+          draftPrefix={DRAFT_PREFIX}
+        />
+      );
+    } else if (airportResult?.error) {
+      flightPanelContent = (
+        <div className="dash-search-notice" role="alert">
+          <p>{airportResult.error}</p>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setAirportResult(null)}>
+            Try again
+          </Button>
+        </div>
+      );
+    } else {
+      flightPanelContent = <SearchFormLoading label="Loading airport choices" />;
+    }
+  }
+
   return (
     <div className="dash-search-card">
       <div className="dash-search-header">
         <div className="dash-search-tabs" role="tablist" aria-label="Search category">
-          {SEARCH_MODES.map(({ value, label, Icon }, index) => (
-            <button
-              key={value}
-              ref={(element) => { tabRefs.current[index] = element; }}
-              id={tabId(value)}
-              type="button"
-              role="tab"
-              tabIndex={mode === value ? 0 : -1}
-              aria-selected={mode === value}
-              aria-controls={panelId(value)}
-              className="dash-search-tab"
-              onClick={() => switchMode(value)}
-              onKeyDown={(event) => handleTabKeyDown(event, index)}
-            >
-              <Icon size={16} />
-              <span>{label}</span>
-            </button>
-          ))}
+          {SEARCH_MODES.map(({ value, label, Icon }, index) => {
+            let tabIndex = -1;
+            if (mode === value) {
+              tabIndex = 0;
+            }
+            return (
+              <button
+                key={value}
+                ref={(element) => { tabRefs.current[index] = element; }}
+                id={tabId(value)}
+                type="button"
+                role="tab"
+                tabIndex={tabIndex}
+                aria-selected={mode === value}
+                aria-controls={panelId(value)}
+                className="dash-search-tab"
+                onClick={() => switchMode(value)}
+                onKeyDown={(event) => handleTabKeyDown(event, index)}
+              >
+                <Icon size={16} />
+                <span>{label}</span>
+              </button>
+            );
+          })}
         </div>
         <span className="dash-search-hint">{activeConfig.hint}</span>
       </div>
@@ -136,24 +198,7 @@ export function CustomerSearchDesk() {
         className="dash-search-body"
         hidden={mode !== "flights"}
       >
-        {mode === "flights" && (
-          airportResult?.airports ? (
-            <FlightSearchForm
-              airports={airportResult.airports}
-              initial={INITIAL_FLIGHT_SEARCH}
-              draftPrefix={DRAFT_PREFIX}
-            />
-          ) : airportResult?.error ? (
-            <div className="dash-search-notice" role="alert">
-              <p>{airportResult.error}</p>
-              <Button type="button" variant="secondary" size="sm" onClick={() => setAirportResult(null)}>
-                Try again
-              </Button>
-            </div>
-          ) : (
-            <SearchFormLoading label="Loading airport choices" />
-          )
-        )}
+        {flightPanelContent}
       </div>
       <div
         id={panelId("hotels")}

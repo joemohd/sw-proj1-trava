@@ -19,9 +19,6 @@ export interface SegmentedControlProps<T extends string = string> {
   className?: string;
 }
 
-/**
- * Horizontal segmented radio group for 2–4 mutually exclusive short choices (Hick's Law).
- */
 export function SegmentedControl<T extends string = string>({
   name: providedName,
   label,
@@ -33,7 +30,10 @@ export function SegmentedControl<T extends string = string>({
 }: SegmentedControlProps<T>) {
   const generatedId = useId();
   const groupName = providedName ?? `segmented-${generatedId}`;
-  const labelId = label ? `${generatedId}-label` : undefined;
+  let labelId: string | undefined;
+  if (label) {
+    labelId = `${generatedId}-label`;
+  }
 
   const [uncontrolledValue, setUncontrolledValue] = useState<T>(
     defaultValue ?? options[0]?.value,
@@ -69,7 +69,9 @@ export function SegmentedControl<T extends string = string>({
     </div>
   );
 
-  if (!label) return control;
+  if (!label) {
+    return control;
+  }
 
   return (
     <div className="field">

@@ -4,7 +4,6 @@ import { PaymentIntentStatus } from '../../database/schemas/expense.schema.js';
 import { RefundResponseDto, TestPaymentMethodDto } from '../../payments/dto/payment.dto.js';
 import { FlightBookingResponseDto } from './flight-booking-response.dto.js';
 
-// FLT-27: move one flight of a Confirmed booking to another date or flight (same route, cabin and airline)
 export class ChangeFlightDto extends TestPaymentMethodDto {
   @ApiPropertyOptional({ description: 'Which flight to change: 0 = outbound (default), 1 = return', example: 0, default: 0 })
   @IsOptional()
@@ -21,7 +20,6 @@ export class ChangeFlightDto extends TestPaymentMethodDto {
 const CHANGE_OUTCOMES = ['changed', 'payment_required'] as const;
 export type ChangeOutcome = (typeof CHANGE_OUTCOMES)[number];
 
-// FLT-27: the payment for a fare difference
 export class ChangePaymentDto {
   @ApiProperty({ example: 'pi_3QxYzAbCdEf' }) paymentIntentId: string;
   @ApiProperty({ description: 'Fare difference in cents', example: 12000 }) amount: number;
@@ -32,7 +30,6 @@ export class ChangePaymentDto {
   holdExpiresAt: string;
 }
 
-// FLT-27: result of a flight change
 export class ChangeFlightResponseDto {
   @ApiProperty({
     enum: CHANGE_OUTCOMES,

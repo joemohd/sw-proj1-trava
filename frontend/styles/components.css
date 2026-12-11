@@ -1,13 +1,4 @@
-/* ==========================================================================
-   TRAVA DESIGN SYSTEM — COMPONENTS (frontend/styles/components.css)
-   Canonical UI primitives, interactive states, and domain composition blocks.
-   Strictly consumes semantic custom properties from styles/tokens.css.
-   ========================================================================== */
-
 @layer components {
-  /* ========================================================================
-     1. BUTTONS & ACTIONS
-     ======================================================================== */
   .btn {
     position: relative;
     display: inline-flex;
@@ -34,7 +25,6 @@
       transform var(--duration-detent) var(--ease-calm);
   }
 
-  /* Compact visual height with invisible 44px hit-target expansion (Fitts's Law) */
   .btn-sm {
     min-block-size: 36px;
     padding: var(--space-1) var(--space-3);
@@ -53,7 +43,6 @@
     inline-size: 100%;
   }
 
-  /* Primary */
   .btn-primary {
     background-color: var(--accent);
     border-color: var(--accent);
@@ -66,7 +55,6 @@
     border-color: var(--accent-hover);
   }
 
-  /* Secondary */
   .btn-secondary {
     background-color: var(--bg-secondary);
     border-color: var(--border-strong);
@@ -80,7 +68,6 @@
     box-shadow: inset 0 0 0 0.5px var(--text-primary);
   }
 
-  /* Ghost */
   .btn-ghost {
     background-color: transparent;
     border-color: var(--border-strong);
@@ -95,7 +82,6 @@
     box-shadow: inset 0 0 0 0.5px var(--accent);
   }
 
-  /* Destructive */
   .btn-destructive {
     background-color: var(--status-error);
     border-color: var(--status-error);
@@ -114,7 +100,6 @@
     outline-offset: 2px;
   }
 
-  /* Icon-only */
   .btn-icon {
     inline-size: 44px;
     block-size: 44px;
@@ -141,7 +126,6 @@
     fill: currentColor;
   }
 
-  /* Inverted surface tone (over dark photography or ink surfaces) */
   .btn-on-dark.btn-primary {
     background-color: var(--bg-primary);
     border-color: var(--bg-primary);
@@ -176,7 +160,6 @@
     outline-offset: 2px;
   }
 
-  /* Tactile detent & disabled */
   .btn:active:not(:disabled):not([aria-disabled="true"]),
   .btn.is-active {
     transform: translateY(1px);
@@ -193,7 +176,6 @@
     cursor: default;
   }
 
-  /* Grid-stacked stateful layers: 0px width/height shift across idle -> pending -> done */
   .btn.btn-stateful {
     display: inline-grid;
     place-items: center;
@@ -340,9 +322,6 @@
     cursor: not-allowed;
   }
 
-  /* ========================================================================
-     2. FORM CONTROLS
-     ======================================================================== */
   .field {
     display: flex;
     flex-direction: column;
@@ -441,7 +420,9 @@
   }
 
   .textarea {
+    field-sizing: content;
     min-block-size: 5.25rem;
+    max-block-size: 24rem;
     resize: vertical;
     line-height: var(--leading-body);
   }
@@ -492,7 +473,6 @@
     border-color: var(--status-success);
   }
 
-  /* Segmented Control (2-4 mutually exclusive choices) */
   .form-segmented {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
@@ -547,7 +527,6 @@
     z-index: 2;
   }
 
-  /* Choice Cards (Radios vs Checkboxes) */
   .choice-stack {
     display: grid;
     gap: var(--space-2);
@@ -619,7 +598,6 @@
       background-color var(--duration-hover) var(--ease-calm);
   }
 
-  /* Strictly round radio (Jakob's Law) */
   .choice-radio {
     border-radius: var(--radius-round);
   }
@@ -642,7 +620,6 @@
     transform: scale(1);
   }
 
-  /* Strictly square checkbox (Jakob's Law) */
   .choice-check {
     border-radius: var(--radius);
   }
@@ -666,7 +643,6 @@
     transform: translateY(-1px) rotate(-45deg) scale(1);
   }
 
-  /* Instant Toggle Switch (outside submit forms) */
   .switch-row {
     display: flex;
     align-items: center;
@@ -723,9 +699,6 @@
     transform: translateX(20px);
   }
 
-  /* ========================================================================
-     3. BADGES & TAGS
-     ======================================================================== */
   .badge {
     display: inline-flex;
     align-items: center;
@@ -805,9 +778,6 @@
     color: var(--bg-primary);
   }
 
-  /* ========================================================================
-     4. SURFACE CARDS (Hairline Containment, Tonal Offset, Stretched-Link)
-     ======================================================================== */
   .ui-card {
     background-color: var(--bg-elevated);
     border: 1px solid var(--border-subtle);
@@ -823,7 +793,6 @@
   .ui-card-frosted {
     background-color: var(--bg-frosted);
     backdrop-filter: var(--blur-frosted);
-    -webkit-backdrop-filter: var(--blur-frosted);
     box-shadow: var(--shadow-card);
   }
 
@@ -992,9 +961,6 @@
     transform: translateX(3px);
   }
 
-  /* ========================================================================
-     5. NAVIGATION & WAYFINDING
-     ======================================================================== */
   .app-navbar {
     position: fixed;
     inset-block-start: 0;
@@ -1003,7 +969,6 @@
     padding-block-start: env(safe-area-inset-top, 0px);
     background-color: color-mix(in oklab, var(--bg-primary) 58%, transparent);
     backdrop-filter: var(--blur-frosted);
-    -webkit-backdrop-filter: var(--blur-frosted);
     border-block-end: 1px solid transparent;
     transition: background-color var(--duration-base) var(--ease-calm),
       border-color var(--duration-base) var(--ease-calm);
@@ -1012,6 +977,21 @@
   .app-navbar.is-scrolled {
     background-color: var(--bg-frosted);
     border-block-end-color: var(--border-subtle);
+  }
+
+  @keyframes navbar-scrolled {
+    to {
+      background-color: var(--bg-frosted);
+      border-block-end-color: var(--border-subtle);
+    }
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .app-navbar {
+      animation: navbar-scrolled linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0px 24px;
+    }
   }
 
   .app-navbar-inner {
@@ -1092,13 +1072,11 @@
     display: flex;
   }
 
-  /* Mobile drawer overrides on top of shared Dialog (variant="drawer") */
   dialog.app-navbar-mobile-drawer {
     inline-size: min(82vw, 20rem);
     padding-block-start: env(safe-area-inset-top, 0px);
     background-color: color-mix(in oklab, var(--bg-primary) 86%, transparent);
     backdrop-filter: var(--blur-frosted-strong);
-    -webkit-backdrop-filter: var(--blur-frosted-strong);
     border-inline-start: 1px solid var(--border-subtle);
   }
 
@@ -1296,9 +1274,6 @@
     cursor: not-allowed;
   }
 
-  /* ========================================================================
-     6. OVERLAYS & FEEDBACK
-     ======================================================================== */
   .popover-anchor {
     position: relative;
     display: inline-flex;
@@ -1350,6 +1325,36 @@
     transform: translateY(0);
   }
 
+  @supports (anchor-name: --a) {
+    .role-dropdown-trigger {
+      anchor-name: var(--popover-anchor);
+    }
+
+    .ui-popover-menu[popover] {
+      position: fixed;
+      inset: auto;
+      margin: 0;
+      margin-block-start: var(--space-2);
+      position-anchor: var(--popover-anchor);
+      position-area: block-end span-inline-end;
+      position-try-fallbacks: flip-inline, flip-block;
+      min-inline-size: max(13.5rem, anchor-size(width));
+      transition: opacity var(--duration-fast) var(--ease-calm),
+        transform var(--duration-fast) var(--ease-calm),
+        display var(--duration-fast) allow-discrete,
+        overlay var(--duration-fast) allow-discrete;
+    }
+
+    .ui-popover-menu.is-align-end[popover] {
+      position-area: block-end span-inline-start;
+    }
+
+    .ui-popover-menu[popover]:popover-open {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
   .popover-menu-item {
     display: flex;
     align-items: center;
@@ -1397,7 +1402,6 @@
     background-color: var(--border-subtle);
   }
 
-  /* 350ms Tooltip (WCAG 1.4.13 hoverable + Esc dismissible) */
   .tooltip-anchor {
     position: relative;
     display: inline-flex;
@@ -1487,7 +1491,6 @@
     transform: translateY(0);
   }
 
-  /* Native Modal & Drawer Dialogs */
   dialog.ui-dialog {
     padding: 0;
     margin: auto;
@@ -1574,7 +1577,6 @@
     background-color: var(--bg-secondary);
   }
 
-  /* Empty State & Zero-CLS Skeleton */
   .empty-state {
     background-color: var(--bg-secondary);
     border: 1px dashed var(--border-default);
@@ -1678,7 +1680,6 @@
     100% { background-position: -200% 0; }
   }
 
-  /* Toast Stack */
   .toast-stack {
     position: fixed;
     inset-block-end: var(--space-4);
@@ -1690,6 +1691,21 @@
     gap: var(--space-2);
     max-inline-size: min(calc(100vw - var(--page-gutter) * 2), 28rem);
     pointer-events: none;
+  }
+
+  .toast-stack[popover] {
+    inset: auto;
+    inset-block-end: var(--space-4);
+    inset-inline-start: var(--page-gutter);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    overflow: visible;
+  }
+
+  .toast-stack[popover]:popover-open {
+    display: flex;
   }
 
   .toast {
@@ -1771,9 +1787,6 @@
     outline-offset: 2px;
   }
 
-  /* ========================================================================
-     7. DATA TABLE & DOMAIN COMPOSITION PRIMITIVES
-     ======================================================================== */
   .table-wrapper {
     overflow-x: auto;
     border: 1px solid var(--border-subtle);
@@ -1863,7 +1876,6 @@
     }
   }
 
-  /* 10-Minute Inventory Hold Banner */
   .hold-banner {
     display: flex;
     flex-wrap: wrap;
@@ -1895,7 +1907,6 @@
     color: var(--text-primary);
   }
 
-  /* Flight Route Strip (Airport-local times, GEN-06) */
   .flight-route {
     display: grid;
     grid-template-columns: auto 1fr auto;
@@ -1923,7 +1934,6 @@
     text-align: center;
   }
 
-  /* Sequential Financial Ledger & Key-Value Summary */
   .finance-math {
     display: grid;
     gap: var(--space-2);
@@ -1957,7 +1967,6 @@
     color: var(--text-primary);
   }
 
-  /* Open Editorial KPI Deck (No Boxed Cages) */
   .kpi-deck {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
@@ -2003,9 +2012,6 @@
     color: var(--text-muted);
   }
 
-  /* ------------------------------------------------------------------------
-     SHARED AUTHENTICATED FOOTER
-     ------------------------------------------------------------------------ */
   .app-footer {
     background-color: var(--bg-primary);
     border-block-start: 1px solid var(--border-subtle);
@@ -2088,9 +2094,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* ========================================================================
-     SEARCH COMBOBOX (Typeahead Suggestions)
-     ======================================================================== */
   .combobox-root {
     position: relative;
     min-inline-size: 0;
@@ -2107,6 +2110,34 @@
     background-color: var(--bg-elevated);
     box-shadow: var(--shadow-card);
     padding-block: 0.25rem;
+  }
+
+  @supports (anchor-name: --a) {
+    .combobox-input {
+      anchor-name: var(--popover-anchor);
+    }
+
+    .combobox-popover[popover] {
+      position: fixed;
+      inset: auto;
+      margin: 0;
+      margin-block-start: var(--space-1);
+      position-anchor: var(--popover-anchor);
+      position-area: block-end span-inline-end;
+      position-try-fallbacks: flip-block;
+      inline-size: anchor-size(width);
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity var(--duration-fast) var(--ease-calm),
+        transform var(--duration-fast) var(--ease-calm),
+        display var(--duration-fast) allow-discrete,
+        overlay var(--duration-fast) allow-discrete;
+    }
+
+    .combobox-popover[popover]:popover-open {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   .combobox-group {
@@ -2189,9 +2220,6 @@
     color: var(--text-secondary);
   }
 
-  /* ========================================================================
-     EDITORIAL DATE PICKER (Token-driven replacement for native date popup)
-     ======================================================================== */
   .datepicker-root {
     position: relative;
     min-inline-size: 0;
@@ -2246,6 +2274,38 @@
   .datepicker-popover.is-align-end {
     inset-inline-start: auto;
     inset-inline-end: 0;
+  }
+
+  @supports (anchor-name: --a) {
+    .datepicker-trigger {
+      anchor-name: var(--popover-anchor);
+    }
+
+    .datepicker-popover[popover] {
+      position: fixed;
+      inset: auto;
+      margin: 0;
+      margin-block-start: var(--space-1);
+      translate: none;
+      position-anchor: var(--popover-anchor);
+      position-area: block-end span-inline-end;
+      position-try-fallbacks: flip-inline, flip-block;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity var(--duration-fast) var(--ease-calm),
+        transform var(--duration-fast) var(--ease-calm),
+        display var(--duration-fast) allow-discrete,
+        overlay var(--duration-fast) allow-discrete;
+    }
+
+    .datepicker-popover.is-align-end[popover] {
+      position-area: block-end span-inline-start;
+    }
+
+    .datepicker-popover[popover]:popover-open {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   .datepicker-header {
@@ -2412,9 +2472,6 @@
     cursor: not-allowed;
   }
 
-  /* ========================================================================
-     MASKED SVG ICONS (Standalone public/icons/*.svg inheriting currentColor)
-     ======================================================================== */
   .ui-icon {
     display: inline-block;
     flex-shrink: 0;
@@ -2428,9 +2485,6 @@
     vertical-align: middle;
   }
 
-  /* ========================================================================
-     SHARED LAYOUT & COMPONENT UTILITIES
-     ======================================================================== */
   .hold-banner-note {
     margin-block-start: var(--space-2);
     color: var(--text-primary);
@@ -2485,9 +2539,6 @@
     color: var(--border-default);
   }
 
-  /* ------------------------------------------------------------------------
-     SHARED DASHBOARD CARDS (Customer, Admin, Airline & Hotel Workspaces)
-     ------------------------------------------------------------------------ */
   .dash-card {
     justify-content: space-between;
     gap: var(--space-5);
@@ -2617,7 +2668,6 @@
   }
 }
 
-/* Keep @starting-style top-level/unscoped for reliable entry transitions */
 @starting-style {
   dialog.ui-dialog[open] {
     opacity: 0;
@@ -2631,5 +2681,10 @@
   dialog.ui-drawer[open] {
     opacity: 0;
     transform: translateX(24px);
+  }
+
+  [popover]:not(.toast-stack):popover-open {
+    opacity: 0;
+    transform: translateY(-4px);
   }
 }

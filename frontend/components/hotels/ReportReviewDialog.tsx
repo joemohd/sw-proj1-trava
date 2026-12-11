@@ -9,7 +9,6 @@ export interface ReportReviewDialogProps {
   currentPath: string;
 }
 
-/** Report a hotel review to moderators (GEN-09). */
 export function ReportReviewDialog({
   open,
   onOpenChange,

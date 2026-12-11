@@ -1,12 +1,14 @@
-// A tiny text-only PDF writer (A4, Helvetica), so e-tickets (FLT-23) need no extra library.
-
-export type PdfLine = { text: string; size?: number; bold?: boolean; gapBefore?: number };
+export interface PdfLine {
+  text: string;
+  size?: number;
+  bold?: boolean;
+  gapBefore?: number;
+}
 
 const PAGE_WIDTH = 595;
 const PAGE_HEIGHT = 842;
 const MARGIN = 50;
 
-/** PDF string literal: escapes \ ( ) and replaces characters the standard fonts can't show. */
 function pdfText(text: string): string {
   return text
     .normalize('NFKD')
@@ -15,7 +17,6 @@ function pdfText(text: string): string {
     .replace(/[\\()]/g, (char) => `\\${char}`);
 }
 
-/** Builds a PDF with one line per entry, starting a new page when the current one is full. */
 export function buildTextPdf(lines: PdfLine[]): Buffer {
   const pages: string[] = [];
   let operations: string[] = [];
@@ -29,11 +30,16 @@ export function buildTextPdf(lines: PdfLine[]): Buffer {
       y = PAGE_HEIGHT - MARGIN;
     }
     y -= step;
-    operations.push(`BT /${line.bold ? 'F2' : 'F1'} ${size} Tf ${MARGIN} ${y.toFixed(2)} Td (${pdfText(line.text)}) Tj ET`);
+    let font: string;
+    if (line.bold) {
+      font = 'F2';
+    } else {
+      font = 'F1';
+    }
+    operations.push(`BT /${font} ${size} Tf ${MARGIN} ${y.toFixed(2)} Td (${pdfText(line.text)}) Tj ET`);
   }
   pages.push(operations.join('\n'));
 
-  // Objects: 1 catalog, 2 page tree, 3-4 fonts, then a page and its content stream per page
   const pageIds = pages.map((_, index) => 5 + index * 2);
   const objects: string[] = [
     '<< /Type /Catalog /Pages 2 0 R >>',

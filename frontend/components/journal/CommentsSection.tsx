@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import {
   ApiError,
   getPost,
@@ -26,10 +26,6 @@ export interface CommentsSectionProps {
   initialComments: CommentsPage;
 }
 
-/**
- * Interactive comments section with client-side pagination, creation, inline editing,
- * deletion, and reporting (BLG-05, BLG-07, GEN-03, GEN-05, GEN-09).
- */
 export function CommentsSection({
   postId,
   initialComments,
@@ -60,10 +56,12 @@ export function CommentsSection({
           `Showing page ${post.comments.page} of ${Math.max(1, post.comments.totalPages)}`,
         );
       } catch (err) {
-        const message =
-          err instanceof ApiError
-            ? (err.messages[0] ?? "Could not load comments.")
-            : "Could not load comments.";
+        let message: string;
+        if (err instanceof ApiError) {
+          message = err.messages[0] ?? "Could not load comments.";
+        } else {
+          message = "Could not load comments.";
+        }
         setLoadError(message);
         setLiveStatus("Failed to load comments");
       } finally {
@@ -85,9 +83,12 @@ export function CommentsSection({
   const handleCommentUpdated = (updated: PostComment) => {
     setCommentsPage((prev) => ({
       ...prev,
-      items: prev.items.map((item) =>
-        item.id === updated.id ? updated : item,
-      ),
+      items: prev.items.map((item) => {
+        if (item.id === updated.id) {
+          return updated;
+        }
+        return item;
+      }),
     }));
   };
 
@@ -95,17 +96,108 @@ export function CommentsSection({
     const remainingOnPage = commentsPage.items.filter(
       (item) => item.id !== deletedId,
     ).length;
-    const targetPage =
-      remainingOnPage === 0 && commentsPage.page > 1
-        ? commentsPage.page - 1
-        : commentsPage.page;
+    let targetPage: number;
+    if (remainingOnPage === 0 && commentsPage.page > 1) {
+      targetPage = commentsPage.page - 1;
+    } else {
+      targetPage = commentsPage.page;
+    }
     await fetchCommentsPage(targetPage);
   };
 
-  const countLabel =
-    commentsPage.total === 1
-      ? "1 comment"
-      : `${commentsPage.total} comments`;
+  let countLabel: string;
+  if (commentsPage.total === 1) {
+    countLabel = "1 comment";
+  } else {
+    countLabel = `${commentsPage.total} comments`;
+  }
+
+  let commentsContent: ReactNode;
+  if (loadError) {
+    commentsContent = (
+      <div className="journal-error-panel" role="alert">
+        <h3 className="journal-error-title">Could not load comments</h3>
+        <p className="journal-error-copy">{loadError}</p>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => fetchCommentsPage(commentsPage.page)}
+        >
+          Try again
+        </Button>
+      </div>
+    );
+  } else if (loadingPage) {
+    commentsContent = (
+      <div
+        className="journal-comment-list"
+        role="status"
+        aria-busy="true"
+        aria-label="Loading comments"
+      >
+        {Array.from({ length: 3 }, (_, index) => (
+          <div key={index} className="journal-comment-item">
+            <SkeletonLine variant="short" />
+            <SkeletonLine />
+            <SkeletonLine variant="short" />
+          </div>
+        ))}
+      </div>
+    );
+  } else if (commentsPage.items.length === 0) {
+    commentsContent = (
+      <EmptyState
+        title="No comments yet"
+        description="Start the conversation by leaving a note above."
+      />
+    );
+  } else {
+    commentsContent = (
+      <>
+        <ul className="journal-comment-list">
+          {commentsPage.items.map((comment) => (
+            <CommentItem
+              key={comment.id}
+              comment={comment}
+              currentUserId={user?.id ?? null}
+              postPath={postPath}
+              onUpdated={handleCommentUpdated}
+              onDeleted={handleCommentDeleted}
+              onReport={(commentId) => setReportingCommentId(commentId)}
+            />
+          ))}
+        </ul>
+
+        {commentsPage.total > commentsPage.pageSize && (
+          <div className="journal-pagination-wrap">
+            <Pagination
+              page={commentsPage.page}
+              totalItems={commentsPage.total}
+              pageSize={commentsPage.pageSize}
+              onPageChange={(nextPage) => {
+                const reduceMotion = window.matchMedia(
+                  "(prefers-reduced-motion: reduce)",
+                ).matches;
+                let scrollBehavior: ScrollBehavior;
+                if (reduceMotion) {
+                  scrollBehavior = "auto";
+                } else {
+                  scrollBehavior = "smooth";
+                }
+                sectionRef.current?.scrollIntoView({
+                  behavior: scrollBehavior,
+                  block: "start",
+                });
+                void fetchCommentsPage(nextPage);
+              }}
+              ariaLabel="Comments pagination"
+            />
+          </div>
+        )}
+      </>
+    );
+  }
 
   return (
     <section
@@ -127,83 +219,15 @@ export function CommentsSection({
 
       <CommentForm postId={postId} onCommentAdded={handleCommentAdded} />
 
-      {loadError ? (
-        <div className="journal-error-panel" role="alert">
-          <h3 className="journal-error-title">Could not load comments</h3>
-          <p className="journal-error-copy">{loadError}</p>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => fetchCommentsPage(commentsPage.page)}
-          >
-            Try again
-          </Button>
-        </div>
-      ) : loadingPage ? (
-        <div
-          className="journal-comment-list"
-          role="status"
-          aria-busy="true"
-          aria-label="Loading comments"
-        >
-          {Array.from({ length: 3 }, (_, index) => (
-            <div key={index} className="journal-comment-item">
-              <SkeletonLine variant="short" />
-              <SkeletonLine />
-              <SkeletonLine variant="short" />
-            </div>
-          ))}
-        </div>
-      ) : commentsPage.items.length === 0 ? (
-        <EmptyState
-          title="No comments yet"
-          description="Start the conversation by leaving a note above."
-        />
-      ) : (
-        <>
-          <ul className="journal-comment-list">
-            {commentsPage.items.map((comment) => (
-              <CommentItem
-                key={comment.id}
-                comment={comment}
-                currentUserId={user?.id ?? null}
-                postPath={postPath}
-                onUpdated={handleCommentUpdated}
-                onDeleted={handleCommentDeleted}
-                onReport={(commentId) => setReportingCommentId(commentId)}
-              />
-            ))}
-          </ul>
-
-          {commentsPage.total > commentsPage.pageSize && (
-            <div className="journal-pagination-wrap">
-              <Pagination
-                page={commentsPage.page}
-                totalItems={commentsPage.total}
-                pageSize={commentsPage.pageSize}
-                onPageChange={(nextPage) => {
-                  const reduceMotion = window.matchMedia(
-                    "(prefers-reduced-motion: reduce)",
-                  ).matches;
-                  sectionRef.current?.scrollIntoView({
-                    behavior: reduceMotion ? "auto" : "smooth",
-                    block: "start",
-                  });
-                  void fetchCommentsPage(nextPage);
-                }}
-                ariaLabel="Comments pagination"
-              />
-            </div>
-          )}
-        </>
-      )}
+      {commentsContent}
 
       {reportingCommentId && (
         <ReportDialog
           open={Boolean(reportingCommentId)}
           onOpenChange={(open) => {
-            if (!open) setReportingCommentId(null);
+            if (!open) {
+              setReportingCommentId(null);
+            }
           }}
           targetType="comment"
           targetId={reportingCommentId}

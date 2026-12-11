@@ -114,14 +114,31 @@ export interface AdminProviderStatusResponse {
   message: string;
 }
 
+interface AdminBookingUser {
+  id: string;
+  fullName: string;
+  emailAddress: string;
+}
+
+interface AdminBookingProvider {
+  id: string;
+  type: AdminProviderType;
+  name: string;
+}
+
+interface AdminBookingDates {
+  startDate: string | null;
+  endDate: string | null;
+}
+
 export interface AdminBookingItem {
   id: string;
   type: AdminBookingType;
   reference: string | null;
   userId: string;
-  user: { id: string; fullName: string; emailAddress: string } | null;
-  provider: { id: string; type: AdminProviderType; name: string } | null;
-  dates: { startDate: string | null; endDate: string | null };
+  user: AdminBookingUser | null;
+  provider: AdminBookingProvider | null;
+  dates: AdminBookingDates;
   amount: number;
   status: string;
   createdAt: string;
@@ -149,18 +166,20 @@ interface AuditActor {
   email: string;
 }
 
+export interface AdminReportTarget {
+  exists: boolean;
+  authorId: string | null;
+  summary: string | null;
+  isHidden: boolean;
+}
+
 export interface AdminReportEntry {
   id: string;
   reporterId: string;
   reporter: AuditActor | null;
   targetType: ModeratedContentType;
   targetId: string;
-  target: {
-    exists: boolean;
-    authorId: string | null;
-    summary: string | null;
-    isHidden: boolean;
-  };
+  target: AdminReportTarget;
   reason: string;
   status: ReportStatus;
   resolvedBy: string | null;
@@ -219,22 +238,23 @@ export interface ProviderAnalyticsRow {
   revenue: number;
 }
 
+interface AdminAnalyticsSummary {
+  totalBookings: number;
+  totalRevenue: number;
+  flightBookings: number;
+  flightRevenue: number;
+  hotelBookings: number;
+  hotelRevenue: number;
+}
+
 export interface AdminAnalyticsResponse {
   from: string | null;
   to: string | null;
-  summary: {
-    totalBookings: number;
-    totalRevenue: number;
-    flightBookings: number;
-    flightRevenue: number;
-    hotelBookings: number;
-    hotelRevenue: number;
-  };
+  summary: AdminAnalyticsSummary;
   airlines: ProviderAnalyticsRow[];
   hotels: ProviderAnalyticsRow[];
 }
 
-// ACC-14
 export function listAdminAccounts(
   params?: ListAdminAccountsParams,
   options?: Pick<ApiFetchOptions, "signal">,
@@ -245,7 +265,6 @@ export function listAdminAccounts(
   });
 }
 
-// ACC-13
 export function createModerator(
   payload: CreateModeratorPayload,
 ): Promise<AdminAccount> {
@@ -255,29 +274,43 @@ export function createModerator(
   });
 }
 
-// ACC-15, ACC-16
+interface ReasonPayload {
+  reason?: string;
+}
+
+interface ResolveAdminReportBody {
+  action: ReportResolution;
+  note?: string;
+}
+
 export function suspendAccount(
   id: string,
   reason?: string,
 ): Promise<AdminAccount> {
+  const body: ReasonPayload = {};
+  if (reason) {
+    body.reason = reason;
+  }
   return apiFetch<AdminAccount>(`/admin/accounts/${id}/suspend`, {
     method: "PATCH",
-    body: reason ? { reason } : {},
+    body,
   });
 }
 
-// ACC-15, ACC-16
 export function reactivateAccount(
   id: string,
   reason?: string,
 ): Promise<AdminAccount> {
+  const body: ReasonPayload = {};
+  if (reason) {
+    body.reason = reason;
+  }
   return apiFetch<AdminAccount>(`/admin/accounts/${id}/reactivate`, {
     method: "PATCH",
-    body: reason ? { reason } : {},
+    body,
   });
 }
 
-// ACC-07a
 export function resetAccountPassword(
   id: string,
   temporaryPassword: string,
@@ -288,7 +321,6 @@ export function resetAccountPassword(
   });
 }
 
-// ACC-15, FLT-01, HTL-01
 export function listAdminProviders(
   params?: ListAdminProvidersParams,
   options?: Pick<ApiFetchOptions, "signal">,
@@ -299,56 +331,69 @@ export function listAdminProviders(
   });
 }
 
-// FLT-01
-export function createAirline(payload: CreateAirlinePayload) {
-  return apiFetch<{ id: string; name: string; iataCode: string; logoUrl: string }>(
-    "/airlines",
-    {
-      method: "POST",
-      body: payload,
-    },
-  );
+export interface CreatedAirlineResponse {
+  id: string;
+  name: string;
+  iataCode: string;
+  logoUrl: string;
 }
 
-// HTL-01
-export function createHotel(payload: CreateHotelPayload) {
-  return apiFetch<{ id: string; name: string; address: string }>("/hotels", {
+export function createAirline(payload: CreateAirlinePayload) {
+  return apiFetch<CreatedAirlineResponse>("/airlines", {
     method: "POST",
     body: payload,
   });
 }
 
-// ACC-15
+export interface CreatedHotelResponse {
+  id: string;
+  name: string;
+  address: string;
+}
+
+export function createHotel(payload: CreateHotelPayload) {
+  return apiFetch<CreatedHotelResponse>("/hotels", {
+    method: "POST",
+    body: payload,
+  });
+}
+
 export function deactivateProvider(
   type: AdminProviderType,
   id: string,
   reason?: string,
 ): Promise<AdminProviderStatusResponse> {
+  const body: ReasonPayload = {};
+  if (reason) {
+    body.reason = reason;
+  }
   return apiFetch<AdminProviderStatusResponse>(
     `/admin/providers/${type}/${id}/deactivate`,
     {
       method: "PATCH",
-      body: reason ? { reason } : {},
+      body,
     },
   );
 }
 
-// ACC-15
 export function reactivateProvider(
   type: AdminProviderType,
   id: string,
   reason?: string,
 ): Promise<AdminProviderStatusResponse> {
+  const body: ReasonPayload = {};
+  if (reason) {
+    body.reason = reason;
+  }
   return apiFetch<AdminProviderStatusResponse>(
     `/admin/providers/${type}/${id}/reactivate`,
     {
       method: "PATCH",
-      body: reason ? { reason } : {},
+      body,
     },
   );
 }
 
-// ACC-17
 export function listAdminBookings(
   params?: ListAdminBookingsParams,
   options?: Pick<ApiFetchOptions, "signal">,
@@ -359,7 +404,6 @@ export function listAdminBookings(
   });
 }
 
-// GEN-09, GEN-10
 export function listAdminReports(
   params?: ListAdminReportsParams,
   options?: Pick<ApiFetchOptions, "signal">,
@@ -370,42 +414,55 @@ export function listAdminReports(
   });
 }
 
-// GEN-10
 export function resolveAdminReport(
   id: string,
   action: ReportResolution,
   note?: string,
 ): Promise<AdminReportEntry> {
+  const body: ResolveAdminReportBody = { action };
+  if (note) {
+    body.note = note;
+  }
   return apiFetch<AdminReportEntry>(`/admin/reports/${id}`, {
     method: "PATCH",
-    body: note ? { action, note } : { action },
+    body,
   });
 }
 
-export type AdminContentPreview = AdminReportEntry["target"] & { author: AuditActor | null };
+export interface AdminContentPreview extends AdminReportTarget {
+  author: AuditActor | null;
+}
 
 function adminContentPath(type: ModeratedContentType, id: string) {
   return `/admin/content/${type}/${encodeURIComponent(id)}`;
 }
 
-// GEN-10: resolve the exact item before presenting an irreversible action.
 export function previewAdminContent(type: ModeratedContentType, id: string) {
   return apiFetch<AdminContentPreview>(adminContentPath(type, id), { cache: "no-store" });
 }
 
-// GEN-10
+export interface DeleteAdminContentResponse {
+  deleted: boolean;
+  type: ModeratedContentType;
+  id: string;
+  message: string;
+}
+
 export function deleteAdminContent(
   type: ModeratedContentType,
   id: string,
   reason?: string,
-): Promise<{ deleted: boolean; type: ModeratedContentType; id: string; message: string }> {
-  return apiFetch(adminContentPath(type, id), {
+): Promise<DeleteAdminContentResponse> {
+  let params: ApiFetchOptions["params"];
+  if (reason) {
+    params = { reason };
+  }
+  return apiFetch<DeleteAdminContentResponse>(adminContentPath(type, id), {
     method: "DELETE",
-    params: reason ? { reason } : undefined,
+    params,
   });
 }
 
-// GEN-07
 export function listAdminAuditLogs(
   params?: ListAuditLogsParams,
   options?: Pick<ApiFetchOptions, "signal">,
@@ -416,13 +473,17 @@ export function listAdminAuditLogs(
   });
 }
 
-// BON-01
+export interface AdminAnalyticsParams {
+  from?: string;
+  to?: string;
+}
+
 export function getAdminAnalytics(
-  params?: { from?: string; to?: string },
+  params?: AdminAnalyticsParams,
   options?: Pick<ApiFetchOptions, "signal">,
 ): Promise<AdminAnalyticsResponse> {
   return apiFetch<AdminAnalyticsResponse>("/admin/analytics", {
-    params,
+    params: params as ApiFetchOptions["params"],
     signal: options?.signal,
   });
 }

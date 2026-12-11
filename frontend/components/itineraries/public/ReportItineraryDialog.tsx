@@ -9,7 +9,6 @@ export interface ReportItineraryDialogProps {
   currentPath: string;
 }
 
-/** GEN-09: report a public itinerary to the moderators (POST /api/reports). */
 export function ReportItineraryDialog({
   open,
   onOpenChange,

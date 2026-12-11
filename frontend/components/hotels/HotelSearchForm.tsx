@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import {
   Button,
   DatePicker,
@@ -29,7 +29,6 @@ export interface HotelSearchFormProps {
   criteria: HotelSearchCriteria;
   draftPrefix?: string;
   destinationNames?: string[];
-  /** Server-side validation of the current URL, shown until the user edits. */
   initialErrors?: StayErrors;
 }
 
@@ -38,18 +37,24 @@ interface FormErrors extends StayErrors {
 }
 
 function parseCount(value: string, max: number): number | null {
-  if (!/^\d+$/.test(value.trim())) return null;
+  if (!/^\d+$/.test(value.trim())) {
+    return null;
+  }
   const parsed = Number(value);
-  return parsed >= 1 && parsed <= max ? parsed : null;
+  if (parsed >= 1 && parsed <= max) {
+    return parsed;
+  }
+  return null;
 }
 
-/**
- * Destination, stay dates, guests and rooms (HTL-11). Validates inline before
- * navigating (GEN-02); keeps active filters and sort, resets to page 1.
- */
 export function HotelSearchForm({ criteria, initialErrors, draftPrefix, destinationNames = [] }: HotelSearchFormProps) {
   const initialDestination = destinationLabel(criteria);
-  const draft = (key: string) => draftPrefix ? `${draftPrefix}:${key}` : undefined;
+  const draft = (key: string) => {
+    if (draftPrefix) {
+      return `${draftPrefix}:${key}`;
+    }
+    return undefined;
+  };
   const [destination, setDestination] = usePersistedState(draft("hotelPlace"), initialDestination);
   const [checkIn, setCheckIn] = usePersistedState(draft("checkIn"), criteria.checkIn);
   const [checkOut, setCheckOut] = usePersistedState(draft("checkOut"), criteria.checkOut);
@@ -57,19 +62,34 @@ export function HotelSearchForm({ criteria, initialErrors, draftPrefix, destinat
   const [rooms, setRooms] = usePersistedState<string | number>(draft("rooms"), criteria.rooms);
   const guestCount = parseCount(String(guests), MAX_GUESTS) ?? criteria.guests;
   const roomCount = parseCount(String(rooms), MAX_ROOMS) ?? criteria.rooms;
-  const partySummary = `${guestCount} ${guestCount === 1 ? "guest" : "guests"} · ${roomCount} ${roomCount === 1 ? "room" : "rooms"}`;
+  let guestWord = "guests";
+  if (guestCount === 1) {
+    guestWord = "guest";
+  }
+  let roomWord = "rooms";
+  if (roomCount === 1) {
+    roomWord = "room";
+  }
+  const partySummary = `${guestCount} ${guestWord} · ${roomCount} ${roomWord}`;
   const [errors, setErrors] = useState<FormErrors>(initialErrors ?? {});
   const [recent, setRecent] = useState(() => getRecentSearches("hotels"));
   const today = todayIsoUtc();
   const [selectedDestination, setSelectedDestination] = useState<string | null>(null);
 
   const clearError = (field: keyof FormErrors) =>
-    setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+    setErrors((prev) => {
+      if (prev[field]) {
+        return { ...prev, [field]: undefined };
+      }
+      return prev;
+    });
 
   const handleCheckInChange = (value: string) => {
     setCheckIn(value);
     clearError("checkIn");
-    if (checkOut && value && checkOut <= value) setCheckOut("");
+    if (checkOut && value && checkOut <= value) {
+      setCheckOut("");
+    }
   };
 
   const nextErrors: FormErrors = validateStayDates(checkIn, checkOut, today);
@@ -83,23 +103,55 @@ export function HotelSearchForm({ criteria, initialErrors, draftPrefix, destinat
   const valid = !Object.values(nextErrors).some(Boolean);
   const knownDestination = !changedPlace || !place || selectedDestination === place ||
     destinationNames.some((name) => name.toLowerCase() === place.toLowerCase());
+  let queryQ = criteria.q;
+  let queryCity = criteria.city;
+  let queryCountry = criteria.country;
+  if (changedPlace) {
+    queryQ = place;
+    queryCity = "";
+    queryCountry = "";
+  }
   const href = buildHotelSearchHref({
     ...criteria,
-    q: changedPlace ? place : criteria.q,
-    city: changedPlace ? "" : criteria.city,
-    country: changedPlace ? "" : criteria.country,
+    q: queryQ,
+    city: queryCity,
+    country: queryCountry,
     checkIn,
     checkOut,
     guests: guestCount,
     rooms: roomCount,
     page: 1,
   });
-  const { isPending, submit } = useLiveSearch(!draftPrefix && valid && changed && knownDestination ? href : null);
+  let liveSearchHref: string | null = null;
+  if (!draftPrefix && valid && changed && knownDestination) {
+    liveSearchHref = href;
+  }
+  const { isPending, submit } = useLiveSearch(liveSearchHref);
+  let submitStatus: "pending" | "idle" = "idle";
+  if (isPending) {
+    submitStatus = "pending";
+  }
+  let statusNote: ReactNode = null;
+  if (isPending) {
+    statusNote = <p className="meta-text" role="status">Updating stays…</p>;
+  } else if (!draftPrefix && changed && (!valid || !knownDestination)) {
+    let noteText = "Previous results remain until your stay details are valid.";
+    if (valid) {
+      noteText = "Choose a destination suggestion or select Browse stays to update results.";
+    }
+    statusNote = (
+      <p className="meta-text" role="status">
+        {noteText}
+      </p>
+    );
+  }
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrors(nextErrors);
-    if (!valid) return;
+    if (!valid) {
+      return;
+    }
     if (place) {
       saveRecentSearch("hotels", {
         id: place.toLowerCase(), label: place, sublabel: "Destination", value: place, cityName: place,
@@ -164,7 +216,9 @@ export function HotelSearchForm({ criteria, initialErrors, draftPrefix, destinat
             max={MAX_GUESTS}
             onChange={(count) => {
               setGuests(count);
-              if (count >= roomCount) clearError("party");
+              if (count >= roomCount) {
+                clearError("party");
+              }
             }}
           />
           <PartyStepper
@@ -174,7 +228,9 @@ export function HotelSearchForm({ criteria, initialErrors, draftPrefix, destinat
             max={Math.min(guestCount, MAX_ROOMS)}
             onChange={(count) => {
               setRooms(count);
-              if (count <= guestCount) clearError("party");
+              if (count <= guestCount) {
+                clearError("party");
+              }
             }}
           />
         </PartyPopover>
@@ -182,20 +238,14 @@ export function HotelSearchForm({ criteria, initialErrors, draftPrefix, destinat
           type="submit"
           variant="primary"
           className="trip-search-submit"
-          status={isPending ? "pending" : "idle"}
+          status={submitStatus}
           pendingLabel="Searching"
         >
           <SearchIcon size={15} />
           Browse stays
         </Button>
       </div>
-      {isPending ? (
-        <p className="meta-text" role="status">Updating stays…</p>
-      ) : !draftPrefix && changed && (!valid || !knownDestination) && (
-        <p className="meta-text" role="status">
-          {valid ? "Choose a destination suggestion or select Browse stays to update results." : "Previous results remain until your stay details are valid."}
-        </p>
-      )}
+      {statusNote}
     </form>
   );
 }

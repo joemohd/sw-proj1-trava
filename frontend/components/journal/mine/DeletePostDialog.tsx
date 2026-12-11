@@ -10,10 +10,6 @@ export interface DeletePostDialogProps {
   onConfirm: () => void;
 }
 
-/**
- * Confirmation dialog for irreversible post deletion (BLG-04, GEN-03).
- * Shared by /journal/mine and /journal/[id]/edit.
- */
 export function DeletePostDialog({
   open,
   postTitle,
@@ -21,11 +17,20 @@ export function DeletePostDialog({
   onOpenChange,
   onConfirm,
 }: DeletePostDialogProps) {
+  let deleteStatus: "pending" | "idle";
+  if (deleting) {
+    deleteStatus = "pending";
+  } else {
+    deleteStatus = "idle";
+  }
+
   return (
     <Dialog
       open={open}
       onOpenChange={(nextOpen) => {
-        if (deleting && !nextOpen) return;
+        if (deleting && !nextOpen) {
+          return;
+        }
         onOpenChange(nextOpen);
       }}
       label="Confirm deletion"
@@ -42,7 +47,7 @@ export function DeletePostDialog({
           </Button>
           <Button
             variant="destructive"
-            status={deleting ? "pending" : "idle"}
+            status={deleteStatus}
             pendingLabel="Deleting…"
             disabled={deleting}
             onClick={onConfirm}

@@ -1,14 +1,4 @@
-/* ==========================================================================
-   TRAVA PAYMENTS & REFUNDS — checkout, confirmation, refund status
-   PAY-01..PAY-04, FLT-22, FLT-23, HTL-17, HTL-18, GEN-16, GEN-17.
-   Consumes canonical tokens from styles/tokens.css. Calm, paper-first:
-   hairlines and tonal steps instead of shadows; one accent for the primary action.
-   ========================================================================== */
-
 @layer components {
-  /* ------------------------------------------------------------------------
-     1. PAGE FRAME
-     ------------------------------------------------------------------------ */
   .pay-page {
     display: grid;
     align-content: start;
@@ -48,9 +38,6 @@
     color: var(--text-secondary);
   }
 
-  /* ------------------------------------------------------------------------
-     2. CHECKOUT LAYOUT — steps + summary (summary first in reading order)
-     ------------------------------------------------------------------------ */
   .pay-layout {
     display: grid;
     gap: var(--grid-gap);
@@ -123,7 +110,6 @@
     margin: 0;
   }
 
-  /* Ledger: long ids wrap instead of forcing horizontal scroll */
   .pay-ledger .math-row dt {
     flex-shrink: 0;
   }
@@ -132,9 +118,6 @@
     min-inline-size: 0;
   }
 
-  /* ------------------------------------------------------------------------
-     3. NUMBERED STEPS
-     ------------------------------------------------------------------------ */
   .pay-steps {
     display: grid;
     gap: var(--grid-gap);
@@ -206,9 +189,6 @@
     gap: var(--space-3);
   }
 
-  /* ------------------------------------------------------------------------
-     4. PROVIDER POLICIES (PAY-02)
-     ------------------------------------------------------------------------ */
   .pay-policies {
     display: grid;
     gap: var(--space-5);
@@ -322,9 +302,6 @@
     color: var(--status-success);
   }
 
-  /* ------------------------------------------------------------------------
-     5. PAYMENT FORM (PAY-01)
-     ------------------------------------------------------------------------ */
   .pay-form {
     display: grid;
     gap: var(--space-5);
@@ -369,9 +346,6 @@
     color: var(--status-warning);
   }
 
-  /* ------------------------------------------------------------------------
-     6. ALERTS (role="alert" regions for errors, expiry, configuration)
-     ------------------------------------------------------------------------ */
   .pay-alert {
     display: grid;
     gap: var(--space-2);
@@ -426,9 +400,6 @@
     justify-content: flex-start;
   }
 
-  /* ------------------------------------------------------------------------
-     7. RECEIPT, VERIFICATION & REFUND PANELS
-     ------------------------------------------------------------------------ */
   .pay-panel {
     display: grid;
     gap: var(--space-5);
@@ -487,9 +458,6 @@
     border-block-start: 3px solid var(--status-success);
   }
 
-  /* ------------------------------------------------------------------------
-     8. SKELETONS (geometry-matched, CLS = 0)
-     ------------------------------------------------------------------------ */
   .pay-skeleton-ledger {
     block-size: 8rem;
   }

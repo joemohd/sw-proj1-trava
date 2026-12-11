@@ -139,7 +139,6 @@ describe('OpenAPI specification completeness and contract alignment', () => {
   it('includes all required module endpoint groups (Section 1)', () => {
     const paths = Object.keys(document.paths);
 
-    // Accounts / Auth / Users / Admin
     expect(paths).toEqual(
       expect.arrayContaining([
         '/api/auth/register',
@@ -162,7 +161,6 @@ describe('OpenAPI specification completeness and contract alignment', () => {
       ]),
     );
 
-    // Hotels / Hotel bookings / Reviews
     expect(paths).toEqual(
       expect.arrayContaining([
         '/api/hotels',
@@ -182,7 +180,6 @@ describe('OpenAPI specification completeness and contract alignment', () => {
       ]),
     );
 
-    // Payments / Refunds / Policy acceptance
     expect(paths).toEqual(
       expect.arrayContaining([
         '/api/payments',
@@ -195,7 +192,6 @@ describe('OpenAPI specification completeness and contract alignment', () => {
       ]),
     );
 
-    // Itineraries / Activities / Budgets / Transport costs
     expect(paths).toEqual(
       expect.arrayContaining([
         '/api/itineraries',
@@ -222,7 +218,6 @@ describe('OpenAPI specification completeness and contract alignment', () => {
       ]),
     );
 
-    // Admin moderation / Audit logs / Reports & User report creation
     expect(paths).toEqual(
       expect.arrayContaining([
         '/api/admin/audit-logs',
@@ -233,7 +228,6 @@ describe('OpenAPI specification completeness and contract alignment', () => {
       ]),
     );
 
-    // Notifications & Shared Upload
     expect(paths).toEqual(
       expect.arrayContaining([
         '/api/upload/image',
@@ -266,7 +260,6 @@ describe('OpenAPI specification completeness and contract alignment', () => {
   });
 
   it('resolves all schema and contract divergences within implemented modules (Section 4)', () => {
-    // 1. Only the "cookie" security scheme is defined and referenced across all endpoints
     expect(document.components?.securitySchemes).toHaveProperty('cookie');
     const serialized = JSON.stringify(document.paths);
     expect(serialized).not.toContain('"access_token"');
@@ -274,28 +267,22 @@ describe('OpenAPI specification completeness and contract alignment', () => {
 
     const schemas = document.components?.schemas as Record<string, any>;
 
-    // 2. Blog tags enforce maxItems: 5 and maxLength: 30 per tag (BLG-08)
     expect(schemas.CreatePostDto.properties.tags.maxItems).toBe(5);
     expect(schemas.CreatePostDto.properties.tags.items.maxLength).toBe(30);
     expect(schemas.UpdatePostDto.properties.tags.maxItems).toBe(5);
     expect(schemas.UpdatePostDto.properties.tags.items.maxLength).toBe(30);
 
-    // 3. Comments enforce minLength: 1 and maxLength: 500 (BLG-05)
     expect(schemas.CommentDto.properties.text.minLength).toBe(1);
     expect(schemas.CommentDto.properties.text.maxLength).toBe(500);
 
-    // 4. Cabin model includes seatCount, freeBagCount and freeBagWeight (FLT-04, FLT-08)
     expect(schemas.CreateCabinDto.properties).toHaveProperty('seatCount');
     expect(schemas.CreateCabinDto.properties).toHaveProperty('freeBagCount');
     expect(schemas.CreateCabinDto.properties).toHaveProperty('freeBagWeight');
 
-    // 5. Flight number enforces 1-4 digits pattern (FLT-03)
     expect(schemas.CreateFlightDto.properties.number.pattern).toBe('^\\d{1,4}$');
 
-    // 6. Passport number enforces 5-20 alphanumeric pattern (FLT-19)
     expect(schemas.BookingPassengerDto.properties.passportNumber.pattern).toBe('^[A-Za-z0-9]{5,20}$');
 
-    // 7. Flight cancellation & schedule-change notifications are documented (FLT-05, FLT-06)
     const cancelDesc = document.paths['/api/flights/{id}/cancel']?.post?.description ?? '';
     expect(cancelDesc).toMatch(/100% refund/i);
     expect(cancelDesc).toMatch(/notification/i);

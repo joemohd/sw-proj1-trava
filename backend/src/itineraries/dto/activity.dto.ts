@@ -10,7 +10,6 @@ import {
 } from 'class-validator';
 import { TrimString, UpperCode } from './transforms.js';
 
-// ITN-10: name, description, optional time and optional cost
 export class CreateActivityDto {
   @ApiProperty({ maxLength: 100, example: 'Pyramids of Giza tour' })
   @TrimString()
@@ -44,5 +43,4 @@ export class CreateActivityDto {
   currency?: string;
 }
 
-// ITN-10
 export class UpdateActivityDto extends PartialType(CreateActivityDto) {}

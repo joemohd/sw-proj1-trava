@@ -1,8 +1,17 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { FormField } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { supportsAnchoredPopover, toAnchorName } from "@/lib/css-features";
 
 interface PartyPopoverProps {
   label: string;
@@ -11,24 +20,59 @@ interface PartyPopoverProps {
   children: ReactNode;
 }
 
-/** Anchored, non-modal controls shared by the flight and hotel search bars. */
 export function PartyPopover({ label, summary, error, children }: PartyPopoverProps) {
   const id = useId();
+  const panelId = `${id}-panel`;
+  const anchorStyle = { "--popover-anchor": toAnchorName("party", id) } as CSSProperties;
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const wasOpenOnPointerDownRef = useRef(false);
   const [open, setOpen] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    panelRef.current?.focus({ preventScroll: true });
+  const nativePopover = open && supportsAnchoredPopover();
 
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !panel) {
+      return;
+    }
+    if (nativePopover) {
+      try {
+        panel.showPopover();
+      } catch {
+      }
+    }
+    panel.focus({ preventScroll: true });
+  }, [open, nativePopover]);
+
+  useEffect(() => {
+    if (!open || nativePopover) {
+      return;
+    }
     const dismissOutside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
     };
     document.addEventListener("pointerdown", dismissOutside);
     return () => document.removeEventListener("pointerdown", dismissOutside);
-  }, [open]);
+  }, [open, nativePopover]);
+
+  let describedBy: string | undefined;
+  if (error) {
+    describedBy = `${id}-error`;
+  }
+
+  let ariaControls: string | undefined;
+  if (open) {
+    ariaControls = panelId;
+  }
+
+  let popoverMode: "auto" | undefined;
+  if (nativePopover) {
+    popoverMode = "auto";
+  }
 
   return (
     <FormField label={label} htmlFor={id} error={error} errorId={`${id}-error`} className="trip-search-party">
@@ -36,10 +80,17 @@ export function PartyPopover({ label, summary, error, children }: PartyPopoverPr
         className="trip-party-anchor"
         ref={rootRef}
         onBlur={(event) => {
-          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+          if (nativePopover) {
+            return;
+          }
+          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+            setOpen(false);
+          }
         }}
         onKeyDown={(event) => {
-          if (event.key !== "Escape" || !open) return;
+          if (nativePopover || event.key !== "Escape" || !open) {
+            return;
+          }
           event.preventDefault();
           event.stopPropagation();
           setOpen(false);
@@ -50,13 +101,24 @@ export function PartyPopover({ label, summary, error, children }: PartyPopoverPr
           ref={triggerRef}
           id={id}
           type="button"
+          style={anchorStyle}
           className={cn("input trip-party-trigger", error && "is-invalid")}
           aria-label={`${label}: ${summary}`}
-          aria-describedby={error ? `${id}-error` : undefined}
+          aria-describedby={describedBy}
           aria-expanded={open}
           aria-haspopup="dialog"
-          aria-controls={open ? `${id}-panel` : undefined}
-          onClick={() => setOpen(!open)}
+          aria-controls={ariaControls}
+          onPointerDown={() => {
+            wasOpenOnPointerDownRef.current = open;
+          }}
+          onClick={() => {
+            if (wasOpenOnPointerDownRef.current) {
+              wasOpenOnPointerDownRef.current = false;
+              setOpen(false);
+              return;
+            }
+            setOpen((prev) => !prev);
+          }}
         >
           <span className="truncate">{summary}</span>
         </button>
@@ -64,10 +126,17 @@ export function PartyPopover({ label, summary, error, children }: PartyPopoverPr
         {open && (
           <div
             ref={panelRef}
-            id={`${id}-panel`}
+            id={panelId}
             role="dialog"
             aria-label={label}
             tabIndex={-1}
+            popover={popoverMode}
+            style={anchorStyle}
+            onToggle={(event) => {
+              if ((event.nativeEvent as ToggleEvent).newState === "closed") {
+                setOpen(false);
+              }
+            }}
             className="trip-party-popover"
           >
             {children}
@@ -100,7 +169,9 @@ export function PartyStepper({ label, hint, value, min, max, onChange }: PartySt
           className="trip-stepper-button"
           aria-label={`Decrease ${label.toLowerCase()}`}
           aria-disabled={value <= min}
-          onClick={() => { if (value > min) onChange(value - 1); }}
+          onClick={() => { if (value > min) {
+            onChange(value - 1);
+          } }}
         >
           −
         </button>
@@ -110,7 +181,9 @@ export function PartyStepper({ label, hint, value, min, max, onChange }: PartySt
           className="trip-stepper-button"
           aria-label={`Increase ${label.toLowerCase()}`}
           aria-disabled={value >= max}
-          onClick={() => { if (value < max) onChange(value + 1); }}
+          onClick={() => { if (value < max) {
+            onChange(value + 1);
+          } }}
         >
           +
         </button>

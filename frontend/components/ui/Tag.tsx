@@ -15,10 +15,6 @@ const VARIANT_CLASS: Record<TagVariant, string> = {
   ink: "tag-ink",
 };
 
-/**
- * Static metadata & role tag (Cabin class, Policies, System Roles).
- * Use `Badge` for dynamic operational status.
- */
 export function Tag({
   variant = "default",
   className,

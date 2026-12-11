@@ -8,7 +8,6 @@ export enum ItineraryVisibility {
     PRIVATE = 'private'
 }
 
-// ITN-14: the four per-day budget categories
 export enum BudgetCategory {
     FOOD = 'food',
     ACCOMMODATION = 'accommodation',
@@ -47,7 +46,6 @@ const imageUrlsValidator = [
     }
 ];
 
-// ITN-10, ITN-12: an activity belongs to exactly one day (embedded, parent-owned data)
 @Schema({ _id: true, timestamps: false })
 export class ItineraryActivity {
     _id: Types.ObjectId;
@@ -58,7 +56,6 @@ export class ItineraryActivity {
     @Prop({ type: String, trim: true, maxlength: 1000, default: '' })
     description: string;
 
-    // Optional local time of day, "HH:mm"
     @Prop({ type: String, default: null, match: /^([01]\d|2[0-3]):[0-5]\d$/ })
     time: string | null;
 
@@ -72,7 +69,6 @@ export class ItineraryActivity {
     imageUrls: string[];
 }
 
-// ITN-14: a non-negative budget entry of a day, in its own currency
 @Schema({ _id: true, timestamps: false })
 export class BudgetEntry {
     _id: Types.ObjectId;
@@ -90,12 +86,10 @@ export class BudgetEntry {
     note: string;
 }
 
-// ITN-05, ITN-09: a day has a city (from the shared city list) and notes; its number and date are derived
 @Schema({ _id: true, timestamps: false })
 export class ItineraryDay {
     _id: Types.ObjectId;
 
-    // TODO: Perform referential integrity checks in the backend application (done in ItinerariesService)
     @Prop({ type: Types.ObjectId, ref: City.name, required: true })
     cityId: Types.ObjectId;
 
@@ -108,12 +102,10 @@ export class ItineraryDay {
     @Prop({ type: [SchemaFactory.createForClass(BudgetEntry)], default: [] })
     budgets: BudgetEntry[];
 
-    // ITN-27: the user's own confirmed flight / hotel bookings (expenses collection) linked to this day
     @Prop({ type: [Types.ObjectId], default: [] })
     bookingIds: Types.ObjectId[];
 }
 
-// ITN-16: intercity transport cost, attached to one day of the itinerary
 @Schema({ _id: true, timestamps: false })
 export class TransportCost {
     _id: Types.ObjectId;
@@ -137,7 +129,6 @@ export class TransportCost {
     dayId: Types.ObjectId;
 }
 
-// ITN-21: credit kept on a clone; a name snapshot so the credit survives deletion of the original
 @Schema({ _id: false })
 export class CloneAttribution {
     @Prop({ type: Types.ObjectId, required: true })
@@ -160,7 +151,6 @@ export class CloneAttribution {
     minimize: true
 })
 export class Itinerary {
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: User.name,
@@ -177,7 +167,6 @@ export class Itinerary {
     })
     title: string
 
-    // ITN-01: ISO 3166-1 alpha-2 codes of seeded countries (at least one)
     @Prop({
         type: [String],
         required: true,
@@ -203,7 +192,6 @@ export class Itinerary {
     })
     visibility: ItineraryVisibility;
 
-    // ITN-05: ordered days; the array position is the day number, dates derive from startDate
     @Prop({
         type: [SchemaFactory.createForClass(ItineraryDay)],
         default: [],
@@ -214,15 +202,12 @@ export class Itinerary {
     })
     days: ItineraryDay[];
 
-    // ITN-16
     @Prop({ type: [SchemaFactory.createForClass(TransportCost)], default: [] })
     transportCosts: TransportCost[];
 
-    // ITN-21: set on clones only
     @Prop({ type: CloneAttribution, default: null })
     clonedFrom: CloneAttribution | null;
 
-    // GEN-10: hidden by an admin; visible only to its author and admins
     @Prop({ type: Boolean, default: false })
     isHidden: boolean;
 }
@@ -234,7 +219,6 @@ export class Itinerary {
     minimize: true
 })
 export class ClonebaseItinerary {
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: Itinerary.name,
@@ -248,7 +232,6 @@ export class ClonebaseItinerary {
     })
     baseItineraryId: Types.ObjectId;
 
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: Itinerary.name,
@@ -264,7 +247,6 @@ export const ClonebaseItinerarySchema = SchemaFactory.createForClass(ClonebaseIt
 
 ItinerarySchema.index({ userId: 1, visibility: 1, updatedAt: -1 });
 ItinerarySchema.index({ visibility: 1, startDate: 1 });
-// Lookups for the flat routes /activities/:id, /budgets/:id, /transport-costs/:id
 ItinerarySchema.index({ 'days.activities._id': 1 });
 ItinerarySchema.index({ 'days.budgets._id': 1 });
 ItinerarySchema.index({ 'transportCosts._id': 1 });

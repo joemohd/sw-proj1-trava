@@ -1,7 +1,13 @@
 "use client";
 
 import "@/styles/role-workspace.css";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import { Button, Input, SkeletonBlock, useToast } from "@/components/ui";
 import {
@@ -21,16 +27,12 @@ import {
   type CancellationTierDraft,
 } from "../shared";
 
-/**
- * Airline Moderator Baggage & Cancellation Policies (FLT-08, FLT-09, GEN-02).
- */
 export function AirlinePoliciesView() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [airline, setAirline] = useState<MyAirlineProfile | null>(null);
 
-  // Extra Baggage Policy (FLT-08)
   const [priceExtraBagDollars, setPriceExtraBagDollars] = useState("");
   const [maxExtraBagCount, setMaxExtraBagCount] = useState("");
   const [baggageErrors, setBaggageErrors] = useState<Record<string, string>>(
@@ -38,7 +40,6 @@ export function AirlinePoliciesView() {
   );
   const [baggageSaving, setBaggageSaving] = useState(false);
 
-  // Cancellation Refund Tiers (FLT-09)
   const [tiers, setTiers] = useState<CancellationTierDraft[]>([]);
   const [tiersError, setTiersError] = useState<string | undefined>(undefined);
   const [tiersSaving, setTiersSaving] = useState(false);
@@ -50,14 +51,16 @@ export function AirlinePoliciesView() {
         getAirlineBaggagePolicy(myAirline.id, { signal }),
         getAirlineCancellationPolicy(myAirline.id, { signal }),
       ]);
-      if (signal?.aborted) return;
+      if (signal?.aborted) {
+        return;
+      }
       setAirline(myAirline);
       setError(null);
-      setPriceExtraBagDollars(
-        bagPolicy.priceExtraBag > 0
-          ? (bagPolicy.priceExtraBag / 100).toFixed(2)
-          : "",
-      );
+      let formattedBagPrice = "";
+      if (bagPolicy.priceExtraBag > 0) {
+        formattedBagPrice = (bagPolicy.priceExtraBag / 100).toFixed(2);
+      }
+      setPriceExtraBagDollars(formattedBagPrice);
       setMaxExtraBagCount(String(bagPolicy.maxExtraBagCount ?? 0));
       setTiers(
         cancelPolicy.tiers.map((t, idx) => ({
@@ -67,12 +70,18 @@ export function AirlinePoliciesView() {
         })),
       );
     } catch (err) {
-      if (signal?.aborted) return;
-      setError(
-        err instanceof ApiError ? err.message : "Could not load policies.",
-      );
+      if (signal?.aborted) {
+        return;
+      }
+      let message = "Could not load policies.";
+      if (err instanceof ApiError) {
+        message = err.message;
+      }
+      setError(message);
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -90,7 +99,9 @@ export function AirlinePoliciesView() {
 
   const handleSaveBaggage = async (e: FormEvent) => {
     e.preventDefault();
-    if (!airline) return;
+    if (!airline) {
+      return;
+    }
 
     const errs: Record<string, string> = {};
     const priceCents = Math.round(Number(priceExtraBagDollars) * 100);
@@ -116,11 +127,11 @@ export function AirlinePoliciesView() {
       });
       toast("Extra baggage policy saved.");
     } catch (err) {
-      toast(
-        err instanceof ApiError
-          ? err.message
-          : "Could not save extra baggage policy.",
-      );
+      let message = "Could not save extra baggage policy.";
+      if (err instanceof ApiError) {
+        message = err.message;
+      }
+      toast(message);
     } finally {
       setBaggageSaving(false);
     }
@@ -128,7 +139,9 @@ export function AirlinePoliciesView() {
 
   const handleSaveCancellation = async (e: FormEvent) => {
     e.preventDefault();
-    if (!airline) return;
+    if (!airline) {
+      return;
+    }
 
     const result = validateCancellationTiers(tiers, "Days before departure");
     if (result.error || !result.tiers) {
@@ -148,15 +161,130 @@ export function AirlinePoliciesView() {
       );
       toast("Cancellation refund tiers saved.");
     } catch (err) {
-      toast(
-        err instanceof ApiError
-          ? err.message
-          : "Could not save cancellation tiers.",
-      );
+      let message = "Could not save cancellation tiers.";
+      if (err instanceof ApiError) {
+        message = err.message;
+      }
+      toast(message);
     } finally {
       setTiersSaving(false);
     }
   };
+
+  let baggageSaveStatus: "pending" | "idle" = "idle";
+  if (baggageSaving) {
+    baggageSaveStatus = "pending";
+  }
+
+  let tiersSaveStatus: "pending" | "idle" = "idle";
+  if (tiersSaving) {
+    tiersSaveStatus = "pending";
+  }
+
+  let content: ReactNode;
+  if (loading) {
+    content = <SkeletonBlock className="role-skeleton-lg" />;
+  } else if (error) {
+    content = <ErrorPanel message={error} onRetry={handleRetry} />;
+  } else {
+    content = (
+      <>
+        <section className="role-panel">
+          <div className="role-panel-head">
+            <div>
+              <h2 className="role-panel-title">Extra Baggage Policy</h2>
+              <p className="role-panel-desc">
+                Extra bags match each cabin&apos;s maximum bag weight allowance.
+              </p>
+            </div>
+          </div>
+          <form
+            className="role-form-stack"
+            noValidate
+            onSubmit={(e) => void handleSaveBaggage(e)}
+          >
+            <div className="role-form-grid-2">
+              <Input
+                type="number"
+                step="0.01"
+                min={0.01}
+                label="Price per extra bag (USD)"
+                placeholder="e.g. 35.00"
+                value={priceExtraBagDollars}
+                onChange={(e) => setPriceExtraBagDollars(e.target.value)}
+                error={baggageErrors.priceExtraBag}
+                disableNativeValidation
+              />
+              <Input
+                type="number"
+                step={1}
+                min={0}
+                label="Max extra bags per passenger"
+                placeholder="e.g. 2"
+                value={maxExtraBagCount}
+                onChange={(e) => setMaxExtraBagCount(e.target.value)}
+                error={baggageErrors.maxExtraBagCount}
+                disableNativeValidation
+              />
+            </div>
+            <div>
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                status={baggageSaveStatus}
+                pendingLabel="Saving…"
+              >
+                Save baggage policy
+              </Button>
+            </div>
+          </form>
+        </section>
+
+        <section className="role-panel">
+          <div className="role-panel-head">
+            <div>
+              <h2 className="role-panel-title">Cancellation Refund Tiers</h2>
+              <p className="role-panel-desc">
+                Define refund percentages based on how many days remain before
+                departure.
+              </p>
+            </div>
+          </div>
+          <form
+            className="role-form-stack"
+            noValidate
+            onSubmit={(e) => void handleSaveCancellation(e)}
+          >
+            <CancellationTiersEditor
+              tiers={tiers}
+              onChange={(next) => {
+                setTiers(next);
+                if (tiersError) {
+                  setTiersError(undefined);
+                }
+              }}
+              daysLabel="Days before departure"
+              helperText="Refunds use the tier with the highest day threshold not exceeding the days remaining before departure. If no tier applies, the refund is 0%."
+              error={tiersError}
+              disabled={tiersSaving}
+            />
+            <div>
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                status={tiersSaveStatus}
+                pendingLabel="Saving…"
+              >
+                Save cancellation tiers
+              </Button>
+            </div>
+          </form>
+        </section>
+      </>
+    );
+  }
 
   return (
     <AuthenticatedShell
@@ -173,114 +301,7 @@ export function AirlinePoliciesView() {
 
           <div className="role-workspace">
             <div className="app-container max-w-4xl role-stack">
-              {loading ? (
-                <SkeletonBlock className="role-skeleton-lg" />
-              ) : error ? (
-                <ErrorPanel message={error} onRetry={handleRetry} />
-              ) : (
-                <>
-                  {/* Extra Baggage Policy (FLT-08) */}
-                  <section className="role-panel">
-                    <div className="role-panel-head">
-                      <div>
-                        <h2 className="role-panel-title">
-                          Extra Baggage Policy
-                        </h2>
-                        <p className="role-panel-desc">
-                          Extra bags match each cabin&apos;s maximum bag weight
-                          allowance.
-                        </p>
-                      </div>
-                    </div>
-                    <form
-                      className="role-form-stack"
-                      noValidate
-                      onSubmit={(e) => void handleSaveBaggage(e)}
-                    >
-                      <div className="role-form-grid-2">
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min={0.01}
-                          label="Price per extra bag (USD)"
-                          placeholder="e.g. 35.00"
-                          value={priceExtraBagDollars}
-                          onChange={(e) =>
-                            setPriceExtraBagDollars(e.target.value)
-                          }
-                          error={baggageErrors.priceExtraBag}
-                          disableNativeValidation
-                        />
-                        <Input
-                          type="number"
-                          step={1}
-                          min={0}
-                          label="Max extra bags per passenger"
-                          placeholder="e.g. 2"
-                          value={maxExtraBagCount}
-                          onChange={(e) => setMaxExtraBagCount(e.target.value)}
-                          error={baggageErrors.maxExtraBagCount}
-                          disableNativeValidation
-                        />
-                      </div>
-                      <div>
-                        <Button
-                          type="submit"
-                          variant="primary"
-                          size="sm"
-                          status={baggageSaving ? "pending" : "idle"}
-                          pendingLabel="Saving…"
-                        >
-                          Save baggage policy
-                        </Button>
-                      </div>
-                    </form>
-                  </section>
-
-                  {/* Cancellation Refund Tiers (FLT-09) */}
-                  <section className="role-panel">
-                    <div className="role-panel-head">
-                      <div>
-                        <h2 className="role-panel-title">
-                          Cancellation Refund Tiers
-                        </h2>
-                        <p className="role-panel-desc">
-                          Define refund percentages based on how many days
-                          remain before departure.
-                        </p>
-                      </div>
-                    </div>
-                    <form
-                      className="role-form-stack"
-                      noValidate
-                      onSubmit={(e) => void handleSaveCancellation(e)}
-                    >
-                      <CancellationTiersEditor
-                        tiers={tiers}
-                        onChange={(next) => {
-                          setTiers(next);
-                          if (tiersError) setTiersError(undefined);
-                        }}
-                        daysLabel="Days before departure"
-                        helperText="Refunds use the tier with the highest day threshold not exceeding the days remaining before departure. If no tier applies, the refund is 0%."
-                        error={tiersError}
-                        disabled={tiersSaving}
-                      />
-                      <div>
-                        <Button
-                          type="submit"
-                          variant="primary"
-                          size="sm"
-                          status={tiersSaving ? "pending" : "idle"}
-                          pendingLabel="Saving…"
-                        >
-                          Save cancellation tiers
-                        </Button>
-                      </div>
-                    </form>
-                  </section>
-                </>
-              )}
+              {content}
             </div>
           </div>
         </div>

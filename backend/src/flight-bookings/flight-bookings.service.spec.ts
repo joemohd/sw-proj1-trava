@@ -7,14 +7,23 @@ import { generateSeats } from '../flights/cabin-seats.js';
 import { CreateFlightBookingDto } from './dto/create-flight-booking.dto.js';
 import { FlightBookingsService } from './flight-bookings.service.js';
 
-/** Mimics a chainable mongoose query resolved by exec(). */
 const query = (result: unknown) => {
   const q: Record<string, ReturnType<typeof vi.fn>> = { exec: vi.fn().mockResolvedValue(result) };
-  for (const method of ['select', 'lean', 'limit']) q[method] = vi.fn().mockReturnValue(q);
+  for (const method of ['select', 'lean', 'limit']) {
+    q[method] = vi.fn().mockReturnValue(q);
+  }
   return q;
 };
 
 type Mocked = Record<string, ReturnType<typeof vi.fn>>;
+
+interface SavedPassengerSummary {
+  type: PassengerType;
+}
+
+interface SetUpdatePayload {
+  $set: Record<string, unknown>;
+}
 
 describe('FlightBookingsService (FLT-19, FLT-21)', () => {
   const NOW = new Date('2026-11-19T12:00:00Z');
@@ -31,19 +40,26 @@ describe('FlightBookingsService (FLT-19, FLT-21)', () => {
     bagPolicy: { priceExtraBag: 5000, maxExtraBagCount: 2 },
   };
 
-  const flightFrom = (from: typeof cai, to: typeof cai, departure: string, arrival: string, overrides: Record<string, unknown> = {}) => ({
-    _id: new Types.ObjectId(),
-    airlineId: airline._id,
-    number: from === cai ? '123' : '124',
-    status: FlightStatus.SCHEDULED,
-    departure: { airportId: from._id, timestamp: new Date(departure) },
-    arrival: { airportId: to._id, timestamp: new Date(arrival) },
-    maxBagWeight: 32,
-    cabins: [{ name: CabinType.ECONOMY, seatPrice: 45000, freeBagWeight: 23, seats: generateSeats(10, 12, 'ABC-DEF') }],
-    ...overrides,
-  });
+  const flightFrom = (from: typeof cai, to: typeof cai, departure: string, arrival: string, overrides: Record<string, unknown> = {}) => {
+    let number: string;
+    if (from === cai) {
+      number = '123';
+    } else {
+      number = '124';
+    }
+    return {
+      _id: new Types.ObjectId(),
+      airlineId: airline._id,
+      number,
+      status: FlightStatus.SCHEDULED,
+      departure: { airportId: from._id, timestamp: new Date(departure) },
+      arrival: { airportId: to._id, timestamp: new Date(arrival) },
+      maxBagWeight: 32,
+      cabins: [{ name: CabinType.ECONOMY, seatPrice: 45000, freeBagWeight: 23, seats: generateSeats(10, 12, 'ABC-DEF') }],
+      ...overrides,
+    };
+  };
 
-  // CAI 2026-12-01 10:00 local -> JFK; return JFK 2026-12-10 -> CAI
   let outbound: ReturnType<typeof flightFrom>;
   let inbound: ReturnType<typeof flightFrom>;
   let flightModel: Mocked;
@@ -111,7 +127,6 @@ describe('FlightBookingsService (FLT-19, FLT-21)', () => {
     it('holds seats, saves a Pending Payment booking and returns the summary', async () => {
       const result = await service.create(userId, oneWay([adult('A1234567', [20]), adult('B1234567'), infant]));
 
-      // One guarded hold for the 2 seated passengers, matching only while both seats are available
       expect(holdCalls()).toHaveLength(1);
       const [filter, update, options] = holdCalls()[0];
       expect(filter).toMatchObject({ _id: outbound._id, status: FlightStatus.SCHEDULED });
@@ -142,10 +157,10 @@ describe('FlightBookingsService (FLT-19, FLT-21)', () => {
         { passengerIndex: 0, row: 10, column: 'A' },
         { passengerIndex: 1, row: 10, column: 'B' },
       ]);
-      expect(saved.passengers.map((p: { type: PassengerType }) => p.type)).toEqual(['adult', 'adult', 'infant']);
+      expect(saved.passengers.map((p: SavedPassengerSummary) => p.type)).toEqual(['adult', 'adult', 'infant']);
       expect(releaseCalls()).toHaveLength(0);
 
-      expect(result.reference).toBeNull(); // shown only once Confirmed
+      expect(result.reference).toBeNull();
       expect(result).toMatchObject({
         status: BookingStatus.PENDING_PAYMENT,
         fareTotal: 94500,
@@ -188,7 +203,6 @@ describe('FlightBookingsService (FLT-19, FLT-21)', () => {
     });
 
     it('works out passenger types on the local outbound departure date', async () => {
-      // Departs 2026-12-01 00:30 Cairo time = 2026-11-30 22:30 UTC; born 2014-12-01 -> 12 on the local date
       outbound = flightFrom(cai, jfk, '2026-11-30T22:30:00Z', '2026-12-01T09:00:00Z');
       await service.create(userId, oneWay([{ ...adult(), dateOfBirth: '2014-12-01' }]));
       expect(savedBooking().passengers[0].type).toBe(PassengerType.ADULT);
@@ -256,7 +270,6 @@ describe('FlightBookingsService (FLT-19, FLT-21)', () => {
     });
 
     it('retries with new, randomly picked seats after losing a race', async () => {
-      // Another booking took 10A between our read and our write
       const reread = flightFrom(cai, jfk, '2026-12-01T08:00:00Z', '2026-12-01T19:30:00Z', { _id: outbound._id });
       reread.cabins[0].seats[0].availability = SeatAvailability.HELD;
       flightModel.findById.mockImplementation(() => query(reread));
@@ -266,7 +279,7 @@ describe('FlightBookingsService (FLT-19, FLT-21)', () => {
 
       await service.create(userId, oneWay());
 
-      expect(random).toHaveBeenCalled(); // the first pick is deterministic, the retry is random
+      expect(random).toHaveBeenCalled();
       expect(holdCalls()).toHaveLength(2);
       expect(holdCalls()[1][2].arrayFilters[1].$or).toEqual([
         { 'seat.row': 10, 'seat.column': 'B', 'seat.availability': SeatAvailability.AVAILABLE },
@@ -275,7 +288,9 @@ describe('FlightBookingsService (FLT-19, FLT-21)', () => {
     });
 
     it('succeeds on the last of the 5 retries', async () => {
-      for (let i = 0; i < 5; i += 1) flightModel.findOneAndUpdate.mockImplementationOnce(() => query(null));
+      for (let i = 0; i < 5; i += 1) {
+        flightModel.findOneAndUpdate.mockImplementationOnce(() => query(null));
+      }
       await service.create(userId, oneWay());
       expect(holdCalls()).toHaveLength(6);
       expect(bookingModel.create).toHaveBeenCalledTimes(1);
@@ -296,7 +311,6 @@ describe('FlightBookingsService (FLT-19, FLT-21)', () => {
       const [filter, update, options] = releaseCalls()[0];
       expect(filter).toEqual({ _id: outbound._id });
       expect(update).toEqual({ $set: { 'cabins.$[cabin].seats.$[seat].availability': SeatAvailability.AVAILABLE } });
-      // Only seats still held are given back
       expect(options.arrayFilters).toEqual([
         { 'cabin.name': 'Economy' },
         { $or: [{ 'seat.row': 10, 'seat.column': 'A', 'seat.availability': SeatAvailability.HELD }] },
@@ -353,10 +367,8 @@ describe('FlightBookingsService (FLT-19, FLT-21)', () => {
 
       const result = await service.listForUser(userId, { pastPage: 2 });
 
-      // Lazy expiry first, scoped to the user
       expect(bookingModel.find.mock.calls[0][0]).toMatchObject({ status: BookingStatus.PENDING_PAYMENT, userId: new Types.ObjectId(userId) });
       expect(bookingModel.find.mock.invocationCallOrder[0]).toBeLessThan(bookingModel.aggregate.mock.invocationCallOrder[0]);
-      // The pipeline gets this user and the requested page per group
       const pipeline = bookingModel.aggregate.mock.calls[0][0];
       expect(pipeline[0].$match.userId).toEqual(new Types.ObjectId(userId));
       expect(pipeline.at(-1).$facet.past[2]).toEqual({ $skip: 10 });
@@ -396,7 +408,6 @@ describe('FlightBookingsService (FLT-19, FLT-21)', () => {
     });
 
     it("404s (not 403) for someone else's booking", async () => {
-      // The query filters on the user, so another user's booking simply isn't found
       bookingModel.findOne = vi.fn(() => query(null));
       await expect(service.findOneForUser(userId, new Types.ObjectId().toString())).rejects.toThrow(NotFoundException);
     });
@@ -437,46 +448,54 @@ describe('FlightBookingsService (FLT-19, FLT-21)', () => {
   });
 
   describe('selectSeat (FLT-28)', () => {
-    const bookingWithSeats = (status = BookingStatus.CONFIRMED) => ({
-      _id: new Types.ObjectId(),
-      userId: new Types.ObjectId(userId),
-      reference: 'K7M2QX',
-      status,
-      segments: [
-        {
-          flightId: outbound._id,
-          cabinName: CabinType.ECONOMY,
-          seatPrice: 45000,
-          seats: [{ passengerIndex: 0, row: 10, column: 'A' }],
-        },
-      ],
-      passengers: [
-        {
-          fullName: 'Mona Hassan',
-          dateOfBirth: new Date('1990-05-31T00:00:00Z'),
-          type: PassengerType.ADULT,
-          passportNumber: 'A1234567',
-          extraBagWeights: [],
-        },
-        {
-          fullName: 'Baby Hassan',
-          dateOfBirth: new Date('2026-01-15T00:00:00Z'),
-          type: PassengerType.INFANT,
-          passportNumber: 'C1234567',
-          extraBagWeights: [],
-        },
-      ],
-      fareTotal: 49500,
-      baggageFee: 0,
-      cost: 49500,
-      holdExpiresAt: status === BookingStatus.PENDING_PAYMENT ? new Date('2026-11-19T12:10:00Z') : null,
-      pendingChange: null,
-    });
+    const bookingWithSeats = (status = BookingStatus.CONFIRMED) => {
+      let holdExpiresAt: Date | null;
+      if (status === BookingStatus.PENDING_PAYMENT) {
+        holdExpiresAt = new Date('2026-11-19T12:10:00Z');
+      } else {
+        holdExpiresAt = null;
+      }
+      return {
+        _id: new Types.ObjectId(),
+        userId: new Types.ObjectId(userId),
+        reference: 'K7M2QX',
+        status,
+        segments: [
+          {
+            flightId: outbound._id,
+            cabinName: CabinType.ECONOMY,
+            seatPrice: 45000,
+            seats: [{ passengerIndex: 0, row: 10, column: 'A' }],
+          },
+        ],
+        passengers: [
+          {
+            fullName: 'Mona Hassan',
+            dateOfBirth: new Date('1990-05-31T00:00:00Z'),
+            type: PassengerType.ADULT,
+            passportNumber: 'A1234567',
+            extraBagWeights: [],
+          },
+          {
+            fullName: 'Baby Hassan',
+            dateOfBirth: new Date('2026-01-15T00:00:00Z'),
+            type: PassengerType.INFANT,
+            passportNumber: 'C1234567',
+            extraBagWeights: [],
+          },
+        ],
+        fareTotal: 49500,
+        baggageFee: 0,
+        cost: 49500,
+        holdExpiresAt,
+        pendingChange: null,
+      };
+    };
 
     it('atomically reserves a new available seat, updates the booking and releases the old seat', async () => {
       const booking = bookingWithSeats(BookingStatus.CONFIRMED);
       bookingModel.findOne = vi.fn(() => query(booking));
-      bookingModel.findOneAndUpdate = vi.fn((_filter, update: { $set: Record<string, unknown> }) =>
+      bookingModel.findOneAndUpdate = vi.fn((_filter, update: SetUpdatePayload) =>
         query({
           ...booking,
           segments: [{ ...booking.segments[0], seats: update.$set['segments.0.seats'] }],

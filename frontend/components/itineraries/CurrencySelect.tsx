@@ -16,11 +16,6 @@ export interface CurrencySelectProps {
   fieldClassName?: string;
 }
 
-/**
- * ITN-14, ITN-16, ITN-18: picks one of the seeded currencies the backend
- * accepts. If the list cannot be loaded it falls back to a 3-letter code
- * field; the backend still rejects unsupported codes (GEN-13).
- */
 export function CurrencySelect({
   label,
   value,
@@ -66,6 +61,12 @@ export function CurrencySelect({
     options.unshift({ value, label: value });
   }
 
+  let loadingPlaceholder = "Choose a currency";
+  if (currencies.loading) {
+    loadingPlaceholder = "Loading currencies…";
+  }
+  const resolvedPlaceholder = placeholder ?? loadingPlaceholder;
+
   return (
     <Select
       id={id}
@@ -73,7 +74,7 @@ export function CurrencySelect({
       value={value}
       onChange={(event) => onChange(event.target.value)}
       options={options}
-      placeholder={placeholder ?? (currencies.loading ? "Loading currencies…" : "Choose a currency")}
+      placeholder={resolvedPlaceholder}
       hint={hint}
       error={error}
       disabled={disabled || (currencies.loading && options.length === 0)}

@@ -26,16 +26,21 @@ interface TripFields {
 
 export type TripFieldErrors = Partial<Record<keyof TripFields, string>>;
 
-/** ITN-01: the same rules the backend applies (GEN-13 still enforces them there). */
 export function validateTripFields(fields: TripFields): TripFieldErrors {
   const errors: TripFieldErrors = {};
   const title = fields.title.trim();
-  if (!title) errors.title = "Give the itinerary a title.";
+  if (!title) {
+    errors.title = "Give the itinerary a title.";
+  }
   else if (title.length > ITINERARY_TITLE_MAX_LENGTH) {
     errors.title = `Keep the title to ${ITINERARY_TITLE_MAX_LENGTH} characters or fewer.`;
   }
-  if (fields.countries.length === 0) errors.countries = "Choose at least one country.";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(fields.startDate)) errors.startDate = "Choose a start date.";
+  if (fields.countries.length === 0) {
+    errors.countries = "Choose at least one country.";
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fields.startDate)) {
+    errors.startDate = "Choose a start date.";
+  }
   return errors;
 }
 
@@ -51,18 +56,24 @@ function NewItineraryForm() {
     setFields((previous) => ({ ...previous, ...patch }));
     setErrors((previous) => {
       const next = { ...previous };
-      for (const key of Object.keys(patch) as (keyof TripFields)[]) delete next[key];
+      for (const key of Object.keys(patch) as (keyof TripFields)[]) {
+        delete next[key];
+      }
       return next;
     });
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting) {
+      return;
+    }
     const nextErrors = validateTripFields(fields);
     setErrors(nextErrors);
     setFormError(null);
-    if (Object.keys(nextErrors).length > 0) return;
+    if (Object.keys(nextErrors).length > 0) {
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -80,6 +91,10 @@ function NewItineraryForm() {
   };
 
   const titleLength = fields.title.trim().length;
+  let submitStatus: "pending" | "idle" = "idle";
+  if (submitting) {
+    submitStatus = "pending";
+  }
 
   return (
     <form className="itn-panel itn-form itn-form-narrow" onSubmit={handleSubmit} noValidate>
@@ -130,7 +145,7 @@ function NewItineraryForm() {
           type="submit"
           variant="primary"
           disabled={submitting}
-          status={submitting ? "pending" : "idle"}
+          status={submitStatus}
           pendingLabel="Creating…"
         >
           Create itinerary
@@ -143,7 +158,6 @@ function NewItineraryForm() {
   );
 }
 
-/** Authenticated view for /itineraries/new (ACC-10, ITN-01). */
 export function NewItineraryView() {
   return (
     <AuthenticatedShell allowedRoles={["user"]} mainLabel="New itinerary">

@@ -2,7 +2,7 @@
 
 import "@/styles/role-workspace.css";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Button,
@@ -32,9 +32,6 @@ import {
 } from "../shared";
 import { CreateFlightDrawer } from "./CreateFlightDrawer";
 
-/**
- * Airline Moderator Flights List (FLT-02, FLT-03, FLT-04, FLT-30, GEN-06).
- */
 export function AirlineFlightsView() {
   const [airline, setAirline] = useState<MyAirlineProfile | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -59,9 +56,15 @@ export function AirlineFlightsView() {
   }, []);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated) {
+      return;
+    }
+    let queryStatus = statusFilter;
+    if (statusFilter === "all") {
+      queryStatus = "";
+    }
     syncUrlQueryParams({
-      status: statusFilter === "all" ? "" : statusFilter,
+      status: queryStatus,
       page,
     });
   }, [hydrated, statusFilter, page]);
@@ -69,38 +72,49 @@ export function AirlineFlightsView() {
   const loadFlights = useCallback(
     async (signal?: AbortSignal) => {
       try {
+        let queryStatus: FlightStatus | undefined;
+        if (statusFilter !== "all") {
+          queryStatus = statusFilter as FlightStatus;
+        }
         const [airlineRes, flightsRes] = await Promise.all([
           getMyAirline({ signal }),
           listMyFlights(
             {
               page,
-              status:
-                statusFilter === "all"
-                  ? undefined
-                  : (statusFilter as FlightStatus),
+              status: queryStatus,
             },
             { signal },
           ),
         ]);
-        if (signal?.aborted) return;
+        if (signal?.aborted) {
+          return;
+        }
         setAirline(airlineRes);
         setFlights(flightsRes.items);
         setTotal(flightsRes.total);
         setError(null);
       } catch (err) {
-        if (signal?.aborted) return;
-        setError(
-          err instanceof ApiError ? err.message : "Could not load flights.",
-        );
+        if (signal?.aborted) {
+          return;
+        }
+        let message = "Could not load flights.";
+        if (err instanceof ApiError) {
+          message = err.message;
+        }
+        setError(message);
       } finally {
-        if (!signal?.aborted) setLoading(false);
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
       }
     },
     [page, statusFilter],
   );
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated) {
+      return;
+    }
     const controller = new AbortController();
     void Promise.resolve().then(() => loadFlights(controller.signal));
     return () => controller.abort();
@@ -207,6 +221,39 @@ export function AirlineFlightsView() {
     },
   ];
 
+  let content: ReactNode;
+  if (loading) {
+    content = <SkeletonBlock className="role-skeleton-md" />;
+  } else if (error) {
+    content = <ErrorPanel message={error} onRetry={handleRetry} />;
+  } else {
+    content = (
+      <>
+        <DataTable
+          columns={columns}
+          rows={flights}
+          getRowKey={(f) => f.id}
+          ariaLabel="Airline flights table"
+          emptyState={
+            <EmptyState
+              title="No flights found"
+              description="Create a scheduled flight or switch the status filter."
+            />
+          }
+        />
+        <Pagination
+          page={page}
+          totalItems={total}
+          onPageChange={(nextPage) => {
+            setLoading(true);
+            setPage(nextPage);
+          }}
+          ariaLabel="Flights pagination"
+        />
+      </>
+    );
+  }
+
   return (
     <AuthenticatedShell
       allowedRoles={["airline moderator"]}
@@ -251,35 +298,7 @@ export function AirlineFlightsView() {
                 />
               </div>
 
-              {loading ? (
-                <SkeletonBlock className="role-skeleton-md" />
-              ) : error ? (
-                <ErrorPanel message={error} onRetry={handleRetry} />
-              ) : (
-                <>
-                  <DataTable
-                    columns={columns}
-                    rows={flights}
-                    getRowKey={(f) => f.id}
-                    ariaLabel="Airline flights table"
-                    emptyState={
-                      <EmptyState
-                        title="No flights found"
-                        description="Create a scheduled flight or switch the status filter."
-                      />
-                    }
-                  />
-                  <Pagination
-                    page={page}
-                    totalItems={total}
-                    onPageChange={(nextPage) => {
-                      setLoading(true);
-                      setPage(nextPage);
-                    }}
-                    ariaLabel="Flights pagination"
-                  />
-                </>
-              )}
+              {content}
             </div>
           </div>
 

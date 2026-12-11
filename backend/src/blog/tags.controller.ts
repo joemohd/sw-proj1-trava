@@ -11,7 +11,6 @@ import { PublicBlogService } from './public-blog.service.js';
 export class TagsController {
   constructor(private readonly publicBlogService: PublicBlogService) {}
 
-  // GET /api/tags/:tag/posts (BLG-08) - what a clickable tag opens
   @Get(':tag/posts')
   @ApiOperation({
     summary: 'List published posts with a tag, newest first (BLG-08)',

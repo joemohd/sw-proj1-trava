@@ -22,8 +22,12 @@ import { validateStayDates } from "@/lib/hotels/stay";
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 
+interface HotelRouteParams {
+  id: string;
+}
+
 interface HotelPageProps {
-  params: Promise<{ id: string }>;
+  params: Promise<HotelRouteParams>;
   searchParams: Promise<RawSearchParams>;
 }
 
@@ -40,31 +44,53 @@ export async function generateMetadata({ params }: Pick<HotelPageProps, "params"
 }
 
 function first(raw: string | string[] | undefined): string {
-  return (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? "";
+  let value: string | undefined;
+  if (Array.isArray(raw)) {
+    value = raw[0];
+  } else {
+    value = raw;
+  }
+  return value?.trim() ?? "";
 }
 
 function optionalCount(raw: string | string[] | undefined, max: number): number | undefined {
   const value = first(raw);
-  if (!/^\d+$/.test(value)) return undefined;
+  if (!/^\d+$/.test(value)) {
+    return undefined;
+  }
   const parsed = Number(value);
-  return parsed >= 1 && parsed <= max ? parsed : undefined;
+  if (parsed >= 1 && parsed <= max) {
+    return parsed;
+  }
+  return undefined;
 }
 
-/**
- * Availability is per request (HTL-15): read the stay from the URL, then fetch
- * free rooms uncached. Keyed by dates so the selection resets when they change.
- */
-async function HotelRooms({ hotel, searchParams }: { hotel: HotelDetails; searchParams: Promise<RawSearchParams> }) {
+interface StayRange {
+  checkIn: string;
+  checkOut: string;
+}
+
+interface HotelRoomsProps {
+  hotel: HotelDetails;
+  searchParams: Promise<RawSearchParams>;
+}
+
+async function HotelRooms({ hotel, searchParams }: HotelRoomsProps) {
   const raw = await searchParams;
-  // Validating against "today" must happen at request time (partialPrefetching).
   await connection();
 
   const checkIn = first(raw.checkIn);
   const checkOut = first(raw.checkOut);
   const requested = { guests: optionalCount(raw.guests, MAX_GUESTS), rooms: optionalCount(raw.rooms, MAX_ROOMS) };
   const hasDates = Boolean(checkIn || checkOut);
-  const stayErrors = hasDates ? validateStayDates(checkIn, checkOut) : {};
-  const stay = hasDates && !stayErrors.checkIn && !stayErrors.checkOut ? { checkIn, checkOut } : null;
+  let stayErrors: ReturnType<typeof validateStayDates> = {};
+  if (hasDates) {
+    stayErrors = validateStayDates(checkIn, checkOut);
+  }
+  let stay: StayRange | null = null;
+  if (hasDates && !stayErrors.checkIn && !stayErrors.checkOut) {
+    stay = { checkIn, checkOut };
+  }
 
   let availability: AvailableRoomsResponse | null = null;
   let availabilityError: string | null = null;
@@ -72,10 +98,11 @@ async function HotelRooms({ hotel, searchParams }: { hotel: HotelDetails; search
     try {
       availability = await getAvailableRooms(hotel.id, stay);
     } catch (error) {
-      availabilityError =
-        error instanceof ApiError && error.status < 500
-          ? (error.messages[0] ?? "These dates can't be checked.")
-          : "Something went wrong on our side. Please try again.";
+      if (error instanceof ApiError && error.status < 500) {
+        availabilityError = error.messages[0] ?? "These dates can't be checked.";
+      } else {
+        availabilityError = "Something went wrong on our side. Please try again.";
+      }
     }
   }
 
@@ -96,11 +123,12 @@ async function HotelRooms({ hotel, searchParams }: { hotel: HotelDetails; search
   );
 }
 
-/** Hotel profile, policies, rooms and reviews (HTL-02, HTL-09, HTL-10, HTL-15, HTL-24). */
 async function HotelDetail({ params, searchParams }: HotelPageProps) {
   const { id } = await params;
   const hotel = await getCachedHotel(id);
-  if (!hotel) notFound();
+  if (!hotel) {
+    notFound();
+  }
 
   const [location, reviews] = await Promise.all([
     getHotelLocation(hotel),
@@ -108,9 +136,12 @@ async function HotelDetail({ params, searchParams }: HotelPageProps) {
   ]);
   const raw = await searchParams;
   const originalSearch = first(raw.search);
-  const backCriteria = originalSearch
-    ? Object.fromEntries(new URLSearchParams(originalSearch))
-    : { checkIn: raw.checkIn, checkOut: raw.checkOut, guests: raw.guests, rooms: raw.rooms };
+  let backCriteria: RawSearchParams;
+  if (originalSearch) {
+    backCriteria = Object.fromEntries(new URLSearchParams(originalSearch));
+  } else {
+    backCriteria = { checkIn: raw.checkIn, checkOut: raw.checkOut, guests: raw.guests, rooms: raw.rooms };
+  }
   const backToSearch = buildHotelSearchHref(parseHotelSearchParams(backCriteria));
 
   return (

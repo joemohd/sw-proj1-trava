@@ -4,10 +4,17 @@ import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { SEARCH_MAX_LENGTH, TAG_MAX_LENGTH } from '../blog.constants.js';
 import { PaginationQueryDto } from './pagination-query.dto.js';
 
-const trim = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim() : value;
+interface TransformValueParams {
+  value: unknown;
+}
 
-// BLG-02 (browse, filter by tag), BLG-09 (keyword search)
+const trim = ({ value }: TransformValueParams) => {
+  if (typeof value === 'string') {
+    return value.trim();
+  }
+  return value;
+};
+
 export class ListPostsQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({
     description:

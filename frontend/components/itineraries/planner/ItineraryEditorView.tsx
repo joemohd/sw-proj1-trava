@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { ConfirmActionDialog } from "@/components/dashboard/shared/ConfirmActionDialog";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
@@ -45,12 +45,49 @@ import { EditableDay, type ConfirmRequest, type PlannerRun } from "./EditableDay
 import { DayForm } from "./PlannerForms";
 import { TripDetailsPanel } from "./TripDetailsPanel";
 
-function AddDayPanel({ itinerary, run }: { itinerary: ItineraryDetail; run: PlannerRun }) {
+interface AddDayPanelProps {
+  itinerary: ItineraryDetail;
+  run: PlannerRun;
+}
+
+function AddDayPanel({ itinerary, run }: AddDayPanelProps) {
   const [open, setOpen] = useState(itinerary.days.length === 0);
   const [formKey, setFormKey] = useState(0);
   const full = itinerary.days.length >= ITINERARY_MAX_DAYS;
   const lastCityId = itinerary.days.at(-1)?.city.id ?? "";
   const nextNumber = itinerary.days.length + 1;
+
+  let content: ReactNode;
+  if (full) {
+    content = <p className="itn-notice">An itinerary can have at most {ITINERARY_MAX_DAYS} days.</p>;
+  } else if (open) {
+    content = (
+      <DayForm
+        key={formKey}
+        title={`Day ${nextNumber}`}
+        submitLabel={`Add day ${nextNumber}`}
+        initial={{ cityId: lastCityId, notes: "" }}
+        preferredCountries={itinerary.countries}
+        onCancel={() => setOpen(false)}
+        onSubmit={async (values) => {
+          await run(
+            () => addItineraryDay(itinerary.id, { cityId: values.cityId, notes: values.notes || undefined }),
+            `Day ${nextNumber} added`,
+          );
+          setFormKey((value) => value + 1);
+        }}
+      />
+    );
+  } else {
+    content = (
+      <div className="itn-form-actions">
+        <Button size="sm" onClick={() => setOpen(true)}>
+          Add day {nextNumber}
+        </Button>
+        <span className="itn-entry-sub">New days are added at the end. Reorder them from each day.</span>
+      </div>
+    );
+  }
 
   return (
     <section className="itn-panel" aria-labelledby="itn-add-day">
@@ -62,43 +99,25 @@ function AddDayPanel({ itinerary, run }: { itinerary: ItineraryDetail; run: Plan
           {itinerary.days.length} of {ITINERARY_MAX_DAYS} days used
         </span>
       </div>
-      {full ? (
-        <p className="itn-notice">An itinerary can have at most {ITINERARY_MAX_DAYS} days.</p>
-      ) : open ? (
-        <DayForm
-          key={formKey}
-          title={`Day ${nextNumber}`}
-          submitLabel={`Add day ${nextNumber}`}
-          initial={{ cityId: lastCityId, notes: "" }}
-          preferredCountries={itinerary.countries}
-          onCancel={() => setOpen(false)}
-          onSubmit={async (values) => {
-            await run(
-              () => addItineraryDay(itinerary.id, { cityId: values.cityId, notes: values.notes || undefined }),
-              `Day ${nextNumber} added`,
-            );
-            setFormKey((value) => value + 1);
-          }}
-        />
-      ) : (
-        <div className="itn-form-actions">
-          <Button size="sm" onClick={() => setOpen(true)}>
-            Add day {nextNumber}
-          </Button>
-          <span className="itn-entry-sub">New days are added at the end. Reorder them from each day.</span>
-        </div>
-      )}
+      {content}
     </section>
   );
 }
 
-function EditorContent({ itineraryId }: { itineraryId: string }) {
+interface EditorContentProps {
+  itineraryId: string;
+}
+
+function EditorContent({ itineraryId }: EditorContentProps) {
   const router = useRouter();
   const { toast } = useToast();
   const itinerary = useMyItinerary(itineraryId);
   const { apply } = itinerary;
   const countries = useCountries();
-  const countryNames = countries.data ? buildCountryNames(countries.data) : undefined;
+  let countryNames: ReturnType<typeof buildCountryNames> | undefined;
+  if (countries.data) {
+    countryNames = buildCountryNames(countries.data);
+  }
 
   const load = useCallback(
     (currency: string | undefined, signal: AbortSignal) =>
@@ -112,7 +131,6 @@ function EditorContent({ itineraryId }: { itineraryId: string }) {
   const [hotelGroup, setHotelGroup] = useState<ItineraryCityGroup | null>(null);
   const [flightsOpen, setFlightsOpen] = useState(false);
 
-  // Every mutation returns the whole itinerary: apply it, refresh the budget, confirm with a toast
   const run: PlannerRun = useCallback(
     async (action: () => Promise<ItineraryDetail>, success: string, toastOptions?: ToastOptions) => {
       const updated = await action();
@@ -123,9 +141,13 @@ function EditorContent({ itineraryId }: { itineraryId: string }) {
     [apply, toast],
   );
 
-  if (itinerary.loading) return <OwnerItinerarySkeleton />;
+  if (itinerary.loading) {
+    return <OwnerItinerarySkeleton />;
+  }
   const detail = itinerary.detail;
-  if (!detail) return <OwnerItineraryMissing error={itinerary.error} onRetry={itinerary.reload} />;
+  if (!detail) {
+    return <OwnerItineraryMissing error={itinerary.error} onRetry={itinerary.reload} />;
+  }
 
   const groups = groupDaysByCity(detail);
   const transport = transportCostsByDay(detail);
@@ -181,7 +203,6 @@ function EditorContent({ itineraryId }: { itineraryId: string }) {
             </div>
           )}
 
-          {/* ITN-09: days grouped by consecutive city */}
           <div className="itn-groups">
             {groups.map(({ group, days }) => (
               <section
@@ -230,7 +251,9 @@ function EditorContent({ itineraryId }: { itineraryId: string }) {
       <ConfirmActionDialog
         open={confirm !== null}
         onOpenChange={(open) => {
-          if (!open) setConfirm(null);
+          if (!open) {
+            setConfirm(null);
+          }
         }}
         label="Confirm"
         title={confirm?.title ?? ""}
@@ -239,7 +262,9 @@ function EditorContent({ itineraryId }: { itineraryId: string }) {
         pendingLabel="Working…"
         destructive
         onConfirm={async () => {
-          if (!confirm) return;
+          if (!confirm) {
+            return;
+          }
           try {
             await run(confirm.action, confirm.success);
           } catch (err) {
@@ -259,7 +284,9 @@ function EditorContent({ itineraryId }: { itineraryId: string }) {
       <HotelSearchDialog
         open={hotelGroup !== null}
         onOpenChange={(open) => {
-          if (!open) setHotelGroup(null);
+          if (!open) {
+            setHotelGroup(null);
+          }
         }}
         itineraryId={detail.id}
         group={hotelGroup}
@@ -269,11 +296,11 @@ function EditorContent({ itineraryId }: { itineraryId: string }) {
   );
 }
 
-/**
- * Authenticated planner for /itineraries/mine/[id]/edit (ACC-10, ITN-01,
- * ITN-05, ITN-07..ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-20, ITN-25..ITN-28).
- */
-export function ItineraryEditorView({ itineraryId }: { itineraryId: string }) {
+export interface ItineraryEditorViewProps {
+  itineraryId: string;
+}
+
+export function ItineraryEditorView({ itineraryId }: ItineraryEditorViewProps) {
   return (
     <AuthenticatedShell allowedRoles={["user"]} mainLabel="Itinerary planner">
       {() => (

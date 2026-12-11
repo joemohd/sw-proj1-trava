@@ -18,9 +18,6 @@ export class Currency {
     })
     name: string;
 
-    // ISO 4217 currency codes
-
-    // TODO: Validate against an authoritative currencies list (e.g., ISO 4217: Currency codes)
     @Prop({
         type: String,
         required: true,

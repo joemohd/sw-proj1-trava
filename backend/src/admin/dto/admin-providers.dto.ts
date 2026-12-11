@@ -5,7 +5,6 @@ import { Trim } from '../../auth/dto/trim.transform.js';
 import { ProviderStatus } from '../../database/schemas/provider.schema.js';
 import { AdminProviderType } from './admin-accounts.dto.js';
 
-// ACC-13, ACC-15, FLT-01, HTL-01, GEN-05: query for GET /api/admin/providers
 export class ListAdminProvidersQueryDto {
   @ApiPropertyOptional({ description: 'Page number (10 items per page)', default: 1, minimum: 1 })
   @IsOptional()
@@ -16,7 +15,12 @@ export class ListAdminProvidersQueryDto {
 
   @ApiPropertyOptional({ enum: AdminProviderType, description: 'Filter by provider type (airline or hotel)' })
   @IsOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase().replace(/s$/, '') : value))
+  @Transform(({ value }) => {
+    if (typeof value === 'string') {
+      return value.trim().toLowerCase().replace(/s$/, '');
+    }
+    return value;
+  })
   @IsEnum(AdminProviderType)
   type?: AdminProviderType;
 

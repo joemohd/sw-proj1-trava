@@ -4,11 +4,8 @@ import { UrlPagination as SharedUrlPagination } from "@/components/ui";
 import { JOURNAL_PAGE_SIZE } from "@/lib/api";
 
 export interface UrlPaginationProps {
-  /** Base pathname (e.g. `/journal`, `/journal/tags/kyoto`, `/authors/123`). */
   basePath: string;
-  /** Query param name for the page number (defaults to `"page"`). */
   pageParam?: string;
-  /** Additional query params to preserve across page changes. */
   preservedParams?: Record<string, string | number | undefined | null>;
   page: number;
   totalItems: number;
@@ -16,9 +13,6 @@ export interface UrlPaginationProps {
   ariaLabel?: string;
 }
 
-/**
- * URL-driven pagination wrapper around the shared `UrlPagination` primitive (GEN-05).
- */
 export function UrlPagination({
   basePath,
   pageParam = "page",

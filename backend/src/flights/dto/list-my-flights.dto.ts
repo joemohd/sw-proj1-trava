@@ -4,7 +4,6 @@ import { IsEnum, IsInt, IsOptional, Min } from 'class-validator';
 import { CabinType, FlightStatus } from '../../database/schemas/flight.schema.js';
 import { FlightStopResponseDto } from './flight-response.dto.js';
 
-// FLT-03, FLT-30, GEN-05: query for GET /api/flights/mine
 export class ListMyFlightsQueryDto {
   @ApiPropertyOptional({ description: 'Page number (10 items per page)', default: 1, minimum: 1 })
   @IsOptional()

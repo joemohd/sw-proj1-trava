@@ -14,9 +14,6 @@ export interface ReportDialogProps {
   currentPath: string;
 }
 
-/**
- * Reusable moderation report dialog for posts and comments (GEN-09, GEN-02, ACC-10).
- */
 export function ReportDialog({
   open,
   onOpenChange,
@@ -42,9 +39,6 @@ export interface ReportPostButtonProps {
   currentPath: string;
 }
 
-/**
- * Trigger button + dialog for reporting a published post (GEN-09, ACC-10).
- */
 export function ReportPostButton({
   postId,
   currentPath,

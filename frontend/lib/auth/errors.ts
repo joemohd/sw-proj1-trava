@@ -10,7 +10,6 @@ export type AlertTone = "error" | "warning" | "info" | "success";
 export interface LoginFailure {
   tone: AlertTone;
   messages: string[];
-  /** ACC-07a / ACC-13: account has a temporary password and must set a new one to finish logging in. */
   mustChangePassword: boolean;
 }
 
@@ -24,23 +23,25 @@ const SERVICE_UNAVAILABLE =
   "We are having trouble reaching Trava right now. Please try again in a moment.";
 const RATE_LIMITED = "Too many attempts. Please wait a minute and try again.";
 
+interface MustChangePasswordPayload {
+  mustChangePassword: unknown;
+}
+
 function hasMustChangePasswordFlag(data: unknown): boolean {
   return (
     typeof data === "object" &&
     data !== null &&
     "mustChangePassword" in data &&
-    (data as { mustChangePassword: unknown }).mustChangePassword === true
+    (data as MustChangePasswordPayload).mustChangePassword === true
   );
 }
 
-/**
- * Translates technical HTTP or backend validation strings into plain,
- * real-world language (Nielsen #2: Match between system and real world).
- */
 function humanizeErrorMessage(message: string, status?: number): string {
   const lower = message.trim().toLowerCase();
 
-  if (status !== undefined && status >= 500) return SERVICE_UNAVAILABLE;
+  if (status !== undefined && status >= 500) {
+    return SERVICE_UNAVAILABLE;
+  }
   if (
     status === 429 ||
     lower.includes("throttl") ||
@@ -65,9 +66,10 @@ function humanizeErrorMessage(message: string, status?: number): string {
     lower === "service unavailable" ||
     lower.includes("failed to fetch")
   ) {
-    return status !== undefined && status >= 500
-      ? SERVICE_UNAVAILABLE
-      : GENERIC_ERROR;
+    if (status !== undefined && status >= 500) {
+      return SERVICE_UNAVAILABLE;
+    }
+    return GENERIC_ERROR;
   }
 
   if (lower.includes("emailaddress") || lower.includes("must be an email")) {
@@ -99,10 +101,12 @@ function humanizeMessages(messages: string[], status?: number): string[] {
       result.push(clean);
     }
   }
-  return result.length > 0 ? result : [GENERIC_ERROR];
+  if (result.length > 0) {
+    return result;
+  }
+  return [GENERIC_ERROR];
 }
 
-/** Maps any auth API error into plain-language messages. */
 export function describeAuthError(error: unknown): string[] {
   if (!(error instanceof ApiError)) {
     return [GENERIC_ERROR];
@@ -110,7 +114,6 @@ export function describeAuthError(error: unknown): string[] {
   return humanizeMessages(error.messages, error.status);
 }
 
-/** Maps backend login errors (ACC-04, ACC-05, ACC-07a, ACC-13) to UI feedback. */
 export function describeLoginError(error: unknown): LoginFailure {
   if (!(error instanceof ApiError)) {
     return { tone: "error", messages: [GENERIC_ERROR], mustChangePassword: false };
@@ -141,7 +144,6 @@ export function describeLoginError(error: unknown): LoginFailure {
   };
 }
 
-/** Maps backend registration errors (ACC-01), pinning field conflicts to their inputs. */
 export function describeRegisterError(error: unknown): RegisterFailure {
   if (!(error instanceof ApiError)) {
     return { messages: [GENERIC_ERROR], fieldErrors: {} };

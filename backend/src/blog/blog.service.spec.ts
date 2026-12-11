@@ -23,7 +23,6 @@ const imageUrl = (name: string) =>
 
 type MockModel = Record<string, ReturnType<typeof vi.fn>>;
 
-/** Mimics a mongoose query: chainable helpers, resolved by exec(). */
 const query = (result: unknown) => {
   const q: MockModel = { exec: vi.fn().mockResolvedValue(result) };
   for (const method of [
@@ -52,7 +51,6 @@ const postRecord = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-/** A post document as loaded for writing. */
 const postDoc = (overrides: Record<string, unknown> = {}) => ({
   _id: postId,
   userId: authorId,
@@ -65,13 +63,17 @@ const postDoc = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+interface MockUploadService {
+  uploadImage: ReturnType<typeof vi.fn>;
+}
+
 describe('BlogService', () => {
   let postModel: MockModel;
   let tagModel: MockModel;
   let likeModel: MockModel;
   let commentModel: MockModel;
   let itineraryModel: MockModel;
-  let uploadService: { uploadImage: ReturnType<typeof vi.fn> };
+  let uploadService: MockUploadService;
   let service: BlogService;
 
   beforeEach(() => {
@@ -109,7 +111,6 @@ describe('BlogService', () => {
     );
   });
 
-  /** The first findById loads the document to change, the next one re-reads it for the response. */
   const loadForWrite = (doc: ReturnType<typeof postDoc>) =>
     postModel.findById
       .mockReturnValueOnce(query(doc))

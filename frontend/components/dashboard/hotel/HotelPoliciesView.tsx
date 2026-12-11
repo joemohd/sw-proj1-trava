@@ -1,7 +1,13 @@
 "use client";
 
 import "@/styles/role-workspace.css";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import { Button, SkeletonBlock, useToast } from "@/components/ui";
 import {
@@ -22,14 +28,14 @@ import {
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const HALF_HOUR_OPTIONS = Array.from({ length: 48 }, (_, idx) => {
   const h = String(Math.floor(idx / 2)).padStart(2, "0");
-  const m = idx % 2 === 0 ? "00" : "30";
+  let m = "30";
+  if (idx % 2 === 0) {
+    m = "00";
+  }
   const val = `${h}:${m}`;
   return { value: val, label: val };
 });
 
-/**
- * Hotel Moderator Check-in/Check-out & Cancellation Policies (HTL-09, HTL-10, GEN-02).
- */
 export function HotelPoliciesView() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
@@ -46,7 +52,9 @@ export function HotelPoliciesView() {
   const loadPolicies = useCallback(async (signal?: AbortSignal) => {
     try {
       const myHotel = await getMyHotel({ signal });
-      if (signal?.aborted) return;
+      if (signal?.aborted) {
+        return;
+      }
       setHotel(myHotel);
       setError(null);
       setCheckInTime(myHotel.checkInTime ?? "14:00");
@@ -59,14 +67,18 @@ export function HotelPoliciesView() {
         })),
       );
     } catch (err) {
-      if (signal?.aborted) return;
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Could not load hotel policies.",
-      );
+      if (signal?.aborted) {
+        return;
+      }
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError("Could not load hotel policies.");
+      }
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -84,7 +96,9 @@ export function HotelPoliciesView() {
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
-    if (!hotel) return;
+    if (!hotel) {
+      return;
+    }
 
     const errs: Record<string, string> = {};
     if (!TIME_PATTERN.test(checkInTime)) {
@@ -115,11 +129,11 @@ export function HotelPoliciesView() {
       });
       toast("Hotel check-in/out and cancellation policies saved.");
     } catch (err) {
-      toast(
-        err instanceof ApiError
-          ? err.message
-          : "Could not save hotel policies.",
-      );
+      if (err instanceof ApiError) {
+        toast(err.message);
+      } else {
+        toast("Could not save hotel policies.");
+      }
     } finally {
       setSaving(false);
     }
@@ -130,105 +144,131 @@ export function HotelPoliciesView() {
       allowedRoles={["hotel moderator"]}
       mainLabel="Hotel policies"
     >
-      {() => (
-        <div className="role-shell">
-          <RolePageHeader
-            kicker="Hotel Operations · Policies"
-            title="Check-in, Check-out & Cancellation"
-            subtitle="Set standard check-in/check-out hours and day-threshold cancellation refund tiers for your hotel."
-          />
+      {() => {
+        let checkInOptions = HALF_HOUR_OPTIONS;
+        if (
+          checkInTime &&
+          !HALF_HOUR_OPTIONS.some((o) => o.value === checkInTime)
+        ) {
+          checkInOptions = [
+            { value: checkInTime, label: checkInTime },
+            ...HALF_HOUR_OPTIONS,
+          ];
+        }
 
-          <div className="role-workspace">
-            <div className="app-container max-w-4xl">
-              {loading ? (
-                <SkeletonBlock className="role-skeleton-lg" />
-              ) : error ? (
-                <ErrorPanel message={error} onRetry={handleRetry} />
-              ) : (
-                <form
-                  className="role-panel role-form-stack"
-                  noValidate
-                  onSubmit={(e) => void handleSave(e)}
+        let checkOutOptions = HALF_HOUR_OPTIONS;
+        if (
+          checkOutTime &&
+          !HALF_HOUR_OPTIONS.some((o) => o.value === checkOutTime)
+        ) {
+          checkOutOptions = [
+            { value: checkOutTime, label: checkOutTime },
+            ...HALF_HOUR_OPTIONS,
+          ];
+        }
+
+        let saveButtonStatus: "pending" | "idle" = "idle";
+        if (saving) {
+          saveButtonStatus = "pending";
+        }
+
+        let policiesContent: ReactNode;
+        if (loading) {
+          policiesContent = <SkeletonBlock className="role-skeleton-lg" />;
+        } else if (error) {
+          policiesContent = (
+            <ErrorPanel message={error} onRetry={handleRetry} />
+          );
+        } else {
+          policiesContent = (
+            <form
+              className="role-panel role-form-stack"
+              noValidate
+              onSubmit={(e) => void handleSave(e)}
+            >
+              <div className="role-panel-head">
+                <div>
+                  <h2 className="role-panel-title">
+                    Standard Check-in & Check-out
+                  </h2>
+                  <p className="role-panel-desc">
+                    Displayed on the hotel detail page and guest booking
+                    confirmations.
+                  </p>
+                </div>
+              </div>
+
+              <div className="role-form-grid-2">
+                <DropdownSelect
+                  label="Standard check-in time"
+                  value={checkInTime}
+                  options={checkInOptions}
+                  onChange={setCheckInTime}
+                  error={timeErrors.checkInTime}
+                />
+                <DropdownSelect
+                  label="Standard check-out time"
+                  value={checkOutTime}
+                  options={checkOutOptions}
+                  onChange={setCheckOutTime}
+                  error={timeErrors.checkOutTime}
+                />
+              </div>
+
+              <div className="role-panel-head pt-4">
+                <div>
+                  <h2 className="role-panel-title">
+                    Cancellation Refund Tiers
+                  </h2>
+                  <p className="role-panel-desc">
+                    Configure refund percentages based on days remaining before
+                    check-in.
+                  </p>
+                </div>
+              </div>
+
+              <CancellationTiersEditor
+                tiers={tiers}
+                onChange={(next) => {
+                  setTiers(next);
+                  if (tiersError) {
+                    setTiersError(undefined);
+                  }
+                }}
+                daysLabel="Days before check-in"
+                helperText="Refunds use the tier with the highest day threshold not exceeding the days remaining before check-in. If no tier applies, the refund is 0%."
+                error={tiersError}
+                disabled={saving}
+              />
+
+              <div className="pt-2">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  status={saveButtonStatus}
+                  pendingLabel="Saving…"
                 >
-                  <div className="role-panel-head">
-                    <div>
-                      <h2 className="role-panel-title">
-                        Standard Check-in & Check-out
-                      </h2>
-                      <p className="role-panel-desc">
-                        Displayed on the hotel detail page and guest booking
-                        confirmations.
-                      </p>
-                    </div>
-                  </div>
+                  Save policies
+                </Button>
+              </div>
+            </form>
+          );
+        }
 
-                  <div className="role-form-grid-2">
-                    <DropdownSelect
-                      label="Standard check-in time"
-                      value={checkInTime}
-                      options={
-                        checkInTime &&
-                        !HALF_HOUR_OPTIONS.some((o) => o.value === checkInTime)
-                          ? [{ value: checkInTime, label: checkInTime }, ...HALF_HOUR_OPTIONS]
-                          : HALF_HOUR_OPTIONS
-                      }
-                      onChange={setCheckInTime}
-                      error={timeErrors.checkInTime}
-                    />
-                    <DropdownSelect
-                      label="Standard check-out time"
-                      value={checkOutTime}
-                      options={
-                        checkOutTime &&
-                        !HALF_HOUR_OPTIONS.some((o) => o.value === checkOutTime)
-                          ? [{ value: checkOutTime, label: checkOutTime }, ...HALF_HOUR_OPTIONS]
-                          : HALF_HOUR_OPTIONS
-                      }
-                      onChange={setCheckOutTime}
-                      error={timeErrors.checkOutTime}
-                    />
-                  </div>
+        return (
+          <div className="role-shell">
+            <RolePageHeader
+              kicker="Hotel Operations · Policies"
+              title="Check-in, Check-out & Cancellation"
+              subtitle="Set standard check-in/check-out hours and day-threshold cancellation refund tiers for your hotel."
+            />
 
-                  <div className="role-panel-head pt-4">
-                    <div>
-                      <h2 className="role-panel-title">
-                        Cancellation Refund Tiers
-                      </h2>
-                      <p className="role-panel-desc">
-                        Configure refund percentages based on days remaining
-                        before check-in.
-                      </p>
-                    </div>
-                  </div>
-
-                  <CancellationTiersEditor
-                    tiers={tiers}
-                    onChange={(next) => {
-                      setTiers(next);
-                      if (tiersError) setTiersError(undefined);
-                    }}
-                    daysLabel="Days before check-in"
-                    helperText="Refunds use the tier with the highest day threshold not exceeding the days remaining before check-in. If no tier applies, the refund is 0%."
-                    error={tiersError}
-                    disabled={saving}
-                  />
-
-                  <div className="pt-2">
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      status={saving ? "pending" : "idle"}
-                      pendingLabel="Saving…"
-                    >
-                      Save policies
-                    </Button>
-                  </div>
-                </form>
-              )}
+            <div className="role-workspace">
+              <div className="app-container max-w-4xl">{policiesContent}</div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      }}
     </AuthenticatedShell>
   );
 }

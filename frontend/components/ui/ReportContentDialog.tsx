@@ -20,11 +20,8 @@ export interface ReportContentDialogProps {
   targetType: ReportTargetType;
   targetId: string;
   currentPath: string;
-  /** Optional class on the inner form (defaults to `"grid gap-4"`). */
   formClassName?: string;
-  /** Optional class on the introductory paragraph. */
   copyClassName?: string;
-  /** Optional custom description text. */
   description?: string;
 }
 
@@ -35,10 +32,6 @@ const ENTITY_LABEL: Record<ReportTargetType, string> = {
   itinerary: "itinerary",
 };
 
-/**
- * Shared moderation report dialog for posts, comments, hotel reviews, and
- * public itineraries (GEN-09, GEN-02, ACC-10).
- */
 export function ReportContentDialog({
   open,
   onOpenChange,
@@ -60,7 +53,9 @@ export function ReportContentDialog({
   const formId = useId();
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (submitting && !nextOpen) return;
+    if (submitting && !nextOpen) {
+      return;
+    }
     if (!nextOpen) {
       setReason("");
       setError(undefined);
@@ -70,7 +65,9 @@ export function ReportContentDialog({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting) {
+      return;
+    }
 
     const trimmed = reason.trim();
     if (!trimmed) {
@@ -104,13 +101,18 @@ export function ReportContentDialog({
         setError(`You have already reported this ${entityLabel}.`);
         return;
       }
-      setError(
-        err instanceof ApiError
-          ? err.messages.join(" ") || "We couldn't send your report. Please try again."
-          : "We couldn't send your report. Please try again.",
-      );
+      let errorMessage = "We couldn't send your report. Please try again.";
+      if (err instanceof ApiError) {
+        errorMessage = err.messages.join(" ") || "We couldn't send your report. Please try again.";
+      }
+      setError(errorMessage);
     }
   };
+
+  let submitStatus: "pending" | "idle" = "idle";
+  if (submitting) {
+    submitStatus = "pending";
+  }
 
   return (
     <Dialog
@@ -136,7 +138,7 @@ export function ReportContentDialog({
             variant="primary"
             size="sm"
             disabled={submitting}
-            status={submitting ? "pending" : "idle"}
+            status={submitStatus}
             pendingLabel="Sending…"
           >
             Send report
@@ -160,7 +162,9 @@ export function ReportContentDialog({
           value={reason}
           onChange={(e) => {
             setReason(e.target.value);
-            if (error) setError(undefined);
+            if (error) {
+              setError(undefined);
+            }
           }}
           error={error}
           disabled={submitting}

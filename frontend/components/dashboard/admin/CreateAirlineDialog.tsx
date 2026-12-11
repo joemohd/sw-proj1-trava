@@ -13,9 +13,6 @@ export interface CreateAirlineDialogProps {
   onCreated: () => void;
 }
 
-/**
- * Create Airline Profile Dialog (FLT-01, GEN-08).
- */
 export function CreateAirlineDialog({
   open,
   onOpenChange,
@@ -39,20 +36,28 @@ export function CreateAirlineDialog({
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen) resetForm();
+    if (!nextOpen) {
+      resetForm();
+    }
     onOpenChange(nextOpen);
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
-    if (!name.trim()) errs.name = "Airline name is required.";
+    if (!name.trim()) {
+      errs.name = "Airline name is required.";
+    }
     const codeErr = validateIataCode(iataCode);
-    if (codeErr) errs.iataCode = codeErr;
+    if (codeErr) {
+      errs.iataCode = codeErr;
+    }
     if (!logoUrls[0]) {
       errs.logoUrl = "Upload an airline logo (JPG or PNG, <= 5 MB).";
     }
-    if (!moderatorId) errs.moderatorId = "Select an unassigned airline moderator.";
+    if (!moderatorId) {
+      errs.moderatorId = "Select an unassigned airline moderator.";
+    }
 
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
@@ -72,11 +77,25 @@ export function CreateAirlineDialog({
       handleOpenChange(false);
       onCreated();
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : "Could not create airline.");
+      let message = "Could not create airline.";
+      if (err instanceof ApiError) {
+        message = err.message;
+      }
+      toast(message);
     } finally {
       setSubmitting(false);
     }
   };
+
+  let moderatorHint: string | undefined;
+  if (moderators.length === 0) {
+    moderatorHint = "Create an unassigned airline moderator in Accounts first.";
+  }
+
+  let submitStatus: "pending" | "idle" = "idle";
+  if (submitting) {
+    submitStatus = "pending";
+  }
 
   return (
     <Dialog
@@ -120,11 +139,7 @@ export function CreateAirlineDialog({
           }))}
           onChange={setModeratorId}
           error={errors.moderatorId}
-          hint={
-            moderators.length === 0
-              ? "Create an unassigned airline moderator in Accounts first."
-              : undefined
-          }
+          hint={moderatorHint}
         />
         <ImageUploader
           label="Airline logo"
@@ -148,7 +163,7 @@ export function CreateAirlineDialog({
           <Button
             type="submit"
             variant="primary"
-            status={submitting ? "pending" : "idle"}
+            status={submitStatus}
             pendingLabel="Creating…"
           >
             Create airline

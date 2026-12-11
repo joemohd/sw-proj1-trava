@@ -3,7 +3,6 @@ import { Type } from 'class-transformer';
 import { IsInt, IsMongoId, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 import { TrimString } from './transforms.js';
 
-// ITN-05, ITN-09: every day needs a city from the shared city list
 export class CreateDayDto {
   @ApiProperty({ example: '6650f1c2a1b2c3d4e5f60718', description: 'Id of a seeded city (see GET /api/airports for city ids).' })
   @IsMongoId()
@@ -17,7 +16,6 @@ export class CreateDayDto {
   notes?: string;
 }
 
-// ITN-05
 export class UpdateDayDto {
   @ApiPropertyOptional({ example: '6650f1c2a1b2c3d4e5f60718' })
   @IsOptional()
@@ -32,7 +30,6 @@ export class UpdateDayDto {
   notes?: string;
 }
 
-// ITN-08: move one day to a new 1-based position
 export class ReorderDaysDto {
   @ApiProperty({ example: '6650f1c2a1b2c3d4e5f60718' })
   @IsMongoId()

@@ -27,9 +27,6 @@ export interface CreateHotelDrawerProps {
   onCreated: () => void;
 }
 
-/**
- * Create Hotel Profile Drawer (HTL-01, GEN-08).
- */
 export function CreateHotelDrawer({
   open,
   onOpenChange,
@@ -52,7 +49,9 @@ export function CreateHotelDrawer({
   const [submitting, setSubmitting] = useState(false);
 
   const filteredCities = useMemo(() => {
-    if (!countryId) return cities;
+    if (!countryId) {
+      return cities;
+    }
     return cities.filter((c) => c.countryId === countryId);
   }, [cities, countryId]);
 
@@ -70,7 +69,9 @@ export function CreateHotelDrawer({
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen) resetForm();
+    if (!nextOpen) {
+      resetForm();
+    }
     onOpenChange(nextOpen);
   };
 
@@ -78,14 +79,24 @@ export function CreateHotelDrawer({
     e.preventDefault();
     const errs: Record<string, string> = {};
     const stars = Number(starClass);
-    if (!name.trim()) errs.name = "Hotel name is required.";
-    if (!address.trim()) errs.address = "Street address is required.";
-    if (!countryId) errs.countryId = "Select a country.";
-    if (!cityId) errs.cityId = "Select a city.";
+    if (!name.trim()) {
+      errs.name = "Hotel name is required.";
+    }
+    if (!address.trim()) {
+      errs.address = "Street address is required.";
+    }
+    if (!countryId) {
+      errs.countryId = "Select a country.";
+    }
+    if (!cityId) {
+      errs.cityId = "Select a city.";
+    }
     if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
       errs.starClass = "Star class must be between 1 and 5.";
     }
-    if (!moderatorId) errs.moderatorId = "Select an unassigned hotel moderator.";
+    if (!moderatorId) {
+      errs.moderatorId = "Select an unassigned hotel moderator.";
+    }
 
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
@@ -97,26 +108,42 @@ export function CreateHotelDrawer({
     setErrors({});
     setSubmitting(true);
     try {
-      await createHotel({
+      const payload: Parameters<typeof createHotel>[0] = {
         name: name.trim(),
         address: address.trim(),
         countryId,
         cityId,
         moderatorId,
         starClass: stars,
-        ...(description.trim() ? { description: description.trim() } : {}),
-        ...(imageUrls.length > 0 ? { imageUrls } : {}),
-        ...(amenitiesList.length > 0 ? { amenities: amenitiesList } : {}),
-      });
+      };
+      if (description.trim()) {
+        payload.description = description.trim();
+      }
+      if (imageUrls.length > 0) {
+        payload.imageUrls = imageUrls;
+      }
+      if (amenitiesList.length > 0) {
+        payload.amenities = amenitiesList;
+      }
+      await createHotel(payload);
       toast(`Hotel ${name.trim()} created.`);
       handleOpenChange(false);
       onCreated();
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : "Could not create hotel.");
+      let message = "Could not create hotel.";
+      if (err instanceof ApiError) {
+        message = err.message;
+      }
+      toast(message);
     } finally {
       setSubmitting(false);
     }
   };
+
+  let submitStatus: "pending" | "idle" = "idle";
+  if (submitting) {
+    submitStatus = "pending";
+  }
 
   return (
     <Dialog
@@ -223,7 +250,7 @@ export function CreateHotelDrawer({
           <Button
             type="submit"
             variant="primary"
-            status={submitting ? "pending" : "idle"}
+            status={submitStatus}
             pendingLabel="Creating…"
           >
             Create hotel

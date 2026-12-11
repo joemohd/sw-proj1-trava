@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Badge, Button, CardLabel, SkeletonLine } from "@/components/ui";
 import type { BudgetSummary } from "@/lib/api";
 import { CurrencySelect } from "./CurrencySelect";
@@ -13,9 +14,21 @@ import type { ItineraryBudgetState } from "./use-itinerary-budget";
 
 export interface BudgetPanelProps {
   state: ItineraryBudgetState;
-  /** ITN-27: owner views show linked bookings in the platform currency. */
   showBookings?: boolean;
   headingId?: string;
+}
+
+interface BudgetRowItem {
+  key: string;
+  label: string;
+  value: number;
+}
+
+interface BudgetRowsProps {
+  rows: BudgetRowItem[];
+  totalLabel?: string;
+  total?: number;
+  currency: string;
 }
 
 function BudgetRows({
@@ -23,12 +36,7 @@ function BudgetRows({
   totalLabel,
   total,
   currency,
-}: {
-  rows: { key: string; label: string; value: number }[];
-  totalLabel?: string;
-  total?: number;
-  currency: string;
-}) {
+}: BudgetRowsProps) {
   return (
     <dl className="itn-budget-rows">
       {rows.map((row) => (
@@ -47,8 +55,27 @@ function BudgetRows({
   );
 }
 
-function BudgetDetails({ budget, showBookings }: { budget: BudgetSummary; showBookings: boolean }) {
+interface BudgetDetailsProps {
+  budget: BudgetSummary;
+  showBookings: boolean;
+}
+
+function BudgetDetails({ budget, showBookings }: BudgetDetailsProps) {
   const { bookings } = budget;
+
+  let rateSourceContent: ReactNode;
+  if (budget.rateSource === "cached") {
+    rateSourceContent = (
+      <>
+        <Badge tone="warning">Saved rates</Badge>
+        <p className="itn-budget-foot">
+          The exchange rate service is unavailable, so the last saved rates are used.
+        </p>
+      </>
+    );
+  } else {
+    rateSourceContent = <Badge tone="success">Live rates</Badge>;
+  }
 
   return (
     <>
@@ -101,7 +128,6 @@ function BudgetDetails({ budget, showBookings }: { budget: BudgetSummary; showBo
         </details>
       )}
 
-      {/* ITN-27, PAY-04: bookings are paid in the platform currency and never converted */}
       {showBookings && bookings.total > 0 && (
         <section className="itn-budget-section" aria-label="Linked bookings">
           <CardLabel>Linked bookings · {bookings.currency}</CardLabel>
@@ -124,27 +150,37 @@ function BudgetDetails({ budget, showBookings }: { budget: BudgetSummary; showBo
         <p className="itn-budget-foot">
           Rates from {formatDateWithYear(budget.rateDate)}
         </p>
-        {budget.rateSource === "cached" ? (
-          <>
-            <Badge tone="warning">Saved rates</Badge>
-            <p className="itn-budget-foot">
-              The exchange rate service is unavailable, so the last saved rates are used.
-            </p>
-          </>
-        ) : (
-          <Badge tone="success">Live rates</Badge>
-        )}
+        {rateSourceContent}
       </div>
     </>
   );
 }
 
-/**
- * ITN-14, ITN-18: budget summary with a display-currency selector, breakdowns
- * by category, city group and day, and the rate date and source.
- */
 export function BudgetPanel({ state, showBookings = false, headingId = "itn-budget-heading" }: BudgetPanelProps) {
   const { budget, loading, error, currency, setCurrency, retry } = state;
+
+  let budgetClassName = "grid gap-5";
+  if (loading) {
+    budgetClassName = "itn-budget-busy grid gap-5";
+  }
+
+  let budgetBody: ReactNode = null;
+  if (budget) {
+    budgetBody = (
+      <div className={budgetClassName}>
+        <BudgetDetails budget={budget} showBookings={showBookings} />
+      </div>
+    );
+  } else if (loading) {
+    budgetBody = (
+      <div className="itn-skeleton-stack" role="status" aria-busy="true" aria-label="Loading budget">
+        <SkeletonLine variant="title" />
+        <SkeletonLine />
+        <SkeletonLine />
+        <SkeletonLine variant="short" />
+      </div>
+    );
+  }
 
   return (
     <section className="itn-budget" aria-labelledby={headingId} aria-busy={loading}>
@@ -169,20 +205,7 @@ export function BudgetPanel({ state, showBookings = false, headingId = "itn-budg
         </div>
       )}
 
-      {budget ? (
-        <div className={loading ? "itn-budget-busy grid gap-5" : "grid gap-5"}>
-          <BudgetDetails budget={budget} showBookings={showBookings} />
-        </div>
-      ) : (
-        loading && (
-          <div className="itn-skeleton-stack" role="status" aria-busy="true" aria-label="Loading budget">
-            <SkeletonLine variant="title" />
-            <SkeletonLine />
-            <SkeletonLine />
-            <SkeletonLine variant="short" />
-          </div>
-        )
-      )}
+      {budgetBody}
     </section>
   );
 }

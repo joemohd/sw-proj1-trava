@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Card, CardStretchedLink, HotelIcon, StarRating } from "@/components/ui";
 import type { HotelSearchItem } from "@/lib/api";
 import { formatCents } from "@/lib/format";
@@ -6,24 +7,25 @@ import { ROUTES, type HotelStayQuery } from "@/lib/routes";
 export interface HotelResultCardProps {
   hotel: HotelSearchItem;
   stay: HotelStayQuery;
-  /** Heading level inside the results list. */
   headingLevel?: "h2" | "h3";
 }
 
-/** "★★★★☆" plus an accessible text equivalent (HTL-02 star class). */
-export function StarClass({ stars }: { stars: number }) {
+export interface StarClassProps {
+  stars: number;
+}
+
+export function StarClass({ stars }: StarClassProps) {
   const count = Math.max(0, Math.min(5, Math.round(stars)));
   return <StarRating value={count} label={`${count}-star hotel`} className="hotel-stars" />;
 }
 
 export function formatRating(rating: number): string | null {
-  return rating > 0 ? rating.toFixed(1) : null;
+  if (rating > 0) {
+    return rating.toFixed(1);
+  }
+  return null;
 }
 
-/**
- * One search result (HTL-11): photo, name, place, star class, guest rating,
- * cheapest qualifying nightly price and the total for the stay (PAY-04).
- */
 export function HotelResultCard({
   hotel,
   stay,
@@ -32,21 +34,44 @@ export function HotelResultCard({
   const cover = hotel.imageUrls[0];
   const place = [hotel.city, hotel.country].filter(Boolean).join(", ");
   const rating = formatRating(hotel.averageRating);
-  const nightsLabel = `${hotel.nights} ${hotel.nights === 1 ? "night" : "nights"}`;
-  const roomsLabel = `${hotel.freeRoomsCount} ${hotel.freeRoomsCount === 1 ? "room" : "rooms"} free`;
+  let nightWord = "nights";
+  if (hotel.nights === 1) {
+    nightWord = "night";
+  }
+  const nightsLabel = `${hotel.nights} ${nightWord}`;
+  let roomWord = "rooms";
+  if (hotel.freeRoomsCount === 1) {
+    roomWord = "room";
+  }
+  const roomsLabel = `${hotel.freeRoomsCount} ${roomWord} free`;
+
+  let mediaContent: ReactNode;
+  if (cover) {
+    mediaContent = (
+      // eslint-disable-next-line @next/next/no-img-element -- hotel photos are hosted by the backend/Cloudinary outside next/image remotePatterns
+      <img src={cover} alt="" loading="lazy" decoding="async" />
+    );
+  } else {
+    mediaContent = (
+      <div className="hotel-result-placeholder" aria-hidden="true">
+        <HotelIcon size={28} />
+      </div>
+    );
+  }
+
+  let ratingContent: ReactNode = <span className="hotel-rating-scale">Not yet rated</span>;
+  if (rating) {
+    ratingContent = (
+      <>
+        <span className="hotel-rating-score">{rating}</span>
+        <span className="hotel-rating-scale"> / 5 guest rating</span>
+      </>
+    );
+  }
 
   return (
     <Card as="article" interactive className="search-result-card hotel-result">
-      <div className="hotel-result-media">
-        {cover ? (
-          // eslint-disable-next-line @next/next/no-img-element -- hotel photos are hosted by the backend/Cloudinary outside next/image remotePatterns
-          <img src={cover} alt="" loading="lazy" decoding="async" />
-        ) : (
-          <div className="hotel-result-placeholder" aria-hidden="true">
-            <HotelIcon size={28} />
-          </div>
-        )}
-      </div>
+      <div className="hotel-result-media">{mediaContent}</div>
 
       <div className="hotel-result-body">
         <div className="hotel-result-heading">
@@ -59,16 +84,7 @@ export function HotelResultCard({
           {place && <p className="hotel-result-place">{place}</p>}
         </div>
 
-        <p className="hotel-result-rating">
-          {rating ? (
-            <>
-              <span className="hotel-rating-score">{rating}</span>
-              <span className="hotel-rating-scale"> / 5 guest rating</span>
-            </>
-          ) : (
-            <span className="hotel-rating-scale">Not yet rated</span>
-          )}
-        </p>
+        <p className="hotel-result-rating">{ratingContent}</p>
       </div>
 
       <div className="hotel-result-price">

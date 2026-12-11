@@ -1,13 +1,24 @@
-/* ==========================================================================
-   TRAVA DESIGN SYSTEM — BASE (frontend/styles/base.css)
-   Document defaults, typographic rhythm, focus accessibility, and core
-   semantic text utilities. Placed in @layer base so utilities compose cleanly.
-   ========================================================================== */
-
 @layer base {
   html {
     scroll-behavior: smooth;
+    interpolate-size: allow-keywords;
     -webkit-text-size-adjust: 100%;
+  }
+
+  @supports (interpolate-size: allow-keywords) {
+    details::details-content {
+      block-size: 0;
+      overflow-y: clip;
+      opacity: 0;
+      transition: block-size var(--duration-base) var(--ease-calm),
+        opacity var(--duration-fast) var(--ease-calm),
+        content-visibility var(--duration-base) allow-discrete;
+    }
+
+    details[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+    }
   }
 
   body {

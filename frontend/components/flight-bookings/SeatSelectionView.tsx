@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Badge,
@@ -27,7 +27,7 @@ import { getFlightDetails, type FlightDetailsSeat } from "@/lib/api/flights";
 import { formatDuration } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
 import { FlightBookingUnavailable, FlightBookingsSkeleton } from "./FlightBookingStates";
-import { SeatLegend, SeatMap, seatCode } from "./SeatMap";
+import { SeatLegend, SeatMap, seatCode, type SeatAssignment } from "./SeatMap";
 import {
   bookingStatus,
   errorCopy,
@@ -48,13 +48,28 @@ export interface SeatSelectionViewProps {
   initialBooking: FlightBookingItem | null;
 }
 
-/** segmentIndex → passengerIndex → seat code */
 type Draft = Record<number, Record<number, string>>;
 
-type MapState =
-  | { kind: "loading" }
-  | { kind: "ready"; seats: FlightDetailsSeat[] }
-  | { kind: "error"; message: string };
+interface MapStateLoading {
+  kind: "loading";
+}
+
+interface MapStateReady {
+  kind: "ready";
+  seats: FlightDetailsSeat[];
+}
+
+interface MapStateError {
+  kind: "error";
+  message: string;
+}
+
+type MapState = MapStateLoading | MapStateReady | MapStateError;
+
+interface LostSeat {
+  passengerIndex: number;
+  seat: string;
+}
 
 const LOADING_MAP: MapState = { kind: "loading" };
 
@@ -64,50 +79,67 @@ function draftFrom(booking: FlightBookingItem): Draft {
     draft[sIndex] = {};
     booking.passengers.forEach((passenger, pIndex) => {
       const seat = seatFor(passenger, sIndex);
-      if (seat && !isInfant(passenger)) draft[sIndex][pIndex] = seat;
+      if (seat && !isInfant(passenger)) {
+        draft[sIndex][pIndex] = seat;
+      }
     });
   });
   return draft;
 }
 
-/**
- * Interactive seat selection (FLT-28, GEN-02, GEN-14 … GEN-17): pick a
- * passenger, pick a seat in the booked cabin, save every change in one
- * PATCH. A 409 means someone took a seat first — the map reloads.
- */
 export function SeatSelectionView({ bookingId, initialBooking }: SeatSelectionViewProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [booking, setBooking] = useState<FlightBookingItem | null>(initialBooking);
-  const [loadState, setLoadState] = useState<"ready" | "loading" | "not-found" | "error">(
-    initialBooking ? "ready" : "loading",
-  );
+  const [loadState, setLoadState] = useState<"ready" | "loading" | "not-found" | "error">(() => {
+    if (initialBooking) {
+      return "ready";
+    }
+    return "loading";
+  });
   const [reloadKey, setReloadKey] = useState(0);
   const [segmentIndex, setSegmentIndex] = useState(0);
-  const [draft, setDraft] = useState<Draft>(() => (initialBooking ? draftFrom(initialBooking) : {}));
-  const [activePassenger, setActivePassenger] = useState<number | null>(() =>
-    initialBooking ? initialBooking.passengers.findIndex((p) => !isInfant(p)) : null,
-  );
+  const [draft, setDraft] = useState<Draft>(() => {
+    if (initialBooking) {
+      return draftFrom(initialBooking);
+    }
+    return {};
+  });
+  const [activePassenger, setActivePassenger] = useState<number | null>(() => {
+    if (initialBooking) {
+      return initialBooking.passengers.findIndex((p) => !isInfant(p));
+    }
+    return null;
+  });
   const [maps, setMaps] = useState<Record<string, MapState>>({});
   const [mapReload, setMapReload] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
 
-  // Client load when SSR couldn't authenticate (ACC-10).
   useEffect(() => {
-    if (initialBooking && reloadKey === 0) return;
+    if (initialBooking && reloadKey === 0) {
+      return;
+    }
     let active = true;
     getMyFlightBooking(bookingId)
       .then((result) => {
-        if (!active) return;
+        if (!active) {
+          return;
+        }
         setBooking(result);
         setDraft(draftFrom(result));
         setActivePassenger(result.passengers.findIndex((p) => !isInfant(p)));
         setLoadState("ready");
       })
       .catch((err: unknown) => {
-        if (active) setLoadState(isNotFound(err) ? "not-found" : "error");
+        if (active) {
+          if (isNotFound(err)) {
+            setLoadState("not-found");
+          } else {
+            setLoadState("error");
+          }
+        }
       });
     return () => {
       active = false;
@@ -117,25 +149,37 @@ export function SeatSelectionView({ bookingId, initialBooking }: SeatSelectionVi
   const segment = booking?.segments[segmentIndex];
   const flightId = segment?.flightId;
   const cabinName = segment?.cabinName;
-  const mapKey = flightId ? `${flightId}:${mapReload}` : null;
+  let mapKey: string | null = null;
+  if (flightId) {
+    mapKey = `${flightId}:${mapReload}`;
+  }
 
-  // GET /api/flights/:id → cabins[].seats for the booked cabin.
   useEffect(() => {
-    if (!flightId || !cabinName || !mapKey) return;
+    if (!flightId || !cabinName || !mapKey) {
+      return;
+    }
     let active = true;
     getFlightDetails(flightId, { cache: "no-store" })
       .then((flight) => {
-        if (!active) return;
+        if (!active) {
+          return;
+        }
         const cabin = flight.cabins.find((c) => c.name === cabinName);
+        let nextMapState: MapState;
+        if (cabin) {
+          nextMapState = { kind: "ready", seats: cabin.seats };
+        } else {
+          nextMapState = { kind: "error", message: `This flight no longer has a ${cabinName} cabin.` };
+        }
         setMaps((prev) => ({
           ...prev,
-          [mapKey]: cabin
-            ? { kind: "ready", seats: cabin.seats }
-            : { kind: "error", message: `This flight no longer has a ${cabinName} cabin.` },
+          [mapKey]: nextMapState,
         }));
       })
       .catch((err: unknown) => {
-        if (!active) return;
+        if (!active) {
+          return;
+        }
         setMaps((prev) => ({
           ...prev,
           [mapKey]: { kind: "error", message: errorCopy(err, "We couldn't load the seat map.") },
@@ -149,7 +193,9 @@ export function SeatSelectionView({ bookingId, initialBooking }: SeatSelectionVi
   const mapState: MapState = (mapKey && maps[mapKey]) || LOADING_MAP;
 
   const partySeats = useMemo(() => {
-    if (!booking) return new Set<string>();
+    if (!booking) {
+      return new Set<string>();
+    }
     return new Set(
       booking.passengers
         .map((p) => seatFor(p, segmentIndex))
@@ -157,32 +203,32 @@ export function SeatSelectionView({ bookingId, initialBooking }: SeatSelectionVi
     );
   }, [booking, segmentIndex]);
 
-  /** Seats the live map says are free right now (null until it loads). */
-  const openSeats = useMemo(
-    () =>
-      mapState.kind === "ready"
-        ? new Set(mapState.seats.filter((s) => s.availability === "available").map(seatCode))
-        : null,
-    [mapState],
-  );
+  const openSeats = useMemo(() => {
+    if (mapState.kind === "ready") {
+      return new Set(mapState.seats.filter((s) => s.availability === "available").map(seatCode));
+    }
+    return null;
+  }, [mapState]);
 
-  /**
-   * GEN-02: after a 409 the map reloads; a draft seat someone else took in the
-   * meantime is dropped so it shows as occupied and the passenger as unseated.
-   */
   const { segmentDraft, lostSeats } = useMemo(() => {
     const raw = draft[segmentIndex] ?? {};
     const kept: Record<number, string> = {};
-    const lost: { passengerIndex: number; seat: string }[] = [];
+    const lost: LostSeat[] = [];
     for (const [pIndex, seat] of Object.entries(raw)) {
-      if (!openSeats || openSeats.has(seat) || partySeats.has(seat)) kept[Number(pIndex)] = seat;
-      else lost.push({ passengerIndex: Number(pIndex), seat });
+      if (!openSeats || openSeats.has(seat) || partySeats.has(seat)) {
+        kept[Number(pIndex)] = seat;
+      }
+      else {
+        lost.push({ passengerIndex: Number(pIndex), seat });
+      }
     }
-    // Fall back to the seat the passenger still holds, unless a party member moved into it.
     const taken = new Set(Object.values(kept));
     for (const { passengerIndex } of lost) {
       const passenger = booking?.passengers[passengerIndex];
-      const original = passenger ? seatFor(passenger, segmentIndex) : null;
+      let original: string | null = null;
+      if (passenger) {
+        original = seatFor(passenger, segmentIndex);
+      }
       if (original && !taken.has(original)) {
         kept[passengerIndex] = original;
         taken.add(original);
@@ -192,8 +238,10 @@ export function SeatSelectionView({ bookingId, initialBooking }: SeatSelectionVi
   }, [booking, draft, segmentIndex, openSeats, partySeats]);
 
   const assigned = useMemo(() => {
-    const map = new Map<string, { label: string; short: string; active: boolean }>();
-    if (!booking) return map;
+    const map = new Map<string, SeatAssignment>();
+    if (!booking) {
+      return map;
+    }
     for (const [pIndex, seat] of Object.entries(segmentDraft)) {
       const index = Number(pIndex);
       map.set(seat, {
@@ -206,7 +254,9 @@ export function SeatSelectionView({ bookingId, initialBooking }: SeatSelectionVi
   }, [booking, segmentDraft, activePassenger]);
 
   const changes = useMemo<SeatSelection[]>(() => {
-    if (!booking) return [];
+    if (!booking) {
+      return [];
+    }
     const out: SeatSelection[] = [];
     const effective: Draft = { ...draft, [segmentIndex]: segmentDraft };
     for (const [sIndex, bySeat] of Object.entries(effective)) {
@@ -222,31 +272,39 @@ export function SeatSelectionView({ bookingId, initialBooking }: SeatSelectionVi
 
   const onSelectSeat = useCallback(
     (seat: string) => {
-      if (activePassenger === null || activePassenger < 0 || !booking) return;
+      if (activePassenger === null || activePassenger < 0 || !booking) {
+        return;
+      }
       setSaveError(null);
       setDraft((prev) => {
         const current = { ...(prev[segmentIndex] ?? {}) };
         const holder = Object.entries(current).find(([, s]) => s === seat)?.[0];
         const mine = current[activePassenger];
         if (holder !== undefined && Number(holder) !== activePassenger) {
-          // Swap with the party member sitting there.
-          if (mine) current[Number(holder)] = mine;
-          else delete current[Number(holder)];
+          if (mine) {
+            current[Number(holder)] = mine;
+          }
+          else {
+            delete current[Number(holder)];
+          }
         }
         current[activePassenger] = seat;
         return { ...prev, [segmentIndex]: current };
       });
-      // Move on to the next seated passenger still without a seat.
       const nextUnseated = booking.passengers.findIndex(
         (p, i) => i !== activePassenger && !isInfant(p) && !(draft[segmentIndex] ?? {})[i],
       );
-      if (nextUnseated >= 0) setActivePassenger(nextUnseated);
+      if (nextUnseated >= 0) {
+        setActivePassenger(nextUnseated);
+      }
     },
     [activePassenger, booking, draft, segmentIndex],
   );
 
   const save = async () => {
-    if (!booking || changes.length === 0) return;
+    if (!booking || changes.length === 0) {
+      return;
+    }
     setSaving(true);
     setSaveError(null);
     try {
@@ -254,7 +312,6 @@ export function SeatSelectionView({ bookingId, initialBooking }: SeatSelectionVi
       router.push(`${ROUTES.flightBookingDetails(booking.id)}?notice=seats-saved`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
-        // GEN-02: someone else got there first — show the live map again.
         setMapReload((n) => n + 1);
         const message = errorCopy(err, "One of those seats was just taken. Please pick another.");
         setSaveError(message);
@@ -270,11 +327,17 @@ export function SeatSelectionView({ bookingId, initialBooking }: SeatSelectionVi
   return (
     <AuthenticatedShell allowedRoles={["user"]} mainLabel="Select seats">
       {() => {
-        if (loadState === "loading") return <FlightBookingsSkeleton rows={2} />;
+        if (loadState === "loading") {
+          return <FlightBookingsSkeleton rows={2} />;
+        }
         if (loadState !== "ready" || !booking || !segment) {
+          let unavailableKind: "error" | "not-found" = "not-found";
+          if (loadState === "error") {
+            unavailableKind = "error";
+          }
           return (
             <FlightBookingUnavailable
-              kind={loadState === "error" ? "error" : "not-found"}
+              kind={unavailableKind}
               onRetry={() => {
                 setLoadState("loading");
                 setReloadKey((k) => k + 1);
@@ -292,11 +355,56 @@ export function SeatSelectionView({ bookingId, initialBooking }: SeatSelectionVi
         const detailHref = ROUTES.flightBookingDetails(booking.id);
         const ends = segmentEndpoints(segment);
 
-        const readOnlyReason = !statusOk
-          ? `Seats can only be chosen on a confirmed booking or while a payment hold is active. This booking is ${status.toLowerCase()}.`
-          : departed
-            ? `The ${segmentLabel(segmentIndex).toLowerCase()} flight has already departed, so its seats can't be changed.`
-            : null;
+        let readOnlyReason: string | null = null;
+        if (!statusOk) {
+          readOnlyReason = `Seats can only be chosen on a confirmed booking or while a payment hold is active. This booking is ${status.toLowerCase()}.`;
+        } else if (departed) {
+          readOnlyReason = `The ${segmentLabel(segmentIndex).toLowerCase()} flight has already departed, so its seats can't be changed.`;
+        }
+
+        let saveButtonStatus: "pending" | "idle" = "idle";
+        if (saving) {
+          saveButtonStatus = "pending";
+        }
+
+        let saveButtonLabel = "Save seat";
+        if (changes.length > 1) {
+          saveButtonLabel = `Save ${changes.length} seats`;
+        }
+
+        let mapContent: ReactNode;
+        if (mapState.kind === "loading") {
+          mapContent = <SkeletonBlock className="fb-seatmap-skeleton" />;
+        } else if (mapState.kind === "error") {
+          mapContent = (
+            <EmptyState
+              mark="!"
+              title="Seat map unavailable"
+              description={mapState.message}
+              action={
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setMapReload((n) => n + 1)}
+                >
+                  Try again
+                </Button>
+              }
+            />
+          );
+        } else {
+          mapContent = (
+            <SeatMap
+              seats={mapState.seats}
+              partySeats={partySeats}
+              assigned={assigned}
+              disabled={!editable || activePassenger === null || activePassenger < 0}
+              onSelect={onSelectSeat}
+              caption={`${segment.cabinName} seat map, ${segmentLabel(segmentIndex).toLowerCase()} flight ${segment.flightNumber}`}
+            />
+          );
+        }
 
         return (
           <div className="app-container bookings-page fb-page">
@@ -364,42 +472,48 @@ export function SeatSelectionView({ bookingId, initialBooking }: SeatSelectionVi
                     const draftSeat = segmentDraft[pIndex];
                     const changed = draftSeat && draftSeat !== seatFor(passenger, segmentIndex);
                     const selected = pIndex === activePassenger;
+                    let passengerControl: ReactNode;
+                    if (infant) {
+                      passengerControl = (
+                        <div className="fb-passenger-option" data-disabled="true">
+                          <span className="fb-passenger-number" aria-hidden="true">
+                            {pIndex + 1}
+                          </span>
+                          <span className="fb-passenger-text">
+                            <span className="flight-passenger-name">{passenger.fullName}</span>
+                            <span className="flight-passenger-meta">Lap infant — no seat assigned</span>
+                          </span>
+                        </div>
+                      );
+                    } else {
+                      passengerControl = (
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          className="fb-passenger-option"
+                          disabled={!editable}
+                          onClick={() => setActivePassenger(pIndex)}
+                        >
+                          <span className="fb-passenger-number" aria-hidden="true">
+                            {pIndex + 1}
+                          </span>
+                          <span className="fb-passenger-text">
+                            <span className="flight-passenger-name">{passenger.fullName}</span>
+                            <span className="flight-passenger-meta">
+                              {passengerTypeLabel(passenger.type)}
+                            </span>
+                          </span>
+                          <span className="fb-passenger-seat">
+                            {draftSeat ?? "Unassigned"}
+                            {changed && <Badge tone="accent">New</Badge>}
+                          </span>
+                        </button>
+                      );
+                    }
                     return (
                       <li key={`${passenger.passportNumber}-${pIndex}`}>
-                        {infant ? (
-                          <div className="fb-passenger-option" data-disabled="true">
-                            <span className="fb-passenger-number" aria-hidden="true">
-                              {pIndex + 1}
-                            </span>
-                            <span className="fb-passenger-text">
-                              <span className="flight-passenger-name">{passenger.fullName}</span>
-                              <span className="flight-passenger-meta">Lap infant — no seat assigned</span>
-                            </span>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            role="radio"
-                            aria-checked={selected}
-                            className="fb-passenger-option"
-                            disabled={!editable}
-                            onClick={() => setActivePassenger(pIndex)}
-                          >
-                            <span className="fb-passenger-number" aria-hidden="true">
-                              {pIndex + 1}
-                            </span>
-                            <span className="fb-passenger-text">
-                              <span className="flight-passenger-name">{passenger.fullName}</span>
-                              <span className="flight-passenger-meta">
-                                {passengerTypeLabel(passenger.type)}
-                              </span>
-                            </span>
-                            <span className="fb-passenger-seat">
-                              {draftSeat ?? "Unassigned"}
-                              {changed && <Badge tone="accent">New</Badge>}
-                            </span>
-                          </button>
-                        )}
+                        {passengerControl}
                       </li>
                     );
                   })}
@@ -426,11 +540,11 @@ export function SeatSelectionView({ bookingId, initialBooking }: SeatSelectionVi
                     type="button"
                     variant="primary"
                     disabled={!editable || changes.length === 0}
-                    status={saving ? "pending" : "idle"}
+                    status={saveButtonStatus}
                     pendingLabel="Saving seats…"
                     onClick={() => void save()}
                   >
-                    {changes.length > 1 ? `Save ${changes.length} seats` : "Save seat"}
+                    {saveButtonLabel}
                   </Button>
                   {changes.length > 0 && !saving && (
                     <Button
@@ -458,34 +572,7 @@ export function SeatSelectionView({ bookingId, initialBooking }: SeatSelectionVi
                   </h2>
                   <SeatLegend />
                 </div>
-                {mapState.kind === "loading" ? (
-                  <SkeletonBlock className="fb-seatmap-skeleton" />
-                ) : mapState.kind === "error" ? (
-                  <EmptyState
-                    mark="!"
-                    title="Seat map unavailable"
-                    description={mapState.message}
-                    action={
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setMapReload((n) => n + 1)}
-                      >
-                        Try again
-                      </Button>
-                    }
-                  />
-                ) : (
-                  <SeatMap
-                    seats={mapState.seats}
-                    partySeats={partySeats}
-                    assigned={assigned}
-                    disabled={!editable || activePassenger === null || activePassenger < 0}
-                    onSelect={onSelectSeat}
-                    caption={`${segment.cabinName} seat map, ${segmentLabel(segmentIndex).toLowerCase()} flight ${segment.flightNumber}`}
-                  />
-                )}
+                {mapContent}
               </section>
             </div>
           </div>

@@ -78,12 +78,14 @@ function buildSeatMap(rows, columns) {
     for (let row = 1; row <= rows; row += 1) {
         for (let i = 0; i < columns.length; i += 1) {
             const column = columns[i];
-            const type =
-                i === 0 || i === columns.length - 1
-                    ? SeatType.WINDOW
-                    : columns.length === 6 && (i === 1 || i === 4)
-                      ? SeatType.MIDDLE
-                      : SeatType.AISLE;
+            let type;
+            if (i === 0 || i === columns.length - 1) {
+                type = SeatType.WINDOW;
+            } else if (columns.length === 6 && (i === 1 || i === 4)) {
+                type = SeatType.MIDDLE;
+            } else {
+                type = SeatType.AISLE;
+            }
             seats.push({
                 row,
                 column,
@@ -137,7 +139,6 @@ try {
         Comment.init(),
     ]);
 
-    // 1. Currencies & Countries (reference-data.json)
     await Currency.bulkWrite(
         referenceData.currencies.map(({ currency, name }) => ({
             updateOne: {
@@ -165,7 +166,9 @@ try {
                         name,
                         currencyIds: currencies.map((c) => {
                             const id = currencyIds.get(c);
-                            if (!id) throw new Error(`Missing seeded currency ${c}.`);
+                            if (!id) {
+                              throw new Error(`Missing seeded currency ${c}.`);
+                            }
                             return id;
                         }),
                     },
@@ -179,7 +182,6 @@ try {
     const countryDocs = await Country.find().select('_id code').lean();
     const countryIds = new Map(countryDocs.map(({ _id, code }) => [code, _id]));
 
-    // 2. Cities, Airports & Tourist Attractions (mock-data.json + seed-data.json)
     const allCities = [...mockData.cities, ...seedData.extraCities];
     const allAirports = [...mockData.airports, ...seedData.extraAirports];
     const allAttractions = [...mockData.attractions, ...seedData.extraAttractions];
@@ -187,7 +189,9 @@ try {
     await City.bulkWrite(
         allCities.map(({ name, countryCode, timeZone }) => {
             const countryId = countryIds.get(countryCode);
-            if (!countryId) throw new Error(`Unknown country code: ${countryCode}`);
+            if (!countryId) {
+              throw new Error(`Unknown country code: ${countryCode}`);
+            }
             return {
                 updateOne: {
                     filter: { name, countryId },
@@ -212,7 +216,9 @@ try {
 
     const requireCityId = (cityName, countryCode) => {
         const id = cityIds.get(`${cityName}|${countryCode}`);
-        if (!id) throw new Error(`Missing seeded city: ${cityName} (${countryCode})`);
+        if (!id) {
+          throw new Error(`Missing seeded city: ${cityName} (${countryCode})`);
+        }
         return id;
     };
 
@@ -245,7 +251,6 @@ try {
     const airportDocs = await Airport.find().select('_id iataCode').lean();
     const airportIds = new Map(airportDocs.map(({ _id, iataCode }) => [iataCode, _id]));
 
-    // 3. Admin & Demo Accounts (idempotent)
     const defaultCountryId = countryIds.get('EG') ?? countryIds.get('US') ?? countryDocs[0]?._id;
     let adminUser = await User.findOne({ emailAddress: ADMIN_EMAIL }).select('_id').lean();
     if (!adminUser) {
@@ -269,7 +274,9 @@ try {
     const ensureUser = async (spec, role) => {
         const email = spec.emailAddress.trim().toLowerCase();
         const existing = await User.findOne({ emailAddress: email }).select('_id').lean();
-        if (existing) return existing._id;
+        if (existing) {
+          return existing._id;
+        }
 
         const doc = {
             fullName: spec.fullName,
@@ -300,7 +307,6 @@ try {
         userIdsByEmail.set(traveller.emailAddress.toLowerCase(), id);
     }
 
-    // 4. Airlines & Scheduled Flights
     const airlineIdsByIata = new Map();
     for (const airlineSpec of seedData.airlines) {
         const moderatorId = await ensureUser(airlineSpec.moderator, UserRole.AIRLINE_MODERATOR);
@@ -376,7 +382,6 @@ try {
         }
     }
 
-    // 5. Independent Hotels, Room Types & Active Rooms (180-day availability window)
     const availabilityWindow = [
         {
             startDate: utcDateOffset(0),
@@ -438,7 +443,6 @@ try {
         }
     }
 
-    // 6. Public Itineraries
     const itineraryIdsByTitle = new Map();
     for (const itinSpec of seedData.itineraries) {
         const userId = userIdsByEmail.get(itinSpec.authorEmail.toLowerCase());
@@ -490,7 +494,6 @@ try {
         itineraryIdsByTitle.set(itinSpec.title, existing._id);
     }
 
-    // 7. Travel Journal Posts, Tags, Comments & Likes
     const allTagNames = [...new Set(seedData.posts.flatMap((p) => p.tags.map((t) => t.toLowerCase())))];
     await Tag.bulkWrite(
         allTagNames.map((name) => ({
@@ -527,7 +530,9 @@ try {
 
         for (const likerEmail of postSpec.likedBy ?? []) {
             const likerId = userIdsByEmail.get(likerEmail.toLowerCase());
-            if (!likerId) continue;
+            if (!likerId) {
+              continue;
+            }
             await PostLike.updateOne(
                 { userId: likerId, postId: post._id },
                 { $setOnInsert: { userId: likerId, postId: post._id } },
@@ -537,7 +542,9 @@ try {
 
         for (const commentSpec of postSpec.comments ?? []) {
             const authorId = userIdsByEmail.get(commentSpec.authorEmail.toLowerCase());
-            if (!authorId) continue;
+            if (!authorId) {
+              continue;
+            }
             const exists = await Comment.findOne({
                 postId: post._id,
                 userId: authorId,

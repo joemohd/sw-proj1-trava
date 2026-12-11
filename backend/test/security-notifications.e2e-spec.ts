@@ -13,32 +13,31 @@ describe('Cross-User Isolation & Notifications Integration (e2e)', () => {
   beforeAll(async () => {
     ctx = await bootE2eApp();
     const eg = await ctx.connection.collection('countries').findOne({ code: 'EG' });
-    if (!eg) throw new Error('Seeded EG country missing');
+    if (!eg) {
+      throw new Error('Seeded EG country missing');
+    }
     countryId = eg._id.toString();
   });
 
   afterAll(async () => {
-    if (!ctx) return;
+    if (!ctx) {
+      return;
+    }
     const userObjIds = createdUserIds.map((id) => new Types.ObjectId(id));
     const itinObjIds = createdItineraryIds.map((id) => new Types.ObjectId(id));
 
-    await Promise.all([
-      itinObjIds.length
-        ? ctx.connection.collection('itineraries').deleteMany({ _id: { $in: itinObjIds } })
-        : Promise.resolve(),
-      userObjIds.length
-        ? ctx.connection.collection('notifications').deleteMany({ userId: { $in: userObjIds } })
-        : Promise.resolve(),
-      userObjIds.length
-        ? ctx.connection.collection('audit_logs').deleteMany({ targetId: { $in: userObjIds } })
-        : Promise.resolve(),
-      userObjIds.length
-        ? ctx.connection.collection('refresh_tokens').deleteMany({ userId: { $in: userObjIds } })
-        : Promise.resolve(),
-      userObjIds.length
-        ? ctx.connection.collection('users').deleteMany({ _id: { $in: userObjIds } })
-        : Promise.resolve(),
-    ]);
+    const cleanupTasks: Promise<unknown>[] = [];
+    if (itinObjIds.length) {
+      cleanupTasks.push(ctx.connection.collection('itineraries').deleteMany({ _id: { $in: itinObjIds } }));
+    }
+    if (userObjIds.length) {
+      cleanupTasks.push(ctx.connection.collection('notifications').deleteMany({ userId: { $in: userObjIds } }));
+      cleanupTasks.push(ctx.connection.collection('audit_logs').deleteMany({ targetId: { $in: userObjIds } }));
+      cleanupTasks.push(ctx.connection.collection('refresh_tokens').deleteMany({ userId: { $in: userObjIds } }));
+      cleanupTasks.push(ctx.connection.collection('users').deleteMany({ _id: { $in: userObjIds } }));
+    }
+
+    await Promise.all(cleanupTasks);
     await ctx.close();
   });
 
@@ -55,7 +54,6 @@ describe('Cross-User Isolation & Notifications Integration (e2e)', () => {
     const itinId = itinRes.body.id as string;
     createdItineraryIds.push(itinId);
 
-    // User B cannot view, edit, or delete User A's private itinerary
     await request(ctx.app.getHttpServer()).get(`/api/itineraries/${itinId}`).set('Cookie', userB.cookies).expect(404);
     await request(ctx.app.getHttpServer())
       .patch(`/api/itineraries/${itinId}`)

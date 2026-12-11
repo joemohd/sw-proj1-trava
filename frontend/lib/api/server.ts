@@ -1,17 +1,3 @@
-/**
- * Server-only API helpers for dynamic SSR of signed-in pages (ACC-11, milestone-2).
- *
- * The backend authenticates only via the HttpOnly `access_token` cookie
- * (backend/src/auth/guards/jwt-auth.guard.ts). `apiFetch` cannot refresh or
- * forward cookies on the server, so these helpers forward the incoming
- * request's access token explicitly.
- *
- * Do NOT re-export from `lib/api/index.ts`: that barrel is imported by client
- * components, and `next/headers` only works in server code. Call these inside
- * a <Suspense> boundary (cacheComponents treats cookies() as runtime data).
- */
-// Next.js resolves `server-only` internally (no npm install needed): importing
-// this module from a Client Component fails the build.
 import "server-only";
 import { cookies } from "next/headers";
 import type {
@@ -25,17 +11,30 @@ import type { BookingPolicies } from "./payments";
 
 const ACCESS_TOKEN_COOKIE = "access_token";
 
-/**
- * Outcome of an authenticated server fetch. `unauthenticated` covers a missing
- * or expired token: the page should hand off to its client view, which can
- * refresh the session and redirect to login (ACC-10).
- */
-export type ServerFetchResult<T> =
-  | { kind: "ok"; data: T }
-  | { kind: "unauthenticated" }
-  | { kind: "not-found" };
+export interface ServerFetchOkResult<T> {
+  kind: "ok";
+  data: T;
+}
 
-/** apiFetch with the caller's access token forwarded and caching disabled. */
+export interface ServerFetchUnauthenticatedResult {
+  kind: "unauthenticated";
+}
+
+export interface ServerFetchNotFoundResult {
+  kind: "not-found";
+}
+
+export type ServerFetchResult<T> =
+  | ServerFetchOkResult<T>
+  | ServerFetchUnauthenticatedResult
+  | ServerFetchNotFoundResult;
+
+export interface GetServerFlightBookingsParams {
+  upcomingPage?: number;
+  pastPage?: number;
+  cancelledPage?: number;
+}
+
 async function serverApiFetch<T>(
   path: string,
   { headers, ...options }: ApiFetchOptions = {},
@@ -53,14 +52,17 @@ async function toResult<T>(request: () => Promise<T>): Promise<ServerFetchResult
     return { kind: "ok", data: await request() };
   } catch (error) {
     if (error instanceof ApiError) {
-      if (error.status === 401 || error.status === 403) return { kind: "unauthenticated" };
-      if (error.status === 404 || error.status === 400) return { kind: "not-found" };
+      if (error.status === 401 || error.status === 403) {
+        return { kind: "unauthenticated" };
+      }
+      if (error.status === 404 || error.status === 400) {
+        return { kind: "not-found" };
+      }
     }
     throw error;
   }
 }
 
-/** GET /api/hotel-bookings/:id for the signed-in user (HTL-20). */
 export function getServerHotelBooking(bookingId: string) {
   return toResult(() =>
     serverApiFetch<HotelReservationDetail>(
@@ -69,7 +71,6 @@ export function getServerHotelBooking(bookingId: string) {
   );
 }
 
-/** GET /api/bookings/hotel/:id/policies for the signed-in user (PAY-02). */
 export function getServerHotelBookingPolicies(bookingId: string) {
   return toResult(() =>
     serverApiFetch<BookingPolicies>(
@@ -78,27 +79,24 @@ export function getServerHotelBookingPolicies(bookingId: string) {
   );
 }
 
-/** GET /api/hotel-bookings for the signed-in user (HTL-20). */
 export function getServerHotelBookings() {
   return toResult(() =>
     serverApiFetch<HotelReservationGroupsResponse>("/hotel-bookings"),
   );
 }
 
-/** GET /api/flight-bookings for the signed-in user (FLT-25). */
-export function getServerFlightBookings(params?: {
-  upcomingPage?: number;
-  pastPage?: number;
-  cancelledPage?: number;
-}) {
+export function getServerFlightBookings(params?: GetServerFlightBookingsParams) {
+  let queryParams: ApiFetchOptions["params"];
+  if (params) {
+    queryParams = { ...params };
+  }
   return toResult(() =>
     serverApiFetch<FlightBookingListResponse>("/flight-bookings", {
-      params: params ? { ...params } : undefined,
+      params: queryParams,
     }),
   );
 }
 
-/** GET /api/flight-bookings/:id for the signed-in user (FLT-25). */
 export function getServerFlightBooking(bookingId: string) {
   return toResult(() =>
     serverApiFetch<FlightBookingItem>(

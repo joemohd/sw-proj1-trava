@@ -72,7 +72,6 @@ try {
         }))
     );
 
-    // Clean up legacy fields from older schemas if any exist
     await Country.collection.updateMany(
         {
             $or: [{ currencyId: { $exists: true } }, { timeZones: { $exists: true } }]
@@ -80,7 +79,6 @@ try {
         { $unset: { currencyId: '', timeZones: '' } }
     );
 
-    // ACC-18: Seed default administrator account idempotently
     const defaultCountry =
         (await Country.findOne({ code: 'EG' }).select('_id').lean()) ??
         (await Country.findOne({ code: 'US' }).select('_id').lean()) ??

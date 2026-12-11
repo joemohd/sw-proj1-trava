@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { getCountries, getCurrentUser, register, type CountryOption } from "@/lib/api";
 import { describeRegisterError } from "@/lib/auth/errors";
 import {
@@ -66,7 +66,6 @@ export function RegisterForm() {
         }
       })
       .catch(() => {
-        // Stay on register page when session check fails
       });
     return () => {
       active = false;
@@ -83,7 +82,9 @@ export function RegisterForm() {
     let active = true;
     getCountries()
       .then((list) => {
-        if (active) setCountries(list);
+        if (active) {
+          setCountries(list);
+        }
       })
       .catch(() => {
         if (active) {
@@ -91,7 +92,9 @@ export function RegisterForm() {
         }
       })
       .finally(() => {
-        if (active) setCountriesLoading(false);
+        if (active) {
+          setCountriesLoading(false);
+        }
       });
     return () => {
       active = false;
@@ -188,6 +191,53 @@ export function RegisterForm() {
     );
   }
 
+  let countriesRetryStatus: "pending" | "idle" = "idle";
+  let countryPlaceholder = "Select a country";
+  if (countriesError) {
+    countryPlaceholder = "Unable to load countries";
+  }
+  if (countriesLoading) {
+    countriesRetryStatus = "pending";
+    countryPlaceholder = "Loading countries…";
+  }
+
+  let submitStatus: "pending" | "idle" = "idle";
+  if (submitting) {
+    submitStatus = "pending";
+  }
+
+  let legalTitle = "Terms of Service";
+  let legalContent: ReactNode = (
+    <div className="flex flex-col gap-3">
+      <p className="m-0">
+        By creating a Trava account, you agree to provide accurate
+        traveller information and follow airline and hotel cancellation
+        policies displayed before checkout.
+      </p>
+      <p className="m-0">
+        Flight and hotel inventory holds expire after ten minutes if
+        checkout is not completed. Community posts and reviews must remain
+        respectful and authentic.
+      </p>
+    </div>
+  );
+  if (legalDialog === "privacy") {
+    legalTitle = "Privacy Policy";
+    legalContent = (
+      <div className="flex flex-col gap-3">
+        <p className="m-0">
+          Trava collects only the account, booking, and itinerary details
+          needed to deliver travel planning and reservation services.
+        </p>
+        <p className="m-0">
+          Payment details are processed securely through Stripe and raw card
+          numbers are never stored by Trava. Private itineraries and
+          bookings remain accessible only to your account.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <>
       <header className="auth-header">
@@ -208,7 +258,7 @@ export function RegisterForm() {
                 type="button"
                 variant="secondary"
                 size="sm"
-                status={countriesLoading ? "pending" : "idle"}
+                status={countriesRetryStatus}
                 pendingLabel="Retrying…"
                 onClick={retryLoadCountries}
               >
@@ -288,20 +338,16 @@ export function RegisterForm() {
         <Select
           ref={countryRef}
           label="Country of origin"
-          placeholder={
-            countriesLoading
-              ? "Loading countries…"
-              : countriesError
-                ? "Unable to load countries"
-                : "Select a country"
-          }
+          placeholder={countryPlaceholder}
           value={countryOfOriginId}
           error={fieldErrors.countryOfOriginId}
           disabled={countries.length === 0}
           options={countries.map((c) => ({ value: c.id, label: c.name }))}
           required
           onBlur={() => {
-            if (countries.length > 0) validateSingleField("countryOfOriginId");
+            if (countries.length > 0) {
+              validateSingleField("countryOfOriginId");
+            }
           }}
           onChange={(e) => {
             setCountryOfOriginId(e.target.value);
@@ -370,7 +416,7 @@ export function RegisterForm() {
           type="submit"
           variant="primary"
           fullWidth
-          status={submitting ? "pending" : "idle"}
+          status={submitStatus}
           pendingLabel="Creating account…"
         >
           Create account
@@ -380,42 +426,19 @@ export function RegisterForm() {
       <Dialog
         open={legalDialog !== null}
         onOpenChange={(open) => {
-          if (!open) setLegalDialog(null);
+          if (!open) {
+            setLegalDialog(null);
+          }
         }}
         label="Legal"
-        title={legalDialog === "privacy" ? "Privacy Policy" : "Terms of Service"}
+        title={legalTitle}
         footer={
           <Button variant="primary" onClick={() => setLegalDialog(null)}>
             Close
           </Button>
         }
       >
-        {legalDialog === "privacy" ? (
-          <div className="flex flex-col gap-3">
-            <p className="m-0">
-              Trava collects only the account, booking, and itinerary details
-              needed to deliver travel planning and reservation services.
-            </p>
-            <p className="m-0">
-              Payment details are processed securely through Stripe and raw card
-              numbers are never stored by Trava. Private itineraries and
-              bookings remain accessible only to your account.
-            </p>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3">
-            <p className="m-0">
-              By creating a Trava account, you agree to provide accurate
-              traveller information and follow airline and hotel cancellation
-              policies displayed before checkout.
-            </p>
-            <p className="m-0">
-              Flight and hotel inventory holds expire after ten minutes if
-              checkout is not completed. Community posts and reviews must remain
-              respectful and authentic.
-            </p>
-          </div>
-        )}
+        {legalContent}
       </Dialog>
     </>
   );

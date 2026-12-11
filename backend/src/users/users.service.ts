@@ -31,52 +31,70 @@ export class UsersService {
     @InjectConnection() private readonly connection: Connection,
   ) {}
 
-  // ACC-11: ownership comes from the authenticated user, never a request parameter.
   async me(user: AuthenticatedUser): Promise<MyProfileDto> {
     const record = await this.userModel.findById(user.id).lean<UserRecord>().exec();
-    if (!record) throw new UnauthorizedException('Account no longer exists.');
+    if (!record) {
+      throw new UnauthorizedException('Account no longer exists.');
+    }
     return this.toMyProfile(record);
   }
 
-  // ACC-09
   async updateMe(user: AuthenticatedUser, dto: UpdateProfileDto): Promise<MyProfileDto> {
     const fields: Partial<User> = {};
-    if (dto.fullName !== undefined) fields.fullName = dto.fullName;
-    if (dto.phoneNumber !== undefined) fields.phoneNumber = dto.phoneNumber;
+    if (dto.fullName !== undefined) {
+      fields.fullName = dto.fullName;
+    }
+    if (dto.phoneNumber !== undefined) {
+      fields.phoneNumber = dto.phoneNumber;
+    }
     if (dto.preferredCurrency !== undefined) {
       const currencyExists = await this.currencyModel.exists({ currency: dto.preferredCurrency }).exec();
-      if (!currencyExists) throw new BadRequestException('preferredCurrency does not match a known currency.');
+      if (!currencyExists) {
+        throw new BadRequestException('preferredCurrency does not match a known currency.');
+      }
       fields.preferredCurrency = dto.preferredCurrency;
     }
-    if (Object.keys(fields).length === 0) throw new BadRequestException('Provide at least one profile field to update.');
+    if (Object.keys(fields).length === 0) {
+      throw new BadRequestException('Provide at least one profile field to update.');
+    }
 
     const updated = await this.userModel
       .findByIdAndUpdate(user.id, { $set: fields }, { returnDocument: 'after', runValidators: true })
       .lean<UserRecord>()
       .exec();
-    if (!updated) throw new UnauthorizedException('Account no longer exists.');
+    if (!updated) {
+      throw new UnauthorizedException('Account no longer exists.');
+    }
     return this.toMyProfile(updated);
   }
 
-  // ACC-12: all account/content/session changes commit together.
   async deactivateMe(user: AuthenticatedUser, dto: DeactivateAccountDto): Promise<MessageResponseDto> {
-    if (user.role !== UserRole.USER) throw new ForbiddenException('Only registered users can deactivate their account.');
-    if (dto.confirm !== true) throw new BadRequestException('Account deactivation must be confirmed.');
+    if (user.role !== UserRole.USER) {
+      throw new ForbiddenException('Only registered users can deactivate their account.');
+    }
+    if (dto.confirm !== true) {
+      throw new BadRequestException('Account deactivation must be confirmed.');
+    }
 
     return this.connection.transaction(async (session) => {
       const userId = new Types.ObjectId(user.id);
       const record = await this.userModel.findById(userId).session(session).lean<UserRecord>().exec();
-      if (!record) throw new UnauthorizedException('Account no longer exists.');
-      if (record.role !== UserRole.USER) throw new ForbiddenException('Only registered users can deactivate their account.');
+      if (!record) {
+        throw new UnauthorizedException('Account no longer exists.');
+      }
+      if (record.role !== UserRole.USER) {
+        throw new ForbiddenException('Only registered users can deactivate their account.');
+      }
 
       const now = new Date();
-      // Include stays already in progress, until their checkout date.
       const hotelBooking = await this.hotelBookingModel.exists({
         userId,
         status: BookingStatus.CONFIRMED,
         $expr: { $gt: [{ $dateAdd: { startDate: '$startDate', unit: 'day', amount: '$nightsCount' } }, now] },
       }).session(session).exec();
-      if (hotelBooking) throw new ConflictException('Cannot deactivate an account with upcoming confirmed bookings.');
+      if (hotelBooking) {
+        throw new ConflictException('Cannot deactivate an account with upcoming confirmed bookings.');
+      }
 
       const flightBookings = await this.flightBookingModel.aggregate([
         { $match: { userId, status: BookingStatus.CONFIRMED } },
@@ -85,10 +103,11 @@ export class UsersService {
         { $limit: 1 },
         { $project: { _id: 1 } },
       ]).session(session).exec();
-      if (flightBookings.length) throw new ConflictException('Cannot deactivate an account with upcoming confirmed bookings.');
+      if (flightBookings.length) {
+        throw new ConflictException('Cannot deactivate an account with upcoming confirmed bookings.');
+      }
 
       await this.userModel.updateOne({ _id: userId }, {
-        // Retained comments and booking reviews still reference this account and display its anonymized name.
         $set: { status: UserActivityStatus.INACTIVE, fullName: 'Deleted user', profileImageUrl: '' },
         $inc: { sessionVersion: 1 },
       }, { session }).exec();

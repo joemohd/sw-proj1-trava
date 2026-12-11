@@ -18,6 +18,10 @@ const query = (result: unknown) => ({
 });
 const session = { id: 'test-session' };
 
+interface MockConnection {
+  transaction: ReturnType<typeof vi.fn>;
+}
+
 describe('UsersService (ACC-09, ACC-11, ACC-12)', () => {
   let service: UsersService;
   let userModel: Record<string, ReturnType<typeof vi.fn>>;
@@ -28,7 +32,7 @@ describe('UsersService (ACC-09, ACC-11, ACC-12)', () => {
   let itineraryModel: Record<string, ReturnType<typeof vi.fn>>;
   let resetModel: Record<string, ReturnType<typeof vi.fn>>;
   let refreshModel: Record<string, ReturnType<typeof vi.fn>>;
-  let connection: { transaction: ReturnType<typeof vi.fn> };
+  let connection: MockConnection;
 
   beforeEach(() => {
     userModel = {

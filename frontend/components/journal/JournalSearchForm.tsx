@@ -9,10 +9,6 @@ export interface JournalSearchFormProps {
   activeTag?: string;
 }
 
-/**
- * URL-driven GET search form for `/journal` (BLG-09).
- * Preserves any active tag filter as a hidden input and shows a clearable tag chip.
- */
 export function JournalSearchForm({
   initialQuery = "",
   activeTag = "",
@@ -75,7 +71,6 @@ export function JournalSearchForm({
             </span>
           )}
 
-          {/* BLG-09: communicate engagement-based search ranking */}
           {initialQuery && (
             <p className="journal-ranking-note">
               Ranked by engagement — likes and comments, newest first on ties

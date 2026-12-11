@@ -9,8 +9,12 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
+interface MyItineraryRouteParams {
+  id: string;
+}
+
 interface MyItineraryPageProps {
-  params: Promise<{ id: string }>;
+  params: Promise<MyItineraryRouteParams>;
 }
 
 async function DossierParamsBridge({ params }: MyItineraryPageProps) {

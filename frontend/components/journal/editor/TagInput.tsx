@@ -18,11 +18,6 @@ export interface TagInputProps {
   disabled?: boolean;
 }
 
-/**
- * Accessible chip input for post tags (BLG-08, GEN-02).
- * Normalises tags to trimmed lowercase, enforces max length, deduplicates
- * case-insensitively, and caps at POST_MAX_TAGS.
- */
 export function TagInput({
   inputRef,
   tags,
@@ -46,7 +41,9 @@ export function TagInput({
 
     for (const piece of pieces) {
       const normalized = piece.trim().toLowerCase();
-      if (!normalized) continue;
+      if (!normalized) {
+        continue;
+      }
 
       if (normalized.length > TAG_MAX_LENGTH) {
         firstError ??= `Tags can be at most ${TAG_MAX_LENGTH} characters.`;
@@ -98,14 +95,20 @@ export function TagInput({
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     const value = event.target.value;
-    if (error) setError(undefined);
+    if (error) {
+      setError(undefined);
+    }
 
     if (value.includes(",")) {
       const parts = value.split(",");
       const remainder = parts.pop() ?? "";
       const toCommit = parts.join(",");
       const ok = tryAddTags(toCommit);
-      setDraft(ok ? remainder : value.replace(/,+$/, ""));
+      if (ok) {
+        setDraft(remainder);
+      } else {
+        setDraft(value.replace(/,+$/, ""));
+      }
       return;
     }
 
@@ -124,14 +127,33 @@ export function TagInput({
   };
 
   const handleRemove = (tagToRemove: string) => {
-    if (disabled) return;
+    if (disabled) {
+      return;
+    }
     onChange(tags.filter((t) => t !== tagToRemove));
     setError(undefined);
   };
 
-  const hint = atCap
-    ? `Maximum of ${POST_MAX_TAGS} tags reached. Remove a tag to add another.`
-    : `Press Enter or comma to add. Up to ${POST_MAX_TAGS} tags, ${TAG_MAX_LENGTH} characters each.`;
+  let hint: string;
+  if (atCap) {
+    hint = `Maximum of ${POST_MAX_TAGS} tags reached. Remove a tag to add another.`;
+  } else {
+    hint = `Press Enter or comma to add. Up to ${POST_MAX_TAGS} tags, ${TAG_MAX_LENGTH} characters each.`;
+  }
+
+  let inputPlaceholder: string;
+  if (atCap) {
+    inputPlaceholder = "Tag limit reached";
+  } else {
+    inputPlaceholder = "Add a tag";
+  }
+
+  let ariaInvalid: "true" | undefined;
+  let describedByErrorId: string | undefined;
+  if (error) {
+    ariaInvalid = "true";
+    describedByErrorId = errorId;
+  }
 
   return (
     <FormField
@@ -172,9 +194,9 @@ export function TagInput({
           className="je-tag-input"
           value={draft}
           disabled={isInputDisabled}
-          placeholder={atCap ? "Tag limit reached" : "Add a tag"}
-          aria-invalid={error ? "true" : undefined}
-          aria-describedby={cn(hintId, error ? errorId : undefined) || undefined}
+          placeholder={inputPlaceholder}
+          aria-invalid={ariaInvalid}
+          aria-describedby={cn(hintId, describedByErrorId) || undefined}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           onBlur={handleBlur}

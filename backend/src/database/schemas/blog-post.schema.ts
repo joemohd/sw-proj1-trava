@@ -52,7 +52,6 @@ export class BlogPost {
     })
     body: string;
 
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: User.name,
@@ -61,7 +60,6 @@ export class BlogPost {
     })
     userId: Types.ObjectId;
 
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: [Types.ObjectId],
         ref: Tag.name,
@@ -79,7 +77,6 @@ export class BlogPost {
     })
     tagIds: Types.ObjectId[];
 
-    // TODO: Enforce security measures later to make sure that the image URLs only come from our account on whatever cloud storage service we will use
     @Prop({
         type: [String],
         default: [],
@@ -117,7 +114,6 @@ export class BlogPost {
     })
     status: PostStatus;
 
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: Itinerary.name,
@@ -133,7 +129,6 @@ export class BlogPost {
     minimize: true
 })
 export class PostLike {
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: User.name,
@@ -141,7 +136,6 @@ export class PostLike {
     })
     userId: Types.ObjectId;
 
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: BlogPost.name,

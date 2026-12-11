@@ -2,7 +2,12 @@
 
 import { Badge, type BadgeTone } from "@/components/ui";
 
-const STATUS_MAP: Record<string, { label: string; tone: BadgeTone }> = {
+interface StatusBadgeConfig {
+  label: string;
+  tone: BadgeTone;
+}
+
+const STATUS_MAP: Record<string, StatusBadgeConfig> = {
   active: { label: "Active", tone: "success" },
   confirmed: { label: "Confirmed", tone: "success" },
   completed: { label: "Completed", tone: "accent" },
@@ -24,7 +29,11 @@ const STATUS_MAP: Record<string, { label: string; tone: BadgeTone }> = {
   blocked: { label: "Blocked", tone: "warning" },
 };
 
-export function StatusBadge({ status }: { status: string }) {
+export interface StatusBadgeProps {
+  status: string;
+}
+
+export function StatusBadge({ status }: StatusBadgeProps) {
   const key = status.trim().toLowerCase();
   const mapped = STATUS_MAP[key] ?? { label: status, tone: "accent" as const };
   return <Badge tone={mapped.tone}>{mapped.label}</Badge>;

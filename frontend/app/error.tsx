@@ -3,12 +3,16 @@
 import { BackButton, Button, StatusPageShell } from "@/components/ui";
 import { ROUTES } from "@/lib/routes";
 
-export default function GlobalError({
-  reset,
-}: {
-  error: Error & { digest?: string };
+interface GlobalErrorWithDigest extends Error {
+  digest?: string;
+}
+
+interface GlobalErrorProps {
+  error: GlobalErrorWithDigest;
   reset: () => void;
-}) {
+}
+
+export default function GlobalError({ reset }: GlobalErrorProps) {
   return (
     <StatusPageShell
       label="Something went wrong"

@@ -127,7 +127,6 @@ describe('Section 5: Flight Bookings Endpoints', () => {
         .send({ ...validBookingBody, passengers: [{ ...validPassenger, extraBagWeights: [101] }] })
         .expect(400);
 
-      // Extreme accepted: 2 segments, 9 passengers with 20-char passports and max extraBagWeight=100
       await request(harness.app.getHttpServer())
         .post('/api/flight-bookings')
         .set('Cookie', cookie)

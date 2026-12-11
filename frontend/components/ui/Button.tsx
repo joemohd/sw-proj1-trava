@@ -33,28 +33,17 @@ export interface ButtonProps
   extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> {
   variant?: ButtonVariant;
   size?: ButtonSize;
-  /** Use `on-dark` over photography or dark surfaces for WCAG-safe inverted contrast. */
   tone?: ButtonTone;
   fullWidth?: boolean;
-  /** Controlled status for grid-locked zero-CLS transitions. */
   status?: ButtonStatus;
-  /** Label displayed in the `pending` layer (shown only after the 400ms Doherty threshold). */
   pendingLabel?: string;
-  /** Label displayed in the `done` layer. */
   doneLabel?: string;
-  /** Show the checkmark SVG in the `done` state (default true). */
   showDoneCheck?: boolean;
-  /** Milliseconds to hold the `done` state before returning to `idle` when using async `onClick`. */
   doneDurationMs?: number;
-  /** Supports synchronous or Promise-returning handlers for automatic Doherty-threshold lifecycle. */
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void | Promise<unknown>;
   children: ReactNode;
 }
 
-/**
- * Canonical Trava Button with 5 variants, 2 sizes (44px Fitts's Law hit-target floor),
- * and optional grid-stacked zero-CLS stateful lifecycle (idle -> pending >400ms -> done).
- */
 export function Button({
   variant = "primary",
   size = "md",
@@ -82,8 +71,12 @@ export function Button({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (dohertyTimerRef.current !== null) window.clearTimeout(dohertyTimerRef.current);
-      if (resetTimerRef.current !== null) window.clearTimeout(resetTimerRef.current);
+      if (dohertyTimerRef.current !== null) {
+        window.clearTimeout(dohertyTimerRef.current);
+      }
+      if (resetTimerRef.current !== null) {
+        window.clearTimeout(resetTimerRef.current);
+      }
     };
   }, []);
 
@@ -98,7 +91,9 @@ export function Button({
 
   const handleClick = useCallback(
     async (event: MouseEvent<HTMLButtonElement>) => {
-      if (disabled || isLocked || !onClick) return;
+      if (disabled || isLocked || !onClick) {
+        return;
+      }
 
       const result = onClick(event);
       if (
@@ -112,7 +107,9 @@ export function Button({
       setIsBusy(true);
       if (pendingLabel) {
         dohertyTimerRef.current = window.setTimeout(() => {
-          if (mountedRef.current) setInternalStatus("pending");
+          if (mountedRef.current) {
+            setInternalStatus("pending");
+          }
         }, DESIGN_TOKENS.DOHERTY_THRESHOLD_MS);
       }
 
@@ -122,7 +119,9 @@ export function Button({
           window.clearTimeout(dohertyTimerRef.current);
           dohertyTimerRef.current = null;
         }
-        if (!mountedRef.current) return;
+        if (!mountedRef.current) {
+          return;
+        }
 
         if (doneLabel) {
           setInternalStatus("done");
@@ -151,13 +150,72 @@ export function Button({
     [controlledStatus, disabled, doneDurationMs, doneLabel, isLocked, isStateful, onClick, pendingLabel],
   );
 
+  let ariaDisabled: "true" | undefined;
+  if (isLocked) {
+    ariaDisabled = "true";
+  }
+
+  let ariaBusy: "true" | undefined;
+  if (activeStatus === "pending" || (isBusy && activeStatus !== "done")) {
+    ariaBusy = "true";
+  }
+
+  let dataState: ButtonStatus | undefined;
+  if (isStateful) {
+    dataState = activeStatus;
+  }
+
+  let buttonContent: ReactNode = children;
+  if (isStateful) {
+    let idleAriaHidden: "true" | undefined;
+    if (activeStatus !== "idle") {
+      idleAriaHidden = "true";
+    }
+    let pendingAriaHidden: "true" | undefined;
+    if (activeStatus !== "pending") {
+      pendingAriaHidden = "true";
+    }
+    let doneAriaHidden: "true" | undefined;
+    if (activeStatus !== "done") {
+      doneAriaHidden = "true";
+    }
+    buttonContent = (
+      <>
+        <span
+          className="btn-layer is-idle"
+          aria-hidden={idleAriaHidden}
+        >
+          {children}
+        </span>
+        {pendingLabel && (
+          <span
+            className="btn-layer is-pending"
+            aria-hidden={pendingAriaHidden}
+          >
+            <Spinner />
+            {pendingLabel}
+          </span>
+        )}
+        {doneLabel && (
+          <span
+            className="btn-layer is-done"
+            aria-hidden={doneAriaHidden}
+          >
+            {showDoneCheck && <CheckIcon className="btn-check" />}
+            {doneLabel}
+          </span>
+        )}
+      </>
+    );
+  }
+
   return (
     <button
       type={type}
       disabled={disabled}
-      aria-disabled={isLocked ? "true" : undefined}
-      aria-busy={activeStatus === "pending" || (isBusy && activeStatus !== "done") ? "true" : undefined}
-      data-state={isStateful ? activeStatus : undefined}
+      aria-disabled={ariaDisabled}
+      aria-busy={ariaBusy}
+      data-state={dataState}
       onClick={handleClick}
       className={cn(
         "btn",
@@ -170,36 +228,7 @@ export function Button({
       )}
       {...props}
     >
-      {isStateful ? (
-        <>
-          <span
-            className="btn-layer is-idle"
-            aria-hidden={activeStatus !== "idle" ? "true" : undefined}
-          >
-            {children}
-          </span>
-          {pendingLabel && (
-            <span
-              className="btn-layer is-pending"
-              aria-hidden={activeStatus !== "pending" ? "true" : undefined}
-            >
-              <Spinner />
-              {pendingLabel}
-            </span>
-          )}
-          {doneLabel && (
-            <span
-              className="btn-layer is-done"
-              aria-hidden={activeStatus !== "done" ? "true" : undefined}
-            >
-              {showDoneCheck && <CheckIcon className="btn-check" />}
-              {doneLabel}
-            </span>
-          )}
-        </>
-      ) : (
-        children
-      )}
+      {buttonContent}
     </button>
   );
 }
@@ -209,17 +238,12 @@ export interface ButtonLinkProps
     Omit<AnchorHTMLAttributes<HTMLAnchorElement>, keyof LinkProps> {
   variant?: Exclude<ButtonVariant, "icon">;
   size?: ButtonSize;
-  /** Use `on-dark` over photography or dark surfaces for WCAG-safe inverted contrast. */
   tone?: ButtonTone;
   fullWidth?: boolean;
-  /** Render a native `<a>` instead of `next/link` (e.g. for API file downloads). */
   native?: boolean;
   children: ReactNode;
 }
 
-/**
- * Semantic Next.js navigation link (or native download anchor) styled identically to `Button`.
- */
 export function ButtonLink({
   variant = "primary",
   size = "md",
@@ -256,9 +280,15 @@ export function ButtonLink({
     void _passHref;
     void _prefetch;
     void _locale;
+    let resolvedHref: string;
+    if (typeof href === "string") {
+      resolvedHref = href;
+    } else {
+      resolvedHref = String(href);
+    }
     return (
       <a
-        href={typeof href === "string" ? href : String(href)}
+        href={resolvedHref}
         className={classes}
         {...anchorProps}
       >
@@ -279,15 +309,11 @@ interface IconToggleButtonProps
   pressed?: boolean;
   defaultPressed?: boolean;
   onPressedChange?: (pressed: boolean) => void;
-  /** Use `card-nested` inside stretched-link cards to elevate above the card anchor (`z-index: 2`). */
   surface?: "standalone" | "card-nested";
   "aria-label": string;
   children: ReactNode;
 }
 
-/**
- * Stateful toggle icon button (e.g. bookmark, like) using `aria-pressed`.
- */
 function IconToggleButton({
   pressed: controlledPressed,
   defaultPressed = false,
@@ -313,13 +339,18 @@ function IconToggleButton({
     onClick?.(event);
   };
 
+  let surfaceClass = "btn btn-icon";
+  if (surface === "card-nested") {
+    surfaceClass = "card-nested-action";
+  }
+
   return (
     <button
       type="button"
       aria-pressed={isPressed}
       onClick={handleClick}
       className={cn(
-        surface === "card-nested" ? "card-nested-action" : "btn btn-icon",
+        surfaceClass,
         className,
       )}
       {...props}
@@ -331,22 +362,21 @@ function IconToggleButton({
 
 type LinkButtonTone = ButtonTone | "quiet";
 
-export type LinkButtonProps =
-  | ({
-      href: LinkProps["href"];
-      tone?: LinkButtonTone;
-      className?: string;
-      children: ReactNode;
-    } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href">)
-  | ({
-      href?: undefined;
-      tone?: LinkButtonTone;
-    } & ButtonHTMLAttributes<HTMLButtonElement>);
+interface LinkButtonAnchorProps
+  extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> {
+  href: LinkProps["href"];
+  tone?: LinkButtonTone;
+  className?: string;
+  children: ReactNode;
+}
 
-/**
- * Inline editorial link-styled action (`.link-btn`) with 44px expanded hit target.
- * Renders `<Link>` when `href` is provided, otherwise `<button>`.
- */
+interface LinkButtonElementProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  href?: undefined;
+  tone?: LinkButtonTone;
+}
+
+export type LinkButtonProps = LinkButtonAnchorProps | LinkButtonElementProps;
+
 export function LinkButton(props: LinkButtonProps) {
   if ("href" in props && props.href !== undefined) {
     const { href, tone = "default", className, children, ...rest } = props;

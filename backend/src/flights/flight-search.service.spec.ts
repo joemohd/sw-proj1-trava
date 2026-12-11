@@ -4,6 +4,10 @@ import { CabinType, FlightStatus, SeatAvailability, SeatType } from '../database
 import { ProviderStatus } from '../database/schemas/provider.schema.js';
 import { FlightSearchService } from './flight-search.service.js';
 
+interface MockFlightBookingsService {
+  expireOverdueHolds: ReturnType<typeof vi.fn>;
+}
+
 const chainQuery = (result: unknown) => {
   const q: Record<string, ReturnType<typeof vi.fn>> = {
     exec: vi.fn().mockResolvedValue(result),
@@ -29,7 +33,7 @@ describe('FlightSearchService (FLT-11, FLT-12, FLT-15)', () => {
   let airlineModel: Record<string, ReturnType<typeof vi.fn>>;
   let airportModel: Record<string, ReturnType<typeof vi.fn>>;
   let cityModel: Record<string, ReturnType<typeof vi.fn>>;
-  let flightBookingsService: { expireOverdueHolds: ReturnType<typeof vi.fn> };
+  let flightBookingsService: MockFlightBookingsService;
   let service: FlightSearchService;
 
   const makeSeats = (available: number, booked = 0, held = 0) => [
@@ -58,15 +62,15 @@ describe('FlightSearchService (FLT-11, FLT-12, FLT-15)', () => {
     airlineId,
     number: '777',
     status: FlightStatus.SCHEDULED,
-    departure: { airportId: caiId, timestamp: new Date('2026-12-01T08:00:00Z') }, // 10:00 Cairo
-    arrival: { airportId: lhrId, timestamp: new Date('2026-12-01T13:30:00Z') }, // 330 min
+    departure: { airportId: caiId, timestamp: new Date('2026-12-01T08:00:00Z') },
+    arrival: { airportId: lhrId, timestamp: new Date('2026-12-01T13:30:00Z') },
     maxBagWeight: 32,
     cabins: [
       {
         name: CabinType.ECONOMY,
         seatPrice: 30000,
         freeBagWeight: 23,
-        seats: makeSeats(3, 1, 1), // 3 available out of 5
+        seats: makeSeats(3, 1, 1),
       },
       {
         name: CabinType.BUSINESS,
@@ -82,8 +86,8 @@ describe('FlightSearchService (FLT-11, FLT-12, FLT-15)', () => {
     airlineId,
     number: '779',
     status: FlightStatus.SCHEDULED,
-    departure: { airportId: caiId, timestamp: new Date('2026-12-01T12:00:00Z') }, // 14:00 Cairo
-    arrival: { airportId: lhrId, timestamp: new Date('2026-12-01T16:45:00Z') }, // 285 min
+    departure: { airportId: caiId, timestamp: new Date('2026-12-01T12:00:00Z') },
+    arrival: { airportId: lhrId, timestamp: new Date('2026-12-01T16:45:00Z') },
     maxBagWeight: 32,
     cabins: [
       {
@@ -191,7 +195,6 @@ describe('FlightSearchService (FLT-11, FLT-12, FLT-15)', () => {
   });
 
   it('searches one-way flights using departure airport local day bounds and calculates passenger fares (FLT-11, FLT-12)', async () => {
-    // 2 adults, 1 child (3 seats required), 1 infant (0 seats, 10% fare)
     const res = await service.search({
       departureAirportId: caiId.toString(),
       arrivalAirportId: lhrId.toString(),
@@ -204,7 +207,6 @@ describe('FlightSearchService (FLT-11, FLT-12, FLT-15)', () => {
     });
 
     expect(flightBookingsService.expireOverdueHolds).toHaveBeenCalledTimes(1);
-    // Cairo is UTC+2 on 2026-12-01 -> [2026-11-30T22:00:00Z, 2026-12-01T22:00:00Z)
     expect(flightModel.find).toHaveBeenCalledWith(
       expect.objectContaining({
         status: FlightStatus.SCHEDULED,
@@ -219,7 +221,6 @@ describe('FlightSearchService (FLT-11, FLT-12, FLT-15)', () => {
     expect(res.tripType).toBe('one-way');
     expect(res.passengers).toEqual({ adults: 2, children: 1, infants: 1, seatsRequired: 3 });
     expect(res.outbound.total).toBe(2);
-    // Business cabin on outboundFlight only had 2 available seats (< 3 required), so only Economy qualifies
     expect(res.outbound.items[0].cabins).toEqual([
       {
         name: CabinType.ECONOMY,
@@ -227,7 +228,6 @@ describe('FlightSearchService (FLT-11, FLT-12, FLT-15)', () => {
         freeBagWeight: 23,
         seatCount: 5,
         availableSeats: 3,
-        // 3 seated * 30000 + 1 infant * 3000 = 93000
         totalFare: 93000,
       },
     ]);

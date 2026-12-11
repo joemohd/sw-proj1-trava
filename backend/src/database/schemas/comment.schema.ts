@@ -19,7 +19,6 @@ export class Comment {
     })
     text: string;
 
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: BlogPost.name,
@@ -28,7 +27,6 @@ export class Comment {
     })
     postId: Types.ObjectId;
 
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: User.name,
@@ -37,7 +35,6 @@ export class Comment {
     })
     userId: Types.ObjectId;
 
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: Comment.name,
@@ -46,7 +43,6 @@ export class Comment {
     })
     parentCommentId: Types.ObjectId | null;
 
-    // GEN-10: hidden comments stay visible only to their author and admins
     @Prop({
         type: Boolean,
         default: false

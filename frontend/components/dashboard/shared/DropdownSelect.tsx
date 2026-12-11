@@ -4,12 +4,16 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import { CheckIcon, FormField, type SelectOption } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { supportsAnchoredPopover, toAnchorName } from "@/lib/css-features";
 
 export interface DropdownSelectProps {
   id?: string;
@@ -26,11 +30,6 @@ export interface DropdownSelectProps {
   fieldClassName?: string;
 }
 
-/**
- * Trava-branded editorial dropdown select replacing native OS `<select>` menus.
- * Built on canonical `.input`, `.ui-popover-menu`, and `.popover-menu-item` styles
- * with full keyboard navigation (`ArrowUp/Down/Home/End/Enter/Escape`).
- */
 export function DropdownSelect({
   id: providedId,
   label,
@@ -48,19 +47,26 @@ export function DropdownSelect({
   const generatedId = useId();
   const triggerId = providedId ?? generatedId;
   const listboxId = `${triggerId}-listbox`;
-  const hintId = hint ? `${triggerId}-hint` : undefined;
+  const anchorStyle = { "--popover-anchor": toAnchorName("dd", triggerId) } as CSSProperties;
+  let hintId: string | undefined;
+  if (hint) {
+    hintId = `${triggerId}-hint`;
+  }
   const errorId = `${triggerId}-error`;
 
   const anchorRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const wasOpenOnPointerDownRef = useRef(false);
 
   const [isOpen, setIsOpen] = useState(false);
 
   const selectedOption = options.find((opt) => opt.value === value);
 
   const getOptionButtons = useCallback(() => {
-    if (!listRef.current) return [];
+    if (!listRef.current) {
+      return [];
+    }
     return Array.from(
       listRef.current.querySelectorAll<HTMLButtonElement>(
         '[role="option"]:not(:disabled)',
@@ -70,12 +76,16 @@ export function DropdownSelect({
 
   const closeMenu = useCallback((restoreFocus = false) => {
     setIsOpen(false);
-    if (restoreFocus) triggerRef.current?.focus();
+    if (restoreFocus) {
+      triggerRef.current?.focus();
+    }
   }, []);
 
   const openMenu = useCallback(
     (focusSelected = false) => {
-      if (disabled) return;
+      if (disabled) {
+        return;
+      }
       setIsOpen(true);
       if (focusSelected) {
         window.requestAnimationFrame(() => {
@@ -90,8 +100,23 @@ export function DropdownSelect({
     [disabled, getOptionButtons],
   );
 
+  const nativePopover = isOpen && supportsAnchoredPopover();
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!isOpen || !list || !nativePopover) {
+      return;
+    }
+    try {
+      list.showPopover();
+    } catch {
+    }
+  }, [isOpen, nativePopover]);
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || nativePopover) {
+      return;
+    }
     const handlePointerDown = (event: PointerEvent) => {
       if (
         anchorRef.current &&
@@ -102,7 +127,7 @@ export function DropdownSelect({
     };
     document.addEventListener("pointerdown", handlePointerDown);
     return () => document.removeEventListener("pointerdown", handlePointerDown);
-  }, [closeMenu, isOpen]);
+  }, [closeMenu, isOpen, nativePopover]);
 
   const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (
@@ -121,7 +146,9 @@ export function DropdownSelect({
 
   const handleListKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
     const items = getOptionButtons();
-    if (items.length === 0) return;
+    if (items.length === 0) {
+      return;
+    }
     const idx = items.indexOf(document.activeElement as HTMLButtonElement);
 
     if (event.key === "ArrowDown") {
@@ -144,8 +171,52 @@ export function DropdownSelect({
     }
   };
 
-  const describedBy =
-    cn(hintId, error ? errorId : undefined) || undefined;
+  let activeErrorId: string | undefined;
+  if (error) {
+    activeErrorId = errorId;
+  }
+  const describedBy = cn(hintId, activeErrorId) || undefined;
+
+  let triggerLabel = placeholder;
+  if (selectedOption) {
+    triggerLabel = selectedOption.label;
+  }
+
+  let popoverAttr: "auto" | undefined;
+  if (nativePopover) {
+    popoverAttr = "auto";
+  }
+
+  let listContent: ReactNode;
+  if (options.length === 0) {
+    listContent = (
+      <li className="px-4 py-3 text-xs text-text-muted">
+        No options available
+      </li>
+    );
+  } else {
+    listContent = options.map((opt) => {
+      const isSelected = opt.value === value;
+      return (
+        <li key={opt.value} role="none">
+          <button
+            type="button"
+            role="option"
+            aria-selected={isSelected}
+            disabled={opt.disabled}
+            className="popover-menu-item role-dropdown-item"
+            onClick={() => {
+              onChange(opt.value);
+              closeMenu(true);
+            }}
+          >
+            <span className="truncate">{opt.label}</span>
+            {isSelected && <CheckIcon size={14} />}
+          </button>
+        </li>
+      );
+    });
+  }
 
   const control = (
     <div ref={anchorRef} className={cn("role-dropdown-anchor", className)}>
@@ -154,11 +225,27 @@ export function DropdownSelect({
         id={triggerId}
         type="button"
         disabled={disabled}
+        style={anchorStyle}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-controls={listboxId}
         aria-describedby={describedBy}
-        onClick={() => (isOpen ? closeMenu(false) : openMenu(true))}
+        onPointerDown={() => {
+          wasOpenOnPointerDownRef.current = isOpen;
+        }}
+        onClick={() => {
+          if (wasOpenOnPointerDownRef.current) {
+            wasOpenOnPointerDownRef.current = false;
+            closeMenu(false);
+            return;
+          }
+          if (isOpen) {
+            closeMenu(false);
+          }
+          else {
+            openMenu(true);
+          }
+        }}
         onKeyDown={handleTriggerKeyDown}
         className={cn(
           "input role-dropdown-trigger",
@@ -167,7 +254,7 @@ export function DropdownSelect({
         )}
       >
         <span className="truncate">
-          {selectedOption ? selectedOption.label : placeholder}
+          {triggerLabel}
         </span>
         <span className="role-dropdown-chevron" aria-hidden="true">
           ▾
@@ -181,45 +268,28 @@ export function DropdownSelect({
           role="listbox"
           aria-labelledby={triggerId}
           data-open="true"
+          popover={popoverAttr}
+          style={anchorStyle}
+          onToggle={(event) => {
+            if ((event.nativeEvent as ToggleEvent).newState === "closed") {
+              setIsOpen(false);
+            }
+          }}
           onKeyDown={handleListKeyDown}
           className={cn(
             "ui-popover-menu role-dropdown-menu",
             align === "end" && "is-align-end",
           )}
         >
-          {options.length === 0 ? (
-            <li className="px-4 py-3 text-xs text-text-muted">
-              No options available
-            </li>
-          ) : (
-            options.map((opt) => {
-              const isSelected = opt.value === value;
-              return (
-                <li key={opt.value} role="none">
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    disabled={opt.disabled}
-                    className="popover-menu-item role-dropdown-item"
-                    onClick={() => {
-                      onChange(opt.value);
-                      closeMenu(true);
-                    }}
-                  >
-                    <span className="truncate">{opt.label}</span>
-                    {isSelected && <CheckIcon size={14} />}
-                  </button>
-                </li>
-              );
-            })
-          )}
+          {listContent}
         </ul>
       )}
     </div>
   );
 
-  if (!label) return control;
+  if (!label) {
+    return control;
+  }
 
   return (
     <FormField

@@ -5,7 +5,6 @@ import { ItinerariesService } from './itineraries.service.js';
 import { buildItineraryPdf, pdfFileName } from './itinerary-pdf.js';
 import { ItineraryPresenter } from './itinerary-presenter.service.js';
 
-/** ITN-28: export one of the user's itineraries as a downloadable / printable PDF. */
 @Injectable()
 export class ItineraryPdfService {
   constructor(
@@ -18,7 +17,6 @@ export class ItineraryPdfService {
     const itinerary = await this.itineraries.findOwned(userId, itineraryId);
     const detail = await this.presenter.detail(itinerary);
 
-    // The PDF is still produced when exchange rates are unavailable; it then says so instead of a total
     let budget: BudgetSummaryDto | null = null;
     try {
       budget = await this.budgetSummary.summarize(
@@ -26,7 +24,9 @@ export class ItineraryPdfService {
         await this.budgetSummary.resolveCurrency(undefined, userId),
       );
     } catch (error) {
-      if (!(error instanceof HttpException)) throw error;
+      if (!(error instanceof HttpException)) {
+        throw error;
+      }
     }
 
     const pdf = await buildItineraryPdf(detail, budget);

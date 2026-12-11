@@ -32,12 +32,53 @@ import type {
   ReviewResponseDto,
 } from './dto/hotel-booking-response.dto.js';
 
-type BookingDoc = HydratedDocument<HotelBooking> & { _id: Types.ObjectId };
+interface WithObjectId {
+  _id: Types.ObjectId;
+}
+type BookingDoc = HydratedDocument<HotelBooking> & WithObjectId;
 type Group = 'pendingPayment' | 'upcoming' | 'past' | 'cancelled';
-type HotelRecord = Hotel & { _id: Types.ObjectId };
-type RoomInfo = { number: number | null; type: string | null };
-/** Hotels and room numbers/types for a set of bookings, resolved in one pass. */
-type BookingContext = { hotelsByRoom: Map<string, HotelRecord>; roomInfo: Map<string, RoomInfo> };
+interface HotelRecord extends Hotel {
+  _id: Types.ObjectId;
+}
+interface RoomInfo {
+  number: number | null;
+  type: string | null;
+}
+interface BookingContext {
+  hotelsByRoom: Map<string, HotelRecord>;
+  roomInfo: Map<string, RoomInfo>;
+}
+interface MaybeObjectId {
+  _id?: Types.ObjectId;
+}
+interface RoomHotelIdRecord {
+  hotelId: Types.ObjectId;
+}
+interface RoomContextRecord {
+  _id: Types.ObjectId;
+  hotelId: Types.ObjectId;
+  number?: number;
+  roomTypeId?: Types.ObjectId;
+}
+interface RoomTypeNameRecord {
+  _id: Types.ObjectId;
+  name: string;
+}
+interface ReviewRating {
+  rating: number;
+}
+interface BookingReviewRatingRecord {
+  review: ReviewRating | null;
+}
+interface HotelSummaryInfo {
+  id: string;
+  name: string;
+}
+interface ReviewReplyInfo {
+  text: string;
+  moderatorId: string;
+  repliedAt: Date;
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -54,8 +95,6 @@ export class HotelBookingsService {
     @Optional() private readonly notificationsService?: NotificationsService,
   ) { }
 
-  // ---- HTL-20: list my reservations ---------------------------------------
-
   async listMine(user: AuthenticatedUser): Promise<HotelReservationGroupsResponseDto> {
     const bookings = await this.bookingModel
       .find({ userId: new Types.ObjectId(user.id) })
@@ -67,7 +106,6 @@ export class HotelBookingsService {
     const now = Date.now();
     for (const booking of bookings) {
       if (booking.status === BookingStatus.PENDING_PAYMENT) {
-        // HTL-18: holds still within their 10 minutes can be paid; lapsed ones wait for the expiry sweeper
         if (booking.holdExpiresAt && booking.holdExpiresAt.getTime() > now) {
           groups.pendingPayment.push(this.toSummary(booking, context));
         }
@@ -82,10 +120,12 @@ export class HotelBookingsService {
     const booking = await this.getOwnedBookingOrThrow(bookingId, user.id);
     const context = await this.bookingContext([booking]);
     const refund = await this.refundsService?.findForBooking(booking._id);
-    return this.toDetail(booking, context, refund ? toRefundResponse(refund) : null);
+    let refundDto: RefundResponseDto | null = null;
+    if (refund) {
+      refundDto = toRefundResponse(refund);
+    }
+    return this.toDetail(booking, context, refundDto);
   }
-
-  // ---- HTL-21, PAY-03, GEN-01: cancel -------------------------------------
 
   async cancel(bookingId: string, user: AuthenticatedUser): Promise<CancelHotelBookingResponseDto> {
     const booking = await this.getOwnedBookingOrThrow(bookingId, user.id);
@@ -106,7 +146,6 @@ export class HotelBookingsService {
     booking.status = BookingStatus.CANCELLED;
     await booking.save();
 
-    // PAY-03: if refundAmount > 0, issue the Stripe refund and create a Refund record.
     let refundDetails: RefundResponseDto | null = null;
     let refundError: string | null = null;
     if (refundAmount > 0 && booking.payment?.paymentIntentId && this.refundsService) {
@@ -118,24 +157,39 @@ export class HotelBookingsService {
           paymentIntentId: booking.payment.paymentIntentId,
           amount: refundAmount,
         });
-        refundDetails = saved ? toRefundResponse(saved) : null;
+        if (saved) {
+          refundDetails = toRefundResponse(saved);
+        } else {
+          refundDetails = null;
+        }
       } catch (error) {
-        refundError = error instanceof Error ? error.message : String(error);
+        if (error instanceof Error) {
+          refundError = error.message;
+        } else {
+          refundError = String(error);
+        }
         this.logger.error(`Refund for cancelled hotel booking ${booking._id.toString()} failed: ${refundError}`);
       }
     }
 
-    // GEN-01: send the user an in-app "reservation cancelled / refund" notification.
     if (this.notificationsService) {
       const hotelName = hotel?.name ?? 'your hotel';
-      const refundNote =
-        refundAmount > 0
-          ? ` A ${refundPercent}% refund (${refundAmount} cents) has been initiated.`
-          : ' Per the hotel cancellation policy, no refund applies.';
+      let refundNote: string;
+      if (refundAmount > 0) {
+        refundNote = ` A ${refundPercent}% refund (${refundAmount} cents) has been initiated.`;
+      } else {
+        refundNote = ' Per the hotel cancellation policy, no refund applies.';
+      }
+      let notificationType: NotificationType;
+      if (refundAmount > 0) {
+        notificationType = NotificationType.REFUND_ISSUED;
+      } else {
+        notificationType = NotificationType.BOOKING_CANCELLED;
+      }
       try {
         await this.notificationsService.create({
           userId: booking.userId,
-          type: refundAmount > 0 ? NotificationType.REFUND_ISSUED : NotificationType.BOOKING_CANCELLED,
+          type: notificationType,
           title: `Hotel reservation at ${hotelName} cancelled`,
           message: `Your hotel reservation ${booking._id.toString()} at ${hotelName} has been cancelled.${refundNote}`,
           metadata: {
@@ -148,19 +202,28 @@ export class HotelBookingsService {
           },
         });
       } catch (error) {
+        let errorMessage: string;
+        if (error instanceof Error) {
+          errorMessage = error.message;
+        } else {
+          errorMessage = String(error);
+        }
         this.logger.warn(
-          `Failed to send cancellation notification for hotel booking ${booking._id.toString()}: ${error instanceof Error ? error.message : String(error)}`,
+          `Failed to send cancellation notification for hotel booking ${booking._id.toString()}: ${errorMessage}`,
         );
       }
     }
 
-    const status = refundDetails
-      ? refundDetails.status
-      : refundError
-        ? 'Failed'
-        : refundAmount > 0
-          ? 'Pending'
-          : 'none';
+    let status: string;
+    if (refundDetails) {
+      status = refundDetails.status;
+    } else if (refundError) {
+      status = 'Failed';
+    } else if (refundAmount > 0) {
+      status = 'Pending';
+    } else {
+      status = 'none';
+    }
 
     return {
       id: booking._id.toString(),
@@ -177,8 +240,6 @@ export class HotelBookingsService {
     };
   }
 
-  // ---- HTL-23: submit / edit / delete review ------------------------------
-
   async submitReview(bookingId: string, user: AuthenticatedUser, dto: CreateReviewDto) {
     const booking = await this.getOwnedBookingOrThrow(bookingId, user.id);
     if (!this.isCompleted(booking)) {
@@ -187,10 +248,12 @@ export class HotelBookingsService {
     if (booking.review) {
       throw new ConflictException('This reservation has already been reviewed.');
     }
-    if (booking.status === BookingStatus.CONFIRMED) booking.status = BookingStatus.COMPLETED;
+    if (booking.status === BookingStatus.CONFIRMED) {
+      booking.status = BookingStatus.COMPLETED;
+    }
 
     booking.review = { rating: dto.rating, comment: dto.comment ?? '', reply: null } as HotelBooking['review'];
-    booking.rating = dto.rating; // keep the booking's own rating field in sync
+    booking.rating = dto.rating;
     await booking.save();
 
     await this.recalcHotelAverage(booking);
@@ -209,7 +272,9 @@ export class HotelBookingsService {
       booking.review!.rating = dto.rating;
       booking.rating = dto.rating;
     }
-    if (dto.comment !== undefined) booking.review!.comment = dto.comment;
+    if (dto.comment !== undefined) {
+      booking.review!.comment = dto.comment;
+    }
     await booking.save();
 
     await this.recalcHotelAverage(booking);
@@ -229,8 +294,6 @@ export class HotelBookingsService {
     return { deleted: true };
   }
 
-  // ---- HTL-26: moderator reply --------------------------------------------
-
   async replyToReview(reviewId: string, user: AuthenticatedUser, dto: ReplyReviewDto) {
     const booking = await this.getBookingByReviewOrThrow(reviewId);
     const hotel = await this.hotelForBooking(booking);
@@ -247,13 +310,14 @@ export class HotelBookingsService {
     return this.reviewResponse(booking);
   }
 
-  // ---- helpers ------------------------------------------------------------
-
   private groupOf(booking: HotelBooking): Group {
     if (booking.status === BookingStatus.CANCELLED || booking.status === BookingStatus.EXPIRED) {
       return 'cancelled';
     }
-    return this.checkoutOf(booking) <= this.todayUtcMidnight() ? 'past' : 'upcoming';
+    if (this.checkoutOf(booking) <= this.todayUtcMidnight()) {
+      return 'past';
+    }
+    return 'upcoming';
   }
 
   private displayStatus(booking: HotelBooking): string {
@@ -286,29 +350,42 @@ export class HotelBookingsService {
         daysBefore >= policy.daysBeforeService.startDay &&
         (policy.daysBeforeService.endDay === null || daysBefore < policy.daysBeforeService.endDay),
     );
-    return tier ? tier.refundPercentage : 0;
+    if (tier) {
+      return tier.refundPercentage;
+    }
+    return 0;
   }
 
   private toSummary(booking: BookingDoc, { hotelsByRoom, roomInfo }: BookingContext) {
     const hotel = this.hotelFromMap(booking, hotelsByRoom);
+    let hotelSummary: HotelSummaryInfo | null = null;
+    if (hotel) {
+      hotelSummary = { id: hotel._id.toString(), name: hotel.name };
+    }
     return {
       id: booking._id.toString(),
       reference: booking._id.toString(),
-      hotel: hotel ? { id: hotel._id.toString(), name: hotel.name } : null,
+      hotel: hotelSummary,
       rooms: booking.rooms.map((room) => {
         const info = roomInfo.get(room.roomId.toString());
         const childAges = room.guestAges.filter((age) => age < ADULT_AGE);
-        const pricePerNight = typeof room.pricePerNight === 'number' ? room.pricePerNight : null;
+        let pricePerNight: number | null = null;
+        if (typeof room.pricePerNight === 'number') {
+          pricePerNight = room.pricePerNight;
+        }
+        let price: number | null = null;
+        if (pricePerNight !== null) {
+          price = pricePerNight * booking.nightsCount;
+        }
         return {
           roomId: room.roomId.toString(),
           guests: room.guestAges.length,
-          // HTL-20: per-room details (additive fields)
           number: info?.number ?? null,
           type: info?.type ?? null,
           pricePerNight,
           adults: room.guestAges.length - childAges.length,
           childAges,
-          price: pricePerNight === null ? null : pricePerNight * booking.nightsCount,
+          price,
         };
       }),
       checkIn: booking.startDate,
@@ -317,79 +394,112 @@ export class HotelBookingsService {
       guests: this.guestCounts(booking),
       total: booking.cost ?? null,
       status: this.displayStatus(booking),
-      // HTL-18: when an unpaid hold lapses; null once confirmed
       holdExpiresAt: booking.holdExpiresAt ?? null,
     };
   }
 
   private toDetail(booking: BookingDoc, context: BookingContext, refund: RefundResponseDto | null) {
+    let review: ReviewResponseDto | null = null;
+    if (booking.review) {
+      review = this.reviewResponse(booking);
+    }
     return {
       ...this.toSummary(booking, context),
       policiesAcceptedAt: booking.policiesAcceptedAt ?? null,
       payment: booking.payment ?? null,
-      review: booking.review ? this.reviewResponse(booking) : null,
-      // PAY-03: the cancellation refund, if one was issued
+      review,
       refund,
     };
   }
 
   private reviewResponse(booking: BookingDoc | HotelBooking) {
     const review = (booking as BookingDoc).review;
-    if (!review) return null;
-    const reviewId = (review as { _id?: Types.ObjectId })._id?.toString() ?? null;
+    if (!review) {
+      return null;
+    }
+    const reviewId = (review as MaybeObjectId)._id?.toString() ?? null;
+    let reply: ReviewReplyInfo | null = null;
+    if (review.reply) {
+      reply = {
+        text: review.reply.text,
+        moderatorId: review.reply.moderatorId.toString(),
+        repliedAt: review.reply.repliedAt,
+      };
+    }
     return {
       id: reviewId,
       bookingId: (booking as BookingDoc)._id.toString(),
       rating: review.rating,
       comment: review.comment,
-      reply: review.reply
-        ? { text: review.reply.text, moderatorId: review.reply.moderatorId.toString(), repliedAt: review.reply.repliedAt }
-        : null,
+      reply,
     };
   }
 
-  /** The hotel that a booking belongs to (resolved via its first room). */
-  private async hotelForBooking(booking: HotelBooking): Promise<(Hotel & { _id: Types.ObjectId }) | null> {
+  private async hotelForBooking(booking: HotelBooking): Promise<HotelRecord | null> {
     const roomId = booking.rooms[0]?.roomId;
-    if (!roomId) return null;
-    const room = await this.roomModel.findById(roomId).lean<{ hotelId: Types.ObjectId }>().exec();
-    if (!room) return null;
-    return this.hotelModel.findById(room.hotelId).lean<Hotel & { _id: Types.ObjectId }>().exec();
+    if (!roomId) {
+      return null;
+    }
+    const room = await this.roomModel.findById(roomId).lean<RoomHotelIdRecord>().exec();
+    if (!room) {
+      return null;
+    }
+    return this.hotelModel.findById(room.hotelId).lean<HotelRecord>().exec();
   }
 
-  /** Resolve each booked room's hotel, number and type in one pass. */
   private async bookingContext(bookings: HotelBooking[]): Promise<BookingContext> {
     const roomIds = [...new Set(bookings.flatMap((b) => b.rooms.map((r) => r.roomId.toString())))];
     const hotelsByRoom = new Map<string, HotelRecord>();
     const roomInfo = new Map<string, RoomInfo>();
-    if (!roomIds.length) return { hotelsByRoom, roomInfo };
+    if (!roomIds.length) {
+      return { hotelsByRoom, roomInfo };
+    }
     const rooms = await this.roomModel
       .find({ _id: { $in: roomIds.map((id) => new Types.ObjectId(id)) } })
-      .lean<Array<{ _id: Types.ObjectId; hotelId: Types.ObjectId; number?: number; roomTypeId?: Types.ObjectId }>>()
+      .lean<Array<RoomContextRecord>>()
       .exec();
     const hotelIds = [...new Set(rooms.map((r) => r.hotelId.toString()))];
-    const typeIds = [...new Set(rooms.flatMap((r) => (r.roomTypeId ? [r.roomTypeId.toString()] : [])))];
+    const typeIds = [
+      ...new Set(
+        rooms.flatMap((r) => {
+          if (r.roomTypeId) {
+            return [r.roomTypeId.toString()];
+          }
+          return [];
+        }),
+      ),
+    ];
+    let typesPromise: Promise<Array<RoomTypeNameRecord>>;
+    if (typeIds.length) {
+      typesPromise = this.roomTypeModel
+        .find({ _id: { $in: typeIds.map((id) => new Types.ObjectId(id)) } })
+        .select('name')
+        .lean<Array<RoomTypeNameRecord>>()
+        .exec();
+    } else {
+      typesPromise = Promise.resolve([] as Array<RoomTypeNameRecord>);
+    }
     const [hotels, types] = await Promise.all([
       this.hotelModel
         .find({ _id: { $in: hotelIds.map((id) => new Types.ObjectId(id)) } })
         .lean<Array<HotelRecord>>()
         .exec(),
-      typeIds.length
-        ? this.roomTypeModel
-            .find({ _id: { $in: typeIds.map((id) => new Types.ObjectId(id)) } })
-            .select('name')
-            .lean<Array<{ _id: Types.ObjectId; name: string }>>()
-            .exec()
-        : Promise.resolve([] as Array<{ _id: Types.ObjectId; name: string }>),
+      typesPromise,
     ]);
     const hotelById = new Map(hotels.map((h) => [h._id.toString(), h]));
     const typeName = new Map(types.map((t) => [t._id.toString(), t.name]));
     for (const room of rooms) {
       const hotel = hotelById.get(room.hotelId.toString());
-      if (hotel) hotelsByRoom.set(room._id.toString(), hotel);
+      if (hotel) {
+        hotelsByRoom.set(room._id.toString(), hotel);
+      }
+      let roomTypeName: string | null = null;
+      if (room.roomTypeId) {
+        roomTypeName = typeName.get(room.roomTypeId.toString()) ?? null;
+      }
       roomInfo.set(room._id.toString(), {
         number: room.number ?? null,
-        type: room.roomTypeId ? (typeName.get(room.roomTypeId.toString()) ?? null) : null,
+        type: roomTypeName,
       });
     }
     return { hotelsByRoom, roomInfo };
@@ -397,37 +507,52 @@ export class HotelBookingsService {
 
   private hotelFromMap(booking: HotelBooking, map: Map<string, HotelRecord>) {
     const roomId = booking.rooms[0]?.roomId?.toString();
-    return roomId ? (map.get(roomId) ?? null) : null;
+    if (roomId) {
+      return map.get(roomId) ?? null;
+    }
+    return null;
   }
 
   private async recalcHotelAverage(booking: HotelBooking): Promise<void> {
     const hotel = await this.hotelForBooking(booking);
-    if (!hotel) return;
+    if (!hotel) {
+      return;
+    }
     const roomIds = await this.roomModel.find({ hotelId: hotel._id }).distinct('_id').exec();
     const reviewed = await this.bookingModel
       .find({ 'rooms.roomId': { $in: roomIds }, review: { $ne: null } })
       .select('review.rating')
-      .lean<Array<{ review: { rating: number } | null }>>()
+      .lean<Array<BookingReviewRatingRecord>>()
       .exec();
     const ratings = reviewed.map((b) => b.review?.rating).filter((r): r is number => typeof r === 'number');
-    const average = ratings.length ? Math.round((ratings.reduce((s, r) => s + r, 0) / ratings.length) * 10) / 10 : 0;
+    let average = 0;
+    if (ratings.length) {
+      average = Math.round((ratings.reduce((s, r) => s + r, 0) / ratings.length) * 10) / 10;
+    }
     await this.hotelModel.updateOne({ _id: hotel._id }, { $set: { averageRating: average } }).exec();
   }
 
   private async getOwnedBookingOrThrow(bookingId: string, userId: string): Promise<BookingDoc> {
-    if (!isValidObjectId(bookingId)) throw new NotFoundException('Reservation not found.');
+    if (!isValidObjectId(bookingId)) {
+      throw new NotFoundException('Reservation not found.');
+    }
     const booking = (await this.bookingModel.findById(bookingId).exec()) as BookingDoc | null;
-    // 404 (not 403) for another user's reservation so its existence is not leaked (ACC-11).
-    if (!booking || booking.userId.toString() !== userId) throw new NotFoundException('Reservation not found.');
+    if (!booking || booking.userId.toString() !== userId) {
+      throw new NotFoundException('Reservation not found.');
+    }
     return booking;
   }
 
   private async getBookingByReviewOrThrow(reviewId: string): Promise<BookingDoc> {
-    if (!isValidObjectId(reviewId)) throw new NotFoundException('Review not found.');
+    if (!isValidObjectId(reviewId)) {
+      throw new NotFoundException('Review not found.');
+    }
     const booking = (await this.bookingModel
       .findOne({ 'review._id': new Types.ObjectId(reviewId) })
       .exec()) as BookingDoc | null;
-    if (!booking || !booking.review) throw new NotFoundException('Review not found.');
+    if (!booking || !booking.review) {
+      throw new NotFoundException('Review not found.');
+    }
     return booking;
   }
 

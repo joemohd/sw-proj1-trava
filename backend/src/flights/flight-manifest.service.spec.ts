@@ -5,10 +5,15 @@ import { CabinType, FlightStatus, SeatAvailability } from '../database/schemas/f
 import { generateSeats } from './cabin-seats.js';
 import { FlightManifestService } from './flight-manifest.service.js';
 
-/** Mimics a chainable mongoose query resolved by exec(). */
+interface MockAirlinesService {
+  findOwnedAirline: ReturnType<typeof vi.fn>;
+}
+
 const query = (result: unknown) => {
   const q: Record<string, ReturnType<typeof vi.fn>> = { exec: vi.fn().mockResolvedValue(result) };
-  for (const method of ['select', 'lean', 'sort', 'skip', 'limit']) q[method] = vi.fn().mockReturnValue(q);
+  for (const method of ['select', 'lean', 'sort', 'skip', 'limit']) {
+    q[method] = vi.fn().mockReturnValue(q);
+  }
   return q;
 };
 
@@ -17,7 +22,7 @@ describe('FlightManifestService (FLT-29)', () => {
   const airlineId = new Types.ObjectId();
   const cityId = new Types.ObjectId();
   const flightId = new Types.ObjectId();
-  const economy = generateSeats(10, 11, 'AB'); // 4 seats
+  const economy = generateSeats(10, 11, 'AB');
   economy[0].availability = SeatAvailability.BOOKED;
   economy[1].availability = SeatAvailability.HELD;
   const flight = {
@@ -25,7 +30,6 @@ describe('FlightManifestService (FLT-29)', () => {
     airlineId,
     number: '123',
     status: FlightStatus.SCHEDULED,
-    // 2026-12-19 23:30 UTC = 2026-12-20 01:30 in Cairo
     departure: { airportId: new Types.ObjectId(), timestamp: new Date('2026-12-19T23:30:00Z') },
     arrival: { airportId: new Types.ObjectId(), timestamp: new Date('2026-12-20T11:00:00Z') },
     maxBagWeight: 32,
@@ -44,7 +48,7 @@ describe('FlightManifestService (FLT-29)', () => {
 
   let bookingModel: Record<string, ReturnType<typeof vi.fn>>;
   let flightModel: Record<string, ReturnType<typeof vi.fn>>;
-  let airlinesService: { findOwnedAirline: ReturnType<typeof vi.fn> };
+  let airlinesService: MockAirlinesService;
   let service: FlightManifestService;
 
   beforeEach(() => {
@@ -74,14 +78,13 @@ describe('FlightManifestService (FLT-29)', () => {
       expect(findQuery.sort).toHaveBeenCalledWith({ createdAt: -1, _id: -1 });
       expect(findQuery.skip).toHaveBeenCalledWith(10);
       expect(findQuery.limit).toHaveBeenCalledWith(10);
-      // Passport numbers are never read
       expect(findQuery.select.mock.calls[0][0]).not.toContain('passportNumber');
       expect(bookingModel.countDocuments).toHaveBeenCalledWith(filter);
 
       expect(result).toMatchObject({ flightId: flightId.toString(), page: 2, pageSize: 10, total: 12 });
       expect(result.cabins).toEqual([
         { name: 'Business', seatCount: 2, availableSeats: 2 },
-        { name: 'Economy', seatCount: 4, availableSeats: 2 }, // 1 booked + 1 held don't count
+        { name: 'Economy', seatCount: 4, availableSeats: 2 },
       ]);
       expect(result.items[0]).toEqual({
         id: expect.any(String),
@@ -121,7 +124,7 @@ describe('FlightManifestService (FLT-29)', () => {
 
       const findQuery = bookingModel.find.mock.results[0].value;
       expect(findQuery.sort).toHaveBeenCalledWith({ createdAt: 1, _id: 1 });
-      expect(findQuery.skip).not.toHaveBeenCalled(); // not paginated
+      expect(findQuery.skip).not.toHaveBeenCalled();
       expect(filename).toBe('MS123-2026-12-20-passengers.csv');
       expect(csv.split('\r\n')).toEqual([
         '﻿Reference,Passenger name,Type,Cabin,Seat,Extra bags,Status',

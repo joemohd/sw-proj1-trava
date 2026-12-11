@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button, Dialog, SkeletonLine } from "@/components/ui";
 import {
   ApiError,
@@ -22,7 +22,6 @@ interface BookingChoice {
   price: string;
 }
 
-/** ITN-27: only Confirmed or Completed bookings can be linked (statuses vary in case). */
 function isLinkable(status: string): boolean {
   const normalized = status.toLowerCase();
   return normalized === "confirmed" || normalized === "completed";
@@ -30,7 +29,6 @@ function isLinkable(status: string): boolean {
 
 const MAX_PAGES = 10;
 
-/** Every upcoming and past flight booking, page by page (GEN-05: 10 per page). */
 async function loadFlightBookings(signal: AbortSignal): Promise<FlightBookingItem[]> {
   const items: FlightBookingItem[] = [];
   for (let page = 1; page <= MAX_PAGES; page += 1) {
@@ -39,7 +37,9 @@ async function loadFlightBookings(signal: AbortSignal): Promise<FlightBookingIte
     const morePages = [response.upcoming, response.past].some(
       (group) => group.page * group.pageSize < group.total,
     );
-    if (!morePages) break;
+    if (!morePages) {
+      break;
+    }
   }
   return items;
 }
@@ -53,12 +53,20 @@ async function loadChoices(signal: AbortSignal): Promise<BookingChoice[]> {
   const flightChoices = flights.filter((booking) => isLinkable(booking.status)).map((booking) => {
     const first = booking.segments[0];
     const last = booking.segments[booking.segments.length - 1];
-    const route = first && last ? `${first.departure.iataCode} to ${last.arrival.iataCode}` : "Flight";
-    const date = first ? formatDateWithYear(first.departure.localTime) : "";
+    let route = "Flight";
+    if (first && last) {
+      route = `${first.departure.iataCode} to ${last.arrival.iataCode}`;
+    }
+    let date = "";
+    let flightLabel = "";
+    if (first) {
+      date = formatDateWithYear(first.departure.localTime);
+      flightLabel = ` · ${first.airlineName} ${first.flightNumber}`;
+    }
     return {
       id: booking.id,
       type: "flight" as const,
-      title: `${route}${first ? ` · ${first.airlineName} ${first.flightNumber}` : ""}`,
+      title: `${route}${flightLabel}`,
       detail: [date, booking.reference, booking.status].filter(Boolean).join(" · "),
       price: formatCents(booking.total),
     };
@@ -66,24 +74,35 @@ async function loadChoices(signal: AbortSignal): Promise<BookingChoice[]> {
 
   const hotelChoices = [...hotels.upcoming, ...hotels.past]
     .filter((booking) => isLinkable(booking.status))
-    .map((booking) => ({
-      id: booking.id,
-      type: "hotel" as const,
-      title: booking.hotel?.name ?? "Hotel stay",
-      detail: [
-        `${formatDateWithYear(booking.checkIn)}, ${booking.nights} ${booking.nights === 1 ? "night" : "nights"}`,
-        booking.reference,
-        booking.status,
-      ]
-        .filter(Boolean)
-        .join(" · "),
-      price: booking.total !== null ? formatCents(booking.total) : "",
-    }));
+    .map((booking) => {
+      let nightLabel = "nights";
+      if (booking.nights === 1) {
+        nightLabel = "night";
+      }
+      let price = "";
+      if (booking.total !== null) {
+        price = formatCents(booking.total);
+      }
+      return {
+        id: booking.id,
+        type: "hotel" as const,
+        title: booking.hotel?.name ?? "Hotel stay",
+        detail: [
+          `${formatDateWithYear(booking.checkIn)}, ${booking.nights} ${nightLabel}`,
+          booking.reference,
+          booking.status,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        price,
+      };
+    });
 
-  // A booking appears once even if both groups list it
   const seen = new Set<string>();
   return [...flightChoices, ...hotelChoices].filter((choice) => {
-    if (seen.has(choice.id)) return false;
+    if (seen.has(choice.id)) {
+      return false;
+    }
     seen.add(choice.id);
     return true;
   });
@@ -97,24 +116,33 @@ export interface LinkBookingDialogProps {
   run: (action: () => Promise<ItineraryDetail>, success: string) => Promise<ItineraryDetail>;
 }
 
-/** ITN-27: link one of your confirmed flight or hotel bookings to a day. */
+interface BookingChoicesFetchState {
+  attempt: number;
+  choices: BookingChoice[] | null;
+  error: string | null;
+}
+
 export function LinkBookingDialog({ open, onOpenChange, itinerary, day, run }: LinkBookingDialogProps) {
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<{
-    attempt: number;
-    choices: BookingChoice[] | null;
-    error: string | null;
-  }>({ attempt: -1, choices: null, error: null });
+  const [state, setState] = useState<BookingChoicesFetchState>({
+    attempt: -1,
+    choices: null,
+    error: null,
+  });
   const [linkingId, setLinkingId] = useState<string | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
   const settled = state.attempt === attempt;
 
   useEffect(() => {
-    if (!open || settled) return;
+    if (!open || settled) {
+      return;
+    }
     const controller = new AbortController();
     loadChoices(controller.signal)
       .then((choices) => {
-        if (!controller.signal.aborted) setState({ attempt, choices, error: null });
+        if (!controller.signal.aborted) {
+          setState({ attempt, choices, error: null });
+        }
       })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) {
@@ -128,7 +156,9 @@ export function LinkBookingDialog({ open, onOpenChange, itinerary, day, run }: L
   const available = (state.choices ?? []).filter((choice) => !linkedIds.has(choice.id));
 
   const handleLink = async (choice: BookingChoice) => {
-    if (linkingId) return;
+    if (linkingId) {
+      return;
+    }
     setLinkingId(choice.id);
     setLinkError(null);
     try {
@@ -138,22 +168,92 @@ export function LinkBookingDialog({ open, onOpenChange, itinerary, day, run }: L
       );
       onOpenChange(false);
     } catch (err) {
-      setLinkError(
-        err instanceof ApiError && err.status === 409
-          ? "This booking is already linked to this itinerary."
-          : describeApiError(err, "The booking could not be linked. Try again."),
-      );
+      if (err instanceof ApiError && err.status === 409) {
+        setLinkError("This booking is already linked to this itinerary.");
+      } else {
+        setLinkError(describeApiError(err, "The booking could not be linked. Try again."));
+      }
     } finally {
       setLinkingId(null);
     }
   };
 
+  let bodyContent: ReactNode;
+  if (state.error && settled) {
+    bodyContent = (
+      <div className="itn-inline-form" role="alert">
+        <p className="itn-form-error">{state.error}</p>
+        <Button variant="secondary" size="sm" onClick={() => setAttempt((value) => value + 1)}>
+          Try again
+        </Button>
+      </div>
+    );
+  } else if (!settled) {
+    bodyContent = (
+      <div className="itn-skeleton-stack" role="status" aria-busy="true" aria-label="Loading your bookings">
+        <SkeletonLine />
+        <SkeletonLine />
+        <SkeletonLine variant="short" />
+      </div>
+    );
+  } else if (available.length === 0) {
+    bodyContent = (
+      <p className="itn-notice">
+        No confirmed bookings left to link. Bookings appear here once they are paid and
+        confirmed.
+      </p>
+    );
+  } else {
+    bodyContent = (
+      <ul className="itn-choice-list" aria-label="Bookings you can link">
+        {available.map((choice) => {
+          let typeLabel = "Hotel";
+          if (choice.type === "flight") {
+            typeLabel = "Flight";
+          }
+          let buttonStatus: "pending" | "idle" = "idle";
+          if (linkingId === choice.id) {
+            buttonStatus = "pending";
+          }
+          return (
+            <li key={choice.id} className="itn-choice">
+              <div className="itn-entry-main">
+                <span className="itn-entry-label">
+                  {typeLabel} · {choice.title}
+                </span>
+                <span className="itn-entry-sub">
+                  {choice.detail}
+                  {choice.price && ` · ${choice.price}`}
+                </span>
+              </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void handleLink(choice)}
+                disabled={Boolean(linkingId)}
+                status={buttonStatus}
+                pendingLabel="Linking…"
+                aria-label={`Link ${choice.title} to day ${day.dayNumber}`}
+              >
+                Link
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (linkingId && !next) return;
-        if (!next) setLinkError(null);
+        if (linkingId && !next) {
+          return;
+        }
+        if (!next) {
+          setLinkError(null);
+        }
         onOpenChange(next);
       }}
       label="Linked bookings"
@@ -171,52 +271,7 @@ export function LinkBookingDialog({ open, onOpenChange, itinerary, day, run }: L
           completed bookings can be linked. Prices stay in the platform currency.
         </p>
 
-        {state.error && settled ? (
-          <div className="itn-inline-form" role="alert">
-            <p className="itn-form-error">{state.error}</p>
-            <Button variant="secondary" size="sm" onClick={() => setAttempt((value) => value + 1)}>
-              Try again
-            </Button>
-          </div>
-        ) : !settled ? (
-          <div className="itn-skeleton-stack" role="status" aria-busy="true" aria-label="Loading your bookings">
-            <SkeletonLine />
-            <SkeletonLine />
-            <SkeletonLine variant="short" />
-          </div>
-        ) : available.length === 0 ? (
-          <p className="itn-notice">
-            No confirmed bookings left to link. Bookings appear here once they are paid and
-            confirmed.
-          </p>
-        ) : (
-          <ul className="itn-choice-list" aria-label="Bookings you can link">
-            {available.map((choice) => (
-              <li key={choice.id} className="itn-choice">
-                <div className="itn-entry-main">
-                  <span className="itn-entry-label">
-                    {choice.type === "flight" ? "Flight" : "Hotel"} · {choice.title}
-                  </span>
-                  <span className="itn-entry-sub">
-                    {choice.detail}
-                    {choice.price && ` · ${choice.price}`}
-                  </span>
-                </div>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => void handleLink(choice)}
-                  disabled={Boolean(linkingId)}
-                  status={linkingId === choice.id ? "pending" : "idle"}
-                  pendingLabel="Linking…"
-                  aria-label={`Link ${choice.title} to day ${day.dayNumber}`}
-                >
-                  Link
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
+        {bodyContent}
 
         {linkError && (
           <p className="itn-form-error" role="alert">

@@ -29,17 +29,17 @@ import {
 import { ApiError, getPost, type PublicPostDetail } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
 
-interface JournalPostPageProps {
-  params: Promise<{ id: string }>;
+interface JournalPostRouteParams {
+  id: string;
 }
 
-/**
- * Cached public post loader (ISR / static rendering via Next.js 16 `'use cache'`).
- * Returns `null` on 404 so callers invoke `notFound()`; rethrows unexpected errors.
- */
+interface JournalPostPageProps {
+  params: Promise<JournalPostRouteParams>;
+}
+
 async function getCachedPost(postId: string): Promise<PublicPostDetail | null> {
   "use cache";
-  cacheLife("minutes"); // short: likes/comments change often; mutations also call updateTag
+  cacheLife("minutes");
   cacheTag(JOURNAL_CACHE_TAGS.postAll, JOURNAL_CACHE_TAGS.post(postId));
 
   try {
@@ -70,10 +70,6 @@ export async function generateMetadata({
   };
 }
 
-/**
- * Splits plain-text article body on blank lines into paragraphs while preserving
- * single line breaks as `<br />` without HTML injection (BLG-02).
- */
 function renderPlainTextBody(body: string) {
   const paragraphs = body
     .split(/\r?\n\s*\r?\n/)
@@ -127,9 +123,10 @@ async function PostDetailContent({ params }: JournalPostPageProps) {
   }
 
   const publishedDate = formatEditorialDate(post.createdAt);
-  const updatedDate = hasMeaningfulUpdate(post.createdAt, post.updatedAt)
-    ? formatEditorialDate(post.updatedAt)
-    : null;
+  let updatedDate: string | null = null;
+  if (hasMeaningfulUpdate(post.createdAt, post.updatedAt)) {
+    updatedDate = formatEditorialDate(post.updatedAt);
+  }
   const readingTime = estimateReadingTime(post.body);
   const postPath = ROUTES.journalPost(post.id);
 
@@ -197,19 +194,15 @@ async function PostDetailContent({ params }: JournalPostPageProps) {
             )}
           </header>
 
-          {/* BLG-10: responsive photo gallery (up to 5 images) */}
           <PostGallery images={post.images} postTitle={post.title} />
 
-          {/* BLG-02: full plain-text story body */}
           <div className="journal-article-body">
             {renderPlainTextBody(post.body)}
           </div>
 
-          {/* BLG-13: attached public itinerary callout */}
           {post.itinerary && <ItineraryCallout itinerary={post.itinerary} />}
         </article>
 
-        {/* BLG-06, GEN-09: interactive like and report controls */}
         <div
           className="journal-engagement-bar"
           role="group"
@@ -222,7 +215,6 @@ async function PostDetailContent({ params }: JournalPostPageProps) {
           </div>
         </div>
 
-        {/* BLG-05, BLG-07, GEN-03, GEN-05, GEN-09: interactive comments */}
         <CommentsSection postId={post.id} initialComments={post.comments} />
       </div>
     </div>

@@ -59,13 +59,10 @@ export class User {
         match: /^\+[1-9]\d{1,14}$/
     })
     phoneNumber: string;
-    // transoformation of phone numbers into a format ITU-T E.164 standard should be handled by the backend server not the database
 
-    // ACC-09: display preference; booking amounts still use the platform currency.
     @Prop({ type: String, trim: true, uppercase: true, match: /^[A-Z]{3}$/, default: null })
     preferredCurrency: string | null;
 
-    // Incrementing this invalidates previously issued access tokens.
     @Prop({ type: Number, default: 0, min: 0, validate: Number.isSafeInteger })
     sessionVersion: number;
 
@@ -81,13 +78,14 @@ export class User {
     })
     username: string;
 
-    // TODO: Enforce security measures later to make sure that the image URL only comes from our account on whatever cloud storage service we will use
     @Prop({
         type: String,
-        default: "", // we should upload a default pfp for users
+        default: "",
         validate: [{
             validator: (value: string) => {
-                if (!value) return true;
+                if (!value) {
+                  return true;
+                }
 
                 try {
                     const parsed = new URL(value);
@@ -109,7 +107,6 @@ export class User {
     })
     role: UserRole;
 
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: Country.name,
@@ -151,8 +148,6 @@ export class User {
     })
     isVerified: boolean;
 
-    // ACC-01: when the user ticked the terms-and-privacy checkbox at registration.
-    // Only self-registered users have it: admins are seeded (ACC-18) and moderators are created by an admin (ACC-13).
     @Prop({
         type: Date,
         required: function (this: User) {

@@ -12,7 +12,6 @@ export interface ItineraryUrlPaginationProps {
   ariaLabel: string;
 }
 
-/** URL-driven pagination for itinerary lists (GEN-05). */
 export function ItineraryUrlPagination({
   basePath,
   preservedParams,

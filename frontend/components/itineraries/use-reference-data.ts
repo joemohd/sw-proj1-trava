@@ -10,13 +10,6 @@ import {
   type CurrencyOption,
 } from "@/lib/api";
 
-/*
- * Seeded reference lists (GEN-12) shared by the itinerary forms: countries
- * (ITN-01), cities (ITN-05, ITN-16) and supported currencies (ITN-14, ITN-18).
- * Each list is fetched once per page load and shared between components; a
- * failed request is forgotten so "Try again" fetches it afresh.
- */
-
 const cache = new Map<string, Promise<unknown>>();
 
 function loadOnce<T>(key: string, load: () => Promise<T>): Promise<T> {
@@ -36,9 +29,15 @@ export interface ReferenceList<T> {
   reload: () => void;
 }
 
+interface ReferenceListFetchState<T> {
+  attempt: number;
+  data: T[] | null;
+  error: boolean;
+}
+
 function useReferenceList<T>(key: string, load: () => Promise<T[]>): ReferenceList<T> {
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<{ attempt: number; data: T[] | null; error: boolean }>({
+  const [state, setState] = useState<ReferenceListFetchState<T>>({
     attempt: -1,
     data: null,
     error: false,
@@ -48,15 +47,18 @@ function useReferenceList<T>(key: string, load: () => Promise<T[]>): ReferenceLi
     let active = true;
     loadOnce(key, load)
       .then((data) => {
-        if (active) setState({ attempt, data, error: false });
+        if (active) {
+          setState({ attempt, data, error: false });
+        }
       })
       .catch(() => {
-        if (active) setState({ attempt, data: null, error: true });
+        if (active) {
+          setState({ attempt, data: null, error: true });
+        }
       });
     return () => {
       active = false;
     };
-    // `load` is a stable module-level function per key
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, attempt]);
 
@@ -75,17 +77,14 @@ const loadCountries = () => getCountries();
 const loadCities = () => listReferenceCities();
 const loadCurrencies = () => listItineraryCurrencies();
 
-/** ITN-01: GET /api/auth/countries */
 export function useCountries(): ReferenceList<CountryOption> {
   return useReferenceList("countries", loadCountries);
 }
 
-/** ITN-05, ITN-16: GET /api/hotels/cities */
 export function useCities(): ReferenceList<CityOption> {
   return useReferenceList("cities", loadCities);
 }
 
-/** ITN-14, ITN-16, ITN-18: GET /api/itineraries/currencies */
 export function useCurrencies(): ReferenceList<CurrencyOption> {
   return useReferenceList("currencies", loadCurrencies);
 }

@@ -1,12 +1,3 @@
-/**
- * URL <-> criteria mapping for /hotels (HTL-11, HTL-12). Pure, so the server
- * page and the client search/filter forms read and write the same query string
- * and every action preserves the other criteria.
- *
- * Destination: `q` (free text, sent by CustomerSearchDesk) or explicit
- * `city` / `country` (e.g. from an itinerary city group, ITN-25).
- * Prices in the URL are integer cents, the same unit as the API (PAY-04).
- */
 import { DESIGN_TOKENS } from "@/lib/design-tokens";
 import { buildQueryHref, readQueryString } from "@/lib/query";
 import { ROUTES } from "@/lib/routes";
@@ -18,7 +9,12 @@ export const MAX_ROOMS = 10;
 
 export type HotelSortKey = "" | "price-asc" | "price-desc" | "rating-desc" | "rating-asc";
 
-export const HOTEL_SORT_OPTIONS: { value: HotelSortKey; label: string }[] = [
+export interface HotelSortOption {
+  value: HotelSortKey;
+  label: string;
+}
+
+export const HOTEL_SORT_OPTIONS: HotelSortOption[] = [
   { value: "", label: "Recommended" },
   { value: "price-asc", label: "Price: low to high" },
   { value: "price-desc", label: "Price: high to low" },
@@ -27,18 +23,14 @@ export const HOTEL_SORT_OPTIONS: { value: HotelSortKey; label: string }[] = [
 ];
 
 export interface HotelSearchCriteria {
-  /** Free-text destination (`q`). */
   q: string;
-  /** Exact city / country names when the link supplied them directly. */
   city: string;
   country: string;
   checkIn: string;
   checkOut: string;
   guests: number;
   rooms: number;
-  /** Integer cents */
   minPrice?: number;
-  /** Integer cents */
   maxPrice?: number;
   minRating?: number;
   sort: HotelSortKey;
@@ -52,14 +44,24 @@ function first(raw: string | string[] | undefined): string {
 }
 
 function intInRange(raw: string, min: number, max: number): number | undefined {
-  if (!/^\d+$/.test(raw)) return undefined;
+  if (!/^\d+$/.test(raw)) {
+    return undefined;
+  }
   const value = Number(raw);
-  return value >= min && value <= max ? value : undefined;
+  if (value >= min && value <= max) {
+    return value;
+  }
+  return undefined;
 }
 
 function parseSort(sortBy: string, sortOrder: string): HotelSortKey {
-  if (sortBy !== "price" && sortBy !== "rating") return "";
-  const order = sortOrder === "desc" ? "desc" : "asc";
+  if (sortBy !== "price" && sortBy !== "rating") {
+    return "";
+  }
+  let order = "asc";
+  if (sortOrder === "desc") {
+    order = "desc";
+  }
   return `${sortBy}-${order}` as HotelSortKey;
 }
 
@@ -80,7 +82,6 @@ export function parseHotelSearchParams(raw: RawParams): HotelSearchCriteria {
   };
 }
 
-/** Display text for the destination field. */
 export function destinationLabel(criteria: HotelSearchCriteria): string {
   return criteria.q || criteria.city || criteria.country;
 }
@@ -94,9 +95,20 @@ export function hasActiveFilters(criteria: HotelSearchCriteria): boolean {
   );
 }
 
-/** Builds a /hotels URL; `page` is dropped unless > 1. */
 export function buildHotelSearchHref(criteria: HotelSearchCriteria): string {
-  const [sortBy, sortOrder] = criteria.sort ? criteria.sort.split("-") : [];
+  let sortBy: string | undefined;
+  let sortOrder: string | undefined;
+  if (criteria.sort) {
+    [sortBy, sortOrder] = criteria.sort.split("-");
+  }
+  let rooms: number | undefined;
+  if (criteria.rooms > 1) {
+    rooms = criteria.rooms;
+  }
+  let page: number | undefined;
+  if (criteria.page > 1) {
+    page = criteria.page;
+  }
   return buildQueryHref(ROUTES.hotels, {
     q: criteria.q,
     city: criteria.city,
@@ -104,17 +116,16 @@ export function buildHotelSearchHref(criteria: HotelSearchCriteria): string {
     checkIn: criteria.checkIn,
     checkOut: criteria.checkOut,
     guests: criteria.guests,
-    rooms: criteria.rooms > 1 ? criteria.rooms : undefined,
+    rooms,
     minPrice: criteria.minPrice,
     maxPrice: criteria.maxPrice,
     minRating: criteria.minRating,
     sortBy,
     sortOrder,
-    page: criteria.page > 1 ? criteria.page : undefined,
+    page,
   });
 }
 
-/** Same search with price, rating and sort cleared (GEN-04 recovery). */
 export function withoutFilters(criteria: HotelSearchCriteria): HotelSearchCriteria {
   return {
     ...criteria,
@@ -127,7 +138,6 @@ export function withoutFilters(criteria: HotelSearchCriteria): HotelSearchCriter
 }
 
 export interface CriteriaProblems {
-  /** Dates missing entirely: prompt instead of error (the API requires them). */
   needsDates: boolean;
   stay: StayErrors;
   price?: string;
@@ -135,13 +145,20 @@ export interface CriteriaProblems {
 
 export function checkCriteria(criteria: HotelSearchCriteria, today?: string): CriteriaProblems {
   const needsDates = !criteria.checkIn && !criteria.checkOut;
-  const stay = needsDates ? {} : validateStayDates(criteria.checkIn, criteria.checkOut, today);
-  const price =
+  let stay: StayErrors;
+  if (needsDates) {
+    stay = {};
+  } else {
+    stay = validateStayDates(criteria.checkIn, criteria.checkOut, today);
+  }
+  let price: string | undefined;
+  if (
     criteria.minPrice !== undefined &&
     criteria.maxPrice !== undefined &&
     criteria.minPrice > criteria.maxPrice
-      ? "The minimum price can't be higher than the maximum."
-      : undefined;
+  ) {
+    price = "The minimum price can't be higher than the maximum.";
+  }
   return { needsDates, stay, price };
 }
 

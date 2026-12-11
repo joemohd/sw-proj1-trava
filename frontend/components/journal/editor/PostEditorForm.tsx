@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import { Button, ButtonLink, FormField, useToast } from "@/components/ui";
 import {
@@ -26,19 +27,25 @@ import { ItinerarySelect } from "./ItinerarySelect";
 import { TagInput } from "./TagInput";
 import { expirePostCache } from "../expire-cache";
 
+export interface CreatePostEditorFormProps {
+  mode: "create";
+}
+
+export interface EditPostEditorFormProps {
+  mode: "edit";
+  post: PostResponse;
+  onPostChange: (nextPost: PostResponse) => void;
+}
+
 export type PostEditorFormProps =
-  | {
-      mode: "create";
-    }
-  | {
-      mode: "edit";
-      post: PostResponse;
-      onPostChange: (nextPost: PostResponse) => void;
-    };
+  | CreatePostEditorFormProps
+  | EditPostEditorFormProps;
 
 function validateTitle(raw: string): string | undefined {
   const trimmed = raw.trim();
-  if (!trimmed) return "Please enter a title for your post.";
+  if (!trimmed) {
+    return "Please enter a title for your post.";
+  }
   if (trimmed.length > POST_TITLE_MAX_LENGTH) {
     return `Title can be at most ${POST_TITLE_MAX_LENGTH} characters.`;
   }
@@ -46,14 +53,12 @@ function validateTitle(raw: string): string | undefined {
 }
 
 function validateBody(raw: string): string | undefined {
-  if (!raw.trim()) return "Please write the body of your post.";
+  if (!raw.trim()) {
+    return "Please write the body of your post.";
+  }
   return undefined;
 }
 
-/**
- * Shared editorial form for creating and editing journal posts
- * (BLG-01, BLG-04, BLG-08, BLG-10, BLG-13, GEN-02, GEN-08, GEN-13, GEN-16).
- */
 export function PostEditorForm(props: PostEditorFormProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -63,7 +68,12 @@ export function PostEditorForm(props: PostEditorFormProps) {
   const titleRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
-  const initialPost = props.mode === "edit" ? props.post : null;
+  let initialPost: PostResponse | null;
+  if (props.mode === "edit") {
+    initialPost = props.post;
+  } else {
+    initialPost = null;
+  }
 
   const [title, setTitle] = useState(initialPost?.title ?? "");
   const [body, setBody] = useState(initialPost?.body ?? "");
@@ -79,7 +89,6 @@ export function PostEditorForm(props: PostEditorFormProps) {
   const [submittingTarget, setSubmittingTarget] =
     useState<EditablePostStatus | null>(null);
 
-  // Track created object URLs so every preview URL is revoked on removal or unmount
   const objectUrlsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -96,24 +105,28 @@ export function PostEditorForm(props: PostEditorFormProps) {
   const isPublished =
     props.mode === "edit" && props.post.status === "published";
 
-  const isDirty =
-    props.mode === "create"
-      ? Boolean(
-          title.trim() ||
-            body.trim() ||
-            tags.length > 0 ||
-            itineraryId ||
-            stagedImages.length > 0,
-        )
-      : title !== props.post.title ||
-        body !== props.post.body ||
-        itineraryId !== (props.post.itineraryId ?? "") ||
-        tags.length !== props.post.tags.length ||
-        tags.some((t, idx) => t !== props.post.tags[idx]);
+  let isDirty: boolean;
+  if (props.mode === "create") {
+    isDirty = Boolean(
+      title.trim() ||
+        body.trim() ||
+        tags.length > 0 ||
+        itineraryId ||
+        stagedImages.length > 0,
+    );
+  } else {
+    isDirty =
+      title !== props.post.title ||
+      body !== props.post.body ||
+      itineraryId !== (props.post.itineraryId ?? "") ||
+      tags.length !== props.post.tags.length ||
+      tags.some((t, idx) => t !== props.post.tags[idx]);
+  }
 
-  // Warn before accidental tab close or reload with unsaved edits
   useEffect(() => {
-    if (!isDirty || isSubmitting) return;
+    if (!isDirty || isSubmitting) {
+      return;
+    }
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
     };
@@ -166,10 +179,14 @@ export function PostEditorForm(props: PostEditorFormProps) {
   };
 
   const submitWithStatus = async (targetStatus: EditablePostStatus) => {
-    if (isSubmitting) return;
+    if (isSubmitting) {
+      return;
+    }
     setServerErrors([]);
 
-    if (!runValidation()) return;
+    if (!runValidation()) {
+      return;
+    }
 
     const trimmedTitle = title.trim();
     const trimmedBody = body.trim();
@@ -177,7 +194,6 @@ export function PostEditorForm(props: PostEditorFormProps) {
 
     try {
       if (props.mode === "create") {
-        // BLG-01: create post first, then attach staged images and itinerary
         const created = await createPost({
           title: trimmedTitle,
           body: trimmedBody,
@@ -187,32 +203,40 @@ export function PostEditorForm(props: PostEditorFormProps) {
 
         const attachmentWarnings: string[] = [];
 
-        // BLG-10: upload staged images sequentially; collect failures without aborting
         for (const staged of stagedImages) {
           try {
             await uploadPostImage(created.id, staged.file);
           } catch (err: unknown) {
-            const reason =
-              err instanceof ApiError ? err.messages[0] : "upload failed";
+            let reason: string;
+            if (err instanceof ApiError) {
+              reason = err.messages[0];
+            } else {
+              reason = "upload failed";
+            }
             attachmentWarnings.push(`${staged.file.name} (${reason})`);
           }
         }
 
-        // BLG-13: attach selected itinerary if chosen
         if (itineraryId) {
           try {
             await attachPostItinerary(created.id, itineraryId);
           } catch (err: unknown) {
-            const reason =
-              err instanceof ApiError
-                ? err.messages[0]
-                : "could not attach itinerary";
+            let reason: string;
+            if (err instanceof ApiError) {
+              reason = err.messages[0];
+            } else {
+              reason = "could not attach itinerary";
+            }
             attachmentWarnings.push(`Itinerary (${reason})`);
           }
         }
 
         expirePostCache(created.id);
-        toast(targetStatus === "published" ? "Post published" : "Draft saved");
+        if (targetStatus === "published") {
+          toast("Post published");
+        } else {
+          toast("Draft saved");
+        }
 
         if (attachmentWarnings.length > 0) {
           toast(
@@ -221,15 +245,16 @@ export function PostEditorForm(props: PostEditorFormProps) {
           );
         }
 
-        const destination =
-          targetStatus === "published"
-            ? ROUTES.journalPost(created.id)
-            : ROUTES.journalEdit(created.id);
+        let destination: string;
+        if (targetStatus === "published") {
+          destination = ROUTES.journalPost(created.id);
+        } else {
+          destination = ROUTES.journalEdit(created.id);
+        }
         router.replace(destination);
         return;
       }
 
-      // Edit mode (BLG-04, BLG-08, BLG-13)
       const previousStatus = props.post.status;
       const previousItineraryId = props.post.itineraryId ?? null;
 
@@ -247,12 +272,13 @@ export function PostEditorForm(props: PostEditorFormProps) {
           updated = await attachPostItinerary(props.post.id, nextItineraryId);
           expirePostCache(props.post.id);
         } catch (err: unknown) {
-          // Keep the updated post text/status even if itinerary attachment failed
           props.onPostChange(updated);
-          const messages =
-            err instanceof ApiError
-              ? err.messages
-              : ["Could not update the attached itinerary."];
+          let messages: string[];
+          if (err instanceof ApiError) {
+            messages = err.messages;
+          } else {
+            messages = ["Could not update the attached itinerary."];
+          }
           setServerErrors(messages);
           toast(messages[0]);
           setSubmittingTarget(null);
@@ -266,15 +292,21 @@ export function PostEditorForm(props: PostEditorFormProps) {
         toast("Post published");
       } else if (previousStatus === "published" && targetStatus === "draft") {
         toast("Post moved to drafts");
+      } else if (targetStatus === "published") {
+        toast("Changes saved");
       } else {
-        toast(targetStatus === "published" ? "Changes saved" : "Draft saved");
+        toast("Draft saved");
       }
       setSubmittingTarget(null);
     } catch (err: unknown) {
-      const messages =
-        err instanceof ApiError
-          ? err.messages
-          : ["Something went wrong while saving your post. Please try again."];
+      let messages: string[];
+      if (err instanceof ApiError) {
+        messages = err.messages;
+      } else {
+        messages = [
+          "Something went wrong while saving your post. Please try again.",
+        ];
+      }
       setServerErrors(messages);
       toast(messages[0]);
       setSubmittingTarget(null);
@@ -283,13 +315,154 @@ export function PostEditorForm(props: PostEditorFormProps) {
 
   const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    // Implicit submit (Enter) never changes visibility: new posts save as drafts,
-    // existing posts keep their current status (BLG-01, BLG-04).
-    void submitWithStatus(isPublished ? "published" : "draft");
+    if (isPublished) {
+      void submitWithStatus("published");
+    } else {
+      void submitWithStatus("draft");
+    }
   };
 
   const titleErrorId = `${titleId}-error`;
   const bodyErrorId = `${bodyId}-error`;
+
+  let titleAriaInvalid: "true" | undefined;
+  let titleAriaDescribedBy: string | undefined;
+  if (titleError) {
+    titleAriaInvalid = "true";
+    titleAriaDescribedBy = titleErrorId;
+  }
+
+  let bodyAriaInvalid: "true" | undefined;
+  let bodyAriaDescribedBy: string | undefined;
+  if (bodyError) {
+    bodyAriaInvalid = "true";
+    bodyAriaDescribedBy = bodyErrorId;
+  }
+
+  let serverErrorsContent: ReactNode;
+  if (serverErrors.length === 1) {
+    serverErrorsContent = (
+      <p className="je-alert-single">{serverErrors[0]}</p>
+    );
+  } else {
+    serverErrorsContent = (
+      <ul className="je-alert-list">
+        {serverErrors.map((msg, idx) => (
+          <li key={`${idx}-${msg}`}>{msg}</li>
+        ))}
+      </ul>
+    );
+  }
+
+  let draftButtonStatus: "pending" | "idle" = "idle";
+  if (submittingTarget === "draft") {
+    draftButtonStatus = "pending";
+  }
+
+  let publishedButtonStatus: "pending" | "idle" = "idle";
+  if (submittingTarget === "published") {
+    publishedButtonStatus = "pending";
+  }
+
+  let imagePickerSection: ReactNode;
+  let primaryActions: ReactNode;
+  if (props.mode === "create") {
+    imagePickerSection = (
+      <ImagePicker
+        mode="create"
+        stagedImages={stagedImages}
+        onStageFiles={handleStageFiles}
+        onRemoveStaged={handleRemoveStaged}
+        disabled={isSubmitting}
+      />
+    );
+    primaryActions = (
+      <>
+        <Button
+          variant="secondary"
+          status={draftButtonStatus}
+          pendingLabel="Saving draft…"
+          disabled={isSubmitting}
+          onClick={() => void submitWithStatus("draft")}
+        >
+          Save as draft
+        </Button>
+        <Button
+          type="button"
+          variant="primary"
+          status={publishedButtonStatus}
+          pendingLabel="Publishing…"
+          disabled={isSubmitting}
+          onClick={() => void submitWithStatus("published")}
+        >
+          Publish
+        </Button>
+      </>
+    );
+  } else {
+    const editPost = props.post;
+    const onPostChange = props.onPostChange;
+    imagePickerSection = (
+      <ImagePicker
+        mode="edit"
+        postId={editPost.id}
+        images={editPost.images}
+        onImagesChange={(nextImages) =>
+          onPostChange({ ...editPost, images: nextImages })
+        }
+        disabled={isSubmitting}
+      />
+    );
+
+    if (isPublished) {
+      primaryActions = (
+        <>
+          <Button
+            variant="secondary"
+            status={draftButtonStatus}
+            pendingLabel="Unpublishing…"
+            disabled={isSubmitting}
+            onClick={() => void submitWithStatus("draft")}
+          >
+            Unpublish to draft
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            status={publishedButtonStatus}
+            pendingLabel="Saving…"
+            disabled={isSubmitting}
+          >
+            Save changes
+          </Button>
+        </>
+      );
+    } else {
+      primaryActions = (
+        <>
+          <Button
+            variant="secondary"
+            status={draftButtonStatus}
+            pendingLabel="Saving draft…"
+            disabled={isSubmitting}
+            onClick={() => void submitWithStatus("draft")}
+          >
+            Save draft
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            status={publishedButtonStatus}
+            pendingLabel="Publishing…"
+            disabled={isSubmitting}
+            onClick={() => void submitWithStatus("published")}
+          >
+            Publish
+          </Button>
+        </>
+      );
+    }
+  }
 
   return (
     <form className="je-form" noValidate onSubmit={handleFormSubmit}>
@@ -300,15 +473,7 @@ export function PostEditorForm(props: PostEditorFormProps) {
           </span>
           <div className="je-alert-body">
             <p className="je-alert-title">Could not save your post</p>
-            {serverErrors.length === 1 ? (
-              <p className="je-alert-single">{serverErrors[0]}</p>
-            ) : (
-              <ul className="je-alert-list">
-                {serverErrors.map((msg, idx) => (
-                  <li key={`${idx}-${msg}`}>{msg}</li>
-                ))}
-              </ul>
-            )}
+            {serverErrorsContent}
           </div>
         </div>
       )}
@@ -335,8 +500,8 @@ export function PostEditorForm(props: PostEditorFormProps) {
               disabled={isSubmitting}
               placeholder="A memorable title for your story"
               aria-required="true"
-              aria-invalid={titleError ? "true" : undefined}
-              aria-describedby={titleError ? titleErrorId : undefined}
+              aria-invalid={titleAriaInvalid}
+              aria-describedby={titleAriaDescribedBy}
               onChange={(event) => {
                 const next = event.target.value;
                 setTitle(next);
@@ -369,8 +534,8 @@ export function PostEditorForm(props: PostEditorFormProps) {
               disabled={isSubmitting}
               placeholder="Write your field notes, impressions, and practical details…"
               aria-required="true"
-              aria-invalid={bodyError ? "true" : undefined}
-              aria-describedby={bodyError ? bodyErrorId : undefined}
+              aria-invalid={bodyAriaInvalid}
+              aria-describedby={bodyAriaDescribedBy}
               onChange={(event) => {
                 const next = event.target.value;
                 setBody(next);
@@ -394,25 +559,7 @@ export function PostEditorForm(props: PostEditorFormProps) {
             disabled={isSubmitting}
           />
 
-          {props.mode === "create" ? (
-            <ImagePicker
-              mode="create"
-              stagedImages={stagedImages}
-              onStageFiles={handleStageFiles}
-              onRemoveStaged={handleRemoveStaged}
-              disabled={isSubmitting}
-            />
-          ) : (
-            <ImagePicker
-              mode="edit"
-              postId={props.post.id}
-              images={props.post.images}
-              onImagesChange={(nextImages) =>
-                props.onPostChange({ ...props.post, images: nextImages })
-              }
-              disabled={isSubmitting}
-            />
-          )}
+          {imagePickerSection}
 
           <ItinerarySelect
             value={itineraryId}
@@ -427,74 +574,7 @@ export function PostEditorForm(props: PostEditorFormProps) {
           Cancel
         </ButtonLink>
 
-        <div className="je-actions-primary">
-          {props.mode === "create" ? (
-            <>
-              <Button
-                variant="secondary"
-                status={submittingTarget === "draft" ? "pending" : "idle"}
-                pendingLabel="Saving draft…"
-                disabled={isSubmitting}
-                onClick={() => void submitWithStatus("draft")}
-              >
-                Save as draft
-              </Button>
-              <Button
-                type="button"
-                variant="primary"
-                status={submittingTarget === "published" ? "pending" : "idle"}
-                pendingLabel="Publishing…"
-                disabled={isSubmitting}
-                onClick={() => void submitWithStatus("published")}
-              >
-                Publish
-              </Button>
-            </>
-          ) : isPublished ? (
-            <>
-              <Button
-                variant="secondary"
-                status={submittingTarget === "draft" ? "pending" : "idle"}
-                pendingLabel="Unpublishing…"
-                disabled={isSubmitting}
-                onClick={() => void submitWithStatus("draft")}
-              >
-                Unpublish to draft
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                status={submittingTarget === "published" ? "pending" : "idle"}
-                pendingLabel="Saving…"
-                disabled={isSubmitting}
-              >
-                Save changes
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button
-                variant="secondary"
-                status={submittingTarget === "draft" ? "pending" : "idle"}
-                pendingLabel="Saving draft…"
-                disabled={isSubmitting}
-                onClick={() => void submitWithStatus("draft")}
-              >
-                Save draft
-              </Button>
-              <Button
-                type="button"
-                variant="primary"
-                status={submittingTarget === "published" ? "pending" : "idle"}
-                pendingLabel="Publishing…"
-                disabled={isSubmitting}
-                onClick={() => void submitWithStatus("published")}
-              >
-                Publish
-              </Button>
-            </>
-          )}
-        </div>
+        <div className="je-actions-primary">{primaryActions}</div>
       </div>
     </form>
   );

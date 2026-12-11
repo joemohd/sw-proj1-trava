@@ -9,20 +9,22 @@ export const metadata: Metadata = {
   description: "Edit flight schedule, cabins, and inspect passenger manifest.",
 };
 
-async function FlightDetailLoader({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+interface AirlineFlightRouteParams {
+  id: string;
+}
+
+interface AirlineFlightDetailPageProps {
+  params: Promise<AirlineFlightRouteParams>;
+}
+
+async function FlightDetailLoader({ params }: AirlineFlightDetailPageProps) {
   const { id } = await params;
   return <AirlineFlightDetailView flightId={id} />;
 }
 
 export default function AirlineFlightDetailPage({
   params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+}: AirlineFlightDetailPageProps) {
   return (
     <Suspense fallback={null}>
       <FlightDetailLoader params={params} />

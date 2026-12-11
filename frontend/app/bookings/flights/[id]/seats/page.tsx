@@ -9,11 +9,14 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-interface SeatsPageProps {
-  params: Promise<{ id: string }>;
+interface FlightBookingRouteParams {
+  id: string;
 }
 
-/** Dynamic SSR + client seat map (FLT-28, ACC-11). */
+interface SeatsPageProps {
+  params: Promise<FlightBookingRouteParams>;
+}
+
 async function SeatsLoader({ params }: SeatsPageProps) {
   const { id } = await params;
   const booking = await loadFlightBooking(id);

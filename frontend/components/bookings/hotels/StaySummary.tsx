@@ -4,14 +4,11 @@ import { guestsLabel, roomGuestsLabel, roomLabel } from "@/lib/hotels/reservatio
 
 export interface StaySummaryProps {
   booking: HotelReservationDetail;
-  /** The hotel's standard times, "HH:mm" (HTL-09). */
   checkInTime?: string | null;
   checkOutTime?: string | null;
-  /** "Total due" at checkout, "Total paid" once confirmed. */
   totalLabel: string;
 }
 
-/** Dates, rooms and total of one reservation, for checkout and confirmation (HTL-16, HTL-17, PAY-04). */
 export function StaySummary({ booking, checkInTime, checkOutTime, totalLabel }: StaySummaryProps) {
   return (
     <>

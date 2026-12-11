@@ -1,6 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-// FLT-02: one airport in the read-only list
 export class AirportCityDto {
   @ApiProperty({ example: '665f1c2e9b1e8a0012345678' })
   id: string;

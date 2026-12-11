@@ -64,37 +64,136 @@ import {
   REFERENCE_ATTEMPTS,
 } from './flight-bookings.constants.js';
 
-type FlightRecord = Flight & { _id: Types.ObjectId };
-type AirlineRecord = {
+interface FlightRecord extends Flight {
+  _id: Types.ObjectId;
+}
+
+interface AirlineBagPolicy {
+  priceExtraBag: number;
+  maxExtraBagCount: number;
+}
+
+interface CancellationPolicyDaysRange {
+  startDay: number;
+  endDay?: number | null;
+}
+
+interface AirlineCancellationPolicy {
+  daysBeforeService: CancellationPolicyDaysRange;
+  refundPercentage: number;
+}
+
+interface AirlineRecord {
   _id: Types.ObjectId;
   name: string;
   iataCode: string;
   status: ProviderStatus;
-  bagPolicy: { priceExtraBag: number; maxExtraBagCount: number };
-  cancellationPolicies: { daysBeforeService: { startDay: number; endDay?: number | null }; refundPercentage: number }[];
-};
-type AirportRecord = { _id: Types.ObjectId; iataCode: string; cityId: Types.ObjectId };
-type CityRecord = { _id: Types.ObjectId; timeZone?: string };
-type BookingRecord = FlightBooking & { _id: Types.ObjectId };
+  bagPolicy: AirlineBagPolicy;
+  cancellationPolicies: AirlineCancellationPolicy[];
+}
 
-/** Everything needed to describe a booking's flights: looked up once per request. */
-type BookingContext = {
+interface AirportRecord {
+  _id: Types.ObjectId;
+  iataCode: string;
+  cityId: Types.ObjectId;
+}
+
+interface CityRecord {
+  _id: Types.ObjectId;
+  timeZone?: string;
+}
+
+interface BookingRecord extends FlightBooking {
+  _id: Types.ObjectId;
+}
+
+interface AirportContext {
+  iataCode: string;
+  timeZone: string;
+}
+
+interface BookingContext {
   flights: Map<string, FlightRecord>;
   airlines: Map<string, AirlineRecord>;
-  airports: Map<string, { iataCode: string; timeZone: string }>;
-};
+  airports: Map<string, AirportContext>;
+}
 
-/** Seats held on one flight for one booking. */
-type HeldSegment = { flightId: Types.ObjectId; cabinName: CabinType; seats: SeatCoordinate[] };
+interface HeldSegment {
+  flightId: Types.ObjectId;
+  cabinName: CabinType;
+  seats: SeatCoordinate[];
+}
+
+interface MongoDuplicateKeyError {
+  code?: number;
+  keyPattern?: Record<string, unknown>;
+}
+
+interface CountAggregateRow {
+  count: number;
+}
+
+interface HoldExpiryScope {
+  flightIds?: Types.ObjectId[];
+  userId?: Types.ObjectId;
+}
+
+interface ObjectIdRecord {
+  _id: Types.ObjectId;
+}
+
+interface BookingOwnerRecord {
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+}
+
+interface ExtraPaymentInput {
+  paymentIntentId: string;
+  amount: number;
+}
+
+interface RefundChangeResult {
+  refunds: ChangeFlightResponseDto['refunds'];
+  refundError: string | null;
+}
+
+interface PassengerSeatSelection {
+  passengerIndex: number;
+  row: number;
+  column: string;
+}
+
+interface SegmentSeatPlan {
+  segmentIndex: number;
+  flight: FlightRecord;
+  cabinName: CabinType;
+  nextSeats: PassengerSeatSelection[];
+  seatsToAcquire: SeatCoordinate[];
+  seatsToRelease: SeatCoordinate[];
+}
+
+interface ETicketDocument {
+  fileName: string;
+  pdf: Buffer;
+}
+
+interface OwnedBookingContext {
+  booking: BookingRecord;
+  context: BookingContext;
+}
+
+interface FlightStopPoint {
+  airportId: Types.ObjectId;
+  timestamp: Date;
+}
 
 const BOOKING_NOT_FOUND = 'Flight booking not found.';
 
 const isDuplicateReferenceError = (error: unknown) => {
-  const mongoError = error as { code?: number; keyPattern?: Record<string, unknown> } | null;
+  const mongoError = error as MongoDuplicateKeyError | null;
   return mongoError?.code === 11000 && Boolean(mongoError.keyPattern?.reference);
 };
 
-// FLT-19/FLT-21: a flight can be booked while it is Scheduled and hasn't departed
 const isOpenForBooking = (flight: FlightRecord) =>
   flight.status === FlightStatus.SCHEDULED && flight.departure.timestamp > new Date();
 
@@ -102,7 +201,6 @@ const isOpenForBooking = (flight: FlightRecord) =>
 export class FlightBookingsService {
   private readonly logger = new Logger(FlightBookingsService.name);
 
-  // Random source for seat picking on retries; a field so tests can make it predictable
   random: (max: number) => number = randomInt;
 
   constructor(
@@ -115,39 +213,50 @@ export class FlightBookingsService {
     private readonly refundsService: RefundsService,
   ) {}
 
-  /**
-   * FLT-19, FLT-21: validates passengers and baggage, prices the booking, holds the seats for 10 minutes and
-   * saves it as Pending Payment. Returns the booking summary shown before payment.
-   */
   async create(userId: string, dto: CreateFlightBookingDto): Promise<FlightBookingResponseDto> {
     if (dto.segments.length === 2 && dto.segments[0].flightId === dto.segments[1].flightId) {
       throw new BadRequestException('The return flight must be a different flight from the outbound one.');
     }
     const flightIds = dto.segments.map((segment) => new Types.ObjectId(segment.flightId));
 
-    // FLT-19/FLT-21: seats whose hold ran out go back on sale before we pick seats
     await this.expireOverdueHolds({ flightIds });
 
     const context = await this.loadContext(flightIds);
     const segments = dto.segments.map((segmentDto, index) => {
-      const label = index === 0 ? 'the outbound flight' : 'the return flight';
+      let label: string;
+      if (index === 0) {
+        label = 'the outbound flight';
+      } else {
+        label = 'the return flight';
+      }
       const flight = context.flights.get(segmentDto.flightId);
-      if (!flight) throw new NotFoundException(`Flight ${segmentDto.flightId} not found.`);
+      if (!flight) {
+        throw new NotFoundException(`Flight ${segmentDto.flightId} not found.`);
+      }
       const airline = context.airlines.get(flight.airlineId.toString());
       if (!isOpenForBooking(flight)) {
-        throw new ConflictException(`${capitalize(label)} is ${flight.status === FlightStatus.SCHEDULED ? 'departed' : flight.status}, so it can't be booked.`);
+        let flightStatusText: string;
+        if (flight.status === FlightStatus.SCHEDULED) {
+          flightStatusText = 'departed';
+        } else {
+          flightStatusText = flight.status;
+        }
+        throw new ConflictException(`${capitalize(label)} is ${flightStatusText}, so it can't be booked.`);
       }
       if (airline?.status !== ProviderStatus.ACTIVE) {
         throw new ConflictException(`The airline of ${label} is not active, so it can't be booked.`);
       }
       const cabin = flight.cabins.find((candidate) => candidate.name === segmentDto.cabinName);
-      if (!cabin) throw new BadRequestException(`${capitalize(label)} has no ${segmentDto.cabinName} cabin.`);
+      if (!cabin) {
+        throw new BadRequestException(`${capitalize(label)} has no ${segmentDto.cabinName} cabin.`);
+      }
       return { flight, airline, cabin, label };
     });
     const [outbound, inbound] = segments;
-    if (inbound) assertReturnTrip(outbound.flight, inbound.flight);
+    if (inbound) {
+      assertReturnTrip(outbound.flight, inbound.flight);
+    }
 
-    // FLT-19: passenger types from age on the outbound departure date, local to the departure airport
     const departureZone = this.airportOf(context, outbound.flight.departure.airportId).timeZone;
     const departureDate = utcToLocal(outbound.flight.departure.timestamp, departureZone).slice(0, 10);
     const types = dto.passengers.map((passenger, index) =>
@@ -156,22 +265,29 @@ export class FlightBookingsService {
     assertPassengerMix(types);
     assertUniquePassports(dto.passengers.map((passenger) => passenger.passportNumber));
 
-    // FLT-08, FLT-19: extra bags are checked against the cabin's free baggage weight allowance, and charged per flight
     const bags = dto.passengers.map((passenger) => passenger.extraBagWeights ?? []);
     const extraBags = bags.reduce((count, weights) => count + weights.length, 0);
     let totalBaggageFee = 0;
     for (const { flight, airline, cabin, label } of segments) {
-      const cabinBagWeightLimit = cabin.freeBagWeight > 0 ? cabin.freeBagWeight : flight.maxBagWeight;
+      let cabinBagWeightLimit: number;
+      if (cabin.freeBagWeight > 0) {
+        cabinBagWeightLimit = cabin.freeBagWeight;
+      } else {
+        cabinBagWeightLimit = flight.maxBagWeight;
+      }
       assertBaggage(bags, { maxExtraBagCount: airline.bagPolicy.maxExtraBagCount, maxBagWeight: cabinBagWeightLimit }, label);
       totalBaggageFee += baggageFee(airline.bagPolicy.priceExtraBag, extraBags);
     }
 
-    // Infants sit on an adult's lap: they pay 10% and get no seat
-    const seatedIndexes = types.flatMap((type, index) => (type === PassengerType.INFANT ? [] : [index]));
+    const seatedIndexes = types.flatMap((type, index) => {
+      if (type === PassengerType.INFANT) {
+        return [];
+      }
+      return [index];
+    });
     const infants = types.length - seatedIndexes.length;
     const fareTotal = segments.reduce((sum, { cabin }) => sum + segmentFare(cabin.seatPrice, seatedIndexes.length, infants), 0);
 
-    // FLT-19/FLT-21: hold the seats segment by segment; if a later step fails, give back what was already held
     const held: HeldSegment[] = [];
     try {
       for (const { flight, cabin, label } of segments) {
@@ -200,7 +316,6 @@ export class FlightBookingsService {
           flightId: segment.flightId,
           cabinName: segment.cabinName,
           seatPrice: segments[index].cabin.seatPrice,
-          // seats[k] belongs to the k-th passenger who needs a seat
           seats: segment.seats.map((seat, k) => ({ passengerIndex: seatedIndexes[k], ...seat })),
         })),
         passengers: dto.passengers.map((passenger, index) => ({
@@ -223,11 +338,6 @@ export class FlightBookingsService {
     return this.toResponse(booking, context);
   }
 
-  /**
-   * FLT-25: the user's flight bookings grouped as upcoming, past and cancelled (Expired counts as cancelled), by the
-   * outbound flight's departure time, 10 per page per group, newest first. Overdue holds are expired first so their
-   * status is current.
-   */
   async listForUser(userId: string, query: ListFlightBookingsQueryDto): Promise<FlightBookingListResponseDto> {
     const userObjectId = new Types.ObjectId(userId);
     await this.expireOverdueHolds({ userId: userObjectId });
@@ -251,14 +361,15 @@ export class FlightBookingsService {
       items: groupItems(group).map((booking) => this.toResponse(booking, context)),
       page: pages[group],
       pageSize: PAGE_SIZE,
-      total: ((result?.[`${group}Total`] ?? []) as { count: number }[])[0]?.count ?? 0,
+      total: ((result?.[`${group}Total`] ?? []) as CountAggregateRow[])[0]?.count ?? 0,
     });
     return { upcoming: page('upcoming'), past: page('past'), cancelled: page('cancelled') };
   }
 
-  /** FLT-25: one of the user's bookings. 404 if it doesn't exist or belongs to someone else (never 403). */
   async findOneForUser(userId: string, bookingId: string): Promise<FlightBookingResponseDto> {
-    if (!isValidObjectId(bookingId)) throw new NotFoundException(BOOKING_NOT_FOUND);
+    if (!isValidObjectId(bookingId)) {
+      throw new NotFoundException(BOOKING_NOT_FOUND);
+    }
     const userObjectId = new Types.ObjectId(userId);
     await this.expireOverdueHolds({ userId: userObjectId });
 
@@ -266,30 +377,29 @@ export class FlightBookingsService {
       .findOne({ _id: bookingId, userId: userObjectId })
       .lean<BookingRecord>()
       .exec();
-    if (!found) throw new NotFoundException(BOOKING_NOT_FOUND);
+    if (!found) {
+      throw new NotFoundException(BOOKING_NOT_FOUND);
+    }
     const booking = await this.refreshPendingChange(found);
 
     const context = await this.loadContext(booking.segments.map((segment) => segment.flightId));
     return this.toResponse(booking, context);
   }
 
-  /**
-   * FLT-19/FLT-21: Pending Payment bookings whose hold ran out become Expired and their seats go back to available.
-   * Called before creating (for the flights involved), before listing, and by the sweep every minute.
-   * The status change is a guarded update, so when several callers race only one releases the seats, and a booking
-   * confirmed by payment in the meantime is left alone.
-   */
-  async expireOverdueHolds(scope: { flightIds?: Types.ObjectId[]; userId?: Types.ObjectId } = {}): Promise<number> {
+  async expireOverdueHolds(scope: HoldExpiryScope = {}): Promise<number> {
     const overdue = { status: BookingStatus.PENDING_PAYMENT, holdExpiresAt: { $lte: new Date() } };
+    const filter: Record<string, unknown> = { ...overdue };
+    if (scope.flightIds) {
+      filter['segments.flightId'] = { $in: scope.flightIds };
+    }
+    if (scope.userId) {
+      filter.userId = scope.userId;
+    }
     const candidates = await this.bookingModel
-      .find({
-        ...overdue,
-        ...(scope.flightIds ? { 'segments.flightId': { $in: scope.flightIds } } : {}),
-        ...(scope.userId ? { userId: scope.userId } : {}),
-      })
+      .find(filter)
       .select('_id')
       .limit(HOLD_SWEEP_BATCH_SIZE)
-      .lean<{ _id: Types.ObjectId }[]>()
+      .lean<ObjectIdRecord[]>()
       .exec();
 
     let expired = 0;
@@ -299,9 +409,10 @@ export class FlightBookingsService {
         .select('segments payment')
         .lean<Pick<BookingRecord, '_id' | 'segments' | 'payment'>>()
         .exec();
-      if (!booking) continue; // someone else expired or confirmed it first
+      if (!booking) {
+        continue;
+      }
       await this.releaseHeld(booking.segments);
-      // PAY-01: when the hold expires the PaymentIntent is cancelled, so it can no longer be paid
       if (booking.payment && booking.payment.status !== PaymentIntentStatus.SUCCEEDED) {
         await this.cancelPaymentIntent(booking.payment.paymentIntentId);
       }
@@ -310,34 +421,31 @@ export class FlightBookingsService {
     return expired + (await this.expireOverdueChanges(scope));
   }
 
-  /**
-   * FLT-27: flight changes whose fare difference wasn't paid within the hold are dropped and their new seats released.
-   * The booking keeps its current flight.
-   */
-  private async expireOverdueChanges(scope: { flightIds?: Types.ObjectId[]; userId?: Types.ObjectId }): Promise<number> {
+  private async expireOverdueChanges(scope: HoldExpiryScope): Promise<number> {
+    const filter: Record<string, unknown> = {
+      'pendingChange.holdExpiresAt': { $lte: new Date() },
+    };
+    if (scope.flightIds) {
+      filter['pendingChange.segment.flightId'] = { $in: scope.flightIds };
+    }
+    if (scope.userId) {
+      filter.userId = scope.userId;
+    }
     const overdue = await this.bookingModel
-      .find({
-        'pendingChange.holdExpiresAt': { $lte: new Date() },
-        ...(scope.flightIds ? { 'pendingChange.segment.flightId': { $in: scope.flightIds } } : {}),
-        ...(scope.userId ? { userId: scope.userId } : {}),
-      })
+      .find(filter)
       .select('userId pendingChange')
       .limit(HOLD_SWEEP_BATCH_SIZE)
       .lean<Pick<BookingRecord, '_id' | 'userId' | 'pendingChange'>[]>()
       .exec();
     let dropped = 0;
     for (const booking of overdue) {
-      if (booking.pendingChange && (await this.discardPendingChange(booking._id, booking.userId, booking.pendingChange))) dropped += 1;
+      if (booking.pendingChange && (await this.discardPendingChange(booking._id, booking.userId, booking.pendingChange))) {
+        dropped += 1;
+      }
     }
     return dropped;
   }
 
-
-  /**
-   * FLT-23, PAY-01: called once the backend has verified with Stripe that the payment succeeded. Pending Payment →
-   * Confirmed only while the hold is still valid (a guarded update, so it can't race the hold expiry), then the held
-   * seats become booked. Returns false if the booking was no longer payable (e.g. its hold had just expired).
-   */
   async confirmPaid(bookingId: Types.ObjectId): Promise<boolean> {
     const booking = await this.bookingModel
       .findOneAndUpdate(
@@ -348,9 +456,13 @@ export class FlightBookingsService {
       .select('segments')
       .lean<Pick<BookingRecord, '_id' | 'segments'>>()
       .exec();
-    if (!booking) return false;
+    if (!booking) {
+      return false;
+    }
     for (const { flightId, cabinName, seats } of booking.segments) {
-      if (!seats.length) continue;
+      if (!seats.length) {
+        continue;
+      }
       await this.flightModel
         .updateOne(
           { _id: flightId },
@@ -359,26 +471,21 @@ export class FlightBookingsService {
         )
         .exec();
     }
-    // TODO(GEN-01): in-app notification "booking confirmed" once the notifications module exists
     return true;
   }
 
-  /** FLT-26: what the user would get back if they cancelled now (shown before they confirm the cancellation). */
   async cancellationQuote(userId: string, bookingId: string): Promise<CancellationQuoteDto> {
     const { booking, context } = await this.loadOwned(userId, bookingId);
     return this.quote(booking, context);
   }
 
-  /**
-   * FLT-26, PAY-03: cancels the user's own Confirmed booking before departure. The booking becomes Cancelled, its seats go
-   * back on sale, and the refund from the airline's tiers (FLT-09) is sent back through Stripe.
-   */
   async cancel(userId: string, bookingId: string): Promise<CancelFlightBookingResponseDto> {
     const { booking, context } = await this.loadOwned(userId, bookingId);
     const quote = this.quote(booking, context);
-    if (!quote.cancellable) throw new ConflictException(quote.reason);
+    if (!quote.cancellable) {
+      throw new ConflictException(quote.reason);
+    }
 
-    // Guarded update: if two cancel requests race, only one cancels and refunds
     const cancelled = await this.bookingModel
       .findOneAndUpdate(
         { _id: booking._id, userId: booking.userId, status: BookingStatus.CONFIRMED },
@@ -387,12 +494,17 @@ export class FlightBookingsService {
       )
       .lean<BookingRecord>()
       .exec();
-    if (!cancelled) throw new ConflictException('This booking was already cancelled.');
-    // FLT-27: a change waiting for payment is dropped with the booking
-    if (cancelled.pendingChange) await this.discardPendingChange(cancelled._id, cancelled.userId, cancelled.pendingChange);
+    if (!cancelled) {
+      throw new ConflictException('This booking was already cancelled.');
+    }
+    if (cancelled.pendingChange) {
+      await this.discardPendingChange(cancelled._id, cancelled.userId, cancelled.pendingChange);
+    }
 
     for (const { flightId, cabinName, seats } of cancelled.segments) {
-      if (!seats.length) continue;
+      if (!seats.length) {
+        continue;
+      }
       await this.flightModel
         .updateOne(
           { _id: flightId },
@@ -406,20 +518,25 @@ export class FlightBookingsService {
     let refundError: string | null = null;
     if (quote.refundAmount > 0 && cancelled.payment) {
       try {
-        // FLT-27: after a flight change the money may have been paid in more than one payment
         const [saved] = await this.refundsService.issueAcross(
           { bookingId: cancelled._id, bookingType: 'flight', userId: cancelled.userId },
           paymentSources(cancelled),
           quote.refundAmount,
         );
-        refund = saved ? toRefundResponse(saved) : null;
+        if (saved) {
+          refund = toRefundResponse(saved);
+        } else {
+          refund = null;
+        }
       } catch (error) {
-        // The cancellation stands; the refund failure is reported so it can be followed up
-        refundError = error instanceof Error ? error.message : String(error);
+        if (error instanceof Error) {
+          refundError = error.message;
+        } else {
+          refundError = String(error);
+        }
         this.logger.error(`Refund for cancelled flight booking ${cancelled._id.toString()} failed: ${refundError}`);
       }
     }
-    // TODO(GEN-01): in-app notification "booking cancelled / refund issued" once the notifications module exists
 
     return {
       booking: this.toResponse(cancelled, context),
@@ -430,15 +547,6 @@ export class FlightBookingsService {
     };
   }
 
-  // ---------- FLT-27: change flight ----------
-
-  /**
-   * FLT-27: moves one flight of the user's Confirmed booking to another flight on the same route, with the same cabin
-   * and airline, for all its passengers. The new seats are held first, atomically, as in FLT-22.
-   * - Lower or equal fare: the change is applied at once and the difference is refunded through Stripe (PAY-03).
-   * - Higher fare: the new seats stay held for 10 minutes as a pending change, and the change is applied only after
-   *   Stripe confirms that the difference was paid (PAY-01). Until then the booking keeps its current flight.
-   */
   async changeFlight(userId: string, bookingId: string, dto: ChangeFlightDto): Promise<ChangeFlightResponseDto> {
     if (dto.testPaymentMethod && !this.stripeService.isTestMode) {
       throw new BadRequestException('testPaymentMethod only works with a Stripe test key (sk_test_...).');
@@ -449,33 +557,56 @@ export class FlightBookingsService {
     }
     const segmentIndex = dto.segmentIndex ?? 0;
     const current = booking.segments[segmentIndex];
-    if (!current) throw new BadRequestException('This booking has no return flight to change.');
-    if (current.flightId.equals(dto.flightId)) throw new BadRequestException('The booking is already on this flight.');
+    if (!current) {
+      throw new BadRequestException('This booking has no return flight to change.');
+    }
+    if (current.flightId.equals(dto.flightId)) {
+      throw new BadRequestException('The booking is already on this flight.');
+    }
 
     const newFlightId = new Types.ObjectId(dto.flightId);
     await this.expireOverdueHolds({ flightIds: [newFlightId] });
     const context = await this.loadContext([...booking.segments.map((segment) => segment.flightId), newFlightId]);
     const oldFlight = context.flights.get(current.flightId.toString());
     const newFlight = context.flights.get(dto.flightId);
-    if (!newFlight) throw new NotFoundException(`Flight ${dto.flightId} not found.`);
+    if (!newFlight) {
+      throw new NotFoundException(`Flight ${dto.flightId} not found.`);
+    }
     if (!oldFlight || oldFlight.departure.timestamp <= new Date()) {
       throw new ConflictException('This flight has already departed, so it can no longer be changed.');
     }
     assertSameRoute(oldFlight, newFlight);
-    if (!newFlight.airlineId.equals(oldFlight.airlineId)) throw new BadRequestException('The new flight must be with the same airline.');
+    if (!newFlight.airlineId.equals(oldFlight.airlineId)) {
+      throw new BadRequestException('The new flight must be with the same airline.');
+    }
     if (!isOpenForBooking(newFlight)) {
-      throw new ConflictException(`The new flight is ${newFlight.status === FlightStatus.SCHEDULED ? 'departed' : newFlight.status}, so it can't be booked.`);
+      let newFlightStatusText: string;
+      if (newFlight.status === FlightStatus.SCHEDULED) {
+        newFlightStatusText = 'departed';
+      } else {
+        newFlightStatusText = newFlight.status;
+      }
+      throw new ConflictException(`The new flight is ${newFlightStatusText}, so it can't be booked.`);
     }
     const airline = context.airlines.get(newFlight.airlineId.toString());
-    if (airline?.status !== ProviderStatus.ACTIVE) throw new ConflictException("The airline is not active, so the new flight can't be booked.");
+    if (airline?.status !== ProviderStatus.ACTIVE) {
+      throw new ConflictException("The airline is not active, so the new flight can't be booked.");
+    }
     const cabin = newFlight.cabins.find((candidate) => candidate.name === current.cabinName);
-    if (!cabin) throw new BadRequestException(`The new flight has no ${current.cabinName} cabin.`);
+    if (!cabin) {
+      throw new BadRequestException(`The new flight has no ${current.cabinName} cabin.`);
+    }
 
-    // A round trip must still return after the outbound flight lands
-    const flights = booking.segments.map((segment, index) => (index === segmentIndex ? newFlight : context.flights.get(segment.flightId.toString())));
-    if (flights[0] && flights[1]) assertReturnTrip(flights[0], flights[1]);
+    const flights = booking.segments.map((segment, index) => {
+      if (index === segmentIndex) {
+        return newFlight;
+      }
+      return context.flights.get(segment.flightId.toString());
+    });
+    if (flights[0] && flights[1]) {
+      assertReturnTrip(flights[0], flights[1]);
+    }
 
-    // FLT-19: passenger types come from age on the outbound date, so a new outbound date must not change them
     if (segmentIndex === 0) {
       const departureZone = this.airportOf(context, newFlight.departure.airportId).timeZone;
       const departureDate = utcToLocal(newFlight.departure.timestamp, departureZone).slice(0, 10);
@@ -488,16 +619,21 @@ export class FlightBookingsService {
         }
       });
     }
+    let maxBagWeight: number;
+    if (cabin.freeBagWeight > 0) {
+      maxBagWeight = cabin.freeBagWeight;
+    } else {
+      maxBagWeight = newFlight.maxBagWeight;
+    }
     assertBaggage(
       booking.passengers.map((passenger) => passenger.extraBagWeights ?? []),
       {
         maxExtraBagCount: airline.bagPolicy.maxExtraBagCount,
-        maxBagWeight: cabin.freeBagWeight > 0 ? cabin.freeBagWeight : newFlight.maxBagWeight,
+        maxBagWeight,
       },
       'the new flight',
     );
 
-    // Same passengers and same airline: only the seat price changes, the baggage fee stays as paid
     const infants = booking.passengers.filter((passenger) => passenger.type === PassengerType.INFANT).length;
     const seated = current.seats.length;
     const fareDifference = segmentFare(cabin.seatPrice, seated, infants) - segmentFare(current.seatPrice, seated, infants);
@@ -505,12 +641,12 @@ export class FlightBookingsService {
       throw new ConflictException('The fare difference is below the minimum card charge of 0.50 USD, so it cannot be paid.');
     }
 
-    // A change started earlier and not paid yet is replaced by this one
-    if (booking.pendingChange) await this.discardPendingChange(booking._id, booking.userId, booking.pendingChange);
+    if (booking.pendingChange) {
+      await this.discardPendingChange(booking._id, booking.userId, booking.pendingChange);
+    }
 
     const seats = await this.holdSeats(newFlight, cabin.name, seated, 'the new flight');
     const held: HeldSegment = { flightId: newFlight._id, cabinName: cabin.name, seats };
-    // Each passenger keeps their place: the k-th new seat goes to the passenger who had the k-th seat before
     const segment: FlightSegment = {
       flightId: newFlight._id,
       cabinName: cabin.name,
@@ -541,7 +677,6 @@ export class FlightBookingsService {
       return { outcome: 'changed', fareDifference, booking: this.toResponse(changed, context), payment: null, refunds, refundError };
     }
 
-    // Higher fare: keep the new seats held while the difference is paid
     let intent: Stripe.PaymentIntent;
     try {
       intent = await this.stripeService.call('start the payment', () =>
@@ -592,18 +727,32 @@ export class FlightBookingsService {
       await this.applyChangePayment(intent);
     }
     const after = await this.bookingModel.findById(booking._id).lean<BookingRecord>().exec();
-    if (!after) throw new NotFoundException(BOOKING_NOT_FOUND);
+    if (!after) {
+      throw new NotFoundException(BOOKING_NOT_FOUND);
+    }
     const paid = (after.extraPayments ?? []).some((extra) => extra.paymentIntentId === intent.id);
+    let clientSecret: string | null;
+    if (paid) {
+      clientSecret = null;
+    } else {
+      clientSecret = intent.client_secret ?? null;
+    }
     const payment: ChangePaymentDto = {
       paymentIntentId: intent.id,
       amount: fareDifference,
       status: intent.status as PaymentIntentStatus,
-      clientSecret: paid ? null : (intent.client_secret ?? null),
+      clientSecret,
       lastError: intent.last_payment_error?.message ?? null,
       holdExpiresAt: pendingChange.holdExpiresAt.toISOString(),
     };
+    let outcome: ChangeFlightResponseDto['outcome'];
+    if (paid) {
+      outcome = 'changed';
+    } else {
+      outcome = 'payment_required';
+    }
     return {
-      outcome: paid ? 'changed' : 'payment_required',
+      outcome,
       fareDifference,
       booking: this.toResponse(after, context),
       payment,
@@ -612,11 +761,6 @@ export class FlightBookingsService {
     };
   }
 
-  /**
-   * FLT-27, PAY-01: called for a fare-difference PaymentIntent (Stripe webhook, a status check, or a test payment). Stores
-   * its status and, once it succeeded with the exact amount while the hold lasts, applies the change. Safe to call many
-   * times. Money that arrives after the change was dropped (hold expired, replaced, or booking cancelled) is refunded.
-   */
   async applyChangePayment(intent: Stripe.PaymentIntent): Promise<void> {
     const { bookingId, changeId } = intent.metadata ?? {};
     if (!bookingId || !changeId || !isValidObjectId(bookingId) || !isValidObjectId(changeId)) {
@@ -632,7 +776,9 @@ export class FlightBookingsService {
       )
       .lean<BookingRecord>()
       .exec();
-    if (intent.status !== PaymentIntentStatus.SUCCEEDED) return;
+    if (intent.status !== PaymentIntentStatus.SUCCEEDED) {
+      return;
+    }
 
     const pending = booking?.pendingChange;
     if (booking && pending) {
@@ -650,15 +796,17 @@ export class FlightBookingsService {
         this.logger.log(`Flight booking ${bookingId} changed after payment ${intent.id}.`);
         return;
       }
-      // The hold ran out or the booking is no longer Confirmed: drop the change, which refunds the payment
       await this.discardPendingChange(booking._id, booking.userId, { ...pending, paymentStatus: PaymentIntentStatus.SUCCEEDED });
       return;
     }
 
-    // Applied already (the webhook and status checks both get here)?
-    if (await this.bookingModel.exists({ _id: bookingId, 'extraPayments.paymentIntentId': intent.id }).exec()) return;
-    const owner = await this.bookingModel.findById(bookingId).select('userId').lean<{ _id: Types.ObjectId; userId: Types.ObjectId }>().exec();
-    if (!owner) return;
+    if (await this.bookingModel.exists({ _id: bookingId, 'extraPayments.paymentIntentId': intent.id }).exec()) {
+      return;
+    }
+    const owner = await this.bookingModel.findById(bookingId).select('userId').lean<BookingOwnerRecord>().exec();
+    if (!owner) {
+      return;
+    }
     this.logger.warn(`Change payment ${intent.id} arrived after the change of booking ${bookingId} was dropped; refunding in full.`);
     await this.refundsService.issue({
       bookingId: owner._id,
@@ -670,47 +818,61 @@ export class FlightBookingsService {
     });
   }
 
-  /**
-   * FLT-27: applies a change in one guarded update (so it happens once, and only while the booking is still Confirmed),
-   * then books the new seats and gives the old ones back. Returns the changed booking, or null if the guard failed.
-   */
   private async commitChange(
     booking: BookingRecord,
     guard: Record<string, unknown>,
     change: Pick<PendingFlightChange, 'segmentIndex' | 'segment' | 'fareTotal'>,
-    extraPayment: { paymentIntentId: string; amount: number } | null,
+    extraPayment: ExtraPaymentInput | null,
   ): Promise<BookingRecord | null> {
-    const segments = booking.segments.map((segment, index) => (index === change.segmentIndex ? change.segment : segment));
+    const segments = booking.segments.map((segment, index) => {
+      if (index === change.segmentIndex) {
+        return change.segment;
+      }
+      return segment;
+    });
     const context = await this.loadContext(segments.map((segment) => segment.flightId));
     const name = bookingName(
       segments.map((segment) => {
         const flight = context.flights.get(segment.flightId.toString());
+        if (!flight) {
+          return {
+            airlineCode: '??',
+            number: '?',
+            from: '???',
+            to: '???',
+          };
+        }
         return {
-          airlineCode: flight ? (context.airlines.get(flight.airlineId.toString())?.iataCode ?? '??') : '??',
-          number: flight?.number ?? '?',
-          from: flight ? this.airportOf(context, flight.departure.airportId).iataCode : '???',
-          to: flight ? this.airportOf(context, flight.arrival.airportId).iataCode : '???',
+          airlineCode: context.airlines.get(flight.airlineId.toString())?.iataCode ?? '??',
+          number: flight.number ?? '?',
+          from: this.airportOf(context, flight.departure.airportId).iataCode,
+          to: this.airportOf(context, flight.arrival.airportId).iataCode,
         };
       }),
     );
+    const update: Record<string, unknown> = {
+      $set: {
+        [`segments.${change.segmentIndex}`]: change.segment,
+        fareTotal: change.fareTotal,
+        cost: change.fareTotal + booking.baggageFee,
+        name,
+        pendingChange: null,
+      },
+    };
+    if (extraPayment) {
+      update.$push = { extraPayments: extraPayment };
+    }
     const before = await this.bookingModel
       .findOneAndUpdate(
         { _id: booking._id, status: BookingStatus.CONFIRMED, ...guard },
-        {
-          $set: {
-            [`segments.${change.segmentIndex}`]: change.segment,
-            fareTotal: change.fareTotal,
-            cost: change.fareTotal + booking.baggageFee,
-            name,
-            pendingChange: null,
-          },
-          ...(extraPayment ? { $push: { extraPayments: extraPayment } } : {}),
-        },
+        update,
         { returnDocument: 'before' },
       )
       .lean<BookingRecord>()
       .exec();
-    if (!before) return null;
+    if (!before) {
+      return null;
+    }
 
     const newSegment = change.segment;
     await this.flightModel
@@ -730,19 +892,16 @@ export class FlightBookingsService {
         )
         .exec();
     }
-    // TODO(GEN-01): in-app notification "booking changed" once the notifications module exists
     return this.bookingModel.findById(booking._id).lean<BookingRecord>().exec();
   }
 
-  /**
-   * FLT-27: drops a pending change (once, guarded by its id) and releases its seats. Its payment is cancelled, or
-   * refunded in full if it had already succeeded. Returns false if the change was already gone.
-   */
   private async discardPendingChange(bookingId: Types.ObjectId, userId: Types.ObjectId, pending: PendingFlightChange): Promise<boolean> {
     const result = await this.bookingModel
       .updateOne({ _id: bookingId, 'pendingChange.changeId': pending.changeId }, { $set: { pendingChange: null } })
       .exec();
-    if (result.modifiedCount !== 1) return false;
+    if (result.modifiedCount !== 1) {
+      return false;
+    }
     await this.releaseHeld([{ flightId: pending.segment.flightId, cabinName: pending.segment.cabinName, seats: pending.segment.seats }]);
     if (pending.paymentStatus !== PaymentIntentStatus.SUCCEEDED) {
       await this.cancelPaymentIntent(pending.paymentIntentId);
@@ -758,18 +917,25 @@ export class FlightBookingsService {
         changeId: pending.changeId,
       });
     } catch (error) {
-      this.logger.error(`Refund of dropped flight change ${pending.changeId.toString()} failed: ${error instanceof Error ? error.message : String(error)}`);
+      let message: string;
+      if (error instanceof Error) {
+        message = error.message;
+      } else {
+        message = String(error);
+      }
+      this.logger.error(`Refund of dropped flight change ${pending.changeId.toString()} failed: ${message}`);
     }
     return true;
   }
 
-  /** FLT-27, PAY-03: refunds a lower fare from the booking's payments; a Stripe failure is reported and the change stands. */
   private async refundChange(
     booking: BookingRecord,
     changeId: Types.ObjectId,
     amount: number,
-  ): Promise<{ refunds: ChangeFlightResponseDto['refunds']; refundError: string | null }> {
-    if (amount <= 0) return { refunds: [], refundError: null };
+  ): Promise<RefundChangeResult> {
+    if (amount <= 0) {
+      return { refunds: [], refundError: null };
+    }
     try {
       const issued = await this.refundsService.issueAcross(
         { bookingId: booking._id, bookingType: 'flight', userId: booking.userId, changeId },
@@ -778,13 +944,17 @@ export class FlightBookingsService {
       );
       return { refunds: issued.map(toRefundResponse), refundError: null };
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      let message: string;
+      if (error instanceof Error) {
+        message = error.message;
+      } else {
+        message = String(error);
+      }
       this.logger.error(`Refund for the flight change of booking ${booking._id.toString()} failed: ${message}`);
       return { refunds: [], refundError: message };
     }
   }
 
-  /** PAY-01 test mode: pays right away with a Stripe test payment method; a declined card is a normal outcome. */
   private async confirmTestPayment(paymentIntentId: string, paymentMethod: TestPaymentMethod): Promise<Stripe.PaymentIntent> {
     try {
       return await this.stripeService.stripe.paymentIntents.confirm(paymentIntentId, { payment_method: paymentMethod });
@@ -792,32 +962,40 @@ export class FlightBookingsService {
       if (error instanceof Stripe.errors.StripeCardError) {
         return this.stripeService.call('read the payment', () => this.stripeService.stripe.paymentIntents.retrieve(paymentIntentId));
       }
-      throw error instanceof Stripe.errors.StripeError ? new BadRequestException(`Stripe: ${error.message}`) : error;
+      if (error instanceof Stripe.errors.StripeError) {
+        throw new BadRequestException(`Stripe: ${error.message}`);
+      }
+      throw error;
     }
   }
 
-  /** FLT-27: a frontend may have paid a pending change; read its status back from Stripe (best effort). */
   private async refreshPendingChange(booking: BookingRecord): Promise<BookingRecord> {
     const pending = booking.pendingChange;
-    if (!pending || pending.paymentStatus === PaymentIntentStatus.SUCCEEDED) return booking;
+    if (!pending || pending.paymentStatus === PaymentIntentStatus.SUCCEEDED) {
+      return booking;
+    }
     try {
       await this.applyChangePayment(await this.stripeService.stripe.paymentIntents.retrieve(pending.paymentIntentId));
       return (await this.bookingModel.findById(booking._id).lean<BookingRecord>().exec()) ?? booking;
     } catch (error) {
-      this.logger.warn(`Could not refresh change payment ${pending.paymentIntentId}: ${error instanceof Error ? error.message : String(error)}`);
+      let message: string;
+      if (error instanceof Error) {
+        message = error.message;
+      } else {
+        message = String(error);
+      }
+      this.logger.warn(`Could not refresh change payment ${pending.paymentIntentId}: ${message}`);
       return booking;
     }
   }
 
-  // ---------- FLT-28: seat selection ----------
-
-  /**
-   * FLT-28: selects or changes seat assignments for one or more seated passengers on the user's Confirmed or active
-   * Pending Payment booking. Reserves any newly chosen seat(s) atomically on the flight first, updates the booking,
-   * and releases the previously assigned seat(s) back to available.
-   */
   async selectSeat(userId: string, bookingId: string, dto: SelectSeatDto): Promise<FlightBookingResponseDto> {
-    const rawInputs: SeatAssignmentInputDto[] = dto.seats?.length ? dto.seats : [dto];
+    let rawInputs: SeatAssignmentInputDto[];
+    if (dto.seats?.length) {
+      rawInputs = dto.seats;
+    } else {
+      rawInputs = [dto];
+    }
     if (dto.seats?.length && (dto.seat !== undefined || dto.row !== undefined || dto.column !== undefined)) {
       throw new BadRequestException('Provide either top-level seat fields or the seats array, not both.');
     }
@@ -839,11 +1017,15 @@ export class FlightBookingsService {
       );
     }
 
-    const seatState =
-      booking.status === BookingStatus.CONFIRMED ? SeatAvailability.BOOKED : SeatAvailability.HELD;
+    let seatState: SeatAvailability;
+    if (booking.status === BookingStatus.CONFIRMED) {
+      seatState = SeatAvailability.BOOKED;
+    } else {
+      seatState = SeatAvailability.HELD;
+    }
 
     const seenPassengerSegment = new Set<string>();
-    const bySegment = new Map<number, { passengerIndex: number; row: number; column: string }[]>();
+    const bySegment = new Map<number, PassengerSeatSelection[]>();
 
     for (const item of parsedSelections) {
       const key = `${item.segmentIndex}:${item.passengerIndex}`;
@@ -870,29 +1052,24 @@ export class FlightBookingsService {
       bySegment.set(item.segmentIndex, list);
     }
 
-    type SegmentSeatPlan = {
-      segmentIndex: number;
-      flight: FlightRecord;
-      cabinName: CabinType;
-      nextSeats: { passengerIndex: number; row: number; column: string }[];
-      seatsToAcquire: SeatCoordinate[];
-      seatsToRelease: SeatCoordinate[];
-    };
-
     const plans: SegmentSeatPlan[] = [];
 
     for (const [segmentIndex, selections] of bySegment.entries()) {
       const segment = booking.segments[segmentIndex];
       const flight = context.flights.get(segment.flightId.toString());
-      if (!flight) throw new NotFoundException(`Flight ${segment.flightId.toString()} of this booking no longer exists.`);
+      if (!flight) {
+        throw new NotFoundException(`Flight ${segment.flightId.toString()} of this booking no longer exists.`);
+      }
       if (!isOpenForBooking(flight)) {
         throw new ConflictException('This flight has already departed or is not scheduled, so seats can no longer be changed.');
       }
 
       const cabin = flight.cabins.find((candidate) => candidate.name === segment.cabinName);
-      if (!cabin) throw new BadRequestException(`This flight has no ${segment.cabinName} cabin.`);
+      if (!cabin) {
+        throw new BadRequestException(`This flight has no ${segment.cabinName} cabin.`);
+      }
 
-      const nextByPassenger = new Map<number, { passengerIndex: number; row: number; column: string }>(
+      const nextByPassenger = new Map<number, PassengerSeatSelection>(
         segment.seats.map((seat) => [
           seat.passengerIndex,
           { passengerIndex: seat.passengerIndex, row: seat.row, column: seat.column },
@@ -956,7 +1133,9 @@ export class FlightBookingsService {
     const acquired: HeldSegment[] = [];
     try {
       for (const plan of plans) {
-        if (!plan.seatsToAcquire.length) continue;
+        if (!plan.seatsToAcquire.length) {
+          continue;
+        }
         const ok = await this.tryAcquireSeats(plan.flight._id, plan.cabinName, plan.seatsToAcquire, seatState);
         if (!ok) {
           throw new ConflictException('The selected seat was taken by another booking at the same time. Please choose a different seat.');
@@ -1001,7 +1180,6 @@ export class FlightBookingsService {
     return this.toResponse(updatedBooking, context);
   }
 
-  /** Atomically reserves specific AVAILABLE seats on a flight into the target state (HELD or BOOKED). */
   private async tryAcquireSeats(
     flightId: Types.ObjectId,
     cabinName: CabinType,
@@ -1031,10 +1209,11 @@ export class FlightBookingsService {
     return updated !== null;
   }
 
-  /** Releases seats in `fromState` (HELD or BOOKED) back to AVAILABLE. */
   private async releaseSeatsWithState(segments: HeldSegment[], fromState: SeatAvailability): Promise<void> {
     for (const { flightId, cabinName, seats } of segments) {
-      if (!seats.length) continue;
+      if (!seats.length) {
+        continue;
+      }
       await this.flightModel
         .updateOne(
           { _id: flightId },
@@ -1045,8 +1224,7 @@ export class FlightBookingsService {
     }
   }
 
-  /** FLT-23: the e-ticket PDF of a Confirmed (or Completed) booking. */
-  async eTicket(userId: string, bookingId: string): Promise<{ fileName: string; pdf: Buffer }> {
+  async eTicket(userId: string, bookingId: string): Promise<ETicketDocument> {
     const { booking, context } = await this.loadOwned(userId, bookingId);
     if (booking.status !== BookingStatus.CONFIRMED && booking.status !== BookingStatus.COMPLETED) {
       throw new ConflictException(`The e-ticket is available once the booking is confirmed (this one is ${booking.status}).`);
@@ -1061,8 +1239,14 @@ export class FlightBookingsService {
       { text: 'Flights', size: 14, bold: true, gapBefore: 14 },
     ];
     summary.segments.forEach((segment, index) => {
+      let legLabel: string;
+      if (index === 0) {
+        legLabel = 'Outbound';
+      } else {
+        legLabel = 'Return';
+      }
       lines.push(
-        { text: `${index === 0 ? 'Outbound' : 'Return'}: ${segment.flightNumber}  ${segment.airlineName}`, bold: true, gapBefore: 6 },
+        { text: `${legLabel}: ${segment.flightNumber}  ${segment.airlineName}`, bold: true, gapBefore: 6 },
         { text: `From ${segment.departure.iataCode}  ${segment.departure.localTime.replace('T', ' ')} (${segment.departure.timeZone})` },
         { text: `To   ${segment.arrival.iataCode}  ${segment.arrival.localTime.replace('T', ' ')} (${segment.arrival.timeZone})` },
         { text: `Cabin: ${segment.cabinName}` },
@@ -1070,11 +1254,27 @@ export class FlightBookingsService {
     });
     lines.push({ text: 'Passengers', size: 14, bold: true, gapBefore: 14 });
     summary.passengers.forEach((passenger, index) => {
-      const seats = passenger.seats.map((seat) => `${seat.segment === 0 ? 'outbound' : 'return'} ${seat.seat}`).join(', ');
+      const seats = passenger.seats
+        .map((seat) => {
+          let segmentLabel: string;
+          if (seat.segment === 0) {
+            segmentLabel = 'outbound';
+          } else {
+            segmentLabel = 'return';
+          }
+          return `${segmentLabel} ${seat.seat}`;
+        })
+        .join(', ');
+      let extraBagsText: string;
+      if (passenger.extraBagWeights.length) {
+        extraBagsText = passenger.extraBagWeights.map((kg) => `${kg} kg`).join(', ');
+      } else {
+        extraBagsText = 'none';
+      }
       lines.push(
         { text: `${index + 1}. ${passenger.fullName} (${passenger.type})`, bold: true, gapBefore: 6 },
         { text: `Passport/ID: ${passenger.passportNumber}    Seats: ${seats || 'none (on an adult\'s lap)'}` },
-        { text: `Extra bags: ${passenger.extraBagWeights.length ? passenger.extraBagWeights.map((kg) => `${kg} kg`).join(', ') : 'none'}` },
+        { text: `Extra bags: ${extraBagsText}` },
       );
     });
     lines.push(
@@ -1086,32 +1286,38 @@ export class FlightBookingsService {
     return { fileName: `e-ticket-${summary.reference ?? summary.id}.pdf`, pdf: buildTextPdf(lines) };
   }
 
-  /** The user's booking with its flights, or 404 (also when it is someone else's). */
-  private async loadOwned(userId: string, bookingId: string): Promise<{ booking: BookingRecord; context: BookingContext }> {
-    if (!isValidObjectId(bookingId)) throw new NotFoundException(BOOKING_NOT_FOUND);
+  private async loadOwned(userId: string, bookingId: string): Promise<OwnedBookingContext> {
+    if (!isValidObjectId(bookingId)) {
+      throw new NotFoundException(BOOKING_NOT_FOUND);
+    }
     const userObjectId = new Types.ObjectId(userId);
     await this.expireOverdueHolds({ userId: userObjectId });
     const booking = await this.bookingModel.findOne({ _id: bookingId, userId: userObjectId }).lean<BookingRecord>().exec();
-    if (!booking) throw new NotFoundException(BOOKING_NOT_FOUND);
+    if (!booking) {
+      throw new NotFoundException(BOOKING_NOT_FOUND);
+    }
     const context = await this.loadContext(booking.segments.map((segment) => segment.flightId));
     return { booking, context };
   }
 
-  /**
-   * FLT-26/FLT-09: refund = the outbound airline's tier for the whole days left before the outbound departure, applied
-   * to the amount paid. Only Confirmed bookings whose outbound flight hasn't departed can be cancelled.
-   */
   private quote(booking: BookingRecord, context: BookingContext): CancellationQuoteDto {
     const outbound = context.flights.get(booking.segments[0].flightId.toString());
-    const airline = outbound ? context.airlines.get(outbound.airlineId.toString()) : undefined;
-    // FLT-27: after flight changes, cost = first payment + differences paid - differences refunded
-    const totalPaid = booking.payment?.status === PaymentIntentStatus.SUCCEEDED ? booking.cost : 0;
+    let airline: AirlineRecord | undefined;
+    if (outbound) {
+      airline = context.airlines.get(outbound.airlineId.toString());
+    }
+    let totalPaid = 0;
+    if (booking.payment?.status === PaymentIntentStatus.SUCCEEDED) {
+      totalPaid = booking.cost;
+    }
     const base = { bookingId: booking._id.toString(), totalPaid, daysBeforeDeparture: 0, refundPercentage: 0, refundAmount: 0 };
 
     if (booking.status !== BookingStatus.CONFIRMED) {
       return { ...base, cancellable: false, reason: `Only confirmed bookings can be cancelled (this one is ${booking.status}).` };
     }
-    if (!outbound) return { ...base, cancellable: false, reason: 'The flight of this booking no longer exists.' };
+    if (!outbound) {
+      return { ...base, cancellable: false, reason: 'The flight of this booking no longer exists.' };
+    }
     if (outbound.departure.timestamp <= new Date()) {
       return { ...base, cancellable: false, reason: 'The flight has already departed, so the booking can no longer be cancelled.' };
     }
@@ -1127,40 +1333,49 @@ export class FlightBookingsService {
     };
   }
 
-  /** PAY-01: best effort; a failure is logged and the next sweep doesn't retry (the hold is already gone). */
   private async cancelPaymentIntent(paymentIntentId: string): Promise<void> {
     try {
       await this.stripeService.stripe.paymentIntents.cancel(paymentIntentId);
     } catch (error) {
-      this.logger.warn(`Could not cancel PaymentIntent ${paymentIntentId}: ${error instanceof Error ? error.message : String(error)}`);
+      let message: string;
+      if (error instanceof Error) {
+        message = error.message;
+      } else {
+        message = String(error);
+      }
+      this.logger.warn(`Could not cancel PaymentIntent ${paymentIntentId}: ${message}`);
     }
   }
 
-  /**
-   * FLT-19/FLT-21: picks `count` available seats and holds them in one guarded update that only matches while those exact
-   * seats are still available. If another booking took one of them first, re-reads the flight and retries (up to
-   * MAX_HOLD_RETRIES times) with randomly picked seats, so concurrent bookings stop colliding; otherwise 409.
-   */
   private async holdSeats(flight: FlightRecord, cabinName: CabinType, count: number, label: string): Promise<SeatCoordinate[]> {
     let current = flight;
     for (let attempt = 0; attempt <= MAX_HOLD_RETRIES; attempt += 1) {
       const cabin = current.cabins.find((candidate) => candidate.name === cabinName);
-      // First try: the lowest row with room; retries: random seats
-      const seats = cabin ? pickSeats(cabin.seats, count, attempt === 0 ? undefined : this.random) : null;
+      let seats: SeatCoordinate[] | null = null;
+      if (cabin) {
+        let randomFn: ((max: number) => number) | undefined;
+        if (attempt !== 0) {
+          randomFn = this.random;
+        }
+        seats = pickSeats(cabin.seats, count, randomFn);
+      }
       if (!seats) {
         const left = cabin?.seats.filter((seat) => seat.availability === SeatAvailability.AVAILABLE).length ?? 0;
         throw new ConflictException(`Not enough seats left in ${cabinName} on ${label}: ${count} needed, ${left} available.`);
       }
-      if (await this.tryHoldSeats(current._id, cabinName, seats)) return seats;
+      if (await this.tryHoldSeats(current._id, cabinName, seats)) {
+        return seats;
+      }
 
       const reread = await this.flightModel.findById(current._id).lean<FlightRecord>().exec();
-      if (!reread || !isOpenForBooking(reread)) throw new ConflictException(`${capitalize(label)} is no longer open for booking.`);
+      if (!reread || !isOpenForBooking(reread)) {
+        throw new ConflictException(`${capitalize(label)} is no longer open for booking.`);
+      }
       current = reread;
     }
     throw new ConflictException(`The seats on ${label} were taken by other bookings at the same time. Please try again.`);
   }
 
-  /** One atomic update: matches only if the flight is still bookable and every chosen seat is still available. */
   private async tryHoldSeats(flightId: Types.ObjectId, cabinName: CabinType, seats: SeatCoordinate[]): Promise<boolean> {
     const updated = await this.flightModel
       .findOneAndUpdate(
@@ -1180,10 +1395,11 @@ export class FlightBookingsService {
     return updated !== null;
   }
 
-  /** Gives held seats back (only seats still held, so a seat that was booked meanwhile is never touched). */
   private async releaseHeld(segments: HeldSegment[]): Promise<void> {
     for (const { flightId, cabinName, seats } of segments) {
-      if (!seats.length) continue;
+      if (!seats.length) {
+        continue;
+      }
       await this.flightModel
         .updateOne(
           { _id: flightId },
@@ -1194,14 +1410,15 @@ export class FlightBookingsService {
     }
   }
 
-  /** FLT-23: the reference is random; on the rare clash with an existing one, try a new one. */
   private async saveWithUniqueReference(data: Omit<FlightBooking, 'reference' | 'payment' | 'policiesAcceptedAt' | 'description' | 'rating' | 'pendingChange' | 'extraPayments'>): Promise<BookingRecord> {
     for (let attempt = 1; attempt <= REFERENCE_ATTEMPTS; attempt += 1) {
       try {
         const created = await this.bookingModel.create({ ...data, reference: generateReference() });
         return created.toObject() as BookingRecord;
       } catch (error) {
-        if (!isDuplicateReferenceError(error)) throw error;
+        if (!isDuplicateReferenceError(error)) {
+          throw error;
+        }
       }
     }
     throw new InternalServerErrorException('Could not generate a unique booking reference. Please try again.');
@@ -1232,21 +1449,19 @@ export class FlightBookingsService {
       airports: new Map(
         airports.map((airport) => [
           airport._id.toString(),
-          // Flights can only be created between airports whose city has a zone; UTC is only a safe fallback
           { iataCode: airport.iataCode, timeZone: zoneOfCity.get(airport.cityId?.toString()) ?? 'UTC' },
         ]),
       ),
     };
   }
 
-  private airportOf(context: BookingContext, airportId: Types.ObjectId): { iataCode: string; timeZone: string } {
+  private airportOf(context: BookingContext, airportId: Types.ObjectId): AirportContext {
     return context.airports.get(airportId.toString()) ?? { iataCode: '???', timeZone: 'UTC' };
   }
 
-  /** FLT-21/FLT-25: the booking summary, shared by create, list and details. */
   private toResponse(booking: BookingRecord, context: BookingContext): FlightBookingResponseDto {
     const infants = booking.passengers.filter((passenger) => passenger.type === PassengerType.INFANT).length;
-    const stop = (stop: { airportId: Types.ObjectId; timestamp: Date }): BookingAirportDto => {
+    const stop = (stop: FlightStopPoint): BookingAirportDto => {
       const airport = this.airportOf(context, stop.airportId);
       return {
         airportId: stop.airportId.toString(),
@@ -1257,13 +1472,35 @@ export class FlightBookingsService {
       };
     };
 
+    let reference: string | null = null;
+    if (isReferenceVisible(booking.status)) {
+      reference = booking.reference;
+    }
+    let holdExpiresAt: string | null = null;
+    if (booking.holdExpiresAt) {
+      holdExpiresAt = booking.holdExpiresAt.toISOString();
+    }
+    let pendingChange: FlightBookingResponseDto['pendingChange'] = null;
+    if (booking.pendingChange) {
+      pendingChange = {
+        segmentIndex: booking.pendingChange.segmentIndex,
+        flightId: booking.pendingChange.segment.flightId.toString(),
+        amountDue: booking.pendingChange.amountDue,
+        paymentIntentId: booking.pendingChange.paymentIntentId,
+        paymentStatus: booking.pendingChange.paymentStatus,
+        holdExpiresAt: booking.pendingChange.holdExpiresAt.toISOString(),
+      };
+    }
+
     return {
       id: booking._id.toString(),
-      reference: isReferenceVisible(booking.status) ? booking.reference : null,
+      reference,
       status: booking.status,
       segments: booking.segments.map((segment) => {
         const flight = context.flights.get(segment.flightId.toString());
-        if (!flight) throw new NotFoundException(`Flight ${segment.flightId.toString()} of this booking no longer exists.`);
+        if (!flight) {
+          throw new NotFoundException(`Flight ${segment.flightId.toString()} of this booking no longer exists.`);
+        }
         const airline = context.airlines.get(flight.airlineId.toString());
         return {
           flightId: flight._id.toString(),
@@ -1294,35 +1531,26 @@ export class FlightBookingsService {
       fareTotal: booking.fareTotal,
       baggageFee: booking.baggageFee,
       total: booking.fareTotal + booking.baggageFee,
-      holdExpiresAt: booking.holdExpiresAt ? booking.holdExpiresAt.toISOString() : null,
-      pendingChange: booking.pendingChange
-        ? {
-            segmentIndex: booking.pendingChange.segmentIndex,
-            flightId: booking.pendingChange.segment.flightId.toString(),
-            amountDue: booking.pendingChange.amountDue,
-            paymentIntentId: booking.pendingChange.paymentIntentId,
-            paymentStatus: booking.pendingChange.paymentStatus,
-            holdExpiresAt: booking.pendingChange.holdExpiresAt.toISOString(),
-          }
-        : null,
+      holdExpiresAt,
+      pendingChange,
     };
   }
 }
 
-/** FLT-26, FLT-27: the booking's successful payments, first payment first, to refund from. */
 function paymentSources(booking: Pick<BookingRecord, 'payment' | 'extraPayments'>): RefundSource[] {
-  const first = booking.payment?.status === PaymentIntentStatus.SUCCEEDED ? [{ paymentIntentId: booking.payment.paymentIntentId, amount: booking.payment.amount }] : [];
+  const first: RefundSource[] = [];
+  if (booking.payment?.status === PaymentIntentStatus.SUCCEEDED) {
+    first.push({ paymentIntentId: booking.payment.paymentIntentId, amount: booking.payment.amount });
+  }
   return [...first, ...(booking.extraPayments ?? []).map(({ paymentIntentId, amount }) => ({ paymentIntentId, amount }))];
 }
 
-/** FLT-27: the new flight must fly between the same two airports. */
 function assertSameRoute(current: FlightRecord, next: FlightRecord): void {
   if (!next.departure.airportId.equals(current.departure.airportId) || !next.arrival.airportId.equals(current.arrival.airportId)) {
     throw new BadRequestException('The new flight must fly the same route (same departure and arrival airports).');
   }
 }
 
-/** FLT-19: the return flight flies the reverse route and leaves after the outbound flight lands. */
 function assertReturnTrip(outbound: FlightRecord, inbound: FlightRecord): void {
   const reversed =
     inbound.departure.airportId.equals(outbound.arrival.airportId) &&
@@ -1335,11 +1563,6 @@ function assertReturnTrip(outbound: FlightRecord, inbound: FlightRecord): void {
   }
 }
 
-/**
- * Array filters selecting the named cabin and, inside it, exactly the given seats in the given state.
- * The state is repeated inside each $or branch on purpose: Mongoose 9 mis-casts a filter that mixes a plain field with
- * $or (it replaces the $or branches), which MongoDB then rejects.
- */
 function seatArrayFilters(cabinName: CabinType, seats: SeatCoordinate[], availability: SeatAvailability) {
   return [
     { 'cabin.name': cabinName },
@@ -1351,7 +1574,6 @@ function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** FLT-28: parses either a combined seat code ("12A") or separate row + column fields. */
 function parseSeatInput(item: SeatAssignmentInputDto): SeatCoordinate {
   if (item.seat !== undefined) {
     const match = /^([1-9]\d*)([A-Z])$/.exec(item.seat.trim().toUpperCase());

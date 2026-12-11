@@ -1,7 +1,7 @@
 "use client";
 
 import "@/styles/role-workspace.css";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import {
   BookOpenIcon,
   ButtonLink,
@@ -36,9 +36,6 @@ import {
 } from "../shared";
 import type { RoleDashboardProps } from "./types";
 
-/**
- * Hotel Moderator Overview Dashboard (HTL-01, HTL-03, HTL-08, HTL-22, HTL-24).
- */
 export function HotelModeratorDashboard({ user }: RoleDashboardProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +64,9 @@ export function HotelModeratorDashboard({ user }: RoleDashboardProps) {
           { signal },
         ),
       ]);
-      if (signal?.aborted) return;
+      if (signal?.aborted) {
+        return;
+      }
 
       setHotel(myHotel);
       setError(null);
@@ -85,14 +84,18 @@ export function HotelModeratorDashboard({ user }: RoleDashboardProps) {
         setReviewsCount(reviewsRes.value.ratingsCount ?? reviewsRes.value.total);
       }
     } catch (err) {
-      if (signal?.aborted) return;
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : "Could not load your hotel overview.",
-      );
+      if (signal?.aborted) {
+        return;
+      }
+      if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError("Could not load your hotel overview.");
+      }
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -110,6 +113,171 @@ export function HotelModeratorDashboard({ user }: RoleDashboardProps) {
 
   const locationLabel = [hotel?.city, hotel?.country].filter(Boolean).join(", ");
 
+  let headerTitle = "Hotel Desk";
+  let headerSubtitle = `Signed in as ${user.fullName}`;
+  let statusBadge: ReactNode = null;
+  let deactivatedBanner: ReactNode = null;
+  if (hotel) {
+    headerTitle = hotel.name;
+    headerSubtitle = `${locationLabel || hotel.address} · ${hotel.starClass}-star property · Managed by ${user.fullName}`;
+    statusBadge = <StatusBadge status={hotel.status} />;
+    if (hotel.status === "deactivated") {
+      deactivatedBanner = <ProviderDeactivatedBanner provider="hotel" />;
+    }
+  }
+
+  let workspaceContent: ReactNode;
+  if (loading) {
+    workspaceContent = <SkeletonBlock className="role-skeleton-sm" />;
+  } else if (error || !hotel) {
+    workspaceContent = (
+      <ErrorPanel
+        message={error ?? "No hotel assigned to your account."}
+        onRetry={handleRetry}
+      />
+    );
+  } else {
+    let reviewSuffix = "s";
+    if (reviewsCount === 1) {
+      reviewSuffix = "";
+    }
+
+    let checkInOutValue = "Not set";
+    if (hotel.checkInTime && hotel.checkOutTime) {
+      checkInOutValue = `${hotel.checkInTime} · ${hotel.checkOutTime}`;
+    }
+
+    let tierSuffix = "s";
+    if (hotel.cancellationTiers.length === 1) {
+      tierSuffix = "";
+    }
+
+    let reservationsContent: ReactNode;
+    if (reservations.length === 0) {
+      reservationsContent = (
+        <p className="dash-card-copy">
+          No reservations yet. Open bookable date ranges on your rooms so
+          guests can book stays.
+        </p>
+      );
+    } else {
+      reservationsContent = (
+        <ul className="role-mini-list">
+          {reservations.slice(0, 5).map((r) => {
+            const guestName = formatPersonName(r.guest, "Guest");
+            return (
+              <li key={r.id} className="role-mini-item">
+                <div className="min-w-0 flex-1">
+                  <div className="role-mini-primary truncate">
+                    {guestName} · #{r.id.slice(-6)}
+                  </div>
+                  <div className="role-mini-meta">
+                    {formatShortDateUtc(r.checkIn)} →{" "}
+                    {formatShortDateUtc(r.checkOut)} ({r.nights}n) ·{" "}
+                    {formatCents(r.total)}
+                  </div>
+                </div>
+                <StatusBadge status={r.status} />
+              </li>
+            );
+          })}
+        </ul>
+      );
+    }
+
+    workspaceContent = (
+      <>
+        <KpiDeck
+          ariaLabel="Hotel operational metrics"
+          items={[
+            {
+              label: "Rooms",
+              value: `${activeRoomsCount} / ${roomsTotal}`,
+              delta: "Active on current page / total",
+            },
+            {
+              label: "Reservations",
+              value: reservationsTotal.toLocaleString(),
+              delta: "Total guest bookings",
+            },
+            {
+              label: "Guest Rating",
+              value: `${hotel.averageRating.toFixed(1)} / 5`,
+              delta: `${reviewsCount} review${reviewSuffix}`,
+            },
+            {
+              label: "Check-in / Check-out",
+              value: checkInOutValue,
+              delta: `${hotel.cancellationTiers.length} refund tier${tierSuffix}`,
+            },
+          ]}
+        />
+
+        <div className="role-grid-2">
+          <DashboardCard
+            kicker="Upcoming Reservations"
+            icon={<CalendarIcon size={15} />}
+            headerLink={{
+              href: ROUTES.hotelReservations,
+              label: "All reservations",
+            }}
+          >
+            {reservationsContent}
+          </DashboardCard>
+
+          <div className="role-grid-2">
+            <DashboardCard
+              kicker="Rooms & Windows"
+              icon={<HotelIcon size={15} />}
+              headerLink={{ href: ROUTES.hotelRooms, label: "Manage" }}
+            >
+              <p className="dash-card-copy">
+                Add rooms, update nightly rates, configure bookable windows, or
+                block dates for maintenance.
+              </p>
+            </DashboardCard>
+
+            <DashboardCard
+              kicker="Availability Grid"
+              icon={<CalendarIcon size={15} />}
+              headerLink={{
+                href: ROUTES.hotelAvailability,
+                label: "Inspect",
+              }}
+            >
+              <p className="dash-card-copy">
+                Inspect room-by-date status across any date range: Available,
+                Booked, or Blocked.
+              </p>
+            </DashboardCard>
+
+            <DashboardCard
+              kicker="Guest Reviews"
+              icon={<BookOpenIcon size={15} />}
+              headerLink={{ href: ROUTES.hotelReviews, label: "Respond" }}
+            >
+              <p className="dash-card-copy">
+                Read verified guest feedback and post official hotel moderator
+                replies.
+              </p>
+            </DashboardCard>
+
+            <DashboardCard
+              kicker="Policies"
+              icon={<WalletIcon size={15} />}
+              headerLink={{ href: ROUTES.hotelPolicies, label: "Edit" }}
+            >
+              <p className="dash-card-copy">
+                Set standard check-in/check-out times and cancellation refund
+                tiers.
+              </p>
+            </DashboardCard>
+          </div>
+        </div>
+      </>
+    );
+  }
+
   return (
     <div
       className="role-shell"
@@ -118,13 +286,9 @@ export function HotelModeratorDashboard({ user }: RoleDashboardProps) {
     >
       <RolePageHeader
         kicker="Hotel Operations"
-        title={hotel ? hotel.name : "Hotel Desk"}
-        subtitle={
-          hotel
-            ? `${locationLabel || hotel.address} · ${hotel.starClass}-star property · Managed by ${user.fullName}`
-            : `Signed in as ${user.fullName}`
-        }
-        statusBadge={hotel ? <StatusBadge status={hotel.status} /> : null}
+        title={headerTitle}
+        subtitle={headerSubtitle}
+        statusBadge={statusBadge}
         actions={
           <>
             <ButtonLink href={ROUTES.hotelAvailability} variant="secondary" size="sm">
@@ -138,143 +302,11 @@ export function HotelModeratorDashboard({ user }: RoleDashboardProps) {
             </ButtonLink>
           </>
         }
-        banner={
-          hotel?.status === "deactivated" ? (
-            <ProviderDeactivatedBanner provider="hotel" />
-          ) : null
-        }
+        banner={deactivatedBanner}
       />
 
       <div className="role-workspace">
-        <div className="app-container role-stack">
-          {loading ? (
-            <SkeletonBlock className="role-skeleton-sm" />
-          ) : error || !hotel ? (
-            <ErrorPanel
-              message={error ?? "No hotel assigned to your account."}
-              onRetry={handleRetry}
-            />
-          ) : (
-            <>
-              <KpiDeck
-                ariaLabel="Hotel operational metrics"
-                items={[
-                  {
-                    label: "Rooms",
-                    value: `${activeRoomsCount} / ${roomsTotal}`,
-                    delta: "Active on current page / total",
-                  },
-                  {
-                    label: "Reservations",
-                    value: reservationsTotal.toLocaleString(),
-                    delta: "Total guest bookings",
-                  },
-                  {
-                    label: "Guest Rating",
-                    value: `${hotel.averageRating.toFixed(1)} / 5`,
-                    delta: `${reviewsCount} review${reviewsCount === 1 ? "" : "s"}`,
-                  },
-                  {
-                    label: "Check-in / Check-out",
-                    value:
-                      hotel.checkInTime && hotel.checkOutTime
-                        ? `${hotel.checkInTime} · ${hotel.checkOutTime}`
-                        : "Not set",
-                    delta: `${hotel.cancellationTiers.length} refund tier${hotel.cancellationTiers.length === 1 ? "" : "s"}`,
-                  },
-                ]}
-              />
-
-              <div className="role-grid-2">
-                <DashboardCard
-                  kicker="Upcoming Reservations"
-                  icon={<CalendarIcon size={15} />}
-                  headerLink={{
-                    href: ROUTES.hotelReservations,
-                    label: "All reservations",
-                  }}
-                >
-                  {reservations.length === 0 ? (
-                    <p className="dash-card-copy">
-                      No reservations yet. Open bookable date ranges on your
-                      rooms so guests can book stays.
-                    </p>
-                  ) : (
-                    <ul className="role-mini-list">
-                      {reservations.slice(0, 5).map((r) => {
-                        const guestName = formatPersonName(r.guest, "Guest");
-                        return (
-                          <li key={r.id} className="role-mini-item">
-                            <div className="min-w-0 flex-1">
-                              <div className="role-mini-primary truncate">
-                                {guestName} · #{r.id.slice(-6)}
-                              </div>
-                              <div className="role-mini-meta">
-                                {formatShortDateUtc(r.checkIn)} →{" "}
-                                {formatShortDateUtc(r.checkOut)} ({r.nights}n) ·{" "}
-                                {formatCents(r.total)}
-                              </div>
-                            </div>
-                            <StatusBadge status={r.status} />
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </DashboardCard>
-
-                <div className="role-grid-2">
-                  <DashboardCard
-                    kicker="Rooms & Windows"
-                    icon={<HotelIcon size={15} />}
-                    headerLink={{ href: ROUTES.hotelRooms, label: "Manage" }}
-                  >
-                    <p className="dash-card-copy">
-                      Add rooms, update nightly rates, configure bookable
-                      windows, or block dates for maintenance.
-                    </p>
-                  </DashboardCard>
-
-                  <DashboardCard
-                    kicker="Availability Grid"
-                    icon={<CalendarIcon size={15} />}
-                    headerLink={{
-                      href: ROUTES.hotelAvailability,
-                      label: "Inspect",
-                    }}
-                  >
-                    <p className="dash-card-copy">
-                      Inspect room-by-date status across any date range:
-                      Available, Booked, or Blocked.
-                    </p>
-                  </DashboardCard>
-
-                  <DashboardCard
-                    kicker="Guest Reviews"
-                    icon={<BookOpenIcon size={15} />}
-                    headerLink={{ href: ROUTES.hotelReviews, label: "Respond" }}
-                  >
-                    <p className="dash-card-copy">
-                      Read verified guest feedback and post official hotel
-                      moderator replies.
-                    </p>
-                  </DashboardCard>
-
-                  <DashboardCard
-                    kicker="Policies"
-                    icon={<WalletIcon size={15} />}
-                    headerLink={{ href: ROUTES.hotelPolicies, label: "Edit" }}
-                  >
-                    <p className="dash-card-copy">
-                      Set standard check-in/check-out times and cancellation
-                      refund tiers.
-                    </p>
-                  </DashboardCard>
-                </div>
-              </div>
-            </>
-          )}
-        </div>
+        <div className="app-container role-stack">{workspaceContent}</div>
       </div>
     </div>
   );

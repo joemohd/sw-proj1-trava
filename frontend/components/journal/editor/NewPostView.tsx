@@ -5,9 +5,6 @@ import { Breadcrumbs, Eyebrow, Heading } from "@/components/ui";
 import { ROUTES } from "@/lib/routes";
 import { PostEditorForm } from "./PostEditorForm";
 
-/**
- * Authenticated view for /journal/new (ACC-10, BLG-01).
- */
 export function NewPostView() {
   return (
     <AuthenticatedShell allowedRoles={["user"]} mainLabel="Write a journal post">

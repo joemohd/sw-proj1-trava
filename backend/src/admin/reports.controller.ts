@@ -17,7 +17,6 @@ import { UserRole } from '../database/schemas/user.schema.js';
 import { AdminModerationService } from './admin-moderation.service.js';
 import { CreateReportDto, ReportEntryDto } from './dto/reports.dto.js';
 
-// GEN-09: registered users report a post, comment, review or itinerary with a reason (at most once per item).
 @ApiTags('Reports')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ description: 'Not logged in' })
@@ -27,7 +26,6 @@ import { CreateReportDto, ReportEntryDto } from './dto/reports.dto.js';
 export class ReportsController {
   constructor(private readonly moderationService: AdminModerationService) {}
 
-  // POST /api/reports (GEN-09)
   @Post()
   @ApiOperation({
     summary: 'Report a post, comment, review or itinerary with a reason (GEN-09)',

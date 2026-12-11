@@ -1,18 +1,9 @@
-/* ==========================================================================
-   TRAVA ROLE WORKSPACE — ADMIN, AIRLINE MODERATOR & HOTEL MODERATOR
-   Editorial quiet-luxury surfaces built on canonical tokens (tokens.css).
-   Paper-first layering, hairline rules, tabular numerals, fluid grids.
-   ========================================================================== */
-
 @layer components {
   .role-shell {
     background-color: var(--bg-primary);
     color: var(--text-primary);
   }
 
-  /* ------------------------------------------------------------------------
-     1. EDITORIAL PAGE MASTHEAD
-     ------------------------------------------------------------------------ */
   .role-masthead {
     padding-block: clamp(1.5rem, 3vw, 2.25rem) clamp(1.5rem, 3vw, 2rem);
     border-block-end: 1px solid var(--border-subtle);
@@ -97,9 +88,6 @@
     gap: 0.625rem;
   }
 
-  /* ------------------------------------------------------------------------
-     2. NOTICE & ALERT BANNERS
-     ------------------------------------------------------------------------ */
   .role-banner {
     display: flex;
     flex-wrap: wrap;
@@ -132,9 +120,6 @@
     color: var(--text-primary);
   }
 
-  /* ------------------------------------------------------------------------
-     3. MAIN WORKSPACE SECTIONS & GRIDS
-     ------------------------------------------------------------------------ */
   .role-workspace {
     padding-block: clamp(1.75rem, 3.5vw, 2.75rem) clamp(3rem, 5vw, 4.5rem);
   }
@@ -184,9 +169,6 @@
     }
   }
 
-  /* ------------------------------------------------------------------------
-     4. EDITORIAL SURFACE PANELS & FILTER BARS
-     ------------------------------------------------------------------------ */
   .role-panel {
     container-type: inline-size;
     border: 1px solid var(--border-subtle);
@@ -262,9 +244,6 @@
     gap: 0.5rem;
   }
 
-  /* ------------------------------------------------------------------------
-     5. FORM GRIDS & DIALOG FORMS
-     ------------------------------------------------------------------------ */
   .role-form-stack {
     display: flex;
     flex-direction: column;
@@ -295,9 +274,6 @@
     }
   }
 
-  /* ------------------------------------------------------------------------
-     6. CANCELLATION TIERS EDITOR
-     ------------------------------------------------------------------------ */
   .tier-list {
     display: flex;
     flex-direction: column;
@@ -320,9 +296,6 @@
     }
   }
 
-  /* ------------------------------------------------------------------------
-     7. IMAGE UPLOADER (GEN-08)
-     ------------------------------------------------------------------------ */
   .uploader-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
@@ -393,9 +366,6 @@
     background-color: var(--bg-secondary);
   }
 
-  /* ------------------------------------------------------------------------
-     8. OVERVIEW MINI-LISTS, ANALYTICS BARS & REVIEW CARDS
-     ------------------------------------------------------------------------ */
   .role-mini-list {
     list-style: none;
     margin: 0;
@@ -506,9 +476,6 @@
     line-height: 1.45;
   }
 
-  /* ------------------------------------------------------------------------
-     9. TRAVA-BRANDED DROPDOWN SELECT & LOCAL DATE-TIME PICKER
-     ------------------------------------------------------------------------ */
   .role-dropdown-anchor {
     position: relative;
     display: block;
@@ -553,6 +520,12 @@
     max-inline-size: min(24rem, calc(100vw - 2rem));
     max-block-size: 16rem;
     overflow-y: auto;
+  }
+
+  @supports (anchor-name: --a) {
+    .role-dropdown-menu[popover] {
+      inline-size: max(13.5rem, anchor-size(width));
+    }
   }
 
   .role-dropdown-item {

@@ -51,7 +51,12 @@ describe('itinerary rules', () => {
         { dayIndex: 0, category: 'activities', amount: 5, currency: 'USD' },
         { dayIndex: 1, category: 'intercityTransport', amount: 20, currency: 'EUR' },
       ],
-      (amount, currency) => (currency === 'EUR' ? amount * 2 : amount),
+      (amount, currency) => {
+        if (currency === 'EUR') {
+          return amount * 2;
+        }
+        return amount;
+      },
     );
     expect(result.byCategory).toEqual({
       food: 10,

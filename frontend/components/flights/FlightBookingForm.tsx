@@ -23,7 +23,7 @@ import {
 } from "@/components/ui";
 import { formatCents, formatDuration } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
-import type { BookingLegSelection } from "./FlightBookingScreen";
+import type { BookingLegSelection, PassengerCounts } from "./FlightBookingScreen";
 
 interface PassengerFormData {
   fullName: string;
@@ -34,7 +34,7 @@ interface PassengerFormData {
 
 interface FlightBookingFormProps {
   legs: BookingLegSelection[];
-  passengerCounts: { adults: number; children: number; infants: number };
+  passengerCounts: PassengerCounts;
   selectionError?: string;
   user: UserProfile;
 }
@@ -52,7 +52,9 @@ function makeInitialPassengers(counts: FlightBookingFormProps["passengerCounts"]
 }
 
 function passengerType(dateOfBirth: string, departureDate: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth) || !departureDate) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth) || !departureDate) {
+    return null;
+  }
   const [year, month, day] = dateOfBirth.split("-").map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
   if (
@@ -63,12 +65,17 @@ function passengerType(dateOfBirth: string, departureDate: string): string | nul
   ) {
     return null;
   }
-  const age =
-    Number(departureDate.slice(0, 4)) -
-    year -
-    (departureDate.slice(5) < dateOfBirth.slice(5) ? 1 : 0);
-  if (age >= 12) return "Adult 12+";
-  if (age >= 2) return "Child 2–11";
+  let birthdayPending = 0;
+  if (departureDate.slice(5) < dateOfBirth.slice(5)) {
+    birthdayPending = 1;
+  }
+  const age = Number(departureDate.slice(0, 4)) - year - birthdayPending;
+  if (age >= 12) {
+    return "Adult 12+";
+  }
+  if (age >= 2) {
+    return "Child 2–11";
+  }
   return "Infant under 2 · 10% fare, no seat";
 }
 
@@ -82,7 +89,6 @@ export function FlightBookingForm({
   selectionError,
   user,
 }: FlightBookingFormProps) {
-  // FLT-19/FLT-21/FLT-22: passenger types and the estimate are previews; the hold endpoint validates the final booking.
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const [flights, setFlights] = useState<FlightDetailsResponse[] | null>(null);
@@ -96,19 +102,23 @@ export function FlightBookingForm({
   const [verificationMessage, setVerificationMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (selectionError || legs.length === 0) return;
+    if (selectionError || legs.length === 0) {
+      return;
+    }
     const controller = new AbortController();
     Promise.all(
       legs.map((leg) => getFlightDetails(leg.flightId, { signal: controller.signal })),
     )
       .then(setFlights)
       .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        setLoadError(
-          error instanceof ApiError
-            ? (error.messages[0] ?? "Flight details could not be loaded.")
-            : "Flight details could not be loaded. Try again.",
-        );
+        if (controller.signal.aborted) {
+          return;
+        }
+        if (error instanceof ApiError) {
+          setLoadError(error.messages[0] ?? "Flight details could not be loaded.");
+        } else {
+          setLoadError("Flight details could not be loaded. Try again.");
+        }
       });
     return () => controller.abort();
   }, [legs, selectionError]);
@@ -117,21 +127,25 @@ export function FlightBookingForm({
   const cabinOptions = flights?.map((flight, index) =>
     flight.cabins.find((cabin) => cabin.name === legs[index]?.cabinName),
   ) ?? [];
-  const maxExtraBags = flights?.length
-    ? Math.min(
-        MAX_EXTRA_BAGS_PER_PASSENGER,
-        ...flights.map((flight) => flight.baggagePolicy.maxExtraBagCount),
-      )
-    : 0;
-  const maxBagWeight =
-    flights?.length && cabinOptions.every(Boolean)
-      ? Math.min(
-          ...flights.map((flight, index) => {
-            const freeBagWeight = cabinOptions[index]?.freeBagWeight ?? 0;
-            return freeBagWeight > 0 ? freeBagWeight : flight.maxBagWeight;
-          }),
-        )
-      : 0;
+  let maxExtraBags = 0;
+  if (flights?.length) {
+    maxExtraBags = Math.min(
+      MAX_EXTRA_BAGS_PER_PASSENGER,
+      ...flights.map((flight) => flight.baggagePolicy.maxExtraBagCount),
+    );
+  }
+  let maxBagWeight = 0;
+  if (flights?.length && cabinOptions.every(Boolean)) {
+    maxBagWeight = Math.min(
+      ...flights.map((flight, index) => {
+        const freeBagWeight = cabinOptions[index]?.freeBagWeight ?? 0;
+        if (freeBagWeight > 0) {
+          return freeBagWeight;
+        }
+        return flight.maxBagWeight;
+      }),
+    );
+  }
 
   const passengerTypes = passengers.map((passenger) =>
     passengerType(passenger.dateOfBirth, departureDate),
@@ -168,11 +182,12 @@ export function FlightBookingForm({
     value: string | number[],
   ) => {
     setPassengers((current) =>
-      current.map((passenger, passengerIndex) =>
-        passengerIndex === index
-          ? { ...passenger, [field]: value }
-          : passenger,
-      ),
+      current.map((passenger, passengerIndex) => {
+        if (passengerIndex === index) {
+          return { ...passenger, [field]: value };
+        }
+        return passenger;
+      }),
     );
     setFieldErrors((current) => {
       const next = { ...current };
@@ -183,9 +198,14 @@ export function FlightBookingForm({
   };
 
   const updateBagWeight = (passengerIndex: number, bagIndex: number, value: string) => {
-    const weight = value === "" ? 0 : Number(value);
+    let weight = 0;
+    if (value !== "") {
+      weight = Number(value);
+    }
     const passenger = passengers[passengerIndex];
-    if (!passenger) return;
+    if (!passenger) {
+      return;
+    }
     const nextWeights = [...passenger.extraBagWeights];
     nextWeights[bagIndex] = weight;
     updatePassenger(passengerIndex, "extraBagWeights", nextWeights);
@@ -245,8 +265,12 @@ export function FlightBookingForm({
     }
     const adults = types.filter((type) => type === "Adult 12+").length;
     const infants = types.filter((type) => type?.startsWith("Infant")).length;
-    if (adults === 0) nextErrors.form = "At least one adult (12 or older) is required.";
-    if (infants > adults) nextErrors.form = "Each infant must travel with an adult.";
+    if (adults === 0) {
+      nextErrors.form = "At least one adult (12 or older) is required.";
+    }
+    if (infants > adults) {
+      nextErrors.form = "Each infant must travel with an adult.";
+    }
 
     for (let index = 0; index < flights.length; index += 1) {
       const cabin = cabinOptions[index];
@@ -262,14 +286,16 @@ export function FlightBookingForm({
     if (Object.keys(nextErrors).length > 0) {
       const firstField = Object.keys(nextErrors).find((key) => key !== "form");
       const [passengerIndex, field] = firstField?.split(".") ?? [];
-      const targetId =
-        passengerIndex && field
-          ? field === "extraBagWeights"
-            ? `passenger-${passengerIndex}-bag-0`
-            : `passenger-${passengerIndex}-${field}`
-          : passengers[0]
-            ? "passenger-0-dateOfBirth"
-            : null;
+      let targetId: string | null = null;
+      if (passengerIndex && field) {
+        if (field === "extraBagWeights") {
+          targetId = `passenger-${passengerIndex}-bag-0`;
+        } else {
+          targetId = `passenger-${passengerIndex}-${field}`;
+        }
+      } else if (passengers[0]) {
+        targetId = "passenger-0-dateOfBirth";
+      }
       if (targetId) {
         window.requestAnimationFrame(() => {
           formRef.current?.querySelector<HTMLElement>(`#${targetId}`)?.focus();
@@ -282,7 +308,9 @@ export function FlightBookingForm({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setConflict(false);
-    if (creating || !validate()) return;
+    if (creating || !validate()) {
+      return;
+    }
     if (!user.isVerified) {
       setFormError("Verify your email address before creating a flight booking.");
       return;
@@ -313,30 +341,30 @@ export function FlightBookingForm({
         );
       } else if (error instanceof ApiError && error.status === 403 && !user.isVerified) {
         setFormError("Verify your email address before creating a flight booking.");
+      } else if (error instanceof ApiError) {
+        setFormError(error.messages[0] ?? "Your booking could not be created.");
       } else {
-        setFormError(
-          error instanceof ApiError
-            ? (error.messages[0] ?? "Your booking could not be created.")
-            : "Your booking could not be created. Try again.",
-        );
+        setFormError("Your booking could not be created. Try again.");
       }
       setCreating(false);
     }
   };
 
   const handleResendVerification = async () => {
-    if (resending) return;
+    if (resending) {
+      return;
+    }
     setResending(true);
     setVerificationMessage(null);
     try {
       const response = await resendVerification(user.emailAddress);
       setVerificationMessage(response.message);
     } catch (error) {
-      setVerificationMessage(
-        error instanceof ApiError
-          ? (error.messages[0] ?? "We could not resend the verification email.")
-          : "We could not resend the verification email. Try again.",
-      );
+      if (error instanceof ApiError) {
+        setVerificationMessage(error.messages[0] ?? "We could not resend the verification email.");
+      } else {
+        setVerificationMessage("We could not resend the verification email. Try again.");
+      }
     } finally {
       setResending(false);
     }
@@ -364,6 +392,27 @@ export function FlightBookingForm({
     );
   }
 
+  let resendLabel = "Resend verification email";
+  if (resending) {
+    resendLabel = "Sending";
+  }
+  let partyCountsLabel = [
+    passengerSummary.adults,
+    passengerSummary.children,
+    passengerSummary.infants,
+  ].join(" · ");
+  let fareTotalLabel = formatCents(fareTotal);
+  let estimatedTotalLabel = formatCents(fareTotal + baggageFee);
+  if (farePending) {
+    partyCountsLabel = "Awaiting dates of birth";
+    fareTotalLabel = "Not yet calculated";
+    estimatedTotalLabel = "Enter all dates of birth";
+  }
+  let submitLabel = "Continue to payment";
+  if (creating) {
+    submitLabel = "Creating your 10-minute hold";
+  }
+
   return (
     <div className="app-container flights-page flight-booking-page">
       <header className="flights-page-header">
@@ -382,7 +431,7 @@ export function FlightBookingForm({
             {verificationMessage && <p role="status">{verificationMessage}</p>}
           </div>
           <Button variant="secondary" onClick={() => void handleResendVerification()} disabled={resending}>
-            {resending ? "Sending" : "Resend verification email"}
+            {resendLabel}
           </Button>
         </section>
       )}
@@ -553,23 +602,29 @@ export function FlightBookingForm({
           <p className="eyebrow">Before payment</p>
           <Heading as="h2" id="booking-summary-heading" scale="h3">Booking summary</Heading>
           <div className="flight-summary-segments">
-            {flights.map((flight, index) => (
-              <div className="flight-summary-segment" key={flight.id}>
-                <p>{index === 0 ? "Outbound" : "Return"} · {legs[index]?.cabinName}</p>
-                <strong>{legDescription(flight)}</strong>
-                <span>{flight.airline.name} {flight.number}</span>
-                <time dateTime={flight.departure.localTime}>
-                  {flight.departure.localTime.replace("T", " ")} · {flight.departure.timeZone}
-                </time>
-                <span aria-hidden="true">to</span>
-                <time dateTime={flight.arrival.localTime}>
-                  {flight.arrival.localTime.replace("T", " ")} · {flight.arrival.timeZone}
-                </time>
-                <span className="meta-text">
-                  {formatDuration(flight.departure.timestamp, flight.arrival.timestamp)}
-                </span>
-              </div>
-            ))}
+            {flights.map((flight, index) => {
+              let legLabel = "Return";
+              if (index === 0) {
+                legLabel = "Outbound";
+              }
+              return (
+                <div className="flight-summary-segment" key={flight.id}>
+                  <p>{legLabel} · {legs[index]?.cabinName}</p>
+                  <strong>{legDescription(flight)}</strong>
+                  <span>{flight.airline.name} {flight.number}</span>
+                  <time dateTime={flight.departure.localTime}>
+                    {flight.departure.localTime.replace("T", " ")} · {flight.departure.timeZone}
+                  </time>
+                  <span aria-hidden="true">to</span>
+                  <time dateTime={flight.arrival.localTime}>
+                    {flight.arrival.localTime.replace("T", " ")} · {flight.arrival.timeZone}
+                  </time>
+                  <span className="meta-text">
+                    {formatDuration(flight.departure.timestamp, flight.arrival.timestamp)}
+                  </span>
+                </div>
+              );
+            })}
           </div>
           <dl className="flight-summary-costs">
             <div>
@@ -578,11 +633,11 @@ export function FlightBookingForm({
             </div>
             <div>
               <dt>Adults · children · infants</dt>
-              <dd>{farePending ? "Awaiting dates of birth" : [passengerSummary.adults, passengerSummary.children, passengerSummary.infants].join(" · ")}</dd>
+              <dd>{partyCountsLabel}</dd>
             </div>
             <div>
               <dt>Flight fares</dt>
-              <dd className="tabular-val">{farePending ? "Not yet calculated" : formatCents(fareTotal)}</dd>
+              <dd className="tabular-val">{fareTotalLabel}</dd>
             </div>
             <div>
               <dt>Extra baggage</dt>
@@ -590,14 +645,14 @@ export function FlightBookingForm({
             </div>
             <div className="flight-summary-total">
               <dt>Estimated total</dt>
-              <dd className="tabular-val">{farePending ? "Enter all dates of birth" : formatCents(fareTotal + baggageFee)}</dd>
+              <dd className="tabular-val">{estimatedTotalLabel}</dd>
             </div>
           </dl>
           <p className="meta-text">
             The final price and seat hold are confirmed by the booking service when you continue.
           </p>
           <Button type="submit" fullWidth disabled={creating || !user.isVerified}>
-            {creating ? "Creating your 10-minute hold" : "Continue to payment"}
+            {submitLabel}
           </Button>
           <Link className="flight-cancel-link" href={ROUTES.flights}>Return to flight search</Link>
         </aside>

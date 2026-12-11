@@ -28,11 +28,6 @@ interface SvgIconProps extends IconProps {
   name: IconName;
 }
 
-/**
- * Renders a standalone SVG asset from `public/icons/<name>.svg` using CSS
- * masking so it inherits `currentColor` across buttons, links, hover states,
- * and high-contrast modes without embedding `<svg>` markup in TSX.
- */
 function SvgIcon({
   name,
   size = 16,

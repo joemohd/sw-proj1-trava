@@ -4,9 +4,14 @@ export interface ProviderDeactivatedBannerProps {
   provider: "airline" | "hotel";
 }
 
+interface ProviderDeactivatedCopy {
+  heading: string;
+  detail: string;
+}
+
 const COPY: Record<
   ProviderDeactivatedBannerProps["provider"],
-  { heading: string; detail: string }
+  ProviderDeactivatedCopy
 > = {
   airline: {
     heading: "This airline is currently deactivated by an administrator.",

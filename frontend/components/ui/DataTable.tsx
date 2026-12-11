@@ -5,9 +5,7 @@ export interface DataTableColumn<T> {
   key: string;
   header: ReactNode;
   align?: "start" | "numeric" | "actions";
-  /** Renders the cell as `<th scope="row">` (monospace primary identifier). */
   isRowHeader?: boolean;
-  /** Applies `tabular-nums` alignment on non-numeric columns (e.g. UTC dates). */
   tabular?: boolean;
   render: (row: T) => ReactNode;
 }
@@ -17,16 +15,11 @@ export interface DataTableProps<T> {
   rows: T[];
   getRowKey: (row: T, index: number) => string;
   ariaLabel: string;
-  /** Optional empty state rendered when `rows` is empty. */
   emptyState?: ReactNode;
   className?: string;
   stackOnMobile?: boolean;
 }
 
-/**
- * Accessible, keyboard-scrollable tabular data view (`.table-wrapper` + `.data-table`)
- * with semantic row/column headers and `tabular-nums` alignment.
- */
 export function DataTable<T>({
   columns,
   rows,
@@ -41,8 +34,12 @@ export function DataTable<T>({
   }
 
   const alignClass = (align?: "start" | "numeric" | "actions") => {
-    if (align === "numeric") return "is-numeric";
-    if (align === "actions") return "is-actions";
+    if (align === "numeric") {
+      return "is-numeric";
+    }
+    if (align === "actions") {
+      return "is-actions";
+    }
     return undefined;
   };
 

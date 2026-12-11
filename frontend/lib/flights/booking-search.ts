@@ -2,20 +2,30 @@ import type { FlightBookingItem } from "@/lib/api";
 import { buildQueryHref } from "@/lib/query";
 import { ROUTES } from "@/lib/routes";
 
-/** Restore the known trip criteria without carrying over an expired hold or flight selection. */
 export function flightBookingSearchHref(booking: FlightBookingItem | null): string {
   const outbound = booking?.segments[0];
-  if (!booking || !outbound) return ROUTES.flights;
+  if (!booking || !outbound) {
+    return ROUTES.flights;
+  }
 
   const counts = { adults: 0, children: 0, infants: 0 };
   for (const passenger of booking.passengers) {
-    if (passenger.type === "child") counts.children++;
-    else if (passenger.type === "infant") counts.infants++;
-    else counts.adults++;
+    if (passenger.type === "child") {
+      counts.children++;
+    }
+    else if (passenger.type === "infant") {
+      counts.infants++;
+    }
+    else {
+      counts.adults++;
+    }
   }
 
   const inbound = booking.segments[1];
-  const cabin = !inbound || inbound.cabinName === outbound.cabinName ? outbound.cabinName : undefined;
+  let cabin: string | undefined;
+  if (!inbound || inbound.cabinName === outbound.cabinName) {
+    cabin = outbound.cabinName;
+  }
 
   return buildQueryHref(ROUTES.flights, {
     departureAirportId: outbound.departure.airportId,

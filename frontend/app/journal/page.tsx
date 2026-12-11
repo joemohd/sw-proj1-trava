@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import "@/styles/journal.css";
 import { JournalQuickLinks } from "@/components/journal/JournalQuickLinks";
 import { JournalSearchForm } from "@/components/journal/JournalSearchForm";
@@ -23,17 +23,16 @@ export const metadata: Metadata = {
     "Read travel stories, field notes, and trip journals shared by the Trava community.",
 };
 
-interface JournalPageProps {
-  searchParams: Promise<{
-    q?: string | string[];
-    tag?: string | string[];
-    page?: string | string[];
-  }>;
+interface JournalSearchParams {
+  q?: string | string[];
+  tag?: string | string[];
+  page?: string | string[];
 }
 
-/**
- * Dynamic SSR results section reading `searchParams` inside `<Suspense>` (BLG-02, BLG-08, BLG-09).
- */
+interface JournalPageProps {
+  searchParams: Promise<JournalSearchParams>;
+}
+
 async function JournalResults({
   searchParams,
 }: Pick<JournalPageProps, "searchParams">) {
@@ -42,10 +41,15 @@ async function JournalResults({
   const tag = readQueryString(resolved.tag);
   const page = parsePositivePage(resolved.page);
 
+  let queryPage: number | undefined;
+  if (page > 1) {
+    queryPage = page;
+  }
+
   const retryHref = buildQueryHref(ROUTES.journal, {
     q: q || undefined,
     tag: tag || undefined,
-    page: page > 1 ? page : undefined,
+    page: queryPage,
   });
 
   let data: PublicPostsPage | null = null;
@@ -58,50 +62,66 @@ async function JournalResults({
       page,
     });
   } catch (err) {
-    errorMessage =
-      err instanceof ApiError
-        ? (err.messages[0] ?? "We could not load journal stories right now.")
-        : "We could not load journal stories right now.";
+    if (err instanceof ApiError) {
+      errorMessage = err.messages[0] ?? "We could not load journal stories right now.";
+    } else {
+      errorMessage = "We could not load journal stories right now.";
+    }
   }
 
   const hasFilters = Boolean(q || tag);
+
+  let resultsNode: ReactNode;
+  if (errorMessage || !data) {
+    resultsNode = (
+      <SearchError
+        title="Unable to load stories"
+        description={errorMessage ?? "Please try again in a moment."}
+        action={<ButtonLink href={retryHref} variant="secondary">Try again</ButtonLink>}
+      />
+    );
+  } else {
+    let emptyTitle: string;
+    let emptyDescription: string;
+    let emptyAction: ReactNode;
+    if (hasFilters) {
+      emptyTitle = "No matching stories";
+      emptyDescription =
+        "Try a different keyword or clear your active filters to browse all published posts.";
+      emptyAction = (
+        <ButtonLink href={ROUTES.journal} variant="secondary" size="sm">
+          Clear filters
+        </ButtonLink>
+      );
+    } else {
+      emptyTitle = "No stories yet";
+      emptyDescription =
+        "Published travel stories from the Trava community will appear here.";
+    }
+
+    resultsNode = (
+      <PostList
+        data={data}
+        basePath={ROUTES.journal}
+        preservedParams={{
+          q: q || undefined,
+          tag: tag || undefined,
+        }}
+        headingLevel="h3"
+        resultsHeading="Journal stories"
+        emptyTitle={emptyTitle}
+        emptyDescription={emptyDescription}
+        emptyAction={emptyAction}
+        paginationLabel="Journal listing pagination"
+      />
+    );
+  }
 
   return (
     <>
       <JournalSearchForm initialQuery={q} activeTag={tag} />
 
-      {errorMessage || !data ? (
-        <SearchError
-          title="Unable to load stories"
-          description={errorMessage ?? "Please try again in a moment."}
-          action={<ButtonLink href={retryHref} variant="secondary">Try again</ButtonLink>}
-        />
-      ) : (
-        <PostList
-          data={data}
-          basePath={ROUTES.journal}
-          preservedParams={{
-            q: q || undefined,
-            tag: tag || undefined,
-          }}
-          headingLevel="h3"
-          resultsHeading="Journal stories"
-          emptyTitle={hasFilters ? "No matching stories" : "No stories yet"}
-          emptyDescription={
-            hasFilters
-              ? "Try a different keyword or clear your active filters to browse all published posts."
-              : "Published travel stories from the Trava community will appear here."
-          }
-          emptyAction={
-            hasFilters ? (
-              <ButtonLink href={ROUTES.journal} variant="secondary" size="sm">
-                Clear filters
-              </ButtonLink>
-            ) : undefined
-          }
-          paginationLabel="Journal listing pagination"
-        />
-      )}
+      {resultsNode}
     </>
   );
 }

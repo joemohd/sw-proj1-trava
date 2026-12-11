@@ -13,11 +13,6 @@ export interface LikeButtonProps {
   initialLikeCount: number;
 }
 
-/**
- * Client-side Like / Unlike control for published posts (BLG-06, ACC-10).
- * Starts unliked (the public post endpoint does not return viewer-specific like state)
- * and synchronises cleanly on 409 (already liked) or 404 (not liked).
- */
 export function LikeButton({ postId, initialLikeCount }: LikeButtonProps) {
   const router = useRouter();
   const user = useCachedAuthUser();
@@ -30,9 +25,10 @@ export function LikeButton({ postId, initialLikeCount }: LikeButtonProps) {
   const postPath = ROUTES.journalPost(postId);
 
   const handleToggle = async () => {
-    if (pending) return;
+    if (pending) {
+      return;
+    }
 
-    // ACC-10: guests must sign in before liking a post
     if (!user) {
       router.push(loginWithNext(postPath));
       return;
@@ -41,17 +37,25 @@ export function LikeButton({ postId, initialLikeCount }: LikeButtonProps) {
     const prevLiked = liked;
     const prevCount = likeCount;
     const nextLiked = !prevLiked;
-    const optimisticCount = Math.max(0, prevCount + (nextLiked ? 1 : -1));
+    let delta: number;
+    if (nextLiked) {
+      delta = 1;
+    } else {
+      delta = -1;
+    }
+    const optimisticCount = Math.max(0, prevCount + delta);
 
-    // Optimistic update (<50ms feedback per Doherty Threshold); revert on failure
     setLiked(nextLiked);
     setLikeCount(optimisticCount);
     setPending(true);
 
     try {
-      const result = nextLiked
-        ? await likePost(postId)
-        : await unlikePost(postId);
+      let result: Awaited<ReturnType<typeof likePost>>;
+      if (nextLiked) {
+        result = await likePost(postId);
+      } else {
+        result = await unlikePost(postId);
+      }
       expirePostCache(postId);
       setLiked(result.liked);
       setLikeCount(result.likeCount);
@@ -64,7 +68,6 @@ export function LikeButton({ postId, initialLikeCount }: LikeButtonProps) {
           return;
         }
         if (nextLiked && err.status === 409) {
-          // BLG-06: already liked — keep liked without double-incrementing count
           setLiked(true);
           setLikeCount(prevCount);
           toast("You already liked this post");
@@ -88,7 +91,19 @@ export function LikeButton({ postId, initialLikeCount }: LikeButtonProps) {
     }
   };
 
-  const countText = likeCount === 1 ? "1 like" : `${likeCount} likes`;
+  let countText: string;
+  if (likeCount === 1) {
+    countText = "1 like";
+  } else {
+    countText = `${likeCount} likes`;
+  }
+
+  let buttonLabel: string;
+  if (liked) {
+    buttonLabel = "Liked";
+  } else {
+    buttonLabel = "Like";
+  }
 
   return (
     <div className="journal-like-group">
@@ -102,7 +117,7 @@ export function LikeButton({ postId, initialLikeCount }: LikeButtonProps) {
         className="journal-like-btn"
       >
         {liked && <CheckIcon size={14} />}
-        {liked ? "Liked" : "Like"}
+        {buttonLabel}
       </Button>
       <span className="journal-like-count" aria-live="polite" aria-atomic="true">
         {countText}

@@ -6,7 +6,11 @@ import { MAIN_CONTENT_ID, SkipToMain } from "@/components/layout/SkipToMain";
 import { PageTransition } from "@/components/ui";
 import aeroplane from "@/public/images/login/aeroplane.jpeg";
 
-export default function AuthLayout({ children }: { children: ReactNode }) {
+interface AuthLayoutProps {
+  children: ReactNode;
+}
+
+export default function AuthLayout({ children }: AuthLayoutProps) {
   return (
     <div className="auth-shell">
       <SkipToMain />

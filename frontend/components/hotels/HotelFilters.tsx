@@ -26,7 +26,16 @@ const RATING_OPTIONS = [
 ];
 
 export function HotelFilters({ criteria, initialPriceError }: HotelFiltersProps) {
-  const [minRating, setMinRating] = useState(criteria.minRating ? String(criteria.minRating) : "");
+  let initialMinRating = "";
+  if (criteria.minRating) {
+    initialMinRating = String(criteria.minRating);
+  }
+  const [minRating, setMinRating] = useState(initialMinRating);
+
+  let ratingHint: string | undefined;
+  if (minRating) {
+    ratingHint = "Hotels without ratings yet are hidden.";
+  }
 
   return (
     <RefineFilters
@@ -41,17 +50,23 @@ export function HotelFilters({ criteria, initialPriceError }: HotelFiltersProps)
         options={RATING_OPTIONS}
         value={minRating}
         onChange={(event) => setMinRating(event.target.value)}
-        hint={minRating ? "Hotels without ratings yet are hidden." : undefined}
+        hint={ratingHint}
       />}
       clearHref={buildHotelSearchHref(withoutFilters(criteria))}
-      getHref={({ minPrice, maxPrice, sort }) => buildHotelSearchHref({
-        ...criteria,
-        minPrice,
-        maxPrice,
-        minRating: minRating ? Number(minRating) : undefined,
-        sort: sort as HotelSortKey,
-        page: 1,
-      })}
+      getHref={({ minPrice, maxPrice, sort }) => {
+        let parsedMinRating: number | undefined;
+        if (minRating) {
+          parsedMinRating = Number(minRating);
+        }
+        return buildHotelSearchHref({
+          ...criteria,
+          minPrice,
+          maxPrice,
+          minRating: parsedMinRating,
+          sort: sort as HotelSortKey,
+          page: 1,
+        });
+      }}
     />
   );
 }

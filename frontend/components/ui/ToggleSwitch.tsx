@@ -12,10 +12,6 @@ export interface ToggleSwitchProps
   containerClassName?: string;
 }
 
-/**
- * Instant-effect pill toggle switch (reserved for settings that take effect
- * immediately without a Save button, outside submit forms).
- */
 export function ToggleSwitch({
   title,
   description,

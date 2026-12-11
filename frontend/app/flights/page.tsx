@@ -32,9 +32,10 @@ interface FlightsPageProps {
 }
 
 function messageFrom(error: unknown, fallback: string): string {
-  return error instanceof ApiError
-    ? (error.messages[0] ?? fallback)
-    : fallback;
+  if (error instanceof ApiError) {
+    return error.messages[0] ?? fallback;
+  }
+  return fallback;
 }
 
 function FlightSearchSkeleton() {
@@ -62,9 +63,10 @@ async function FlightSearchContent({ searchParams }: FlightsPageProps) {
   const searchKey = serializeFlightSearchValues(search).toString();
   const { departureAirportId, arrivalAirportId, departureDate, returnDate, adults, children, infants, cabin } = search;
   const formKey = JSON.stringify([departureAirportId, arrivalAirportId, departureDate, returnDate, adults, children, infants, cabin]);
-  const priceError = search.minPrice !== undefined && search.maxPrice !== undefined && search.minPrice > search.maxPrice
-    ? "The maximum must be at least the minimum."
-    : undefined;
+  let priceError: string | undefined;
+  if (search.minPrice !== undefined && search.maxPrice !== undefined && search.minPrice > search.maxPrice) {
+    priceError = "The maximum must be at least the minimum.";
+  }
   const [airportResult, searchResult] = await Promise.all([
     listAllAirports()
       .then((items) => ({ items, error: null as string | null }))
@@ -73,8 +75,12 @@ async function FlightSearchContent({ searchParams }: FlightsPageProps) {
         error: messageFrom(error, "Airport choices could not be loaded."),
       })),
     (async () => {
-      if (priceError) return { data: null, error: priceError };
-      if (invalidPassengerSearch) return { data: null, error: "Check the number of travelers before searching." };
+      if (priceError) {
+        return { data: null, error: priceError };
+      }
+      if (invalidPassengerSearch) {
+        return { data: null, error: "Check the number of travelers before searching." };
+      }
       if (browsing) {
         try {
           const { adults, children, infants, cabin, minPrice, maxPrice, sortBy, sortOrder, page } = search;
@@ -113,11 +119,13 @@ async function FlightSearchContent({ searchParams }: FlightsPageProps) {
           sortBy: search.sortBy,
           sortOrder: search.sortOrder,
         };
+        let pageToFetch = search.page;
+        if (search.selectedOutboundId) {
+          pageToFetch = search.selectedOutboundPage;
+        }
         const data = await searchFlights({
           ...searchParams,
-          page: search.selectedOutboundId
-            ? search.selectedOutboundPage
-            : search.page,
+          page: pageToFetch,
         });
         if (data.return && search.selectedOutboundId) {
           const outbound = data.outbound.items.find(
@@ -166,6 +174,10 @@ async function FlightSearchContent({ searchParams }: FlightsPageProps) {
     })(),
   ]);
   const airportError = airportResult.error;
+  let resultsSearch = search;
+  if (browsing) {
+    resultsSearch = { ...search, returnDate: "", selectedOutboundId: "", selectedOutboundCabin: "" };
+  }
   return (
     <>
       <div className="trip-search-band">
@@ -190,7 +202,7 @@ async function FlightSearchContent({ searchParams }: FlightsPageProps) {
           )}
           <FlightResults
             results={searchResult.data}
-            search={browsing ? { ...search, returnDate: "", selectedOutboundId: "", selectedOutboundCabin: "" } : search}
+            search={resultsSearch}
             browsing={browsing}
             error={searchResult.error}
           />

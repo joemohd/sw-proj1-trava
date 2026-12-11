@@ -7,11 +7,6 @@ import { PaymentPageFallback } from "@/components/payments/PaymentPageFallback";
 import { RefundStatusView } from "@/components/payments/RefundStatusView";
 import { isObjectId } from "@/lib/api/payments";
 
-/**
- * Rendering: Dynamic SSR + Client Components (docs/milestone-2.md).
- * Refund status is user-private and refreshed from Stripe on each visit.
- * PAY-03, PAY-04, ACC-11.
- */
 export const metadata: Metadata = {
   title: "Refund status — Trava",
   description: "Track the status of your booking refund.",
@@ -23,7 +18,9 @@ type RefundPageProps = PageProps<"/payments/refunds/[refundId]">;
 async function RefundParamsBridge({ params }: Pick<RefundPageProps, "params">) {
   await connection();
   const { refundId } = await params;
-  if (!isObjectId(refundId)) notFound();
+  if (!isObjectId(refundId)) {
+    notFound();
+  }
   return <RefundStatusView refundId={refundId} />;
 }
 

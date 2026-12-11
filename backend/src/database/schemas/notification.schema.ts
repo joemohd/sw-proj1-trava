@@ -14,7 +14,6 @@ export enum NotificationType {
   PROVIDER_REACTIVATED = 'provider_reactivated',
 }
 
-// GEN-01, GEN-01-B: in-app notifications (unread count, notification list, mark as read), paired with SMTP emails.
 @Schema({
   collection: 'notifications',
   timestamps: true,

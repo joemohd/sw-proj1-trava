@@ -12,10 +12,6 @@ export interface StatusPageShellProps {
   actions: ReactNode;
 }
 
-/**
- * Minimal brand header + centered elevated card layout shared by
- * standalone status pages (e.g. `not-found.tsx` and `error.tsx`).
- */
 export function StatusPageShell({
   label,
   title,

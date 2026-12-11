@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import "@/styles/itineraries.css";
 import { getCachedCities, getCachedCountries } from "@/components/itineraries/cached-reference";
 import {
@@ -36,25 +36,37 @@ export const metadata: Metadata = {
 
 type SearchParamValue = string | string[] | undefined;
 
-interface ItinerariesPageProps {
-  searchParams: Promise<{
-    q?: SearchParamValue;
-    country?: SearchParamValue;
-    cityId?: SearchParamValue;
-    minDays?: SearchParamValue;
-    maxDays?: SearchParamValue;
-    page?: SearchParamValue;
-  }>;
+interface ItinerariesSearchParams {
+  q?: SearchParamValue;
+  country?: SearchParamValue;
+  cityId?: SearchParamValue;
+  minDays?: SearchParamValue;
+  maxDays?: SearchParamValue;
+  page?: SearchParamValue;
 }
 
-function ResultRow({
-  itinerary,
-  countryNames,
-}: {
+interface ItinerariesPageProps {
+  searchParams: Promise<ItinerariesSearchParams>;
+}
+
+interface ResultRowProps {
   itinerary: ItinerarySummary;
   countryNames: Map<string, string>;
-}) {
+}
+
+function ResultRow({ itinerary, countryNames }: ResultRowProps) {
   const cities = itinerary.cities ?? [];
+  let authorNode: ReactNode = <span>By a Trava traveler</span>;
+  if (itinerary.author?.name) {
+    authorNode = (
+      <span>
+        By{" "}
+        <Link href={ROUTES.author(itinerary.author.id)} className="itn-link">
+          {itinerary.author.name}
+        </Link>
+      </span>
+    );
+  }
 
   return (
     <li>
@@ -75,16 +87,7 @@ function ResultRow({
         </h3>
         {cities.length > 0 && <p className="itn-row-cities">{cities.join(" · ")}</p>}
         <p className="itn-meta">
-          {itinerary.author?.name ? (
-            <span>
-              By{" "}
-              <Link href={ROUTES.author(itinerary.author.id)} className="itn-link">
-                {itinerary.author.name}
-              </Link>
-            </span>
-          ) : (
-            <span>By a Trava traveler</span>
-          )}
+          {authorNode}
           <span aria-hidden="true">·</span>
           <span>
             Updated <time dateTime={itinerary.updatedAt}>{formatDateWithYear(itinerary.updatedAt)}</time>
@@ -95,16 +98,19 @@ function ResultRow({
   );
 }
 
-/**
- * Dynamic SSR results reading `searchParams` inside `<Suspense>` (ITN-20, ITN-21, GEN-05).
- */
 async function ItineraryResults({ searchParams }: Pick<ItinerariesPageProps, "searchParams">) {
   const resolved = await searchParams;
   const q = readQueryString(resolved.q, ITINERARY_SEARCH_MAX_LENGTH);
   const countryRaw = readQueryString(resolved.country).toUpperCase();
-  const country = /^[A-Z]{2}$/.test(countryRaw) ? countryRaw : "";
+  let country = "";
+  if (/^[A-Z]{2}$/.test(countryRaw)) {
+    country = countryRaw;
+  }
   const cityRaw = readQueryString(resolved.cityId);
-  const cityId = /^[a-f0-9]{24}$/i.test(cityRaw) ? cityRaw : "";
+  let cityId = "";
+  if (/^[a-f0-9]{24}$/i.test(cityRaw)) {
+    cityId = cityRaw;
+  }
   const minDays = parseOptionalInt(resolved.minDays, 1, ITINERARY_MAX_DAYS);
   const maxDays = parseOptionalInt(resolved.maxDays, 1, ITINERARY_MAX_DAYS);
   const page = parsePositivePage(resolved.page);
@@ -134,14 +140,96 @@ async function ItineraryResults({ searchParams }: Pick<ItinerariesPageProps, "se
     }
   }
 
+  let minDaysValue = "";
+  if (minDays !== undefined) {
+    minDaysValue = String(minDays);
+  }
+  let maxDaysValue = "";
+  if (maxDays !== undefined) {
+    maxDaysValue = String(maxDays);
+  }
   const initialValues = {
     q,
     country,
     cityId,
-    minDays: minDays !== undefined ? String(minDays) : "",
-    maxDays: maxDays !== undefined ? String(maxDays) : "",
+    minDays: minDaysValue,
+    maxDays: maxDaysValue,
   };
-  const retryHref = buildQueryHref(ROUTES.itineraries, { ...filters, page: page > 1 ? page : undefined });
+  let retryPage: number | undefined;
+  if (page > 1) {
+    retryPage = page;
+  }
+  const retryHref = buildQueryHref(ROUTES.itineraries, { ...filters, page: retryPage });
+
+  let resultsContent: ReactNode;
+  if (errorMessage || !data) {
+    let errorActionHref = retryHref;
+    let errorActionLabel = "Try again";
+    if (rangeInvalid) {
+      errorActionHref = ROUTES.itineraries;
+      errorActionLabel = "Clear filters";
+    }
+    resultsContent = (
+      <SearchError
+        title="Unable to load itineraries"
+        description={errorMessage ?? "Please try again in a moment."}
+        action={
+          <ButtonLink href={errorActionHref} variant="secondary">
+            {errorActionLabel}
+          </ButtonLink>
+        }
+      />
+    );
+  } else if (data.items.length === 0) {
+    let emptyDescription = "Public itineraries shared by Trava travelers will appear here.";
+    let emptyAction: ReactNode;
+    if (hasFilters) {
+      emptyDescription =
+        "Try another keyword, a wider trip length, or clear the filters to see every public itinerary.";
+      emptyAction = (
+        <ButtonLink href={ROUTES.itineraries} variant="secondary" size="sm">
+          Clear filters
+        </ButtonLink>
+      );
+    }
+    resultsContent = (
+      <EmptyState
+        className="search-results-empty"
+        title="No itineraries found"
+        description={emptyDescription}
+        action={emptyAction}
+      />
+    );
+  } else {
+    let countLabel = `${data.total} itineraries`;
+    if (data.total === 1) {
+      countLabel = `${data.total} itinerary`;
+    }
+    resultsContent = (
+      <section className="search-results-stack" aria-labelledby="itinerary-results-heading">
+        <SearchResultsHeader
+          id="itinerary-results-heading"
+          title="Itinerary results"
+          count={countLabel}
+        />
+        <ul className="search-results-list" aria-label="Itineraries">
+          {data.items.map((itinerary) => (
+            <ResultRow key={itinerary.id} itinerary={itinerary} countryNames={countryNames} />
+          ))}
+        </ul>
+        {data.total > data.pageSize && (
+          <ItineraryUrlPagination
+            basePath={ROUTES.itineraries}
+            preservedParams={filters}
+            page={data.page}
+            totalItems={data.total}
+            pageSize={data.pageSize}
+            ariaLabel="Itinerary results pagination"
+          />
+        )}
+      </section>
+    );
+  }
 
   return (
     <>
@@ -152,57 +240,7 @@ async function ItineraryResults({ searchParams }: Pick<ItinerariesPageProps, "se
         cities={cities}
       />
 
-      {errorMessage || !data ? (
-        <SearchError
-          title="Unable to load itineraries"
-          description={errorMessage ?? "Please try again in a moment."}
-          action={
-            <ButtonLink href={rangeInvalid ? ROUTES.itineraries : retryHref} variant="secondary">
-              {rangeInvalid ? "Clear filters" : "Try again"}
-            </ButtonLink>
-          }
-        />
-      ) : data.items.length === 0 ? (
-        <EmptyState
-          className="search-results-empty"
-          title="No itineraries found"
-          description={
-            hasFilters
-              ? "Try another keyword, a wider trip length, or clear the filters to see every public itinerary."
-              : "Public itineraries shared by Trava travelers will appear here."
-          }
-          action={
-            hasFilters ? (
-              <ButtonLink href={ROUTES.itineraries} variant="secondary" size="sm">
-                Clear filters
-              </ButtonLink>
-            ) : undefined
-          }
-        />
-      ) : (
-        <section className="search-results-stack" aria-labelledby="itinerary-results-heading">
-          <SearchResultsHeader
-            id="itinerary-results-heading"
-            title="Itinerary results"
-            count={`${data.total} ${data.total === 1 ? "itinerary" : "itineraries"}`}
-          />
-          <ul className="search-results-list" aria-label="Itineraries">
-            {data.items.map((itinerary) => (
-              <ResultRow key={itinerary.id} itinerary={itinerary} countryNames={countryNames} />
-            ))}
-          </ul>
-          {data.total > data.pageSize && (
-            <ItineraryUrlPagination
-              basePath={ROUTES.itineraries}
-              preservedParams={filters}
-              page={data.page}
-              totalItems={data.total}
-              pageSize={data.pageSize}
-              ariaLabel="Itinerary results pagination"
-            />
-          )}
-        </section>
-      )}
+      {resultsContent}
     </>
   );
 }

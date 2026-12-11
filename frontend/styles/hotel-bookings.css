@@ -1,13 +1,4 @@
-/* ==========================================================================
-   TRAVA HOTELS — MY RESERVATIONS STYLES (frontend/styles/hotel-bookings.css)
-   Used with hotels.css on /bookings/hotels and /bookings/hotels/[id].
-   Tokens only; hairlines, linen surfaces, tabular figures.
-   ========================================================================== */
-
 @layer components {
-  /* ------------------------------------------------------------------------
-     1. PAGE FRAME
-     ------------------------------------------------------------------------ */
   .hotel-bookings-page {
     display: grid;
     gap: var(--space-5);
@@ -35,7 +26,6 @@
     margin: 0;
   }
 
-  /* One row of tabs that never wraps a label; scrolls sideways on narrow screens. */
   .hotel-bookings-tabs.form-segmented {
     display: flex;
     max-inline-size: 100%;
@@ -48,9 +38,6 @@
     white-space: nowrap;
   }
 
-  /* ------------------------------------------------------------------------
-     2. RESERVATION CARDS (HTL-20)
-     ------------------------------------------------------------------------ */
   .hotel-reservation-list {
     display: grid;
     gap: var(--space-4);
@@ -163,9 +150,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* ------------------------------------------------------------------------
-     3. RESERVATION DETAIL (HTL-20, HTL-21)
-     ------------------------------------------------------------------------ */
   .hotel-detail-header {
     display: flex;
     flex-wrap: wrap;
@@ -305,9 +289,6 @@
     padding-block-start: var(--space-2);
   }
 
-  /* ------------------------------------------------------------------------
-     4. REFUND STATUS (PAY-03)
-     ------------------------------------------------------------------------ */
   .hotel-refund-panel {
     display: grid;
     gap: var(--space-2);
@@ -350,9 +331,6 @@
     color: var(--text-muted);
   }
 
-  /* ------------------------------------------------------------------------
-     5. REVIEW FORM & STARS (HTL-23)
-     ------------------------------------------------------------------------ */
   .hotel-review-form,
   .hotel-my-review {
     display: grid;
@@ -398,11 +376,13 @@
     transition: color var(--duration-hover) var(--ease-calm);
   }
 
-  .hotel-star-option[data-filled="true"] {
+  .hotel-star-option:has(input:checked),
+  .hotel-star-option:has(~ .hotel-star-option input:checked) {
     color: var(--text-primary);
   }
 
-  .hotel-star-option:hover {
+  .hotel-star-options:hover .hotel-star-option:hover,
+  .hotel-star-options:hover .hotel-star-option:has(~ .hotel-star-option:hover) {
     color: var(--accent);
   }
 
@@ -423,9 +403,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* ------------------------------------------------------------------------
-     6. CHECKOUT & CONFIRMATION (HTL-17) — everything else is in payments.css
-     ------------------------------------------------------------------------ */
   html:has(.pay-page .hotel-detail-facts) {
     scroll-padding-block-start: calc(var(--nav-offset) + var(--space-4));
   }

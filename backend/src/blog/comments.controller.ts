@@ -28,7 +28,6 @@ import { CommentResponseDto } from './dto/post-response.dto.js';
 export class CommentsController {
   constructor(private readonly commentsService: CommentsService) {}
 
-  // PATCH /api/comments/:id (BLG-07)
   @Patch(':id')
   @ApiOperation({ summary: 'Edit my comment (BLG-07)' })
   @ApiOkResponse({ type: CommentResponseDto })
@@ -45,7 +44,6 @@ export class CommentsController {
     return this.commentsService.updateComment(commentId, userId, dto.text);
   }
 
-  // DELETE /api/comments/:id (BLG-07)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete my comment (BLG-07)' })

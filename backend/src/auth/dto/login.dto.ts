@@ -3,7 +3,6 @@ import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-vali
 import { IsStrongPassword } from './password.rules.js';
 import { Trim } from './trim.transform.js';
 
-// ACC-04, ACC-07a, ACC-13
 export class LoginDto {
   @ApiProperty()
   @Trim()

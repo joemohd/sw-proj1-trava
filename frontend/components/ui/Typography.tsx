@@ -17,10 +17,6 @@ const HEADING_SCALE_CLASS: Record<HeadingScale, string> = {
   h3: "heading-h3",
 };
 
-/**
- * Display heading component using Konkhmer Sleokchher and Trava's WCAG 1.4.4 fluid scale.
- * Decouples semantic heading level (`as`) from visual size (`scale`).
- */
 export function Heading({
   as: Tag = "h2",
   scale,
@@ -28,8 +24,13 @@ export function Heading({
   children,
   ...props
 }: HeadingProps) {
-  const resolvedScale: HeadingScale =
-    scale ?? (Tag === "h1" ? "h1" : Tag === "h2" ? "h2" : "h3");
+  let defaultScale: HeadingScale = "h3";
+  if (Tag === "h1") {
+    defaultScale = "h1";
+  } else if (Tag === "h2") {
+    defaultScale = "h2";
+  }
+  const resolvedScale: HeadingScale = scale ?? defaultScale;
 
   return (
     <Tag className={cn(HEADING_SCALE_CLASS[resolvedScale], className)} {...props}>
@@ -89,9 +90,14 @@ export function Prose({
   children,
   ...props
 }: ProseProps) {
+  let proseClass = "prose-body";
+  if (variant === "lead") {
+    proseClass = "prose-lead";
+  }
+
   return (
     <p
-      className={cn(variant === "lead" ? "prose-lead" : "prose-body", className)}
+      className={cn(proseClass, className)}
       {...props}
     >
       {children}

@@ -1,7 +1,7 @@
 "use client";
 
 import "@/styles/role-workspace.css";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Button,
@@ -29,9 +29,6 @@ import {
   StatusBadge,
 } from "../shared";
 
-/**
- * Hotel Moderator Profile Editor (HTL-01, GEN-02, GEN-08).
- */
 export function HotelProfileView() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
@@ -58,7 +55,9 @@ export function HotelProfileView() {
         getCountries({ signal }),
         listReferenceCities(undefined, { signal }),
       ]);
-      if (signal?.aborted) return;
+      if (signal?.aborted) {
+        return;
+      }
       setHotel(myHotel);
       setError(null);
       setCountries(countriesRes);
@@ -73,12 +72,18 @@ export function HotelProfileView() {
       setAmenities((myHotel.amenities ?? []).join(", "));
       setImageUrls(myHotel.imageUrls ?? []);
     } catch (err) {
-      if (signal?.aborted) return;
-      setError(
-        err instanceof ApiError ? err.message : "Could not load hotel profile.",
-      );
+      if (signal?.aborted) {
+        return;
+      }
+      let message = "Could not load hotel profile.";
+      if (err instanceof ApiError) {
+        message = err.message;
+      }
+      setError(message);
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -89,7 +94,9 @@ export function HotelProfileView() {
   }, [loadProfile]);
 
   const filteredCities = useMemo(() => {
-    if (!countryId) return cities;
+    if (!countryId) {
+      return cities;
+    }
     return cities.filter((c) => c.countryId === countryId);
   }, [cities, countryId]);
 
@@ -101,14 +108,24 @@ export function HotelProfileView() {
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
-    if (!hotel) return;
+    if (!hotel) {
+      return;
+    }
 
     const errs: Record<string, string> = {};
     const stars = Number(starClass);
-    if (!name.trim()) errs.name = "Hotel name is required.";
-    if (!address.trim()) errs.address = "Street address is required.";
-    if (!countryId) errs.countryId = "Select a country.";
-    if (!cityId) errs.cityId = "Select a city.";
+    if (!name.trim()) {
+      errs.name = "Hotel name is required.";
+    }
+    if (!address.trim()) {
+      errs.address = "Street address is required.";
+    }
+    if (!countryId) {
+      errs.countryId = "Select a country.";
+    }
+    if (!cityId) {
+      errs.cityId = "Select a city.";
+    }
     if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
       errs.starClass = "Star class must be between 1 and 5.";
     }
@@ -134,11 +151,11 @@ export function HotelProfileView() {
       });
       toast("Hotel profile updated.");
     } catch (err) {
-      toast(
-        err instanceof ApiError
-          ? err.message
-          : "Could not update hotel profile.",
-      );
+      let message = "Could not update hotel profile.";
+      if (err instanceof ApiError) {
+        message = err.message;
+      }
+      toast(message);
     } finally {
       setSaving(false);
     }
@@ -149,123 +166,138 @@ export function HotelProfileView() {
       allowedRoles={["hotel moderator"]}
       mainLabel="Hotel profile"
     >
-      {() => (
-        <div className="role-shell">
-          <RolePageHeader
-            kicker="Hotel Operations · Profile"
-            title="Hotel Profile"
-            subtitle="Edit your property details, location, amenities, and up to 5 gallery photos."
-            statusBadge={hotel ? <StatusBadge status={hotel.status} /> : null}
-          />
+      {() => {
+        let statusBadge: ReactNode = null;
+        if (hotel) {
+          statusBadge = <StatusBadge status={hotel.status} />;
+        }
 
-          <div className="role-workspace">
-            <div className="app-container max-w-3xl">
-              {loading ? (
-                <SkeletonBlock className="role-skeleton-lg" />
-              ) : error ? (
-                <ErrorPanel message={error} onRetry={handleRetry} />
-              ) : (
-                <form
-                  className="role-panel role-form-stack"
-                  noValidate
-                  onSubmit={(e) => void handleSave(e)}
+        let saveButtonStatus: "pending" | "idle" = "idle";
+        if (saving) {
+          saveButtonStatus = "pending";
+        }
+
+        let bodyContent: ReactNode;
+        if (loading) {
+          bodyContent = <SkeletonBlock className="role-skeleton-lg" />;
+        } else if (error) {
+          bodyContent = <ErrorPanel message={error} onRetry={handleRetry} />;
+        } else {
+          bodyContent = (
+            <form
+              className="role-panel role-form-stack"
+              noValidate
+              onSubmit={(e) => void handleSave(e)}
+            >
+              <div className="role-form-grid-2">
+                <Input
+                  label="Hotel name"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  error={fieldErrors.name}
+                  disableNativeValidation
+                />
+                <DropdownSelect
+                  label="Star class"
+                  value={starClass}
+                  options={STAR_CLASS_OPTIONS}
+                  onChange={setStarClass}
+                  error={fieldErrors.starClass}
+                />
+              </div>
+
+              <Input
+                label="Street address"
+                required
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                error={fieldErrors.address}
+                disableNativeValidation
+              />
+
+              <div className="role-form-grid-2">
+                <DropdownSelect
+                  label="Country"
+                  placeholder="Select country"
+                  value={countryId}
+                  options={countries.map((c) => ({
+                    value: c.id,
+                    label: c.name,
+                  }))}
+                  onChange={(val) => {
+                    setCountryId(val);
+                    setCityId("");
+                  }}
+                  error={fieldErrors.countryId}
+                />
+                <DropdownSelect
+                  label="City"
+                  placeholder="Select city"
+                  value={cityId}
+                  options={filteredCities.map((c) => ({
+                    value: c.id,
+                    label: c.name,
+                  }))}
+                  onChange={setCityId}
+                  error={fieldErrors.cityId}
+                />
+              </div>
+
+              <Textarea
+                label="Description"
+                rows={4}
+                maxLength={2000}
+                showCounter
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+
+              <Input
+                label="Amenities (comma-separated)"
+                placeholder="Pool, Wi-Fi, Spa, Breakfast"
+                value={amenities}
+                onChange={(e) => setAmenities(e.target.value)}
+              />
+
+              <ImageUploader
+                label="Hotel photos"
+                hint="Up to 5 photos · JPG or PNG up to 5 MB each."
+                urls={imageUrls}
+                onChange={setImageUrls}
+                maxImages={5}
+                disabled={saving}
+              />
+
+              <div className="pt-2">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  status={saveButtonStatus}
+                  pendingLabel="Saving…"
                 >
-                  <div className="role-form-grid-2">
-                    <Input
-                      label="Hotel name"
-                      required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      error={fieldErrors.name}
-                      disableNativeValidation
-                    />
-                    <DropdownSelect
-                      label="Star class"
-                      value={starClass}
-                      options={STAR_CLASS_OPTIONS}
-                      onChange={setStarClass}
-                      error={fieldErrors.starClass}
-                    />
-                  </div>
+                  Save profile
+                </Button>
+              </div>
+            </form>
+          );
+        }
 
-                  <Input
-                    label="Street address"
-                    required
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    error={fieldErrors.address}
-                    disableNativeValidation
-                  />
+        return (
+          <div className="role-shell">
+            <RolePageHeader
+              kicker="Hotel Operations · Profile"
+              title="Hotel Profile"
+              subtitle="Edit your property details, location, amenities, and up to 5 gallery photos."
+              statusBadge={statusBadge}
+            />
 
-                  <div className="role-form-grid-2">
-                    <DropdownSelect
-                      label="Country"
-                      placeholder="Select country"
-                      value={countryId}
-                      options={countries.map((c) => ({
-                        value: c.id,
-                        label: c.name,
-                      }))}
-                      onChange={(val) => {
-                        setCountryId(val);
-                        setCityId("");
-                      }}
-                      error={fieldErrors.countryId}
-                    />
-                    <DropdownSelect
-                      label="City"
-                      placeholder="Select city"
-                      value={cityId}
-                      options={filteredCities.map((c) => ({
-                        value: c.id,
-                        label: c.name,
-                      }))}
-                      onChange={setCityId}
-                      error={fieldErrors.cityId}
-                    />
-                  </div>
-
-                  <Textarea
-                    label="Description"
-                    rows={4}
-                    maxLength={2000}
-                    showCounter
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                  />
-
-                  <Input
-                    label="Amenities (comma-separated)"
-                    placeholder="Pool, Wi-Fi, Spa, Breakfast"
-                    value={amenities}
-                    onChange={(e) => setAmenities(e.target.value)}
-                  />
-
-                  <ImageUploader
-                    label="Hotel photos"
-                    hint="Up to 5 photos · JPG or PNG up to 5 MB each."
-                    urls={imageUrls}
-                    onChange={setImageUrls}
-                    maxImages={5}
-                    disabled={saving}
-                  />
-
-                  <div className="pt-2">
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      status={saving ? "pending" : "idle"}
-                      pendingLabel="Saving…"
-                    >
-                      Save profile
-                    </Button>
-                  </div>
-                </form>
-              )}
+            <div className="role-workspace">
+              <div className="app-container max-w-3xl">{bodyContent}</div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      }}
     </AuthenticatedShell>
   );
 }

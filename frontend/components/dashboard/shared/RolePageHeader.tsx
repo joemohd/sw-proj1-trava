@@ -16,10 +16,6 @@ export interface RolePageHeaderProps {
   banner?: ReactNode;
 }
 
-/**
- * Shared editorial page masthead for Administrator, Airline Moderator,
- * and Hotel Moderator dashboards and management pages.
- */
 export function RolePageHeader({
   kicker,
   title,
