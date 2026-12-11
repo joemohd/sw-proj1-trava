@@ -24,7 +24,9 @@ import { parseAmenitiesInput, STAR_CLASS_OPTIONS } from "@/lib/providers";
 import {
   DropdownSelect,
   ErrorPanel,
+  focusFirstInvalidField,
   ImageUploader,
+  ProviderDeactivatedBanner,
   RolePageHeader,
   StatusBadge,
 } from "../shared";
@@ -46,6 +48,7 @@ export function HotelProfileView() {
   const [amenities, setAmenities] = useState("");
   const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const loadProfile = useCallback(async (signal?: AbortSignal) => {
@@ -106,7 +109,7 @@ export function HotelProfileView() {
     void loadProfile();
   };
 
-  const handleSave = async (e: FormEvent) => {
+  const handleSave = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!hotel) {
       return;
@@ -131,12 +134,14 @@ export function HotelProfileView() {
     }
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs);
+      focusFirstInvalidField(e.currentTarget);
       return;
     }
 
     const amenitiesList = parseAmenitiesInput(amenities);
 
     setFieldErrors({});
+    setSubmitError(null);
     setSaving(true);
     try {
       await updateHotelProfile(hotel.id, {
@@ -149,13 +154,13 @@ export function HotelProfileView() {
         amenities: amenitiesList,
         imageUrls,
       });
-      toast("Hotel profile updated.");
+      toast("Hotel profile updated");
     } catch (err) {
       let message = "Could not update hotel profile.";
       if (err instanceof ApiError) {
         message = err.message;
       }
-      toast(message);
+      setSubmitError(message);
     } finally {
       setSaving(false);
     }
@@ -168,8 +173,17 @@ export function HotelProfileView() {
     >
       {() => {
         let statusBadge: ReactNode = null;
+        let deactivatedBanner: ReactNode = null;
         if (hotel) {
           statusBadge = <StatusBadge status={hotel.status} />;
+          if (hotel.status === "deactivated") {
+            deactivatedBanner = (
+              <ProviderDeactivatedBanner
+                provider="hotel"
+                providerName={hotel.name}
+              />
+            );
+          }
         }
 
         let saveButtonStatus: "pending" | "idle" = "idle";
@@ -189,12 +203,20 @@ export function HotelProfileView() {
               noValidate
               onSubmit={(e) => void handleSave(e)}
             >
+              {submitError && (
+                <div className="role-dialog-error" role="alert">
+                  {submitError}
+                </div>
+              )}
               <div className="role-form-grid-2">
                 <Input
                   label="Hotel name"
                   required
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setFieldErrors((previous) => ({ ...previous, name: "" }));
+                  }}
                   error={fieldErrors.name}
                   disableNativeValidation
                 />
@@ -202,7 +224,10 @@ export function HotelProfileView() {
                   label="Star class"
                   value={starClass}
                   options={STAR_CLASS_OPTIONS}
-                  onChange={setStarClass}
+                  onChange={(value) => {
+                    setStarClass(value);
+                    setFieldErrors((previous) => ({ ...previous, starClass: "" }));
+                  }}
                   error={fieldErrors.starClass}
                 />
               </div>
@@ -211,7 +236,10 @@ export function HotelProfileView() {
                 label="Street address"
                 required
                 value={address}
-                onChange={(e) => setAddress(e.target.value)}
+                onChange={(e) => {
+                    setAddress(e.target.value);
+                    setFieldErrors((previous) => ({ ...previous, address: "" }));
+                  }}
                 error={fieldErrors.address}
                 disableNativeValidation
               />
@@ -228,6 +256,7 @@ export function HotelProfileView() {
                   onChange={(val) => {
                     setCountryId(val);
                     setCityId("");
+                    setFieldErrors((previous) => ({ ...previous, countryId: "", cityId: "" }));
                   }}
                   error={fieldErrors.countryId}
                 />
@@ -239,7 +268,10 @@ export function HotelProfileView() {
                     value: c.id,
                     label: c.name,
                   }))}
-                  onChange={setCityId}
+                  onChange={(value) => {
+                    setCityId(value);
+                    setFieldErrors((previous) => ({ ...previous, cityId: "" }));
+                  }}
                   error={fieldErrors.cityId}
                 />
               </div>
@@ -290,6 +322,7 @@ export function HotelProfileView() {
               title="Hotel Profile"
               subtitle="Edit your property details, location, amenities, and up to 5 gallery photos."
               statusBadge={statusBadge}
+              banner={deactivatedBanner}
             />
 
             <div className="role-workspace">

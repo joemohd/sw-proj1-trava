@@ -2,6 +2,8 @@
 
 import {
   useId,
+  useImperativeHandle,
+  useRef,
   useState,
   type ChangeEvent,
   type KeyboardEvent,
@@ -27,12 +29,18 @@ export function TagInput({
   const inputId = useId();
   const hintId = `${inputId}-hint`;
   const errorId = `${inputId}-error`;
+  const localInputRef = useRef<HTMLInputElement | null>(null);
 
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | undefined>(undefined);
 
   const atCap = tags.length >= POST_MAX_TAGS;
-  const isInputDisabled = disabled || atCap;
+
+  useImperativeHandle<HTMLInputElement | null, HTMLInputElement | null>(
+    inputRef,
+    () => localInputRef.current,
+    [],
+  );
 
   const tryAddTags = (rawValue: string): boolean => {
     const pieces = rawValue.split(",");
@@ -95,6 +103,9 @@ export function TagInput({
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     const value = event.target.value;
+    if (atCap && value.length >= draft.length) {
+      return;
+    }
     if (error) {
       setError(undefined);
     }
@@ -132,11 +143,12 @@ export function TagInput({
     }
     onChange(tags.filter((t) => t !== tagToRemove));
     setError(undefined);
+    localInputRef.current?.focus();
   };
 
   let hint: string;
   if (atCap) {
-    hint = `Maximum of ${POST_MAX_TAGS} tags reached. Remove a tag to add another.`;
+    hint = `Maximum of ${POST_MAX_TAGS} tags reached. Press Backspace or remove a tag to add another.`;
   } else {
     hint = `Press Enter or comma to add. Up to ${POST_MAX_TAGS} tags, ${TAG_MAX_LENGTH} characters each.`;
   }
@@ -169,7 +181,7 @@ export function TagInput({
         className={cn(
           "je-tag-box",
           Boolean(error) && "is-invalid",
-          isInputDisabled && "is-disabled",
+          disabled && "is-disabled",
         )}
       >
         {tags.map((tag) => (
@@ -188,12 +200,12 @@ export function TagInput({
         ))}
 
         <input
-          ref={inputRef}
+          ref={localInputRef}
           id={inputId}
           type="text"
           className="je-tag-input"
           value={draft}
-          disabled={isInputDisabled}
+          disabled={disabled}
           placeholder={inputPlaceholder}
           aria-invalid={ariaInvalid}
           aria-describedby={cn(hintId, describedByErrorId) || undefined}

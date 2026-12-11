@@ -6291,6 +6291,8 @@ components:
         targetId:
           type: string
           example: 665f1c2e9b1e8a0012345672
+        targetLabel:
+          type: string
         reason:
           type: string
           nullable: true
@@ -6351,6 +6353,8 @@ components:
           type: string
           nullable: true
           example: My Trip to Cairo
+        parentId:
+          type: string
         isHidden:
           type: boolean
           example: false
@@ -6484,6 +6488,8 @@ components:
           type: string
           nullable: true
           example: My Trip to Cairo
+        parentId:
+          type: string
         isHidden:
           type: boolean
           example: false
@@ -7948,6 +7954,9 @@ components:
         total:
           type: number
           example: 42
+        affectedBookingCount:
+          type: number
+          description: Confirmed or awaiting-payment bookings affected by flight cancellation
       required:
         - flightId
         - cabins
@@ -7955,6 +7964,7 @@ components:
         - page
         - pageSize
         - total
+        - affectedBookingCount
     CreateCabinDto:
       type: object
       properties:

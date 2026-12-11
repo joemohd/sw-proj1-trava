@@ -2,11 +2,12 @@ import { Card, SkeletonBlock, SkeletonLine } from "@/components/ui";
 
 export interface HotelResultsSkeletonProps {
   count?: number;
+  label?: string;
 }
 
-export function HotelResultsSkeleton({ count = 4 }: HotelResultsSkeletonProps) {
+export function HotelResultsSkeleton({ count = 4, label = "Loading hotels" }: HotelResultsSkeletonProps) {
   return (
-    <div className="search-results-list" role="status" aria-busy="true" aria-label="Loading hotels">
+    <div className="search-results-list" role="status" aria-busy="true" aria-label={label}>
       {Array.from({ length: count }, (_, index) => (
         <Card as="div" key={index} className="search-result-card hotel-result">
           <SkeletonBlock className="hotel-result-media" />

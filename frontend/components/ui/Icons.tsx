@@ -15,6 +15,7 @@ type IconName =
   | "download"
   | "arrow-right"
   | "swap"
+  | "close"
   | "check"
   | "menu"
   | "eye-open"
@@ -102,6 +103,10 @@ export function ArrowRightIcon({ size = 14, ...props }: IconProps) {
 
 export function SwapIcon({ size = 15, ...props }: IconProps) {
   return <SvgIcon name="swap" size={size} {...props} />;
+}
+
+export function CloseIcon({ size = 16, ...props }: IconProps) {
+  return <SvgIcon name="close" size={size} {...props} />;
 }
 
 export function CheckIcon({ size = 16, ...props }: IconProps) {

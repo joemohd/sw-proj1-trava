@@ -77,6 +77,11 @@ export function ImageUploader({
 
   const activeError = localError ?? error;
 
+  let ariaInvalid: "true" | undefined;
+  if (activeError) {
+    ariaInvalid = "true";
+  }
+
   let dataContain: "true" | undefined;
   if (containPreview) {
     dataContain = "true";
@@ -151,6 +156,7 @@ export function ImageUploader({
             status={uploadStatus}
             pendingLabel="Uploading…"
             disabled={disabled}
+            aria-invalid={ariaInvalid}
             onClick={() => fileInputRef.current?.click()}
           >
             {uploadButtonLabel}

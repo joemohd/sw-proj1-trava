@@ -36,16 +36,27 @@ export function ReportDialog({
 
 export interface ReportPostButtonProps {
   postId: string;
+  authorId?: string | null;
   currentPath: string;
 }
 
 export function ReportPostButton({
   postId,
+  authorId,
   currentPath,
 }: ReportPostButtonProps) {
   const router = useRouter();
   const user = useCachedAuthUser();
   const [open, setOpen] = useState(false);
+
+  if (user) {
+    if (user.role !== "user") {
+      return null;
+    }
+    if (authorId && user.id === authorId) {
+      return null;
+    }
+  }
 
   const handleClick = () => {
     if (!user) {

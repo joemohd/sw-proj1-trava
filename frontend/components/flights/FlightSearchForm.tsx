@@ -91,6 +91,45 @@ export function FlightSearchForm({
   const [cabin, setCabin] = usePersistedState<CabinType | "">(draft("cabin"), initial.cabin);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  const initialKey = JSON.stringify([
+    initial.departureAirportId,
+    initial.arrivalAirportId,
+    initial.departureDate,
+    initial.returnDate,
+    initial.adults,
+    initial.children,
+    initial.infants,
+    initial.cabin,
+  ]);
+  const [syncedInitialKey, setSyncedInitialKey] = useState(initialKey);
+  const localKey = JSON.stringify([
+    departureAirportId,
+    arrivalAirportId,
+    departureDate,
+    returnDate,
+    adults,
+    children,
+    infants,
+    cabin,
+  ]);
+
+  if (!draftPrefix && syncedInitialKey !== initialKey) {
+    setSyncedInitialKey(initialKey);
+    if (initialKey !== localKey) {
+      setDepartureAirportId(initial.departureAirportId);
+      setArrivalAirportId(initial.arrivalAirportId);
+      setDepartureValue("");
+      setArrivalValue("");
+      setDepartureDate(initial.departureDate);
+      setReturnDate(initial.returnDate);
+      setAdults(initial.adults);
+      setChildren(initial.children);
+      setInfants(initial.infants);
+      setCabin(initial.cabin);
+      setErrors({});
+    }
+  }
+
   const [recent, setRecent] = useState(() => getRecentSearches("flights"));
   const suggestions = useMemo(() => airports.map(airportSuggestion), [airports]);
   const recentAirports = recent.filter((item) => airports.some((airport) => airport.id === item.entityId));

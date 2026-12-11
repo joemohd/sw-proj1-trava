@@ -56,7 +56,7 @@ export function DashboardCard({
     bodyContent = (
       <>
         <div className="dash-card-body">
-          <h2 className="dash-card-title">Unable to load {kicker.toLowerCase()}</h2>
+          <h3 className="dash-card-title">Unable to load {kicker.toLowerCase()}</h3>
           <p className="dash-card-copy">
             We couldn&apos;t fetch your latest {kicker.toLowerCase()} right now.
           </p>
@@ -88,10 +88,10 @@ export function DashboardCard({
       className={cn("dash-card", className)}
     >
       <div className="dash-card-head">
-        <span className="dash-card-kicker">
+        <h2 id={headingId} className="dash-card-kicker">
           {icon}
-          <span id={headingId}>{kicker}</span>
-        </span>
+          <span>{kicker}</span>
+        </h2>
         <Link href={headerLink.href} className="dash-card-link">
           {headerLink.label}
           <ArrowRightIcon size={14} />

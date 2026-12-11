@@ -52,9 +52,17 @@ export function FavouriteButton({ itemType, itemId, className }: FavouriteButton
     return null;
   }
 
+  const currentPath = () => {
+    const base = pathname || "/";
+    if (typeof window !== "undefined" && window.location.search) {
+      return `${base}${window.location.search}`;
+    }
+    return base;
+  };
+
   const handleToggle = async () => {
     if (!user) {
-      router.push(loginWithNext(pathname || "/"));
+      router.push(loginWithNext(currentPath()));
       return;
     }
     if (pending) {
@@ -66,15 +74,15 @@ export function FavouriteButton({ itemType, itemId, className }: FavouriteButton
     try {
       if (previous) {
         await removeFavourite(itemType, itemId);
-        toast("Removed from favourites.");
+        toast("Removed from favourites");
       } else {
         await addFavourite(itemType, itemId);
-        toast("Saved to favourites.");
+        toast("Saved to favourites");
       }
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         setSaved(previous);
-        router.push(loginWithNext(pathname || "/"));
+        router.push(loginWithNext(currentPath()));
         return;
       }
       if (error instanceof ApiError && error.status === 409 && !previous) {
@@ -98,15 +106,10 @@ export function FavouriteButton({ itemType, itemId, className }: FavouriteButton
     ariaLabel = `Remove ${itemType} from favourites`;
   }
 
-  let variant: "primary" | "secondary" = "secondary";
-  if (effectiveSaved) {
-    variant = "primary";
-  }
-
   return (
     <Button
       type="button"
-      variant={variant}
+      variant="secondary"
       size="sm"
       className={className}
       aria-pressed={effectiveSaved}

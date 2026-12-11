@@ -62,8 +62,10 @@ export function Button({
   ...props
 }: ButtonProps) {
   const [internalStatus, setInternalStatus] = useState<ButtonStatus>("idle");
+  const [controlledPendingVisible, setControlledPendingVisible] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const dohertyTimerRef = useRef<number | null>(null);
+  const controlledDohertyTimerRef = useRef<number | null>(null);
   const resetTimerRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
 
@@ -74,24 +76,70 @@ export function Button({
       if (dohertyTimerRef.current !== null) {
         window.clearTimeout(dohertyTimerRef.current);
       }
+      if (controlledDohertyTimerRef.current !== null) {
+        window.clearTimeout(controlledDohertyTimerRef.current);
+      }
       if (resetTimerRef.current !== null) {
         window.clearTimeout(resetTimerRef.current);
       }
     };
   }, []);
 
+  useEffect(() => {
+    if (controlledDohertyTimerRef.current !== null) {
+      window.clearTimeout(controlledDohertyTimerRef.current);
+      controlledDohertyTimerRef.current = null;
+    }
+    if (controlledStatus === "pending") {
+      controlledDohertyTimerRef.current = window.setTimeout(() => {
+        if (mountedRef.current) {
+          setControlledPendingVisible(true);
+        }
+      }, DESIGN_TOKENS.DOHERTY_THRESHOLD_MS);
+    } else {
+      controlledDohertyTimerRef.current = window.setTimeout(() => {
+        if (mountedRef.current) {
+          setControlledPendingVisible(false);
+        }
+      }, 0);
+    }
+    return () => {
+      if (controlledDohertyTimerRef.current !== null) {
+        window.clearTimeout(controlledDohertyTimerRef.current);
+        controlledDohertyTimerRef.current = null;
+      }
+    };
+  }, [controlledStatus]);
+
   const isStateful =
     controlledStatus !== undefined ||
     pendingLabel !== undefined ||
     doneLabel !== undefined;
 
-  const activeStatus = controlledStatus ?? internalStatus;
+  let activeStatus: ButtonStatus;
+  if (controlledStatus !== undefined) {
+    if (controlledStatus === "pending" && !controlledPendingVisible) {
+      activeStatus = "idle";
+    } else {
+      activeStatus = controlledStatus;
+    }
+  } else {
+    activeStatus = internalStatus;
+  }
   const isLocked =
-    activeStatus === "pending" || activeStatus === "done" || isBusy;
+    controlledStatus === "pending" ||
+    controlledStatus === "done" ||
+    internalStatus === "pending" ||
+    internalStatus === "done" ||
+    isBusy;
 
   const handleClick = useCallback(
     async (event: MouseEvent<HTMLButtonElement>) => {
-      if (disabled || isLocked || !onClick) {
+      if (disabled || isLocked) {
+        event.preventDefault();
+        return;
+      }
+      if (!onClick) {
         return;
       }
 
@@ -156,7 +204,11 @@ export function Button({
   }
 
   let ariaBusy: "true" | undefined;
-  if (activeStatus === "pending" || (isBusy && activeStatus !== "done")) {
+  if (
+    controlledStatus === "pending" ||
+    activeStatus === "pending" ||
+    (isBusy && activeStatus !== "done")
+  ) {
     ariaBusy = "true";
   }
 

@@ -90,6 +90,7 @@ export function FlightBookingDetailView({
   const [reloadKey, setReloadKey] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [holdExpired, setHoldExpired] = useState(false);
+  const [changeHoldExpired, setChangeHoldExpired] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [refundIds, setRefundIds] = useState<string[]>(initialRefundIds);
   const [refundError, setRefundError] = useState<string | null>(null);
@@ -129,6 +130,7 @@ export function FlightBookingDetailView({
   };
 
   const onHoldExpire = useCallback(() => setHoldExpired(true), []);
+  const onChangeHoldExpire = useCallback(() => setChangeHoldExpired(true), []);
 
   const handleCancelled = (result: CancelFlightBookingResponse) => {
     setBooking(result.booking);
@@ -178,7 +180,17 @@ export function FlightBookingDetailView({
         const canCancel = confirmed && beforeDeparture;
         const change = booking.pendingChange;
         const changeSecondsLeft = holdSecondsLeft(change?.holdExpiresAt, now);
+        const changeHoldActive = !changeHoldExpired && (changeSecondsLeft ?? 0) > 0;
+        let changeActionLabel = "Restart change";
+        if (changeHoldActive) {
+          changeActionLabel = "Continue change";
+        }
         const title = routeTitle(booking);
+        const persistedRefunds = booking.refunds ?? [];
+        const visibleRefundIds = [
+          ...new Set([...refundIds, ...persistedRefunds.map((item) => item.id)]),
+        ];
+        const persistedById = new Map(persistedRefunds.map((item) => [item.id, item]));
         const refLabel = referenceLabel(booking);
         const outbound = booking.segments[0];
         let tripTypeLabel = "One way";
@@ -251,8 +263,9 @@ export function FlightBookingDetailView({
 
             {change && confirmed && (
               <HoldBanner
-                live={(changeSecondsLeft ?? 0) > 0}
+                live={changeHoldActive}
                 remainingSeconds={changeSecondsLeft ?? 0}
+                onExpire={onChangeHoldExpire}
                 description={`A change to your ${segmentLabel(change.segmentIndex).toLowerCase()} flight is waiting for ${formatCents(change.amountDue)}. Your current flight stays booked until it's paid; the new seats are released when the timer ends.`}
                 action={
                   <ButtonLink
@@ -260,7 +273,7 @@ export function FlightBookingDetailView({
                     variant="secondary"
                     size="sm"
                   >
-                    Restart change
+                    {changeActionLabel}
                   </ButtonLink>
                 }
               />
@@ -275,21 +288,29 @@ export function FlightBookingDetailView({
                   <p className="m-0 text-sm text-text-secondary">{refundError}</p>
                 </div>
               )}
-              {status === "Cancelled" && refundIds.length === 0 && !refundError && (
+              {status === "Cancelled" && visibleRefundIds.length === 0 && !refundError && (
                 <div className="booking-refund-box" role="status">
                   <p className="m-0 font-medium text-text-primary">This booking is cancelled</p>
                   <p className="m-0 text-sm text-text-secondary">
-                    Its seats were released. Any refund under the airline&apos;s policy
-                    was sent to your card in USD.
+                    Its seats were released. No refund applied under the airline&apos;s cancellation policy.
                   </p>
                 </div>
               )}
-              {refundIds.map((id) => (
-                <div key={id}>
-                  <RefundStatusCard refundId={id} />
-                  <Link href={ROUTES.refundDetail(id)} className="booking-inline-link">View refund details</Link>
-                </div>
-              ))}
+              {visibleRefundIds.map((id) => {
+                const persisted = persistedById.get(id);
+                let refundCard: ReactNode;
+                if (persisted && persisted.status !== "Pending") {
+                  refundCard = <RefundStatusCard refund={persisted} />;
+                } else {
+                  refundCard = <RefundStatusCard refundId={id} />;
+                }
+                return (
+                  <div key={id}>
+                    {refundCard}
+                    <Link href={ROUTES.refundDetail(id)} className="booking-inline-link">View refund details</Link>
+                  </div>
+                );
+              })}
             </div>
 
             <div className="flight-detail-grid">

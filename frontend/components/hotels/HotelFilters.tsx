@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { RefineFilters } from "@/components/search/RefineFilters";
+import { RefineFilters, type ActiveFilterChip } from "@/components/search/RefineFilters";
 import { Select } from "@/components/ui";
+import { formatCents } from "@/lib/format";
 import {
   buildHotelSearchHref,
   HOTEL_SORT_OPTIONS,
@@ -37,6 +38,38 @@ export function HotelFilters({ criteria, initialPriceError }: HotelFiltersProps)
     ratingHint = "Hotels without ratings yet are hidden.";
   }
 
+  const activeChips: ActiveFilterChip[] = [];
+  if (criteria.minPrice !== undefined) {
+    activeChips.push({
+      key: "minPrice",
+      label: `Min ${formatCents(criteria.minPrice)}`,
+      removeHref: buildHotelSearchHref({ ...criteria, minPrice: undefined, page: 1 }),
+    });
+  }
+  if (criteria.maxPrice !== undefined) {
+    activeChips.push({
+      key: "maxPrice",
+      label: `Max ${formatCents(criteria.maxPrice)}`,
+      removeHref: buildHotelSearchHref({ ...criteria, maxPrice: undefined, page: 1 }),
+    });
+  }
+  if (criteria.minRating !== undefined) {
+    const ratingOption = RATING_OPTIONS.find((option) => option.value === String(criteria.minRating));
+    activeChips.push({
+      key: "minRating",
+      label: `Rating: ${ratingOption?.label ?? `${criteria.minRating}+`}`,
+      removeHref: buildHotelSearchHref({ ...criteria, minRating: undefined, page: 1 }),
+    });
+  }
+  if (criteria.sort !== "") {
+    const sortOption = HOTEL_SORT_OPTIONS.find((option) => option.value === criteria.sort);
+    activeChips.push({
+      key: "sortBy",
+      label: sortOption?.label ?? criteria.sort,
+      removeHref: buildHotelSearchHref({ ...criteria, sort: "", page: 1 }),
+    });
+  }
+
   return (
     <RefineFilters
       initial={criteria}
@@ -45,6 +78,7 @@ export function HotelFilters({ criteria, initialPriceError }: HotelFiltersProps)
       sortOptions={HOTEL_SORT_OPTIONS}
       sortActive={criteria.sort !== ""}
       extraActive={criteria.minRating !== undefined}
+      activeChips={activeChips}
       extraFields={<Select
         label="Guest rating"
         options={RATING_OPTIONS}

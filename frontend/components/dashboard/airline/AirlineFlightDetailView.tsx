@@ -41,6 +41,7 @@ import {
   type ModeratorFlightItem,
   type MyAirlineProfile,
 } from "@/lib/api";
+import { cn } from "@/lib/cn";
 import { formatCents, formatShortDateUtc, parseLocalTime } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
 import {
@@ -48,6 +49,7 @@ import {
   DropdownSelect,
   ErrorPanel,
   LocalDateTimePicker,
+  ProviderDeactivatedBanner,
   RolePageHeader,
   StatusBadge,
 } from "../shared";
@@ -68,6 +70,7 @@ export function AirlineFlightDetailView({
   const [airports, setAirports] = useState<AirportItem[]>([]);
 
   const [loading, setLoading] = useState(true);
+  const [manifestUpdating, setManifestUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [depAirportId, setDepAirportId] = useState("");
@@ -116,6 +119,7 @@ export function AirlineFlightDetailView({
       } finally {
         if (!signal?.aborted) {
           setLoading(false);
+          setManifestUpdating(false);
         }
       }
     },
@@ -283,15 +287,6 @@ export function AirlineFlightDetailView({
     headerStatusBadge = <StatusBadge status={flight.status} />;
     headerActions = (
       <>
-        <ButtonLink
-          href={getFlightPassengersExportUrl(flight.id)}
-          variant="secondary"
-          size="sm"
-          native
-        >
-          <DownloadIcon size={14} />
-          Export passengers CSV
-        </ButtonLink>
         {isScheduled && (
           <Button
             variant="destructive"
@@ -306,6 +301,16 @@ export function AirlineFlightDetailView({
     if (depParsed && arrParsed) {
       pageSubtitle = `${formatShortDateUtc(flight.departure.localTime)} ${depParsed.time} (${flight.departure.timeZone}) → ${arrParsed.time} (${flight.arrival.timeZone})`;
     }
+  }
+
+  let cancellationImpact = "";
+  if (manifest?.affectedBookingCount !== undefined) {
+    const count = manifest.affectedBookingCount;
+    let bookingLabel = "bookings";
+    if (count === 1) {
+      bookingLabel = "booking";
+    }
+    cancellationImpact = `Currently affected: ${count} ${bookingLabel} (confirmed or awaiting payment). `;
   }
 
   let scheduleDesc = "Schedule edits are disabled for Cancelled or Departed flights.";
@@ -338,6 +343,33 @@ export function AirlineFlightDetailView({
         label: `${flight.arrival.iataCode} — ${flight.arrival.airportName}`,
       },
     ];
+  }
+
+  const selectedDepAirport = airports.find((a) => a.id === depAirportId);
+  const selectedArrAirport = airports.find((a) => a.id === arrAirportId);
+
+  let depTimeZoneHint = "Airport local";
+  if (selectedDepAirport?.timeZone) {
+    depTimeZoneHint = selectedDepAirport.timeZone;
+  } else if (flight?.departure.timeZone) {
+    depTimeZoneHint = flight.departure.timeZone;
+  }
+
+  let arrTimeZoneHint = "Airport local";
+  if (selectedArrAirport?.timeZone) {
+    arrTimeZoneHint = selectedArrAirport.timeZone;
+  } else if (flight?.arrival.timeZone) {
+    arrTimeZoneHint = flight.arrival.timeZone;
+  }
+
+  let deactivatedBanner: ReactNode = null;
+  if (airline?.status === "deactivated") {
+    deactivatedBanner = (
+      <ProviderDeactivatedBanner
+        provider="airline"
+        providerName={airline.name}
+      />
+    );
   }
 
   let scheduleSaveStatus: "pending" | "idle" = "idle";
@@ -397,6 +429,7 @@ export function AirlineFlightDetailView({
                   label="Arrival airport"
                   value={arrAirportId}
                   disabled={!isScheduled || hasBookedOrHeldSeats}
+                  hint={depAirportHint}
                   options={arrAirportOptions}
                   onChange={(val) => {
                     setArrAirportId(val);
@@ -409,7 +442,7 @@ export function AirlineFlightDetailView({
               <div className="role-form-grid-2">
                 <LocalDateTimePicker
                   label="Departure local time"
-                  hint={`Time zone: ${flight.departure.timeZone}`}
+                  hint={`Time zone: ${depTimeZoneHint}`}
                   value={depLocalTime}
                   disabled={!isScheduled}
                   onChange={(val) => {
@@ -421,7 +454,7 @@ export function AirlineFlightDetailView({
                 />
                 <LocalDateTimePicker
                   label="Arrival local time"
-                  hint={`Time zone: ${flight.arrival.timeZone}`}
+                  hint={`Time zone: ${arrTimeZoneHint}`}
                   value={arrLocalTime}
                   disabled={!isScheduled}
                   onChange={(val) => {
@@ -484,6 +517,7 @@ export function AirlineFlightDetailView({
                     <Button
                       variant="secondary"
                       size="sm"
+                      aria-label={`Edit ${cabin.name} cabin`}
                       onClick={() => setEditCabin(cabin)}
                     >
                       Edit
@@ -506,38 +540,67 @@ export function AirlineFlightDetailView({
                 numbers omitted).
               </p>
             </div>
-            <ButtonLink
-              href={getFlightPassengersExportUrl(flight.id)}
-              variant="secondary"
-              size="sm"
-              native
-            >
-              <DownloadIcon size={14} />
-              Export CSV
-            </ButtonLink>
+            {manifest && manifest.total > 0 && (
+              <ButtonLink
+                href={getFlightPassengersExportUrl(flight.id)}
+                variant="secondary"
+                size="sm"
+                native
+              >
+                <DownloadIcon size={14} />
+                Export CSV
+              </ButtonLink>
+            )}
+            {!manifest?.total && (
+              <Button variant="secondary" size="sm" disabled>
+                <DownloadIcon size={14} />
+                Export CSV
+              </Button>
+            )}
           </div>
-          <DataTable
-            columns={manifestColumns}
-            rows={manifest?.items ?? []}
-            getRowKey={(b) => b.id}
-            ariaLabel="Flight passenger manifest table"
-            emptyState={
-              <EmptyState
-                title="No bookings on this flight yet"
-                description="Confirmed and cancelled bookings will appear here once travellers reserve seats."
-              />
-            }
-          />
-          {manifest && manifest.total > 0 && (
-            <div className="mt-4">
-              <Pagination
-                page={manifestPage}
-                totalItems={manifest.total}
-                onPageChange={setManifestPage}
-                ariaLabel="Manifest pagination"
-              />
-            </div>
-          )}
+          <div
+            className={cn(
+              "role-stack",
+              manifestUpdating && "role-table-updating",
+            )}
+            aria-busy={manifestUpdating}
+          >
+            {manifestUpdating && (
+              <div
+                className="role-updating-indicator"
+                role="status"
+                aria-live="polite"
+              >
+                Updating…
+              </div>
+            )}
+            <DataTable
+              columns={manifestColumns}
+              rows={manifest?.items ?? []}
+              getRowKey={(b) => b.id}
+              ariaLabel="Flight passenger manifest table"
+              stackOnMobile
+              emptyState={
+                <EmptyState
+                  title="No bookings on this flight yet"
+                  description="Confirmed and cancelled bookings will appear here once travelers reserve seats."
+                />
+              }
+            />
+            {manifest && manifest.total > 0 && (
+              <div className="mt-4">
+                <Pagination
+                  page={manifestPage}
+                  totalItems={manifest.total}
+                  onPageChange={(nextPage) => {
+                    setManifestUpdating(true);
+                    setManifestPage(nextPage);
+                  }}
+                  ariaLabel="Manifest pagination"
+                />
+              </div>
+            )}
+          </div>
         </section>
       </>
     );
@@ -556,6 +619,7 @@ export function AirlineFlightDetailView({
             subtitle={pageSubtitle}
             statusBadge={headerStatusBadge}
             actions={headerActions}
+            banner={deactivatedBanner}
           />
 
           <div className="role-workspace">
@@ -596,7 +660,7 @@ export function AirlineFlightDetailView({
             onOpenChange={setCancelOpen}
             label="Cancel Flight"
             title={`Cancel flight ${airline?.iataCode ?? ""}${flight?.number ?? ""}?`}
-            description="Cancelling this flight hides it from search, releases all pending seat holds, cancels every Confirmed booking with a 100% Stripe refund, and notifies all affected passengers by email and in-app alert. This cannot be undone."
+            description={`${cancellationImpact}Cancelling this flight hides it from search, releases pending seat holds, and cancels confirmed bookings with a 100% Stripe refund. Affected passengers will be notified. This cannot be undone.`}
             confirmLabel="Cancel flight & refund passengers"
             pendingLabel="Cancelling…"
             destructive

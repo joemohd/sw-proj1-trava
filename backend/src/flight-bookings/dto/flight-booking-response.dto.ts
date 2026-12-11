@@ -67,6 +67,8 @@ export class FlightBookingResponseDto {
   holdExpiresAt: string | null;
   @ApiProperty({ type: PendingFlightChangeDto, nullable: true, description: 'FLT-27: a change waiting for payment, or null' })
   pendingChange: PendingFlightChangeDto | null;
+  @ApiProperty({ type: [RefundResponseDto], required: false, description: 'PAY-03: persisted refund records for this booking' })
+  refunds?: RefundResponseDto[];
 }
 
 export class FlightBookingGroupPageDto {

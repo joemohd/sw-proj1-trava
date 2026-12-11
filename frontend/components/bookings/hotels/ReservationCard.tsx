@@ -1,10 +1,13 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { Badge, ButtonLink } from "@/components/ui";
 import type { HotelReservationSummary } from "@/lib/api";
 import { formatCents, formatShortDateUtc } from "@/lib/format";
 import {
-  formatTime,
   guestsLabel,
+  holdSecondsLeft,
   isStatus,
   plural,
   statusDisplay,
@@ -17,11 +20,24 @@ export interface ReservationCardProps {
 }
 
 export function ReservationCard({ reservation }: ReservationCardProps) {
+  const [now, setNow] = useState(() => Date.now());
   const status = statusDisplay(reservation.status);
   const pending = isStatus(reservation.status, "Pending Payment");
   const booked = isStatus(reservation.status, "Confirmed") || isStatus(reservation.status, "Completed");
   const detailHref = ROUTES.hotelBooking(reservation.id);
   const hotelName = reservation.hotel?.name ?? "Hotel no longer listed";
+  const holdSeconds = holdSecondsLeft(reservation.holdExpiresAt, now);
+  const hasActiveHold = pending && holdSeconds !== null && holdSeconds > 0;
+
+  useEffect(() => {
+    if (!hasActiveHold) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [hasActiveHold]);
 
   return (
     <article className="hotel-reservation" aria-labelledby={`reservation-${reservation.id}`}>
@@ -70,17 +86,18 @@ export function ReservationCard({ reservation }: ReservationCardProps) {
       </dl>
 
       <footer className="hotel-reservation-actions">
-        {pending && (
+        {hasActiveHold && (
           <>
             <ButtonLink href={ROUTES.hotelBookingPay(reservation.id)} variant="primary" size="sm">
               Complete payment
             </ButtonLink>
-            {reservation.holdExpiresAt && (
-              <span className="hotel-reservation-hold">
-                Held until {formatTime(reservation.holdExpiresAt)}
-              </span>
-            )}
+            <span className="hotel-reservation-hold">
+              Held · {Math.ceil(holdSeconds / 60)} min left
+            </span>
           </>
+        )}
+        {pending && !hasActiveHold && (
+          <Badge tone="error">Hold expired</Badge>
         )}
         <Link href={detailHref} className="hotel-text-link">
           View details

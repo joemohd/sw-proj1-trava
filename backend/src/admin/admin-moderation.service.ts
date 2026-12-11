@@ -66,6 +66,7 @@ interface PostPreviewRecord {
 
 interface CommentPreviewRecord {
   _id: Types.ObjectId;
+  postId: Types.ObjectId;
   userId: Types.ObjectId;
   text: string;
   isHidden?: boolean;
@@ -98,6 +99,10 @@ interface BookingReviewRecord {
 
 interface MongoErrorWithCode {
   code?: number;
+}
+
+interface RoomHotelRecord extends RoomHotelRef {
+  _id: Types.ObjectId;
 }
 
 interface RoomHotelRef {
@@ -194,7 +199,18 @@ export class AdminModerationService {
       this.auditLogModel.countDocuments(filter).exec(),
     ]);
 
-    const actors = await this.loadActors(logs.map((log) => log.adminId));
+    const targetUsers = logs.filter((log) => log.targetType === AuditTargetType.USER);
+    const contentTargets = logs.flatMap((log) => {
+      const targetType = Object.values(ModeratedContentType).find((type) => String(type) === log.targetType);
+      if (!targetType) {
+        return [];
+      }
+      return [{ targetType, targetId: log.targetId }];
+    });
+    const [actors, previews] = await Promise.all([
+      this.loadActors([...logs.map((log) => log.adminId), ...targetUsers.map((log) => log.targetId)]),
+      this.loadTargetPreviews(contentTargets),
+    ]);
     const items: AuditLogEntryDto[] = logs.map((log) => ({
       id: log._id.toString(),
       adminId: log.adminId.toString(),
@@ -202,6 +218,10 @@ export class AdminModerationService {
       action: log.action,
       targetType: log.targetType,
       targetId: log.targetId.toString(),
+      targetLabel:
+        actors.get(log.targetId.toString())?.fullName ??
+        previews.get(`${log.targetType}:${log.targetId.toString()}`)?.summary ??
+        (typeof log.metadata?.providerName === 'string' ? log.metadata.providerName : undefined),
       reason: log.reason ?? null,
       metadata: log.metadata ?? {},
       createdAt: log.createdAt,
@@ -842,7 +862,7 @@ export class AdminModerationService {
     if (byType.comment.length) {
       commentsPromise = this.commentModel
         .find({ _id: { $in: byType.comment } })
-        .select('userId text isHidden')
+        .select('userId postId text isHidden')
         .lean<CommentPreviewRecord[]>()
         .exec();
     } else {
@@ -853,7 +873,7 @@ export class AdminModerationService {
     if (byType.review.length) {
       reviewsPromise = this.hotelBookingModel
         .find({ 'review._id': { $in: byType.review } })
-        .select('userId review')
+        .select('userId rooms.roomId review')
         .lean<BookingReviewRecord[]>()
         .exec();
     } else {
@@ -892,10 +912,24 @@ export class AdminModerationService {
       previews.set(`${ModeratedContentType.COMMENT}:${comment._id.toString()}`, {
         exists: true,
         authorId: comment.userId.toString(),
+        parentId: comment.postId?.toString(),
         summary: comment.text.slice(0, 120),
         isHidden: Boolean(comment.isHidden),
       });
     }
+    const roomIds = reviews.flatMap((booking) => (booking.rooms ?? []).map((room) => room.roomId));
+    const hotelByRoom = new Map<string, string>();
+    if (roomIds.length > 0) {
+      const rooms = await this.roomModel
+        .find({ _id: { $in: roomIds } })
+        .select('hotelId')
+        .lean<RoomHotelRecord[]>()
+        .exec();
+      for (const room of rooms) {
+        hotelByRoom.set(room._id.toString(), room.hotelId.toString());
+      }
+    }
+
     for (const booking of reviews) {
       if (booking.review?._id) {
         let summary = `${booking.review.rating}/5`;
@@ -905,6 +939,7 @@ export class AdminModerationService {
         previews.set(`${ModeratedContentType.REVIEW}:${booking.review._id.toString()}`, {
           exists: true,
           authorId: booking.userId.toString(),
+          parentId: (booking.rooms ?? []).map((room) => hotelByRoom.get(room.roomId.toString())).find(Boolean),
           summary,
           isHidden: Boolean(booking.review.isHidden),
         });

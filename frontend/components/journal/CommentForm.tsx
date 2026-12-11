@@ -1,12 +1,71 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { addComment, ApiError, COMMENT_MAX_LENGTH } from "@/lib/api";
 import { Button, ButtonLink, Textarea, useToast } from "@/components/ui";
 import { useCachedAuthUser } from "@/lib/auth/session-store";
 import { loginWithNext, ROUTES } from "@/lib/routes";
 import { expirePostCache } from "./expire-cache";
+
+const DRAFT_KEY_PREFIX = "trava:comment-draft:";
+
+const draftListeners = new Set<() => void>();
+
+function emitDraftChange(): void {
+  for (const listener of draftListeners) {
+    listener();
+  }
+}
+
+function subscribeCommentDraft(listener: () => void): () => void {
+  draftListeners.add(listener);
+  if (typeof window === "undefined") {
+    return () => {
+      draftListeners.delete(listener);
+    };
+  }
+  const handleStorage = () => {
+    listener();
+  };
+  window.addEventListener("storage", handleStorage);
+  return () => {
+    draftListeners.delete(listener);
+    window.removeEventListener("storage", handleStorage);
+  };
+}
+
+function readCommentDraft(storageKey: string): string {
+  if (typeof window === "undefined") {
+    return "";
+  }
+  try {
+    return window.localStorage.getItem(storageKey) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function writeCommentDraft(storageKey: string, value: string): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  try {
+    if (value.trim().length > 0) {
+      window.localStorage.setItem(storageKey, value);
+    } else {
+      window.localStorage.removeItem(storageKey);
+    }
+  } catch {
+    // Ignore storage quota or private-mode access errors
+  }
+  emitDraftChange();
+}
+
+interface LocalCommentDraft {
+  postId: string;
+  value: string;
+}
 
 export interface CommentFormProps {
   postId: string;
@@ -18,9 +77,20 @@ export function CommentForm({ postId, onCommentAdded }: CommentFormProps) {
   const user = useCachedAuthUser();
   const { toast } = useToast();
 
-  const [text, setText] = useState("");
+  const storageKey = `${DRAFT_KEY_PREFIX}${postId}`;
+  const storedDraft = useSyncExternalStore(
+    subscribeCommentDraft,
+    () => readCommentDraft(storageKey),
+    () => "",
+  );
+  const [localDraft, setLocalDraft] = useState<LocalCommentDraft | null>(null);
   const [error, setError] = useState<string | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
+
+  let text = storedDraft;
+  if (localDraft && localDraft.postId === postId) {
+    text = localDraft.value;
+  }
 
   const postPath = ROUTES.journalPost(postId);
 
@@ -37,6 +107,16 @@ export function CommentForm({ postId, onCommentAdded }: CommentFormProps) {
         >
           Sign in to comment
         </ButtonLink>
+      </div>
+    );
+  }
+
+  if (user.role !== "user") {
+    return (
+      <div className="journal-comment-guest">
+        <p className="m-0 text-sm text-text-secondary">
+          Commenting is available for traveler accounts.
+        </p>
       </div>
     );
   }
@@ -62,7 +142,8 @@ export function CommentForm({ postId, onCommentAdded }: CommentFormProps) {
     try {
       await addComment(postId, trimmed);
       expirePostCache(postId);
-      setText("");
+      setLocalDraft(null);
+      writeCommentDraft(storageKey, "");
       toast("Comment posted");
       await onCommentAdded();
     } catch (err) {
@@ -89,6 +170,8 @@ export function CommentForm({ postId, onCommentAdded }: CommentFormProps) {
     submitStatus = "idle";
   }
 
+  const isSubmitDisabled = !text.trim() || submitting;
+
   return (
     <form
       onSubmit={handleSubmit}
@@ -105,7 +188,9 @@ export function CommentForm({ postId, onCommentAdded }: CommentFormProps) {
         required
         value={text}
         onChange={(e) => {
-          setText(e.target.value);
+          const nextValue = e.target.value;
+          setLocalDraft({ postId, value: nextValue });
+          writeCommentDraft(storageKey, nextValue);
           if (error) {
             setError(undefined);
           }
@@ -119,7 +204,7 @@ export function CommentForm({ postId, onCommentAdded }: CommentFormProps) {
           type="submit"
           variant="primary"
           size="sm"
-          disabled={submitting}
+          disabled={isSubmitDisabled}
           status={submitStatus}
           pendingLabel="Posting…"
         >

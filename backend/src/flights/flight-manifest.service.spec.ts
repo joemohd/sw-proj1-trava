@@ -5,6 +5,14 @@ import { CabinType, FlightStatus, SeatAvailability } from '../database/schemas/f
 import { generateSeats } from './cabin-seats.js';
 import { FlightManifestService } from './flight-manifest.service.js';
 
+interface ManifestCountStatus {
+  $in: BookingStatus[];
+}
+
+interface ManifestCountFilter {
+  status: ManifestCountStatus;
+}
+
 interface MockAirlinesService {
   findOwnedAirline: ReturnType<typeof vi.fn>;
 }
@@ -55,7 +63,9 @@ describe('FlightManifestService (FLT-29)', () => {
     flightModel = { findById: vi.fn(() => query(flight)) };
     bookingModel = {
       find: vi.fn(() => query([booking('AAAAAA', BookingStatus.CONFIRMED), booking('BBBBBB', BookingStatus.CANCELLED)])),
-      countDocuments: vi.fn(() => query(12)),
+      countDocuments: vi.fn((filter: ManifestCountFilter) =>
+        query(filter.status.$in.includes(BookingStatus.PENDING_PAYMENT) ? 7 : 12),
+      ),
     };
     airlinesService = { findOwnedAirline: vi.fn().mockResolvedValue({ _id: airlineId, moderatorId }) };
     service = new FlightManifestService(
@@ -81,7 +91,7 @@ describe('FlightManifestService (FLT-29)', () => {
       expect(findQuery.select.mock.calls[0][0]).not.toContain('passportNumber');
       expect(bookingModel.countDocuments).toHaveBeenCalledWith(filter);
 
-      expect(result).toMatchObject({ flightId: flightId.toString(), page: 2, pageSize: 10, total: 12 });
+      expect(result).toMatchObject({ flightId: flightId.toString(), page: 2, pageSize: 10, total: 12, affectedBookingCount: 7 });
       expect(result.cabins).toEqual([
         { name: 'Business', seatCount: 2, availableSeats: 2 },
         { name: 'Economy', seatCount: 4, availableSeats: 2 },

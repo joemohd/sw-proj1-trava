@@ -95,7 +95,7 @@ async function ItineraryDetailContent({ params }: ItineraryPageProps) {
     authorNode = (
       <span>
         By{" "}
-        <Link href={ROUTES.author(itinerary.author.id)} className="itn-link">
+        <Link href={ROUTES.author(itinerary.author.id, "itineraries")} className="itn-link">
           {itinerary.author.name}
         </Link>
       </span>
@@ -107,7 +107,7 @@ async function ItineraryDetailContent({ params }: ItineraryPageProps) {
     let clonedAuthorNode: ReactNode = "a Trava traveler";
     if (itinerary.clonedFrom.author.name) {
       clonedAuthorNode = (
-        <Link href={ROUTES.author(itinerary.clonedFrom.author.id)} className="itn-link">
+        <Link href={ROUTES.author(itinerary.clonedFrom.author.id, "itineraries")} className="itn-link">
           {itinerary.clonedFrom.author.name}
         </Link>
       );
@@ -141,7 +141,11 @@ async function ItineraryDetailContent({ params }: ItineraryPageProps) {
           </p>
           {clonedFromNode}
         </div>
-        <PublicItineraryActions itineraryId={itinerary.id} authorId={itinerary.author.id} />
+        <PublicItineraryActions
+          itineraryId={itinerary.id}
+          authorId={itinerary.author.id}
+          title={itinerary.title}
+        />
       </header>
 
       <PublicItineraryBody itinerary={itinerary} />

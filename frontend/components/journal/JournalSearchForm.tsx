@@ -1,4 +1,8 @@
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useTransition, type FormEvent } from "react";
 import { Button, Input, LinkButton } from "@/components/ui";
 import { SEARCH_MAX_LENGTH } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
@@ -13,10 +17,35 @@ export function JournalSearchForm({
   initialQuery = "",
   activeTag = "",
 }: JournalSearchFormProps) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+
   const hasFilters = Boolean(initialQuery || activeTag);
   const clearTagHref = buildQueryHref(ROUTES.journal, {
     q: initialQuery || undefined,
   });
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const rawQuery = formData.get("q");
+    let nextQuery = "";
+    if (typeof rawQuery === "string") {
+      nextQuery = rawQuery.trim();
+    }
+    const target = buildQueryHref(ROUTES.journal, {
+      q: nextQuery || undefined,
+      tag: activeTag || undefined,
+    });
+    startTransition(() => {
+      router.push(target);
+    });
+  };
+
+  let submitStatus: "pending" | "idle" = "idle";
+  if (isPending) {
+    submitStatus = "pending";
+  }
 
   return (
     <form
@@ -25,6 +54,7 @@ export function JournalSearchForm({
       role="search"
       aria-label="Search journal stories"
       className="journal-search-bar"
+      onSubmit={handleSubmit}
     >
       {activeTag && <input type="hidden" name="tag" value={activeTag} />}
 
@@ -40,12 +70,18 @@ export function JournalSearchForm({
             type="search"
             defaultValue={initialQuery}
             maxLength={SEARCH_MAX_LENGTH}
-            placeholder="Destination, city, or keyword"
+            placeholder="Title, tag, or author name"
           />
         </div>
 
         <div className="journal-search-actions">
-          <Button type="submit" variant="primary">
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={isPending}
+            status={submitStatus}
+            pendingLabel="Searching…"
+          >
             Search
           </Button>
           {hasFilters && (

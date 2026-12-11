@@ -99,6 +99,7 @@ export interface EditableDayProps {
   defaultCurrency: string;
   run: PlannerRun;
   requestConfirm: (request: ConfirmRequest) => void;
+  onDayReordered?: (dayId: string, announcement: string) => void;
 }
 
 export function EditableDay({
@@ -110,6 +111,7 @@ export function EditableDay({
   defaultCurrency,
   run,
   requestConfirm,
+  onDayReordered,
 }: EditableDayProps) {
   const { toast } = useToast();
   const [editing, setEditing] = useState<Editing>(null);
@@ -126,9 +128,12 @@ export function EditableDay({
     const from = day.dayNumber;
     setMoving(true);
     try {
-      await run(() => reorderItineraryDay(itineraryId, day.id, position), `Day ${from} moved to position ${position}`, {
+      const message = `Day ${from} moved to position ${position}`;
+      onDayReordered?.(day.id, message);
+      await run(() => reorderItineraryDay(itineraryId, day.id, position), message, {
         undoLabel: "Undo",
         onUndo: () => {
+          onDayReordered?.(day.id, `Move undone. Day returned to position ${from}`);
           run(() => reorderItineraryDay(itineraryId, day.id, from), "Move undone").catch((err: unknown) =>
             toast(describeApiError(err, "The move could not be undone.")),
           );
@@ -247,6 +252,7 @@ export function EditableDay({
     dayNotesOrForm = (
       <DayForm
         title={`Edit day ${day.dayNumber}`}
+        headingAs="h4"
         submitLabel="Save day"
         initial={{ cityId: day.city.id, notes: day.notes }}
         preferredCountries={itinerary.countries}
@@ -308,8 +314,6 @@ export function EditableDay({
         }
       />
     );
-  } else if (editing?.kind !== "add-activity") {
-    activitiesContent = <p className="itn-empty-line">No activities yet.</p>;
   }
 
   let budgetsContent: ReactNode = null;
@@ -337,8 +341,6 @@ export function EditableDay({
         }}
       />
     );
-  } else if (editing?.kind !== "add-budget") {
-    budgetsContent = <p className="itn-empty-line">No budget entries yet.</p>;
   }
 
   let transportContent: ReactNode = null;
@@ -362,11 +364,9 @@ export function EditableDay({
         }
       />
     );
-  } else if (editing?.kind !== "add-transport") {
-    transportContent = <p className="itn-empty-line">No transport costs yet.</p>;
   }
 
-  let bookingsContent: ReactNode;
+  let bookingsContent: ReactNode = null;
   if (day.bookings.length > 0) {
     bookingsContent = (
       <LinkedBookingList
@@ -392,141 +392,191 @@ export function EditableDay({
         )}
       />
     );
-  } else {
-    bookingsContent = <p className="itn-empty-line">No bookings linked to this day.</p>;
   }
 
+  const showActivities =
+    day.activities.length > 0 ||
+    editing?.kind === "add-activity" ||
+    Boolean(editingActivity);
+  const showBudgets =
+    day.budgets.length > 0 ||
+    editing?.kind === "add-budget" ||
+    Boolean(editingBudget);
+  const showTransport =
+    transportCosts.length > 0 ||
+    editing?.kind === "add-transport" ||
+    Boolean(editingTransport);
+  const showBookings = day.bookings.length > 0;
+  const hasQuickAddActions =
+    !showActivities || !showBudgets || !showTransport || !showBookings;
+
   return (
-    <li className="itn-day" aria-busy={moving}>
+    <li className="itn-day" data-day-id={day.id} tabIndex={-1} aria-busy={moving}>
       <DayHeading day={day} dayTotal={dayTotal} currency={currency} />
       {tools}
 
       {dayNotesOrForm}
 
       <div className="itn-day-card">
-        <TimelineBlock
-          title="Activities"
-          action={
-            editing?.kind !== "add-activity" && (
+        {showActivities && (
+          <TimelineBlock
+            title="Activities"
+            action={
+              editing?.kind !== "add-activity" && (
+                <LinkButton tone="quiet" onClick={() => setEditing({ kind: "add-activity" })}>
+                  Add activity
+                </LinkButton>
+              )
+            }
+          >
+            {activitiesContent}
+            {editing?.kind === "add-activity" && (
+              <ActivityForm
+                defaultCurrency={defaultCurrency}
+                onCancel={close}
+                onCreate={async (payload) => {
+                  await run(() => addActivity(itineraryId, day.id, payload), "Activity added");
+                  close();
+                }}
+              />
+            )}
+            {editingActivity && (
+              <ActivityForm
+                key={editingActivity.id}
+                activity={editingActivity}
+                defaultCurrency={defaultCurrency}
+                onCancel={close}
+                onUpdate={async (payload) => {
+                  await run(() => updateActivity(editingActivity.id, payload), "Activity saved");
+                  close();
+                }}
+              />
+            )}
+          </TimelineBlock>
+        )}
+
+        {showBudgets && (
+          <TimelineBlock
+            title="Budget"
+            action={
+              editing?.kind !== "add-budget" && (
+                <LinkButton tone="quiet" onClick={() => setEditing({ kind: "add-budget" })}>
+                  Add budget entry
+                </LinkButton>
+              )
+            }
+          >
+            {budgetsContent}
+            {editing?.kind === "add-budget" && (
+              <BudgetEntryForm
+                defaultCurrency={defaultCurrency}
+                onCancel={close}
+                onSubmit={async (payload) => {
+                  await run(() => addBudgetEntry(itineraryId, day.id, payload), "Budget entry added");
+                  close();
+                }}
+              />
+            )}
+            {editingBudget && (
+              <BudgetEntryForm
+                key={editingBudget.id}
+                entry={editingBudget}
+                defaultCurrency={defaultCurrency}
+                onCancel={close}
+                onSubmit={async (payload) => {
+                  await run(() => updateBudgetEntry(editingBudget.id, payload), "Budget entry saved");
+                  close();
+                }}
+              />
+            )}
+          </TimelineBlock>
+        )}
+
+        {showTransport && (
+          <TimelineBlock
+            title="Intercity transport"
+            action={
+              editing?.kind !== "add-transport" && (
+                <LinkButton tone="quiet" onClick={() => setEditing({ kind: "add-transport" })}>
+                  Add transport cost
+                </LinkButton>
+              )
+            }
+          >
+            {transportContent}
+            {editing?.kind === "add-transport" && (
+              <TransportCostForm
+                dayId={day.id}
+                days={itinerary.days}
+                preferredCountries={itinerary.countries}
+                defaultFromCityId={day.city.id}
+                defaultCurrency={defaultCurrency}
+                onCancel={close}
+                onSubmit={async (payload) => {
+                  await run(() => addTransportCost(itineraryId, payload), "Transport cost added");
+                  close();
+                }}
+              />
+            )}
+            {editingTransport && (
+              <TransportCostForm
+                key={editingTransport.id}
+                cost={editingTransport}
+                dayId={day.id}
+                days={itinerary.days}
+                preferredCountries={itinerary.countries}
+                defaultFromCityId={day.city.id}
+                defaultCurrency={defaultCurrency}
+                onCancel={close}
+                onSubmit={async (payload) => {
+                  await run(() => updateTransportCost(editingTransport.id, payload), "Transport cost saved");
+                  close();
+                }}
+              />
+            )}
+          </TimelineBlock>
+        )}
+
+        {showBookings && (
+          <TimelineBlock
+            title="Linked bookings"
+            action={
+              <LinkButton tone="quiet" onClick={() => setLinkOpen(true)}>
+                Link a booking
+              </LinkButton>
+            }
+          >
+            {bookingsContent}
+          </TimelineBlock>
+        )}
+
+        {hasQuickAddActions && (
+          <div className="itn-day-add-bar" role="group" aria-label={`Add items to ${label}`}>
+            <span className="itn-day-add-label" aria-hidden="true">
+              + Add
+            </span>
+            {!showActivities && (
               <LinkButton tone="quiet" onClick={() => setEditing({ kind: "add-activity" })}>
                 Add activity
               </LinkButton>
-            )
-          }
-        >
-          {activitiesContent}
-          {editing?.kind === "add-activity" && (
-            <ActivityForm
-              defaultCurrency={defaultCurrency}
-              onCancel={close}
-              onCreate={async (payload) => {
-                await run(() => addActivity(itineraryId, day.id, payload), "Activity added");
-                close();
-              }}
-            />
-          )}
-          {editingActivity && (
-            <ActivityForm
-              key={editingActivity.id}
-              activity={editingActivity}
-              defaultCurrency={defaultCurrency}
-              onCancel={close}
-              onUpdate={async (payload) => {
-                await run(() => updateActivity(editingActivity.id, payload), "Activity saved");
-                close();
-              }}
-            />
-          )}
-        </TimelineBlock>
-
-        <TimelineBlock
-          title="Budget"
-          action={
-            editing?.kind !== "add-budget" && (
+            )}
+            {!showBudgets && (
               <LinkButton tone="quiet" onClick={() => setEditing({ kind: "add-budget" })}>
-                Add budget entry
+                Add budget
               </LinkButton>
-            )
-          }
-        >
-          {budgetsContent}
-          {editing?.kind === "add-budget" && (
-            <BudgetEntryForm
-              defaultCurrency={defaultCurrency}
-              onCancel={close}
-              onSubmit={async (payload) => {
-                await run(() => addBudgetEntry(itineraryId, day.id, payload), "Budget entry added");
-                close();
-              }}
-            />
-          )}
-          {editingBudget && (
-            <BudgetEntryForm
-              key={editingBudget.id}
-              entry={editingBudget}
-              defaultCurrency={defaultCurrency}
-              onCancel={close}
-              onSubmit={async (payload) => {
-                await run(() => updateBudgetEntry(editingBudget.id, payload), "Budget entry saved");
-                close();
-              }}
-            />
-          )}
-        </TimelineBlock>
-
-        <TimelineBlock
-          title="Intercity transport"
-          action={
-            editing?.kind !== "add-transport" && (
+            )}
+            {!showTransport && (
               <LinkButton tone="quiet" onClick={() => setEditing({ kind: "add-transport" })}>
-                Add transport cost
+                Add transport
               </LinkButton>
-            )
-          }
-        >
-          {transportContent}
-          {editing?.kind === "add-transport" && (
-            <TransportCostForm
-              dayId={day.id}
-              days={itinerary.days}
-              preferredCountries={itinerary.countries}
-              defaultFromCityId={day.city.id}
-              defaultCurrency={defaultCurrency}
-              onCancel={close}
-              onSubmit={async (payload) => {
-                await run(() => addTransportCost(itineraryId, payload), "Transport cost added");
-                close();
-              }}
-            />
-          )}
-          {editingTransport && (
-            <TransportCostForm
-              key={editingTransport.id}
-              cost={editingTransport}
-              dayId={day.id}
-              days={itinerary.days}
-              preferredCountries={itinerary.countries}
-              defaultFromCityId={day.city.id}
-              defaultCurrency={defaultCurrency}
-              onCancel={close}
-              onSubmit={async (payload) => {
-                await run(() => updateTransportCost(editingTransport.id, payload), "Transport cost saved");
-                close();
-              }}
-            />
-          )}
-        </TimelineBlock>
-
-        <TimelineBlock
-          title="Linked bookings"
-          action={
-            <LinkButton tone="quiet" onClick={() => setLinkOpen(true)}>
-              Link a booking
-            </LinkButton>
-          }
-        >
-          {bookingsContent}
-        </TimelineBlock>
+            )}
+            {!showBookings && (
+              <LinkButton tone="quiet" onClick={() => setLinkOpen(true)}>
+                Link booking
+              </LinkButton>
+            )}
+          </div>
+        )}
       </div>
 
       {linkOpen && (

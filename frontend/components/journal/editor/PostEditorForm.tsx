@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import {
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -9,7 +10,8 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { Button, ButtonLink, FormField, useToast } from "@/components/ui";
+import { ConfirmActionDialog } from "@/components/dashboard/shared/ConfirmActionDialog";
+import { Button, FormField, useToast } from "@/components/ui";
 import {
   ApiError,
   attachPostItinerary,
@@ -19,6 +21,7 @@ import {
   uploadPostImage,
   type EditablePostStatus,
   type PostResponse,
+  type PublicItinerarySummary,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { ROUTES } from "@/lib/routes";
@@ -26,6 +29,7 @@ import { ImagePicker, type StagedImage } from "./ImagePicker";
 import { ItinerarySelect } from "./ItinerarySelect";
 import { TagInput } from "./TagInput";
 import { expirePostCache } from "../expire-cache";
+import { estimateReadingTime } from "../journal-helpers";
 
 export interface CreatePostEditorFormProps {
   mode: "create";
@@ -88,6 +92,22 @@ export function PostEditorForm(props: PostEditorFormProps) {
   const [serverErrors, setServerErrors] = useState<string[]>([]);
   const [submittingTarget, setSubmittingTarget] =
     useState<EditablePostStatus | null>(null);
+  const [unpublishOpen, setUnpublishOpen] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const [itineraryVisibilities, setItineraryVisibilities] = useState<
+    Record<string, string>
+  >({});
+
+  const handleItinerariesLoaded = useCallback(
+    (items: PublicItinerarySummary[]) => {
+      const next: Record<string, string> = {};
+      for (const item of items) {
+        next[item.id] = item.visibility.toLowerCase();
+      }
+      setItineraryVisibilities(next);
+    },
+    [],
+  );
 
   const objectUrlsRef = useRef<Set<string>>(new Set());
 
@@ -426,7 +446,7 @@ export function PostEditorForm(props: PostEditorFormProps) {
             status={draftButtonStatus}
             pendingLabel="Unpublishing…"
             disabled={isSubmitting}
-            onClick={() => void submitWithStatus("draft")}
+            onClick={() => setUnpublishOpen(true)}
           >
             Unpublish to draft
           </Button>
@@ -467,6 +487,33 @@ export function PostEditorForm(props: PostEditorFormProps) {
       );
     }
   }
+
+  const trimmedStoryBody = body.trim();
+  let wordCount = 0;
+  if (trimmedStoryBody.length > 0) {
+    wordCount = trimmedStoryBody.split(/\s+/).length;
+  }
+  let wordLabel: string;
+  if (wordCount === 1) {
+    wordLabel = "1 word";
+  } else {
+    wordLabel = `${wordCount} words`;
+  }
+  let readingTimeSummary: string;
+  if (wordCount === 0) {
+    readingTimeSummary = "0 words";
+  } else {
+    readingTimeSummary = `${wordLabel} · ${estimateReadingTime(body)}`;
+  }
+
+  let selectedItineraryVisibility: string | null = null;
+  if (itineraryId && itineraryVisibilities[itineraryId]) {
+    selectedItineraryVisibility = itineraryVisibilities[itineraryId];
+  }
+  const isPrivateItineraryAttached =
+    Boolean(itineraryId) &&
+    selectedItineraryVisibility !== null &&
+    selectedItineraryVisibility !== "public";
 
   return (
     <form className="je-form" noValidate onSubmit={handleFormSubmit}>
@@ -553,6 +600,12 @@ export function PostEditorForm(props: PostEditorFormProps) {
                 }
               }}
             />
+            <div className="je-body-meta">
+              <span>Blank lines start new paragraphs</span>
+              <span className="tabular-val" aria-live="polite">
+                {readingTimeSummary}
+              </span>
+            </div>
           </FormField>
         </div>
 
@@ -568,18 +621,64 @@ export function PostEditorForm(props: PostEditorFormProps) {
           <ItinerarySelect
             value={itineraryId}
             onChange={setItineraryId}
+            onItinerariesLoaded={handleItinerariesLoaded}
             disabled={isSubmitting}
           />
+
+          {isPrivateItineraryAttached && (
+            <p className="je-itinerary-notice" role="status">
+              This itinerary is currently private. Publishing this story will
+              keep the itinerary callout hidden from readers until you make the
+              itinerary public.
+            </p>
+          )}
         </aside>
       </div>
 
       <div className="je-actions-bar">
-        <ButtonLink href={ROUTES.myJournal} variant="ghost">
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={isSubmitting}
+          onClick={() => {
+            if (isDirty) {
+              setDiscardOpen(true);
+            } else {
+              router.push(ROUTES.myJournal);
+            }
+          }}
+        >
           Cancel
-        </ButtonLink>
+        </Button>
 
         <div className="je-actions-primary">{primaryActions}</div>
       </div>
+
+      <ConfirmActionDialog
+        open={unpublishOpen}
+        onOpenChange={setUnpublishOpen}
+        label="Unpublish Post"
+        title="Move this post back to drafts?"
+        description="Unpublishing removes this story from public search and reader links until you publish it again."
+        confirmLabel="Unpublish to draft"
+        destructive
+        onConfirm={async () => {
+          await submitWithStatus("draft");
+        }}
+      />
+
+      <ConfirmActionDialog
+        open={discardOpen}
+        onOpenChange={setDiscardOpen}
+        label="Unsaved Changes"
+        title="Discard your unsaved changes?"
+        description="Your edits to this post have not been saved and will be lost if you leave now."
+        confirmLabel="Discard changes"
+        destructive
+        onConfirm={async () => {
+          router.push(ROUTES.myJournal);
+        }}
+      />
     </form>
   );
 }

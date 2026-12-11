@@ -56,7 +56,7 @@ export function ReservationReview({ bookingId, review, onChange }: ReservationRe
       setConfirmDelete(false);
       focusNext.current = "#review-heading";
       onChange(null);
-      toast("Your review was deleted.");
+      toast("Your review was deleted");
     } catch (err) {
       setDeleting(false);
       setDeleteError(errorText(err, "We couldn't delete your review. Please try again."));
@@ -87,9 +87,9 @@ export function ReservationReview({ bookingId, review, onChange }: ReservationRe
           onChange(saved);
           setEditing(false);
           if (editing) {
-            toast("Your review was updated.");
+            toast("Your review was updated");
           } else {
-            toast("Thanks for reviewing your stay.");
+            toast("Thanks for reviewing your stay");
           }
         }}
         onCancel={handleCancel}
@@ -161,6 +161,9 @@ export function ReservationReview({ bookingId, review, onChange }: ReservationRe
       <Dialog
         open={confirmDelete}
         onOpenChange={(open) => {
+          if (deleting) {
+            return;
+          }
           setConfirmDelete(open);
           if (!open) {
             setDeleteError(null);
@@ -169,6 +172,7 @@ export function ReservationReview({ bookingId, review, onChange }: ReservationRe
         label="Delete review"
         title="Delete your review?"
         lightDismiss={!deleting}
+        dismissDisabled={deleting}
         footer={
           <>
             <Button type="button" variant="secondary" size="sm" disabled={deleting} onClick={() => setConfirmDelete(false)}>

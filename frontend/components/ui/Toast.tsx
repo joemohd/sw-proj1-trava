@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseIcon } from "./Icons";
 import {
   createContext,
   useCallback,
@@ -104,7 +105,7 @@ function ToastBanner({
         aria-label="Dismiss notification"
         onClick={() => onDismiss(item.id)}
       >
-        ✕
+        <CloseIcon />
       </button>
     </div>
   );
@@ -181,9 +182,17 @@ export function ToastProvider({ children }: ToastProviderProps) {
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setItems((prev) => prev.slice(0, -1));
+      if (event.key !== "Escape" || event.defaultPrevented) {
+        return;
       }
+      if (
+        document.querySelector(
+          "dialog[open], [popover]:popover-open:not(.toast-stack)",
+        )
+      ) {
+        return;
+      }
+      setItems((prev) => prev.slice(0, -1));
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);

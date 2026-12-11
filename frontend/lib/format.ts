@@ -193,6 +193,7 @@ export function formatCents(
 
 export interface FormatMoneyOptions {
   allowCents?: boolean;
+  exact?: boolean;
 }
 
 export function formatMoney(
@@ -200,23 +201,33 @@ export function formatMoney(
   currency: string,
   options?: FormatMoneyOptions,
 ): string {
+  const exact = Boolean(options?.exact);
   const showDecimals = Boolean(options?.allowCents && !Number.isInteger(amount));
-  let fractionDigits: number;
-  if (showDecimals) {
-    fractionDigits = 2;
+  let formatOptions: Intl.NumberFormatOptions;
+  if (exact) {
+    formatOptions = {
+      style: "currency",
+      currency,
+    };
   } else {
-    fractionDigits = 0;
-  }
-  try {
-    return new Intl.NumberFormat("en-US", {
+    let fractionDigits: number;
+    if (showDecimals) {
+      fractionDigits = 2;
+    } else {
+      fractionDigits = 0;
+    }
+    formatOptions = {
       style: "currency",
       currency,
       minimumFractionDigits: fractionDigits,
       maximumFractionDigits: fractionDigits,
-    }).format(amount);
+    };
+  }
+  try {
+    return new Intl.NumberFormat("en-US", formatOptions).format(amount);
   } catch {
     let formattedAmount: string;
-    if (showDecimals) {
+    if (exact || showDecimals) {
       formattedAmount = amount.toFixed(2);
     } else {
       formattedAmount = Math.round(amount).toLocaleString("en-US");

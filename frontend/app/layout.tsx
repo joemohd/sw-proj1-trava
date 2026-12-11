@@ -1,11 +1,12 @@
+// Load the global cascade before UI components can introduce their own layers.
+import "./globals.css";
+import { MainContentTransition } from "@/components/ui/PageTransition";
 import type { Metadata, Viewport } from "next";
 import { Betania_Patmos, Inter, Konkhmer_Sleokchher } from "next/font/google";
 import {
   NavigationHistoryProvider,
-  PageTransition,
   ToastProvider,
 } from "@/components/ui";
-import "./globals.css";
 
 const konkhmer = Konkhmer_Sleokchher({
   weight: "400",
@@ -49,9 +50,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <ToastProvider>
           <NavigationHistoryProvider>
-            <PageTransition scope="root" className="flex flex-1 flex-col">
-              {children}
-            </PageTransition>
+            <MainContentTransition />
+            {children}
           </NavigationHistoryProvider>
         </ToastProvider>
       </body>

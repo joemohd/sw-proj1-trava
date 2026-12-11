@@ -93,7 +93,7 @@
     transform: translateY(1px);
   }
 
-  .bookings-archive-toggle[aria-pressed="true"] {
+  .bookings-archive-toggle[aria-expanded="true"] {
     background-color: var(--bg-accent-tint);
     border-color: var(--accent);
     color: var(--accent);
@@ -106,7 +106,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .bookings-archive-toggle[aria-pressed="true"] .bookings-archive-count {
+  .bookings-archive-toggle[aria-expanded="true"] .bookings-archive-count {
     color: var(--accent);
   }
 

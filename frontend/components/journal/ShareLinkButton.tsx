@@ -5,13 +5,24 @@ import { LinkButton, useToast } from "@/components/ui";
 
 export interface ShareLinkButtonProps {
   path?: string;
+  title?: string;
 }
 
-export function ShareLinkButton({ path }: ShareLinkButtonProps) {
+function isAbortError(err: unknown): boolean {
+  if (err instanceof DOMException && err.name === "AbortError") {
+    return true;
+  }
+  if (err instanceof Error && err.name === "AbortError") {
+    return true;
+  }
+  return false;
+}
+
+export function ShareLinkButton({ path, title }: ShareLinkButtonProps) {
   const { toast } = useToast();
   const [copied, setCopied] = useState(false);
 
-  const handleCopy = async () => {
+  const handleShare = async () => {
     let url = "";
     if (typeof window !== "undefined") {
       if (path) {
@@ -21,8 +32,35 @@ export function ShareLinkButton({ path }: ShareLinkButtonProps) {
       }
     }
 
-    if (!url || !navigator.clipboard) {
-      toast("Copy the link from your browser's address bar.");
+    if (!url) {
+      toast("Copy the link from your browser's address bar");
+      return;
+    }
+
+    const isCoarsePointer =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(pointer: coarse)").matches;
+
+    if (isCoarsePointer && typeof navigator.share === "function") {
+      try {
+        let shareTitle: string;
+        if (title) {
+          shareTitle = title;
+        } else {
+          shareTitle = document.title;
+        }
+        await navigator.share({ title: shareTitle, url });
+        return;
+      } catch (err: unknown) {
+        if (isAbortError(err)) {
+          return;
+        }
+      }
+    }
+
+    if (!navigator.clipboard) {
+      toast("Copy the link from your browser's address bar");
       return;
     }
 
@@ -44,7 +82,7 @@ export function ShareLinkButton({ path }: ShareLinkButtonProps) {
   }
 
   return (
-    <LinkButton tone="quiet" onClick={() => void handleCopy()}>
+    <LinkButton tone="quiet" onClick={() => void handleShare()}>
       {buttonLabel}
     </LinkButton>
   );

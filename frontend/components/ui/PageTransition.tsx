@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { MAIN_CONTENT_ID } from "@/components/layout/SkipToMain";
 import { AUTH_ROUTES } from "@/lib/routes";
 
 export interface PageTransitionProps {
@@ -33,9 +34,17 @@ export function PageTransition({
   );
 }
 
+export function MainContentTransition() {
+  return (
+    <Suspense fallback={null}>
+      <RouteFade scope="root" />
+    </Suspense>
+  );
+}
+
 interface RouteFadeProps {
   scope: "root" | "panel";
-  containerRef: RefObject<HTMLDivElement | null>;
+  containerRef?: RefObject<HTMLDivElement | null>;
 }
 
 function RouteFade({
@@ -61,7 +70,10 @@ function RouteFade({
       return;
     }
 
-    const el = containerRef.current;
+    let el: HTMLElement | null = document.getElementById(MAIN_CONTENT_ID);
+    if (containerRef) {
+      el = containerRef.current;
+    }
     if (!el || typeof el.animate !== "function") {
       return;
     }

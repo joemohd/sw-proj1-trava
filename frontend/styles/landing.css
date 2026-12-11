@@ -12,7 +12,6 @@
     filter: var(--shadow-object);
     transition: transform var(--duration-slow) var(--ease-calm),
       filter var(--duration-slow) var(--ease-calm);
-    will-change: transform;
   }
 
   .object-tray {
@@ -84,9 +83,9 @@
     pointer-events: none;
     background: linear-gradient(
       to bottom,
-      color-mix(in oklab, var(--text-primary) 24%, transparent) 0%,
-      color-mix(in oklab, var(--text-primary) 42%, transparent) 50%,
-      color-mix(in oklab, var(--text-primary) 50%, transparent) 100%
+      color-mix(in oklab, black 58%, transparent) 0%,
+      color-mix(in oklab, black 60%, transparent) 50%,
+      color-mix(in oklab, black 62%, transparent) 100%
     );
   }
 

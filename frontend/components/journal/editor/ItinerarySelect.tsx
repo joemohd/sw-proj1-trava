@@ -30,12 +30,14 @@ interface ItineraryFetchState {
 export interface ItinerarySelectProps {
   value: string;
   onChange: (itineraryId: string) => void;
+  onItinerariesLoaded?: (items: PublicItinerarySummary[]) => void;
   disabled?: boolean;
 }
 
 export function ItinerarySelect({
   value,
   onChange,
+  onItinerariesLoaded,
   disabled = false,
 }: ItinerarySelectProps) {
   const [reloadKey, setReloadKey] = useState(0);
@@ -92,6 +94,7 @@ export function ItinerarySelect({
       }
 
       setFetchState({ key: reloadKey, items, error: null });
+      onItinerariesLoaded?.(items);
     };
 
     loadAll().catch((err: unknown) => {
@@ -110,7 +113,7 @@ export function ItinerarySelect({
     return () => {
       controller.abort();
     };
-  }, [reloadKey]);
+  }, [onItinerariesLoaded, reloadKey]);
 
   let options: SelectOption[];
   if (loading) {

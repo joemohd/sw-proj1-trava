@@ -2,6 +2,7 @@
 
 export interface ProviderDeactivatedBannerProps {
   provider: "airline" | "hotel";
+  providerName?: string;
 }
 
 interface ProviderDeactivatedCopy {
@@ -27,8 +28,13 @@ const COPY: Record<
 
 export function ProviderDeactivatedBanner({
   provider,
+  providerName,
 }: ProviderDeactivatedBannerProps) {
-  const { heading, detail } = COPY[provider];
+  const { heading: defaultHeading, detail } = COPY[provider];
+  let heading = defaultHeading;
+  if (providerName && providerName.trim()) {
+    heading = `${providerName} is currently deactivated by an administrator.`;
+  }
   return (
     <div className="role-banner" data-tone="warning" role="alert">
       <span>

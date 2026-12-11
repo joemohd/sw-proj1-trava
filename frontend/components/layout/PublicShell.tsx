@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { getCurrentUser, logout, type UserRole } from "@/lib/api";
-import { Navbar, useToast, type NavbarProps } from "@/components/ui";
+import { Navbar, useToast, type NavbarProps, type NavbarUser } from "@/components/ui";
 import {
   setAuthCacheSnapshot,
   useCachedAuthUser,
@@ -19,12 +19,12 @@ export interface PublicShellProps {
 }
 
 interface PublicNavbarProps extends NavbarProps {
-  role: UserRole;
+  userRole: UserRole | null;
 }
 
-function PublicNavbar({ role, ...props }: PublicNavbarProps) {
+function PublicNavbar({ userRole, ...props }: PublicNavbarProps) {
   const pathname = usePathname();
-  return <Navbar {...props} links={getNavLinksForRole(role, pathname)} />;
+  return <Navbar {...props} links={getNavLinksForRole(userRole, pathname)} />;
 }
 
 export function PublicShell({
@@ -67,7 +67,7 @@ export function PublicShell({
     try {
       await logout();
       setAuthCacheSnapshot(null);
-      toast("You have been signed out.");
+      toast("You have been signed out");
     } catch {
       toast("Could not sign out. Please try again.");
     } finally {
@@ -75,7 +75,7 @@ export function PublicShell({
     }
   };
 
-  const role = user?.role ?? "user";
+  const role = user?.role ?? null;
   let brandHref: string;
   let brandLabel: string;
   if (user) {
@@ -93,10 +93,19 @@ export function PublicShell({
     resolvedMainClassName = "app-main-offset flex-1";
   }
 
+  let navbarUser: NavbarUser | null = null;
+  if (user) {
+    navbarUser = {
+      username: user.username,
+      role: user.role,
+      profileHref: ROUTES.profile,
+    };
+  }
+
   const navbarProps = {
     brandHref,
     brandLabel,
-    user,
+    user: navbarUser,
     authReady,
     signingOut,
     onSignOut: handleSignOut,
@@ -108,7 +117,7 @@ export function PublicShell({
       <SkipToMain />
 
       <Suspense fallback={<Navbar {...navbarProps} links={getNavLinksForRole(role)} />}>
-        <PublicNavbar {...navbarProps} role={role} />
+        <PublicNavbar {...navbarProps} userRole={role} />
       </Suspense>
 
       <main

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Card, CardStretchedLink, HotelIcon, StarRating } from "@/components/ui";
+import "@/styles/hotels.css";
 import type { HotelSearchItem } from "@/lib/api";
 import { formatCents } from "@/lib/format";
 import { ROUTES, type HotelStayQuery } from "@/lib/routes";
@@ -29,7 +30,7 @@ export function formatRating(rating: number): string | null {
 export function HotelResultCard({
   hotel,
   stay,
-  headingLevel: Heading = "h2",
+  headingLevel = "h2",
 }: HotelResultCardProps) {
   const cover = hotel.imageUrls[0];
   const place = [hotel.city, hotel.country].filter(Boolean).join(", ");
@@ -45,20 +46,6 @@ export function HotelResultCard({
   }
   const roomsLabel = `${hotel.freeRoomsCount} ${roomWord} free`;
 
-  let mediaContent: ReactNode;
-  if (cover) {
-    mediaContent = (
-      // eslint-disable-next-line @next/next/no-img-element -- hotel photos are hosted by the backend/Cloudinary outside next/image remotePatterns
-      <img src={cover} alt="" loading="lazy" decoding="async" />
-    );
-  } else {
-    mediaContent = (
-      <div className="hotel-result-placeholder" aria-hidden="true">
-        <HotelIcon size={28} />
-      </div>
-    );
-  }
-
   let ratingContent: ReactNode = <span className="hotel-rating-scale">Not yet rated</span>;
   if (rating) {
     ratingContent = (
@@ -70,34 +57,80 @@ export function HotelResultCard({
   }
 
   return (
-    <Card as="article" interactive className="search-result-card hotel-result">
-      <div className="hotel-result-media">{mediaContent}</div>
+    <HotelResultCardLayout
+      href={ROUTES.hotel(hotel.id, stay)}
+      title={hotel.name}
+      headingLevel={headingLevel}
+      imageUrl={cover}
+      placeholder={<HotelIcon size={28} />}
+      leading={<StarClass stars={hotel.starClass} />}
+      summary={place && <p className="hotel-result-place">{place}</p>}
+      meta={<p className="hotel-result-rating">{ratingContent}</p>}
+      fare={
+        <>
+          <p className="hotel-price-night">
+            <span className="hotel-price-from">from</span>{" "}
+            <span className="search-result-price">{formatCents(hotel.cheapestRoomPrice)}</span>
+            <span className="hotel-price-unit"> / night</span>
+          </p>
+          <p className="hotel-price-total">
+            {formatCents(hotel.totalStayPrice)} for {nightsLabel}
+          </p>
+          <p className="hotel-price-rooms">{roomsLabel}</p>
+        </>
+      }
+    />
+  );
+}
 
+interface HotelResultCardLayoutProps {
+  href: string;
+  title: string;
+  headingLevel?: "h2" | "h3";
+  linkContext?: string;
+  imageUrl?: string | null;
+  placeholder: ReactNode;
+  leading?: ReactNode;
+  summary?: ReactNode;
+  meta?: ReactNode;
+  fare: ReactNode;
+}
+
+export function HotelResultCardLayout({
+  href,
+  title,
+  headingLevel: Title = "h2",
+  linkContext,
+  imageUrl,
+  placeholder,
+  leading,
+  summary,
+  meta,
+  fare,
+}: HotelResultCardLayoutProps) {
+  let media = <div className="hotel-result-placeholder" aria-hidden="true">{placeholder}</div>;
+  if (imageUrl) {
+    // eslint-disable-next-line @next/next/no-img-element -- Provider images can be hosted outside next/image's remote patterns.
+    media = <img src={imageUrl} alt="" loading="lazy" decoding="async" />;
+  }
+
+  return (
+    <Card interactive as="article" className="search-result-card hotel-result">
+      <div className="hotel-result-media">{media}</div>
       <div className="hotel-result-body">
         <div className="hotel-result-heading">
-          <StarClass stars={hotel.starClass} />
-          <Heading className="hotel-result-name">
-            <CardStretchedLink href={ROUTES.hotel(hotel.id, stay)}>
-              {hotel.name}
+          {leading}
+          <Title className="hotel-result-name">
+            <CardStretchedLink href={href}>
+              {title}
+              {linkContext && <span className="sr-only"> {linkContext}</span>}
             </CardStretchedLink>
-          </Heading>
-          {place && <p className="hotel-result-place">{place}</p>}
+          </Title>
+          {summary}
         </div>
-
-        <p className="hotel-result-rating">{ratingContent}</p>
+        {meta}
       </div>
-
-      <div className="hotel-result-price">
-        <p className="hotel-price-night">
-          <span className="hotel-price-from">from</span>{" "}
-          <span className="search-result-price">{formatCents(hotel.cheapestRoomPrice)}</span>
-          <span className="hotel-price-unit"> / night</span>
-        </p>
-        <p className="hotel-price-total">
-          {formatCents(hotel.totalStayPrice)} for {nightsLabel}
-        </p>
-        <p className="hotel-price-rooms">{roomsLabel}</p>
-      </div>
+      <div className="hotel-result-price">{fare}</div>
     </Card>
   );
 }

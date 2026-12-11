@@ -2,9 +2,9 @@
   .auth-shell {
     position: relative;
     block-size: 100dvh;
+    overflow: hidden;
     background-color: var(--bg-primary);
     color: var(--text-primary);
-    overflow: hidden;
   }
 
   .auth-sky-backdrop {
@@ -26,7 +26,9 @@
     position: relative;
     z-index: 1;
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    /* Keep the form's intrinsic height from growing the viewport row. */
+    grid-template-rows: minmax(0, 1fr);
     block-size: 100%;
   }
 
@@ -99,7 +101,6 @@
   .auth-panel {
     display: flex;
     flex-direction: column;
-    block-size: 100%;
     min-block-size: 0;
     overflow-y: auto;
     overscroll-behavior-y: contain;
@@ -123,6 +124,20 @@
     margin-block: auto;
   }
 
+  .auth-terms-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    min-block-size: 44px;
+    padding-block: var(--space-2);
+  }
+
+  .auth-terms-copy {
+    font-size: var(--text-small);
+    line-height: 1.5;
+    color: var(--text-secondary);
+  }
+
   @media (min-width: 56rem) {
     .auth-layout {
       grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
@@ -133,6 +148,7 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      overflow-y: auto;
       padding-block-start: calc(
         var(--nav-offset) + var(--space-5)
       );

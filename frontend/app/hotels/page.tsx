@@ -249,7 +249,6 @@ async function HotelSearchSection({ searchParams }: HotelsPageProps) {
         <div className="app-container">
           <div className="trip-search-card">
             <HotelSearchForm
-              key={buildHotelSearchHref(withoutFilters(criteria))}
               criteria={criteria}
               initialErrors={problems.stay}
               destinationNames={destinationNames}

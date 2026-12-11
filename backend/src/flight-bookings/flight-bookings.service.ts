@@ -26,6 +26,7 @@ import { Airline, ProviderStatus } from '../database/schemas/provider.schema.js'
 import { buildTextPdf, PdfLine } from '../common/pdf/simple-pdf.js';
 import { utcToLocal } from '../flights/flight-time.js';
 import { daysBeforeService, refundAmount, refundPercentage } from '../payments/refund-policy.js';
+import { RefundResponseDto } from '../payments/dto/payment.dto.js';
 import type { TestPaymentMethod } from '../payments/dto/payment.dto.js';
 import { RefundSource, RefundsService, toRefundResponse } from '../payments/refunds.service.js';
 import { MIN_CHARGE_CENTS, PLATFORM_CURRENCY, StripeService } from '../payments/stripe.service.js';
@@ -394,7 +395,9 @@ export class FlightBookingsService {
     const booking = await this.refreshPendingChange(found);
 
     const context = await this.loadContext(booking.segments.map((segment) => segment.flightId));
-    return this.toResponse(booking, context);
+    const refundRecords = await this.refundsService.findAllForBooking(booking._id);
+    const refunds = refundRecords.map(toRefundResponse);
+    return this.toResponse(booking, context, refunds);
   }
 
   async expireOverdueHolds(scope: HoldExpiryScope = {}): Promise<number> {
@@ -1601,7 +1604,11 @@ export class FlightBookingsService {
     return booking.status;
   }
 
-  private toResponse(booking: BookingRecord, context: BookingContext): FlightBookingResponseDto {
+  private toResponse(
+    booking: BookingRecord,
+    context: BookingContext,
+    refunds?: RefundResponseDto[],
+  ): FlightBookingResponseDto {
     const infants = booking.passengers.filter((passenger) => passenger.type === PassengerType.INFANT).length;
     const stop = (stop: FlightStopPoint): BookingAirportDto => {
       const airport = this.airportOf(context, stop.airportId);
@@ -1635,7 +1642,7 @@ export class FlightBookingsService {
       };
     }
 
-    return {
+    const response: FlightBookingResponseDto = {
       id: booking._id.toString(),
       reference,
       status,
@@ -1677,6 +1684,10 @@ export class FlightBookingsService {
       holdExpiresAt,
       pendingChange,
     };
+    if (refunds) {
+      response.refunds = refunds;
+    }
+    return response;
   }
 }
 

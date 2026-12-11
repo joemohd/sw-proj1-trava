@@ -23,6 +23,7 @@ import {
   type HotelReservationDetail,
 } from "@/lib/api";
 import { formatCents, formatShortDateUtc } from "@/lib/format";
+import { hotelBookingRecheckHref } from "@/lib/hotels/booking";
 import {
   canCancel,
   canReview,
@@ -54,13 +55,6 @@ export interface HotelReservationDetailViewProps {
 
 type LoadState = "ready" | "loading" | "not-found" | "error";
 
-interface ReservationRefundSummary {
-  status: RefundPanelStatus;
-  amount: number;
-  percent?: number;
-  createdAt?: string | null;
-}
-
 export function HotelReservationDetailView({ bookingId, initialBooking, initialPolicies }: HotelReservationDetailViewProps) {
   const { toast } = useToast();
   let initialLoadState: LoadState;
@@ -77,7 +71,7 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
   const [retryingRefund, setRetryingRefund] = useState(false);
   const [refundRetryError, setRefundRetryError] = useState(false);
   const [holdExpired, setHoldExpired] = useState(false);
-  const [holdSeconds] = useState(() => holdSecondsLeft(initialBooking?.holdExpiresAt));
+  const [holdSeconds, setHoldSeconds] = useState(() => holdSecondsLeft(initialBooking?.holdExpiresAt));
 
   useEffect(() => {
     if (initialBooking) {
@@ -90,6 +84,7 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
           return;
         }
         setBooking(result);
+        setHoldSeconds(holdSecondsLeft(result.holdExpiresAt));
         setLoadState("ready");
       })
       .catch((err: unknown) => {
@@ -145,7 +140,7 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
       }
       return prev;
     });
-    toast("Your reservation was cancelled.");
+    toast("Your reservation was cancelled");
   };
 
   const retryRefund = async () => {
@@ -266,8 +261,7 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
 
             {pending && (
               <PendingPaymentBanner
-                bookingId={booking.id}
-                hotelId={booking.hotel?.id ?? null}
+                booking={booking}
                 seconds={holdSeconds}
                 expired={holdExpired}
                 onExpire={() => setHoldExpired(true)}
@@ -438,26 +432,23 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
 }
 
 interface PendingPaymentBannerProps {
-  bookingId: string;
-  hotelId: string | null;
+  booking: HotelReservationDetail;
   seconds: number | null;
   expired: boolean;
   onExpire: () => void;
 }
 
-function PendingPaymentBanner({ bookingId, hotelId, seconds, expired, onExpire }: PendingPaymentBannerProps) {
-  let recheck: ReactNode;
-  if (hotelId) {
+function PendingPaymentBanner({ booking, seconds, expired, onExpire }: PendingPaymentBannerProps) {
+  let recheck: ReactNode = null;
+  if (booking.hotel) {
     recheck = (
-      <ButtonLink href={ROUTES.hotel(hotelId)} variant="secondary" size="sm">
+      <ButtonLink href={hotelBookingRecheckHref(booking)} variant="secondary" size="sm">
         Re-check room availability
       </ButtonLink>
     );
-  } else {
-    recheck = null;
   }
   const pay = (
-    <ButtonLink href={ROUTES.hotelBookingPay(bookingId)} variant="primary" size="sm">
+    <ButtonLink href={ROUTES.hotelBookingPay(booking.id)} variant="primary" size="sm">
       Complete payment
     </ButtonLink>
   );

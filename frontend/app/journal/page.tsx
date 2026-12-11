@@ -146,7 +146,7 @@ export default function JournalPage({ searchParams }: JournalPageProps) {
         eyebrow="Journal"
         headingId="journal-heading"
         title="Stories from the road"
-        description="Field notes, slow itineraries, and dispatches written by Trava travellers."
+        description="Field notes, slow itineraries, and dispatches written by Trava travelers."
         action={<JournalQuickLinks />}
         bordered
       />

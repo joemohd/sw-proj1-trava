@@ -3,12 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getCurrentUser, logout } from "@/lib/api";
-import { Navbar, useToast } from "@/components/ui";
+import { Navbar, useToast, type NavLinkItem, type NavbarUser } from "@/components/ui";
 import {
   setAuthCacheSnapshot,
   useCachedAuthUser,
 } from "@/lib/auth/session-store";
-import { PRIMARY_NAV_ITEMS, ROUTES } from "@/lib/routes";
+import { getNavLinksForRole, GUEST_NAV_ITEMS, ROUTES } from "@/lib/routes";
 
 export function LandingHeader() {
   const router = useRouter();
@@ -51,7 +51,7 @@ export function LandingHeader() {
     try {
       await logout();
       setAuthCacheSnapshot(null);
-      toast("You have been signed out.");
+      toast("You have been signed out");
     } catch {
       toast("Could not sign out. Please try again.");
     } finally {
@@ -59,10 +59,28 @@ export function LandingHeader() {
     }
   };
 
+  let navbarUser: NavbarUser | null = null;
+  if (user) {
+    navbarUser = {
+      username: user.username,
+      role: user.role,
+      profileHref: ROUTES.profile,
+    };
+  }
+
+  let navLinks: NavLinkItem[] = GUEST_NAV_ITEMS.map((item) => ({
+    label: item.label,
+    href: item.href,
+    current: false,
+  }));
+  if (user) {
+    navLinks = getNavLinksForRole(user.role, ROUTES.home);
+  }
+
   return (
     <Navbar
-      links={PRIMARY_NAV_ITEMS}
-      user={user}
+      links={navLinks}
+      user={navbarUser}
       authReady={authReady}
       signingOut={signingOut}
       onSignOut={handleSignOut}

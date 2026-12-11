@@ -306,6 +306,11 @@ function ConfirmationContent({ bookingId, initialBooking, initialPolicies }: Hot
   } else {
     hotelHref = ROUTES.hotels;
   }
+  let searchAgainLabel = "Re-check room availability";
+  if (status === "Cancelled") {
+    searchAgainLabel = "Book another stay";
+    hotelHref = ROUTES.hotels;
+  }
   let expiredOrCancelledTitle: string;
   let expiredOrCancelledCopy: string;
   if (isExpired) {
@@ -323,7 +328,7 @@ function ConfirmationContent({ bookingId, initialBooking, initialPolicies }: Hot
       <p className="pay-refund-copy">{expiredOrCancelledCopy}</p>
       <footer className="pay-actions">
         <ButtonLink href={hotelHref} variant="primary">
-          Re-check room availability
+          {searchAgainLabel}
         </ButtonLink>
         <LinkButton href={ROUTES.hotelBooking(bookingId)}>View reservation details</LinkButton>
       </footer>

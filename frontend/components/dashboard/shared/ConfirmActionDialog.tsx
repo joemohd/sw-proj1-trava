@@ -97,6 +97,7 @@ export function ConfirmActionDialog({
       label={label}
       title={title}
       lightDismiss={!submitting}
+      dismissDisabled={submitting}
       footer={
         <>
           <Button

@@ -42,7 +42,8 @@ export const ROUTES = {
   journalPost: (id: string) => `/journal/${encodeURIComponent(id)}`,
   journalEdit: (id: string) => `/journal/${encodeURIComponent(id)}/edit`,
   journalTag: (tag: string) => `/journal/tags/${encodeURIComponent(tag)}`,
-  author: (id: string) => `${AUTHORS_PATH}/${encodeURIComponent(id)}`,
+  author: (id: string, from?: "journal" | "itineraries") =>
+    buildQueryHref(`${AUTHORS_PATH}/${encodeURIComponent(id)}`, { from }),
   itinerary: (id: string) => `/itineraries/${encodeURIComponent(id)}`,
   newItinerary: "/itineraries/new",
   myItinerary: (id: string) => `/itineraries/mine/${encodeURIComponent(id)}`,
@@ -93,7 +94,15 @@ export function authHref(path: string, next?: string, registered = false) {
 
 export const loginWithNext = (path: string) => authHref(ROUTES.login, path);
 
+export const GUEST_NAV_ITEMS = [
+  { label: "Flights", href: ROUTES.flights },
+  { label: "Hotels", href: ROUTES.hotels },
+  { label: "Itineraries", href: ROUTES.itineraries },
+  { label: "Journal", href: ROUTES.journal },
+] as const;
+
 export const PRIMARY_NAV_ITEMS = [
+  { label: "Bookings", href: ROUTES.bookings },
   { label: "Flights", href: ROUTES.flights },
   { label: "Hotels", href: ROUTES.hotels },
   { label: "Itineraries", href: ROUTES.itineraries },
@@ -102,6 +111,7 @@ export const PRIMARY_NAV_ITEMS = [
 ] as const;
 
 const ADMIN_NAV_ITEMS = [
+  { label: "Overview", href: ROUTES.dashboard },
   { label: "Accounts", href: ROUTES.adminAccounts },
   { label: "Providers", href: ROUTES.adminProviders },
   { label: "Bookings", href: ROUTES.adminBookings },
@@ -111,12 +121,14 @@ const ADMIN_NAV_ITEMS = [
 ] as const;
 
 const AIRLINE_MODERATOR_NAV_ITEMS = [
+  { label: "Overview", href: ROUTES.dashboard },
   { label: "Flights", href: ROUTES.airlineFlights },
   { label: "Profile", href: ROUTES.airlineProfile },
   { label: "Policies", href: ROUTES.airlinePolicies },
 ] as const;
 
 const HOTEL_MODERATOR_NAV_ITEMS = [
+  { label: "Overview", href: ROUTES.dashboard },
   { label: "Rooms", href: ROUTES.hotelRooms },
   { label: "Availability", href: ROUTES.hotelAvailability },
   { label: "Reservations", href: ROUTES.hotelReservations },
@@ -136,14 +148,20 @@ export const ROLE_NAV_ITEMS: Record<
 };
 
 export function getNavLinksForRole(
-  role: UserRole,
+  role: UserRole | null,
   pathname?: string | null,
 ): NavLinkItem[] {
   let section = pathname;
   if (pathname?.startsWith(`${AUTHORS_PATH}/`)) {
     section = ROUTES.journal;
   }
-  return ROLE_NAV_ITEMS[role].map((item) => ({
+  let items: readonly Omit<NavLinkItem, "current">[];
+  if (role === null) {
+    items = GUEST_NAV_ITEMS;
+  } else {
+    items = ROLE_NAV_ITEMS[role];
+  }
+  return items.map((item) => ({
     ...item,
     current: section === item.href || Boolean(section?.startsWith(`${item.href}/`)),
   }));

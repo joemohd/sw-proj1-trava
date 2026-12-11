@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { DESIGN_TOKENS } from "@/lib/design-tokens";
 import { Badge, type BadgeTone } from "./Badge";
@@ -35,6 +35,11 @@ const STATE_CONFIG: Record<HoldState, HoldStateConfig> = {
   expired: { tone: "error", label: "Hold Expired" },
 };
 
+interface CountdownSnapshot {
+  base: number;
+  remaining: number;
+}
+
 export function HoldBanner({
   remainingSeconds,
   live = false,
@@ -44,38 +49,62 @@ export function HoldBanner({
   onExpire,
   className,
 }: HoldBannerProps) {
-  const [tick, setTick] = useState({ base: remainingSeconds, elapsed: 0 });
-  let elapsed = 0;
-  if (tick.base === remainingSeconds) {
-    elapsed = tick.elapsed;
-  }
-  let seconds = Math.max(0, remainingSeconds);
+  const safeBase = Math.max(0, Math.floor(remainingSeconds));
+  const [snapshot, setSnapshot] = useState<CountdownSnapshot>({
+    base: safeBase,
+    remaining: safeBase,
+  });
+  const expiredNotifiedRef = useRef(false);
+  const onExpireRef = useRef(onExpire);
+
+  useEffect(() => {
+    onExpireRef.current = onExpire;
+  }, [onExpire]);
+
+  let seconds = safeBase;
   if (live) {
-    seconds = Math.max(0, remainingSeconds - elapsed);
+    if (snapshot.base === safeBase) {
+      seconds = snapshot.remaining;
+    } else {
+      seconds = safeBase;
+    }
   }
 
   useEffect(() => {
-    if (!live || seconds <= 0) {
+    expiredNotifiedRef.current = false;
+    if (!live || safeBase <= 0) {
       return;
     }
+    const deadlineMs = Date.now() + safeBase * 1000;
 
-    const interval = window.setInterval(() => {
-      setTick((prev) => {
-        let baseElapsed = 0;
-        if (prev.base === remainingSeconds) {
-          baseElapsed = prev.elapsed;
-        }
-        const nextElapsed = baseElapsed + 1;
-        if (remainingSeconds - nextElapsed <= 0) {
-          window.clearInterval(interval);
-          onExpire?.();
-        }
-        return { base: remainingSeconds, elapsed: nextElapsed };
-      });
-    }, 1000);
+    const sync = () => {
+      const left = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
+      setSnapshot({ base: safeBase, remaining: left });
+    };
 
-    return () => window.clearInterval(interval);
-  }, [live, onExpire, remainingSeconds, seconds]);
+    const interval = window.setInterval(sync, 1000);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        sync();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [live, safeBase]);
+
+  useEffect(() => {
+    if (!live || safeBase <= 0) {
+      return;
+    }
+    if (seconds === 0 && !expiredNotifiedRef.current) {
+      expiredNotifiedRef.current = true;
+      onExpireRef.current?.();
+    }
+  }, [live, safeBase, seconds]);
 
   let derivedState: HoldState = "normal";
   if (seconds <= 0) {
@@ -106,9 +135,7 @@ export function HoldBanner({
 
       <div>
         <Badge tone={badge.tone}>{badge.label}</Badge>
-        <p className="meta-text hold-banner-note">
-          {description}
-        </p>
+        <p className="meta-text hold-banner-note">{description}</p>
       </div>
 
       <div className="flex flex-wrap items-center gap-4 text-end">

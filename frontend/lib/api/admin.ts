@@ -170,6 +170,7 @@ export interface AdminReportTarget {
   exists: boolean;
   authorId: string | null;
   summary: string | null;
+  parentId?: string;
   isHidden: boolean;
 }
 
@@ -211,6 +212,7 @@ export interface AuditLogEntry {
   targetId: string;
   reason: string | null;
   metadata: Record<string, unknown>;
+  targetLabel?: string;
   createdAt: string;
 }
 

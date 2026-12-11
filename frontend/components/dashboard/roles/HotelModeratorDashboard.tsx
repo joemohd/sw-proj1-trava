@@ -71,9 +71,30 @@ export function HotelModeratorDashboard({ user }: RoleDashboardProps) {
       setHotel(myHotel);
       setError(null);
       if (roomsRes.status === "fulfilled") {
+        const allRooms = [...roomsRes.value.items];
+        const totalRoomPages = Math.min(roomsRes.value.totalPages, 50);
+        if (totalRoomPages > 1) {
+          const pageNumbers = Array.from(
+            { length: totalRoomPages - 1 },
+            (_, idx) => idx + 2,
+          );
+          const extraPages = await Promise.allSettled(
+            pageNumbers.map((pageNum) =>
+              listHotelRooms(myHotel.id, pageNum, { signal }),
+            ),
+          );
+          if (signal?.aborted) {
+            return;
+          }
+          for (const extra of extraPages) {
+            if (extra.status === "fulfilled") {
+              allRooms.push(...extra.value.items);
+            }
+          }
+        }
         setRoomsTotal(roomsRes.value.total);
         setActiveRoomsCount(
-          roomsRes.value.items.filter((r) => r.status === "active").length,
+          allRooms.filter((r) => r.status === "active").length,
         );
       }
       if (reservationsRes.status === "fulfilled") {
@@ -122,7 +143,9 @@ export function HotelModeratorDashboard({ user }: RoleDashboardProps) {
     headerSubtitle = `${locationLabel || hotel.address} · ${hotel.starClass}-star property · Managed by ${user.fullName}`;
     statusBadge = <StatusBadge status={hotel.status} />;
     if (hotel.status === "deactivated") {
-      deactivatedBanner = <ProviderDeactivatedBanner provider="hotel" />;
+      deactivatedBanner = (
+        <ProviderDeactivatedBanner provider="hotel" providerName={hotel.name} />
+      );
     }
   }
 
@@ -193,7 +216,7 @@ export function HotelModeratorDashboard({ user }: RoleDashboardProps) {
             {
               label: "Rooms",
               value: `${activeRoomsCount} / ${roomsTotal}`,
-              delta: "Active on current page / total",
+              delta: "Active / total rooms",
             },
             {
               label: "Reservations",

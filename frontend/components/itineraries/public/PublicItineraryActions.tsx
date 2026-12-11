@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, ButtonLink, LinkButton, useToast } from "@/components/ui";
 import { FavouriteButton } from "@/components/favourites/FavouriteButton";
+import { ShareLinkButton } from "@/components/journal/ShareLinkButton";
 import { ApiError, cloneItinerary } from "@/lib/api";
 import { useCachedAuthUser } from "@/lib/auth/session-store";
 import { loginWithNext, ROUTES } from "@/lib/routes";
@@ -13,9 +14,14 @@ import { ReportItineraryDialog } from "./ReportItineraryDialog";
 export interface PublicItineraryActionsProps {
   itineraryId: string;
   authorId: string;
+  title?: string;
 }
 
-export function PublicItineraryActions({ itineraryId, authorId }: PublicItineraryActionsProps) {
+export function PublicItineraryActions({
+  itineraryId,
+  authorId,
+  title,
+}: PublicItineraryActionsProps) {
   const router = useRouter();
   const { toast } = useToast();
   const user = useCachedAuthUser();
@@ -33,12 +39,23 @@ export function PublicItineraryActions({ itineraryId, authorId }: PublicItinerar
         <ButtonLink href={ROUTES.myItinerary(itineraryId)} variant="secondary" size="sm">
           Open my dossier
         </ButtonLink>
+        <Button variant="ghost" size="sm" onClick={() => window.print()}>
+          Print
+        </Button>
+        <ShareLinkButton path={currentPath} title={title} />
       </div>
     );
   }
 
   if (user && user.role !== "user") {
-    return null;
+    return (
+      <div className="itn-actions">
+        <Button variant="ghost" size="sm" onClick={() => window.print()}>
+          Print
+        </Button>
+        <ShareLinkButton path={currentPath} title={title} />
+      </div>
+    );
   }
 
   const handleClone = async () => {
@@ -99,6 +116,10 @@ export function PublicItineraryActions({ itineraryId, authorId }: PublicItinerar
       >
         {cloneLabel}
       </Button>
+      <Button variant="ghost" size="sm" onClick={() => window.print()}>
+        Print
+      </Button>
+      <ShareLinkButton path={currentPath} title={title} />
       <LinkButton tone="quiet" onClick={handleReport}>
         Report itinerary
       </LinkButton>

@@ -4,6 +4,7 @@ import "@/styles/role-workspace.css";
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -22,13 +23,18 @@ import {
 import {
   CancellationTiersEditor,
   ErrorPanel,
+  focusFirstInvalidField,
+  ProviderDeactivatedBanner,
   RolePageHeader,
   validateCancellationTiers,
   type CancellationTierDraft,
+  type CancellationTierFieldError,
 } from "../shared";
 
 export function AirlinePoliciesView() {
   const { toast } = useToast();
+  const baggageFormRef = useRef<HTMLFormElement>(null);
+  const tiersFormRef = useRef<HTMLFormElement>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [airline, setAirline] = useState<MyAirlineProfile | null>(null);
@@ -38,11 +44,48 @@ export function AirlinePoliciesView() {
   const [baggageErrors, setBaggageErrors] = useState<Record<string, string>>(
     {},
   );
+  const [baggageSubmitError, setBaggageSubmitError] = useState<string | null>(null);
   const [baggageSaving, setBaggageSaving] = useState(false);
 
   const [tiers, setTiers] = useState<CancellationTierDraft[]>([]);
   const [tiersError, setTiersError] = useState<string | undefined>(undefined);
+  const [tierErrors, setTierErrors] = useState<
+    Record<string, CancellationTierFieldError>
+  >({});
+  const [tiersSubmitError, setTiersSubmitError] = useState<string | null>(null);
   const [tiersSaving, setTiersSaving] = useState(false);
+
+  const clearBaggageError = (field: string) => {
+    setBaggageErrors((prev) => {
+      if (!prev[field]) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const clearTierFieldError = (
+    tierId: string,
+    field: "daysError" | "percentError",
+  ) => {
+    setTierErrors((prev) => {
+      const existing = prev[tierId];
+      if (!existing || !existing[field]) {
+        return prev;
+      }
+      const nextRow: CancellationTierFieldError = { ...existing };
+      delete nextRow[field];
+      const next = { ...prev };
+      if (!nextRow.daysError && !nextRow.percentError) {
+        delete next[tierId];
+      } else {
+        next[tierId] = nextRow;
+      }
+      return next;
+    });
+  };
 
   const loadPolicies = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -115,23 +158,25 @@ export function AirlinePoliciesView() {
     }
     if (Object.keys(errs).length > 0) {
       setBaggageErrors(errs);
+      focusFirstInvalidField(baggageFormRef.current);
       return;
     }
 
     setBaggageErrors({});
+    setBaggageSubmitError(null);
     setBaggageSaving(true);
     try {
       await updateAirlineBaggagePolicy(airline.id, {
         priceExtraBag: priceCents,
         maxExtraBagCount: maxCount,
       });
-      toast("Extra baggage policy saved.");
+      toast("Extra baggage policy saved");
     } catch (err) {
       let message = "Could not save extra baggage policy.";
       if (err instanceof ApiError) {
         message = err.message;
       }
-      toast(message);
+      setBaggageSubmitError(message);
     } finally {
       setBaggageSaving(false);
     }
@@ -146,10 +191,14 @@ export function AirlinePoliciesView() {
     const result = validateCancellationTiers(tiers, "Days before departure");
     if (result.error || !result.tiers) {
       setTiersError(result.error);
+      setTierErrors(result.tierErrors ?? {});
+      focusFirstInvalidField(tiersFormRef.current);
       return;
     }
 
     setTiersError(undefined);
+    setTierErrors({});
+    setTiersSubmitError(null);
     setTiersSaving(true);
     try {
       await updateAirlineCancellationPolicy(
@@ -159,13 +208,23 @@ export function AirlinePoliciesView() {
           refundPercentage: t.refundPercentage,
         })),
       );
-      toast("Cancellation refund tiers saved.");
+      const sortedDesc = [...result.tiers].sort(
+        (a, b) => b.daysBefore - a.daysBefore,
+      );
+      setTiers(
+        sortedDesc.map((t, idx) => ({
+          id: `tier-${idx}-${t.daysBefore}`,
+          daysBefore: String(t.daysBefore),
+          refundPercentage: String(t.refundPercentage),
+        })),
+      );
+      toast("Cancellation refund tiers saved");
     } catch (err) {
       let message = "Could not save cancellation tiers.";
       if (err instanceof ApiError) {
         message = err.message;
       }
-      toast(message);
+      setTiersSubmitError(message);
     } finally {
       setTiersSaving(false);
     }
@@ -199,10 +258,16 @@ export function AirlinePoliciesView() {
             </div>
           </div>
           <form
+            ref={baggageFormRef}
             className="role-form-stack"
             noValidate
             onSubmit={(e) => void handleSaveBaggage(e)}
           >
+            {baggageSubmitError && (
+              <div className="role-dialog-error" role="alert">
+                {baggageSubmitError}
+              </div>
+            )}
             <div className="role-form-grid-2">
               <Input
                 type="number"
@@ -211,7 +276,10 @@ export function AirlinePoliciesView() {
                 label="Price per extra bag (USD)"
                 placeholder="e.g. 35.00"
                 value={priceExtraBagDollars}
-                onChange={(e) => setPriceExtraBagDollars(e.target.value)}
+                onChange={(e) => {
+                  setPriceExtraBagDollars(e.target.value);
+                  clearBaggageError("priceExtraBag");
+                }}
                 error={baggageErrors.priceExtraBag}
                 disableNativeValidation
               />
@@ -222,7 +290,10 @@ export function AirlinePoliciesView() {
                 label="Max extra bags per passenger"
                 placeholder="e.g. 2"
                 value={maxExtraBagCount}
-                onChange={(e) => setMaxExtraBagCount(e.target.value)}
+                onChange={(e) => {
+                  setMaxExtraBagCount(e.target.value);
+                  clearBaggageError("maxExtraBagCount");
+                }}
                 error={baggageErrors.maxExtraBagCount}
                 disableNativeValidation
               />
@@ -252,10 +323,16 @@ export function AirlinePoliciesView() {
             </div>
           </div>
           <form
+            ref={tiersFormRef}
             className="role-form-stack"
             noValidate
             onSubmit={(e) => void handleSaveCancellation(e)}
           >
+            {tiersSubmitError && (
+              <div className="role-dialog-error" role="alert">
+                {tiersSubmitError}
+              </div>
+            )}
             <CancellationTiersEditor
               tiers={tiers}
               onChange={(next) => {
@@ -267,6 +344,8 @@ export function AirlinePoliciesView() {
               daysLabel="Days before departure"
               helperText="Refunds use the tier with the highest day threshold not exceeding the days remaining before departure. If no tier applies, the refund is 0%."
               error={tiersError}
+              tierErrors={tierErrors}
+              onClearTierError={clearTierFieldError}
               disabled={tiersSaving}
             />
             <div>
@@ -286,6 +365,16 @@ export function AirlinePoliciesView() {
     );
   }
 
+  let deactivatedBanner: ReactNode = null;
+  if (airline?.status === "deactivated") {
+    deactivatedBanner = (
+      <ProviderDeactivatedBanner
+        provider="airline"
+        providerName={airline.name}
+      />
+    );
+  }
+
   return (
     <AuthenticatedShell
       allowedRoles={["airline moderator"]}
@@ -297,6 +386,7 @@ export function AirlinePoliciesView() {
             kicker="Airline Operations · Policies"
             title="Baggage & Cancellation Policies"
             subtitle="Configure extra baggage pricing and passenger cancellation refund thresholds for your flights."
+            banner={deactivatedBanner}
           />
 
           <div className="role-workspace">

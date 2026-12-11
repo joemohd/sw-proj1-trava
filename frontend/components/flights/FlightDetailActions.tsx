@@ -10,30 +10,42 @@ import {
   type FlightSearchValues,
 } from "./flight-search-helpers";
 
+export interface CabinActionOption {
+  name: CabinType;
+  availableSeats: number;
+}
+
 interface FlightDetailActionsProps {
   flightId: string;
-  cabins: CabinType[];
+  cabins: CabinActionOption[];
   search: FlightSearchValues;
+  requiredSeats?: number;
 }
 
 export function FlightDetailActions({
   flightId,
   cabins,
   search,
+  requiredSeats,
 }: FlightDetailActionsProps) {
   const router = useRouter();
   const [pendingCabin, setPendingCabin] = useState<CabinType | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const seatsNeeded = requiredSeats ?? Math.max(1, search.adults + search.children);
 
-  const handleBook = async (cabin: CabinType) => {
+  const handleBook = async (cabin: CabinActionOption) => {
     if (pendingCabin) {
       return;
     }
-    setPendingCabin(cabin);
+    if (cabin.availableSeats <= 0 || cabin.availableSeats < seatsNeeded) {
+      return;
+    }
+    setPendingCabin(cabin.name);
     setError(null);
     const target = new URLSearchParams({
+      ...Object.fromEntries(serializeFlightSearchValues(search)),
       outboundFlightId: search.selectedOutboundId || flightId,
-      outboundCabin: search.selectedOutboundCabin || cabin,
+      outboundCabin: search.selectedOutboundCabin || cabin.name,
       adults: String(search.adults),
       children: String(search.children),
       infants: String(search.infants),
@@ -42,7 +54,7 @@ export function FlightDetailActions({
     if (search.returnDate && !search.selectedOutboundId) {
       const returnSearch = serializeFlightSearchValues(search);
       returnSearch.set("selectedOutboundId", flightId);
-      returnSearch.set("selectedOutboundCabin", cabin);
+      returnSearch.set("selectedOutboundCabin", cabin.name);
       returnSearch.set("selectedOutboundPage", String(search.page));
       returnSearch.set("page", "1");
       router.push(`${ROUTES.flights}?${returnSearch.toString()}`);
@@ -51,7 +63,7 @@ export function FlightDetailActions({
 
     if (search.selectedOutboundId) {
       target.set("returnFlightId", flightId);
-      target.set("returnCabin", cabin);
+      target.set("returnCabin", cabin.name);
     }
 
     const nextPath = `${ROUTES.flightBook}?${target.toString()}`;
@@ -77,17 +89,35 @@ export function FlightDetailActions({
   return (
     <div className="flight-detail-actions">
       {cabins.map((cabin) => {
+        if (cabin.availableSeats <= 0) {
+          return (
+            <Button key={cabin.name} variant="secondary" disabled>
+              Sold out
+            </Button>
+          );
+        }
+        if (cabin.availableSeats < seatsNeeded) {
+          let seatWord = "seats";
+          if (cabin.availableSeats === 1) {
+            seatWord = "seat";
+          }
+          return (
+            <Button key={cabin.name} variant="secondary" disabled>
+              Only {cabin.availableSeats} {seatWord} left for your party
+            </Button>
+          );
+        }
         let status: "pending" | "idle" = "idle";
-        if (pendingCabin === cabin) {
+        if (pendingCabin === cabin.name) {
           status = "pending";
         }
-        let buttonLabel = `Select ${cabin} & book`;
+        let buttonLabel = `Select ${cabin.name} & book`;
         if (search.returnDate && !search.selectedOutboundId) {
-          buttonLabel = `Choose ${cabin} outbound`;
+          buttonLabel = `Choose ${cabin.name} outbound`;
         }
         return (
           <Button
-            key={cabin}
+            key={cabin.name}
             variant="primary"
             onClick={() => void handleBook(cabin)}
             disabled={pendingCabin !== null}

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, Dialog, Input, useToast } from "@/components/ui";
-import { DropdownSelect } from "../shared";
+import { DropdownSelect, focusFirstInvalidField } from "../shared";
 import {
   addFlightCabin,
   ApiError,
@@ -10,6 +10,41 @@ import {
   type CabinType,
   type ModeratorCabinSummary,
 } from "@/lib/api";
+
+function countSeatsPerRow(layout: string): number {
+  return layout.replace(/-/g, "").length;
+}
+
+function formatComputedSeats(
+  firstRowText: string,
+  lastRowText: string,
+  layoutText: string,
+): string | null {
+  const firstRow = Number(firstRowText);
+  const lastRow = Number(lastRowText);
+  const normalizedLayout = layoutText.trim().toUpperCase();
+  if (
+    !Number.isInteger(firstRow) ||
+    !Number.isInteger(lastRow) ||
+    firstRow < 1 ||
+    lastRow < firstRow ||
+    !/^[A-Z]+(?:-[A-Z]+)*$/.test(normalizedLayout)
+  ) {
+    return null;
+  }
+  const rows = lastRow - firstRow + 1;
+  const seatsPerRow = countSeatsPerRow(normalizedLayout);
+  const totalSeats = rows * seatsPerRow;
+  let rowWord = "rows";
+  if (rows === 1) {
+    rowWord = "row";
+  }
+  let seatWord = "seats";
+  if (totalSeats === 1) {
+    seatWord = "seat";
+  }
+  return `${rows} ${rowWord} × ${seatsPerRow} seats/row = ${totalSeats} ${seatWord}`;
+}
 
 export interface AddCabinDialogProps {
   open: boolean;
@@ -29,15 +64,32 @@ export function AddCabinDialog({
   onSaved,
 }: AddCabinDialogProps) {
   const { toast } = useToast();
-  const [name, setName] = useState<CabinType>(unusedCabinTypes[0] ?? "Business");
+  const formRef = useRef<HTMLFormElement>(null);
+  const [name, setName] = useState<CabinType>(
+    unusedCabinTypes[0] ?? "Business",
+  );
   const [price, setPrice] = useState("550");
   const [firstRow, setFirstRow] = useState("1");
   const [lastRow, setLastRow] = useState("4");
   const [layout, setLayout] = useState("AB-CD");
   const [freeBags, setFreeBags] = useState("2");
-  const [bagWeight, setBagWeight] = useState(String(Math.min(23, maxBagWeight)));
+  const [bagWeight, setBagWeight] = useState(
+    String(Math.min(23, maxBagWeight)),
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const clearFieldError = (field: string) => {
+    setErrors((prev) => {
+      if (!prev[field]) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (open && unusedCabinTypes[0]) {
@@ -79,10 +131,12 @@ export function AddCabinDialog({
 
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
+      focusFirstInvalidField(formRef.current);
       return;
     }
 
     setErrors({});
+    setSubmitError(null);
     setSubmitting(true);
     try {
       await addFlightCabin(flightId, {
@@ -94,15 +148,15 @@ export function AddCabinDialog({
         freeBagCount: bags,
         freeBagWeight: weight,
       });
-      toast(`${name} cabin added.`);
+      toast(`${name} cabin added`);
       onOpenChange(false);
       onSaved();
     } catch (err) {
+      let message = "Could not add cabin.";
       if (err instanceof ApiError) {
-        toast(err.message);
-      } else {
-        toast("Could not add cabin.");
+        message = err.message;
       }
+      setSubmitError(message);
     } finally {
       setSubmitting(false);
     }
@@ -113,6 +167,8 @@ export function AddCabinDialog({
     submitStatus = "pending";
   }
 
+  const computedSeatSummary = formatComputedSeats(firstRow, lastRow, layout);
+
   return (
     <Dialog
       open={open}
@@ -120,12 +176,19 @@ export function AddCabinDialog({
       label="Add Cabin"
       title="Add Cabin to Flight"
       lightDismiss={!submitting}
+      dismissDisabled={submitting}
     >
       <form
+        ref={formRef}
         className="role-form-stack"
         noValidate
         onSubmit={(e) => void handleSubmit(e)}
       >
+        {submitError && (
+          <div className="role-dialog-error" role="alert">
+            {submitError}
+          </div>
+        )}
         <div className="role-form-grid-2">
           <DropdownSelect
             label="Cabin class"
@@ -139,7 +202,10 @@ export function AddCabinDialog({
             min={1}
             label="Price per seat (USD)"
             value={price}
-            onChange={(e) => setPrice(e.target.value)}
+            onChange={(e) => {
+              setPrice(e.target.value);
+              clearFieldError("price");
+            }}
             error={errors.price}
             disableNativeValidation
           />
@@ -150,7 +216,11 @@ export function AddCabinDialog({
             min={1}
             label="First row"
             value={firstRow}
-            onChange={(e) => setFirstRow(e.target.value)}
+            onChange={(e) => {
+              setFirstRow(e.target.value);
+              clearFieldError("firstRow");
+              clearFieldError("lastRow");
+            }}
             error={errors.firstRow}
             disableNativeValidation
           />
@@ -159,25 +229,39 @@ export function AddCabinDialog({
             min={1}
             label="Last row"
             value={lastRow}
-            onChange={(e) => setLastRow(e.target.value)}
+            onChange={(e) => {
+              setLastRow(e.target.value);
+              clearFieldError("lastRow");
+            }}
             error={errors.lastRow}
             disableNativeValidation
           />
           <Input
             label="Seat layout"
             value={layout}
-            onChange={(e) => setLayout(e.target.value.toUpperCase())}
+            onChange={(e) => {
+              setLayout(e.target.value.toUpperCase());
+              clearFieldError("layout");
+            }}
             error={errors.layout}
             disableNativeValidation
           />
         </div>
+        {computedSeatSummary && (
+          <p className="role-cabin-summary">
+            Seat capacity: {computedSeatSummary}
+          </p>
+        )}
         <div className="role-form-grid-2">
           <Input
             type="number"
             min={0}
             label="Free bags"
             value={freeBags}
-            onChange={(e) => setFreeBags(e.target.value)}
+            onChange={(e) => {
+              setFreeBags(e.target.value);
+              clearFieldError("freeBags");
+            }}
             error={errors.freeBags}
             disableNativeValidation
           />
@@ -187,7 +271,10 @@ export function AddCabinDialog({
             max={maxBagWeight}
             label="Max weight per bag (kg)"
             value={bagWeight}
-            onChange={(e) => setBagWeight(e.target.value)}
+            onChange={(e) => {
+              setBagWeight(e.target.value);
+              clearFieldError("bagWeight");
+            }}
             error={errors.bagWeight}
             disableNativeValidation
           />
@@ -229,11 +316,24 @@ export function EditCabinDialog({
   onSaved,
 }: EditCabinDialogProps) {
   const { toast } = useToast();
+  const formRef = useRef<HTMLFormElement>(null);
   const [price, setPrice] = useState("");
   const [firstRow, setFirstRow] = useState("");
   const [lastRow, setLastRow] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const clearFieldError = (field: string) => {
+    setErrors((prev) => {
+      if (!prev[field]) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!cabin) {
@@ -252,6 +352,7 @@ export function EditCabinDialog({
         setLastRow("");
       }
       setErrors({});
+      setSubmitError(null);
     });
   }, [cabin]);
 
@@ -280,10 +381,12 @@ export function EditCabinDialog({
 
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
+      focusFirstInvalidField(formRef.current);
       return;
     }
 
     setErrors({});
+    setSubmitError(null);
     setSubmitting(true);
     try {
       if (firstRow.trim() && lastRow.trim()) {
@@ -297,15 +400,15 @@ export function EditCabinDialog({
           seatPrice: priceCents,
         });
       }
-      toast(`${cabin.name} cabin updated.`);
+      toast(`${cabin.name} cabin updated`);
       onClose();
       onSaved();
     } catch (err) {
+      let message = "Could not update cabin.";
       if (err instanceof ApiError) {
-        toast(err.message);
-      } else {
-        toast("Could not update cabin.");
+        message = err.message;
       }
+      setSubmitError(message);
     } finally {
       setSubmitting(false);
     }
@@ -314,6 +417,21 @@ export function EditCabinDialog({
   let submitStatus: "pending" | "idle" = "idle";
   if (submitting) {
     submitStatus = "pending";
+  }
+
+  let occupiedSeats = 0;
+  let cabinLayoutLabel = "—";
+  let computedEditSummary: string | null = null;
+  if (cabin) {
+    occupiedSeats = Math.max(0, cabin.seatCount - cabin.availableSeats);
+    if (cabin.layout) {
+      cabinLayoutLabel = cabin.layout;
+      computedEditSummary = formatComputedSeats(
+        firstRow,
+        lastRow,
+        cabin.layout,
+      );
+    }
   }
 
   return (
@@ -327,23 +445,40 @@ export function EditCabinDialog({
       label="Edit Cabin"
       title={`Edit ${cabin?.name ?? ""} Cabin`}
       lightDismiss={!submitting}
+      dismissDisabled={submitting}
     >
       <form
+        ref={formRef}
         className="role-form-stack"
         noValidate
         onSubmit={(e) => void handleSubmit(e)}
       >
+        {submitError && (
+          <div className="role-dialog-error" role="alert">
+            {submitError}
+          </div>
+        )}
         <p className="m-0 text-xs text-text-secondary">
           Price changes apply only to future bookings. Rows with held or booked
           seats cannot be removed.
         </p>
+        {cabin && (
+          <div className="role-tier-preview">
+            <strong>Layout:</strong> {cabinLayoutLabel} ·{" "}
+            <strong>Booked / held floor:</strong> {occupiedSeats} of{" "}
+            {cabin.seatCount} seats (minimum {occupiedSeats} seats required)
+          </div>
+        )}
         <Input
           type="number"
           step="0.01"
           min={1}
           label="Price per seat (USD)"
           value={price}
-          onChange={(e) => setPrice(e.target.value)}
+          onChange={(e) => {
+            setPrice(e.target.value);
+            clearFieldError("price");
+          }}
           error={errors.price}
           disableNativeValidation
         />
@@ -353,7 +488,11 @@ export function EditCabinDialog({
             min={1}
             label="First row"
             value={firstRow}
-            onChange={(e) => setFirstRow(e.target.value)}
+            onChange={(e) => {
+              setFirstRow(e.target.value);
+              clearFieldError("firstRow");
+              clearFieldError("lastRow");
+            }}
             error={errors.firstRow}
             disableNativeValidation
           />
@@ -362,11 +501,19 @@ export function EditCabinDialog({
             min={1}
             label="Last row"
             value={lastRow}
-            onChange={(e) => setLastRow(e.target.value)}
+            onChange={(e) => {
+              setLastRow(e.target.value);
+              clearFieldError("lastRow");
+            }}
             error={errors.lastRow}
             disableNativeValidation
           />
         </div>
+        {computedEditSummary && (
+          <p className="role-cabin-summary">
+            Projected capacity: {computedEditSummary}
+          </p>
+        )}
         <div className="role-actions-row pt-2">
           <Button
             type="button"

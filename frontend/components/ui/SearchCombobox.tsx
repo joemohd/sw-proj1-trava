@@ -217,6 +217,14 @@ export function SearchCombobox({
     }
   };
 
+  useEffect(() => {
+    if (!open || activeIndex < 0) {
+      return;
+    }
+    const activeEl = document.getElementById(`${listboxId}-opt-${activeIndex}`);
+    activeEl?.scrollIntoView({ block: "nearest" });
+  }, [open, activeIndex, listboxId]);
+
   let activeOptionId: string | undefined;
   if (activeIndex >= 0 && displayedSuggestions[activeIndex]) {
     activeOptionId = `${listboxId}-opt-${activeIndex}`;
@@ -276,17 +284,17 @@ export function SearchCombobox({
               {item.group}
             </div>
           )}
-          <button
+          <div
             id={`${listboxId}-opt-${index}`}
-            type="button"
             role="option"
+            tabIndex={-1}
             aria-selected={isActive}
             className={cn("combobox-option", isActive && "is-active")}
             onMouseEnter={() => setActiveIndex(index)}
             onMouseDown={(e) => {
               e.preventDefault();
-              handleSelect(item);
             }}
+            onClick={() => handleSelect(item)}
           >
             {item.code && (
               <span className="combobox-code">{item.code}</span>
@@ -301,7 +309,7 @@ export function SearchCombobox({
                 </span>
               )}
             </span>
-          </button>
+          </div>
         </div>
       );
     });
@@ -318,7 +326,7 @@ export function SearchCombobox({
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={open}
-          aria-controls={listboxId}
+          aria-controls={open ? listboxId : undefined}
           aria-activedescendant={activeOptionId}
           aria-invalid={ariaInvalid}
           aria-describedby={ariaDescribedBy}
@@ -350,6 +358,12 @@ export function SearchCombobox({
           className={cn("input combobox-input", error && "is-invalid", className)}
         />
       </FormField>
+
+      <div className="visually-hidden" role="status" aria-live="polite">
+        {open && loading && displayedSuggestions.length === 0 && "Searching…"}
+        {open && !loading && hasLoaded && displayedSuggestions.length === 0 && "No matches found."}
+        {open && !loading && displayedSuggestions.length > 0 && `${displayedSuggestions.length} suggestions available.`}
+      </div>
 
       {open && (
         <div

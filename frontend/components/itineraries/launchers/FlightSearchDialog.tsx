@@ -1,12 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { PartyStepper } from "@/components/search/PartyPopover";
+import "@/components/search/trip-search.css";
 import {
   Button,
   ButtonLink,
   DatePicker,
   Dialog,
-  Input,
   SegmentedControl,
   Select,
   SkeletonLine,
@@ -15,6 +17,7 @@ import {
   CABIN_TYPES,
   getItineraryFlightSearch,
   listAllAirports,
+  MAX_PASSENGERS_PER_BOOKING,
   searchFlights,
   type AirportItem,
   type FlightSearchItem,
@@ -24,20 +27,24 @@ import {
   type SearchFlightsParams,
   type SearchFlightsResponse,
 } from "@/lib/api";
-import { formatCents, formatDuration, parseLocalTime } from "@/lib/format";
+import {
+  formatCents,
+  formatDuration,
+  parseDateOnlyUtc,
+  parseLocalTime,
+} from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
 import { buildQueryHref } from "@/lib/query";
 import { describeApiError, formatDayDate } from "../itinerary-helpers";
-import { parseWholeNumber } from "./HotelSearchDialog";
 
 interface FlightCriteria {
   origin: string;
   tripType: ItineraryTripType;
   outboundDate: string;
   returnDate: string;
-  adults: string;
-  children: string;
-  infants: string;
+  adults: number;
+  children: number;
+  infants: number;
   cabinClass: string;
 }
 
@@ -53,6 +60,29 @@ interface DestinationResult {
 
 const RESULTS_PER_LEG = 5;
 
+function todayLocalIso(now: Date = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function computeDayOffset(departureDate: string, arrivalDate: string): string | null {
+  if (!departureDate || !arrivalDate || arrivalDate <= departureDate) {
+    return null;
+  }
+  const depUtc = parseDateOnlyUtc(departureDate);
+  const arrUtc = parseDateOnlyUtc(arrivalDate);
+  if (!depUtc || !arrUtc) {
+    return null;
+  }
+  const diffDays = Math.round((arrUtc.getTime() - depUtc.getTime()) / 86_400_000);
+  if (diffDays > 0) {
+    return `+${diffDays}`;
+  }
+  return null;
+}
+
 function formatTravelerCount(count: number): string {
   let unit = "travelers";
   if (count === 1) {
@@ -61,30 +91,33 @@ function formatTravelerCount(count: number): string {
   return `${count} ${unit}`;
 }
 
-function validateCriteria(criteria: FlightCriteria): CriteriaErrors {
+function validateCriteria(criteria: FlightCriteria, today: string): CriteriaErrors {
   const errors: CriteriaErrors = {};
   if (!criteria.origin) {
     errors.origin = "Choose the airport you fly from.";
   }
   if (!criteria.outboundDate) {
     errors.outboundDate = "Choose a departure date.";
+  } else if (criteria.outboundDate < today) {
+    errors.outboundDate = "Departure date cannot be in the past.";
   }
   if (criteria.tripType === "round-trip") {
     if (!criteria.returnDate) {
       errors.returnDate = "Choose a return date.";
-    }
-    else if (criteria.outboundDate && criteria.returnDate < criteria.outboundDate) {
+    } else if (criteria.outboundDate && criteria.returnDate < criteria.outboundDate) {
       errors.returnDate = "The return date cannot be before the departure date.";
     }
   }
-  if (parseWholeNumber(criteria.adults, 1) === null) {
+  if (!Number.isInteger(criteria.adults) || criteria.adults < 1) {
     errors.adults = "At least 1 adult.";
   }
-  if (parseWholeNumber(criteria.children, 0) === null) {
+  if (!Number.isInteger(criteria.children) || criteria.children < 0) {
     errors.children = "Enter 0 or more.";
   }
-  if (parseWholeNumber(criteria.infants, 0) === null) {
+  if (!Number.isInteger(criteria.infants) || criteria.infants < 0) {
     errors.infants = "Enter 0 or more.";
+  } else if (criteria.infants > criteria.adults) {
+    errors.infants = "Each infant must travel with an adult.";
   }
   return errors;
 }
@@ -92,24 +125,35 @@ function validateCriteria(criteria: FlightCriteria): CriteriaErrors {
 interface FlightLegProps {
   title: string;
   flights: FlightSearchItem[];
+  totalCount?: number;
 }
 
-function FlightLeg({ title, flights }: FlightLegProps) {
+function FlightLeg({ title, flights, totalCount }: FlightLegProps) {
+  const visibleFlights = flights.slice(0, RESULTS_PER_LEG);
+  const effectiveTotal = Math.max(flights.length, totalCount ?? flights.length);
+  const isTruncated = effectiveTotal > visibleFlights.length;
+
   let content: ReactNode;
   if (flights.length === 0) {
     content = <p className="itn-empty-line">No flights on this date.</p>;
   } else {
     content = (
       <ul className="itn-flight-list">
-        {flights.slice(0, RESULTS_PER_LEG).map((flight) => {
+        {visibleFlights.map((flight) => {
           const departure = parseLocalTime(flight.departure.localTime);
           const arrival = parseLocalTime(flight.arrival.localTime);
+          const dayOffset = computeDayOffset(departure.date, arrival.date);
           return (
             <li key={flight.id} className="itn-flight-row">
               <div className="grid gap-1">
-                <span className="itn-flight-route">
-                  {flight.departure.iataCode} {departure.time} → {flight.arrival.iataCode} {arrival.time}
-                </span>
+                <Link
+                  href={ROUTES.flightDetails(flight.id)}
+                  className="itn-link itn-flight-route"
+                >
+                  {flight.departure.iataCode} {departure.time} → {flight.arrival.iataCode}{" "}
+                  {arrival.time}
+                  {dayOffset && <sup className="itn-flight-day-offset"> {dayOffset}</sup>}
+                </Link>
                 <span className="itn-entry-sub">
                   {flight.airline.name} {flight.number} ·{" "}
                   {formatDuration(flight.departure.timestamp, flight.arrival.timestamp)}
@@ -125,7 +169,14 @@ function FlightLeg({ title, flights }: FlightLegProps) {
 
   return (
     <div className="itn-block">
-      <h4 className="itn-block-title">{title}</h4>
+      <div className="itn-block-head">
+        <h4 className="itn-block-title">{title}</h4>
+        {isTruncated && (
+          <span className="itn-entry-sub tabular-val">
+            Showing {visibleFlights.length} of {effectiveTotal}
+          </span>
+        )}
+      </div>
       {content}
     </div>
   );
@@ -144,14 +195,15 @@ export interface FlightSearchDialogProps {
 }
 
 export function FlightSearchDialog({ open, onOpenChange, itinerary }: FlightSearchDialogProps) {
+  const [today] = useState(todayLocalIso);
   const [criteria, setCriteria] = useState<FlightCriteria>(() => ({
     origin: "",
     tripType: "round-trip",
     outboundDate: itinerary.startDate,
     returnDate: itinerary.endDate ?? itinerary.startDate,
-    adults: "1",
-    children: "0",
-    infants: "0",
+    adults: 1,
+    children: 0,
+    infants: 0,
     cabinClass: "",
   }));
   const [errors, setErrors] = useState<CriteriaErrors>({});
@@ -230,7 +282,7 @@ export function FlightSearchDialog({ open, onOpenChange, itinerary }: FlightSear
     if (pending) {
       return;
     }
-    const nextErrors = validateCriteria(criteria);
+    const nextErrors = validateCriteria(criteria, today);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       return;
@@ -248,9 +300,9 @@ export function FlightSearchDialog({ open, onOpenChange, itinerary }: FlightSear
         tripType: criteria.tripType,
         outboundDate: criteria.outboundDate,
         returnDate,
-        adults: Number(criteria.adults),
-        children: Number(criteria.children),
-        infants: Number(criteria.infants),
+        adults: criteria.adults,
+        children: criteria.children,
+        infants: criteria.infants,
         cabinClass: criteria.cabinClass || undefined,
       });
 
@@ -303,6 +355,7 @@ export function FlightSearchDialog({ open, onOpenChange, itinerary }: FlightSear
       children: result.passengers.children || undefined,
       infants: result.passengers.infants || undefined,
       cabin: result.cabinClass ?? undefined,
+      fromItinerary: itinerary.id,
     });
   };
 
@@ -365,7 +418,8 @@ export function FlightSearchDialog({ open, onOpenChange, itinerary }: FlightSear
           {formatTravelerCount(
             result.passengers.adults + result.passengers.children + result.passengers.infants,
           )}
-          . Times are local to each airport.
+          . Times are local to each airport. Select a flight to inspect fares, or open the full
+          search to compare all options.
         </p>
         {destinations.map((destination) => {
           let destinationBody: ReactNode = null;
@@ -381,9 +435,17 @@ export function FlightSearchDialog({ open, onOpenChange, itinerary }: FlightSear
                 {destination.response.message && (
                   <p className="itn-dialog-copy">{destination.response.message}</p>
                 )}
-                <FlightLeg title="Outbound" flights={destination.response.outbound.items} />
+                <FlightLeg
+                  title="Outbound"
+                  flights={destination.response.outbound.items}
+                  totalCount={destination.response.outbound.total}
+                />
                 {destination.response.return && (
-                  <FlightLeg title="Return" flights={destination.response.return.items} />
+                  <FlightLeg
+                    title="Return"
+                    flights={destination.response.return.items}
+                    totalCount={destination.response.return.total}
+                  />
                 )}
               </>
             );
@@ -406,7 +468,7 @@ export function FlightSearchDialog({ open, onOpenChange, itinerary }: FlightSear
   } else {
     let destinationHint = "Add a day first: flights go to the city of your first day.";
     if (itinerary.days.length > 0) {
-      destinationHint = `Flights go to ${itinerary.days[0].city.name}, the city of your first day.`;
+      destinationHint = `Flights go to ${itinerary.days[0].city.name}, the city of your first day. After booking, you can link the reservation back to a day in this plan.`;
     }
 
     let airportsContent: ReactNode;
@@ -456,6 +518,12 @@ export function FlightSearchDialog({ open, onOpenChange, itinerary }: FlightSear
       );
     }
 
+    const partyError = errors.adults ?? errors.children ?? errors.infants;
+    let returnDateMin = today;
+    if (criteria.outboundDate && criteria.outboundDate > today) {
+      returnDateMin = criteria.outboundDate;
+    }
+
     bodyContent = (
       <form id={formId} className="itn-dialog-form" onSubmit={handleSubmit} noValidate>
         <p className="itn-dialog-copy">{destinationHint}</p>
@@ -477,6 +545,7 @@ export function FlightSearchDialog({ open, onOpenChange, itinerary }: FlightSear
             label="Departure"
             value={criteria.outboundDate}
             onChange={(outboundDate) => update({ outboundDate })}
+            min={today}
             error={errors.outboundDate}
             disabled={pending}
             clearable={false}
@@ -486,7 +555,7 @@ export function FlightSearchDialog({ open, onOpenChange, itinerary }: FlightSear
               label="Return"
               value={criteria.returnDate}
               onChange={(returnDate) => update({ returnDate })}
-              min={criteria.outboundDate || undefined}
+              min={returnDateMin}
               error={errors.returnDate}
               disabled={pending}
               clearable={false}
@@ -495,37 +564,51 @@ export function FlightSearchDialog({ open, onOpenChange, itinerary }: FlightSear
           )}
         </div>
 
-        <div className="itn-form-grid itn-form-grid-3">
-          <Input
+        <div className="itn-inline-form" role="group" aria-label="Travelers">
+          <PartyStepper
             label="Adults"
-            inputMode="numeric"
-            value={criteria.adults}
-            onChange={(event) => update({ adults: event.target.value })}
             hint="12 and over"
-            error={errors.adults}
-            disabled={pending}
-            disableNativeValidation
+            value={criteria.adults}
+            min={Math.max(1, criteria.infants)}
+            max={MAX_PASSENGERS_PER_BOOKING - criteria.children - criteria.infants}
+            onChange={(adults) => {
+              if (!pending) {
+                update({ adults });
+              }
+            }}
           />
-          <Input
+          <PartyStepper
             label="Children"
-            inputMode="numeric"
-            value={criteria.children}
-            onChange={(event) => update({ children: event.target.value })}
             hint="2 to 11"
-            error={errors.children}
-            disabled={pending}
-            disableNativeValidation
+            value={criteria.children}
+            min={0}
+            max={MAX_PASSENGERS_PER_BOOKING - criteria.adults - criteria.infants}
+            onChange={(children) => {
+              if (!pending) {
+                update({ children });
+              }
+            }}
           />
-          <Input
+          <PartyStepper
             label="Infants"
-            inputMode="numeric"
+            hint="Under 2 · up to 1 per adult"
             value={criteria.infants}
-            onChange={(event) => update({ infants: event.target.value })}
-            hint="Under 2"
-            error={errors.infants}
-            disabled={pending}
-            disableNativeValidation
+            min={0}
+            max={Math.min(
+              criteria.adults,
+              MAX_PASSENGERS_PER_BOOKING - criteria.adults - criteria.children,
+            )}
+            onChange={(infants) => {
+              if (!pending) {
+                update({ infants });
+              }
+            }}
           />
+          {partyError && (
+            <p className="itn-form-error" role="alert">
+              {partyError}
+            </p>
+          )}
         </div>
 
         <Select

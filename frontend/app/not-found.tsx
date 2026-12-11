@@ -5,8 +5,8 @@ export default function NotFound() {
   return (
     <StatusPageShell
       label="Page not found"
-      title="This page is not ready yet"
-      description="The page you are looking for could not be found or is not available yet. Return to where you were to continue exploring Trava."
+      title="We couldn't find that page"
+      description="The link may be outdated, or the page may have moved."
       actions={
         <>
           <BackButton fallbackHref={ROUTES.home} variant="primary">

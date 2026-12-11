@@ -4,6 +4,7 @@ import "@/styles/role-workspace.css";
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -19,13 +20,16 @@ import {
 import { validateIataCode } from "@/lib/providers";
 import {
   ErrorPanel,
+  focusFirstInvalidField,
   ImageUploader,
+  ProviderDeactivatedBanner,
   RolePageHeader,
   StatusBadge,
 } from "../shared";
 
 export function AirlineProfileView() {
   const { toast } = useToast();
+  const formRef = useRef<HTMLFormElement>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [airline, setAirline] = useState<MyAirlineProfile | null>(null);
@@ -34,7 +38,19 @@ export function AirlineProfileView() {
   const [iataCode, setIataCode] = useState("");
   const [logoUrls, setLogoUrls] = useState<string[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const clearFieldError = (field: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   const loadAirline = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -101,10 +117,12 @@ export function AirlineProfileView() {
 
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs);
+      focusFirstInvalidField(formRef.current);
       return;
     }
 
     setFieldErrors({});
+    setSubmitError(null);
     setSaving(true);
     try {
       const updated = await updateAirlineProfile(airline.id, {
@@ -118,13 +136,13 @@ export function AirlineProfileView() {
         }
         return prev;
       });
-      toast("Airline profile updated.");
+      toast("Airline profile updated");
     } catch (err) {
+      let message = "Could not update airline profile.";
       if (err instanceof ApiError) {
-        toast(err.message);
-      } else {
-        toast("Could not update airline profile.");
+        message = err.message;
       }
+      setSubmitError(message);
     } finally {
       setSaving(false);
     }
@@ -137,8 +155,17 @@ export function AirlineProfileView() {
     >
       {() => {
         let statusBadge: ReactNode = null;
+        let deactivatedBanner: ReactNode = null;
         if (airline) {
           statusBadge = <StatusBadge status={airline.status} />;
+          if (airline.status === "deactivated") {
+            deactivatedBanner = (
+              <ProviderDeactivatedBanner
+                provider="airline"
+                providerName={airline.name}
+              />
+            );
+          }
         }
 
         let saveButtonStatus: "pending" | "idle" = "idle";
@@ -156,16 +183,25 @@ export function AirlineProfileView() {
         } else {
           workspaceContent = (
             <form
+              ref={formRef}
               className="role-panel role-form-stack"
               noValidate
               onSubmit={(e) => void handleSave(e)}
             >
+              {submitError && (
+                <div className="role-dialog-error" role="alert">
+                  {submitError}
+                </div>
+              )}
               <div className="role-form-grid-2">
                 <Input
                   label="Airline name"
                   required
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    clearFieldError("name");
+                  }}
                   error={fieldErrors.name}
                   disableNativeValidation
                 />
@@ -173,7 +209,10 @@ export function AirlineProfileView() {
                   label="IATA / Airline code"
                   required
                   value={iataCode}
-                  onChange={(e) => setIataCode(e.target.value.toUpperCase())}
+                  onChange={(e) => {
+                    setIataCode(e.target.value.toUpperCase());
+                    clearFieldError("iataCode");
+                  }}
                   error={fieldErrors.iataCode}
                   disableNativeValidation
                 />
@@ -183,7 +222,10 @@ export function AirlineProfileView() {
                 label="Airline logo"
                 hint="1 logo per airline · JPG or PNG up to 5 MB."
                 urls={logoUrls}
-                onChange={setLogoUrls}
+                onChange={(nextUrls) => {
+                  setLogoUrls(nextUrls);
+                  clearFieldError("logoUrl");
+                }}
                 maxImages={1}
                 containPreview
                 error={fieldErrors.logoUrl}
@@ -211,6 +253,7 @@ export function AirlineProfileView() {
               title="Airline Profile"
               subtitle="Update your carrier name, IATA code, and official logo displayed across flight search and bookings."
               statusBadge={statusBadge}
+              banner={deactivatedBanner}
             />
 
             <div className="role-workspace">

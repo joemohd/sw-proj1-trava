@@ -9,7 +9,7 @@ export interface AuthorBylineProps {
 export function AuthorByline({ author }: AuthorBylineProps) {
   if (author.id) {
     return (
-      <Link href={ROUTES.author(author.id)} className="journal-author-link">
+      <Link href={ROUTES.author(author.id, "journal")} className="journal-author-link">
         {author.name}
       </Link>
     );

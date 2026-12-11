@@ -855,3 +855,7 @@ Date: 2026-12-11 | Student: joemohd | Tool: Codex | Requirements: HTL-21, PAY-03
 Prompt: “Okay work on all issues to fix them. Remember to not break the UI.”
 Used to implement the findings in the user-flow analysis, keeping Trava’s existing component library and visual system.
 ================================================
+Date: 2026-12-11 | Student: joemohd | Tool: Codex | Requirements: GEN-07, GEN-10, FLT-06, FLT-29
+Prompt: Verify and finish audit findings MED-20–MED-30 and LOW-01–LOW-14, run final typechecks, lint and build, and do not use the browser.
+Used to complete remaining usability fixes, including readable audit targets, moderation context links, and the flight cancellation impact count.
+================================================

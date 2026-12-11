@@ -1,6 +1,13 @@
 "use client";
 
-import { useId, useState, type ChangeEvent, type ReactNode } from "react";
+import {
+  useId,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type ReactNode,
+} from "react";
+import { ConfirmActionDialog } from "@/components/dashboard/shared/ConfirmActionDialog";
 import { FieldError, FormField, Spinner, useToast } from "@/components/ui";
 import {
   ALLOWED_IMAGE_MIME_TYPES,
@@ -62,6 +69,8 @@ export function ImagePicker(props: ImagePickerProps) {
   const [deletingIds, setDeletingIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  const [confirmDeleteImage, setConfirmDeleteImage] = useState<PostImage | null>(null);
+  const [dragOver, setDragOver] = useState(false);
 
   let currentCount: number;
   if (props.mode === "create") {
@@ -73,14 +82,10 @@ export function ImagePicker(props: ImagePickerProps) {
   const atCap = currentCount >= POST_MAX_IMAGES;
   const pickerDisabled = disabled || atCap;
 
-  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const fileList = event.target.files;
-    if (!fileList || fileList.length === 0) {
+  const processFiles = async (selected: File[]) => {
+    if (selected.length === 0) {
       return;
     }
-
-    const selected = Array.from(fileList);
-    event.target.value = "";
 
     const errors: string[] = [];
     const accepted: File[] = [];
@@ -144,6 +149,48 @@ export function ImagePicker(props: ImagePickerProps) {
     setInlineErrors(uploadErrors);
   };
 
+  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const fileList = event.target.files;
+    if (!fileList || fileList.length === 0) {
+      return;
+    }
+
+    const selected = Array.from(fileList);
+    event.target.value = "";
+    await processFiles(selected);
+  };
+
+  const handleDragOver = (event: DragEvent<HTMLLabelElement>) => {
+    event.preventDefault();
+    if (pickerDisabled) {
+      return;
+    }
+    event.dataTransfer.dropEffect = "copy";
+    if (!dragOver) {
+      setDragOver(true);
+    }
+  };
+
+  const handleDragLeave = (event: DragEvent<HTMLLabelElement>) => {
+    const related = event.relatedTarget;
+    if (related instanceof Node && event.currentTarget.contains(related)) {
+      return;
+    }
+    setDragOver(false);
+  };
+
+  const handleDrop = (event: DragEvent<HTMLLabelElement>) => {
+    event.preventDefault();
+    setDragOver(false);
+    if (pickerDisabled) {
+      return;
+    }
+    const dropped = Array.from(event.dataTransfer.files);
+    if (dropped.length > 0) {
+      void processFiles(dropped);
+    }
+  };
+
   const handleDeleteExisting = async (image: PostImage) => {
     if (props.mode !== "edit" || disabled || deletingIds.has(image.id)) {
       return;
@@ -189,8 +236,10 @@ export function ImagePicker(props: ImagePickerProps) {
   let uploadLabel: string;
   if (atCap) {
     uploadLabel = "Photo limit reached";
+  } else if (dragOver) {
+    uploadLabel = "Drop photos to attach";
   } else {
-    uploadLabel = "Choose photos to attach";
+    uploadLabel = "Choose or drop photos to attach";
   }
 
   let uploadSub: string;
@@ -203,7 +252,6 @@ export function ImagePicker(props: ImagePickerProps) {
   return (
     <FormField
       label="Photos"
-      htmlFor={inputId}
       hint={hint}
       hintId={hintId}
       counter={{ current: currentCount, max: POST_MAX_IMAGES }}
@@ -214,7 +262,11 @@ export function ImagePicker(props: ImagePickerProps) {
           className={cn(
             "je-upload-trigger",
             pickerDisabled && "is-disabled",
+            dragOver && !pickerDisabled && "is-drag-over",
           )}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
         >
           <input
             id={inputId}
@@ -277,7 +329,7 @@ export function ImagePicker(props: ImagePickerProps) {
                       className="je-thumb-remove"
                       disabled={disabled}
                       aria-label={`Remove photo ${index + 1}`}
-                      onClick={() => void handleDeleteExisting(image)}
+                      onClick={() => setConfirmDeleteImage(image)}
                     >
                       ✕
                     </button>
@@ -323,6 +375,26 @@ export function ImagePicker(props: ImagePickerProps) {
           </div>
         )}
       </div>
+
+      <ConfirmActionDialog
+        open={confirmDeleteImage !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setConfirmDeleteImage(null);
+          }
+        }}
+        label="Remove Photo"
+        title="Remove this photo from the post?"
+        description="This permanently deletes the photo from the post and cannot be undone."
+        confirmLabel="Remove photo"
+        destructive
+        onConfirm={async () => {
+          if (confirmDeleteImage) {
+            await handleDeleteExisting(confirmDeleteImage);
+            setConfirmDeleteImage(null);
+          }
+        }}
+      />
     </FormField>
   );
 }

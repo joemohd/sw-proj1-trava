@@ -436,7 +436,7 @@
   }
 
   .fb-seatmap {
-    --seat: clamp(2rem, 8.5vw, 2.75rem);
+    --seat: 2.75rem;
     --seat-gap: clamp(0.25rem, 1vw, 0.375rem);
     padding: var(--space-4) var(--space-2);
     overflow-x: auto;

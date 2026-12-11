@@ -110,7 +110,7 @@ export function AuthenticatedShell({
       await logout();
       setAuthCacheSnapshot(null);
       setSession(null);
-      toast("You have been signed out.");
+      toast("You have been signed out");
       router.replace(ROUTES.login);
     } catch {
       toast("Could not sign out. Please try again.");
@@ -123,6 +123,7 @@ export function AuthenticatedShell({
     if (denied) {
       fallbackContent = (
         <EmptyState
+          as="h1"
           title="This page isn’t available to your role"
           description="Return to your dashboard to continue in your workspace."
           action={<ButtonLink href={ROUTES.dashboard}>Go to dashboard</ButtonLink>}
@@ -131,6 +132,7 @@ export function AuthenticatedShell({
     } else if (result === "unavailable") {
       fallbackContent = (
         <EmptyState
+          as="h1"
           title="We couldn’t check your session"
           description="Your destination is unchanged. Try again when your connection is available."
           action={<Button onClick={() => retry((value) => value + 1)}>Try again</Button>}
@@ -170,7 +172,7 @@ export function AuthenticatedShell({
       <Navbar
         brandHref={ROUTES.dashboard}
         links={getNavLinksForRole(user.role, pathname)}
-        user={user}
+        user={{ username: user.username, role: user.role, profileHref: ROUTES.profile }}
         authReady
         signingOut={signingOut}
         onSignOut={handleSignOut}

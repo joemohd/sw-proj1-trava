@@ -105,6 +105,9 @@ export function LoginForm() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting) {
+      return;
+    }
     const payload: LoginDraft = {
       emailAddress: emailAddress.trim(),
       password,
@@ -125,13 +128,14 @@ export function LoginForm() {
 
     try {
       const { user } = await login(payload);
-      toast(`Welcome back, ${user.fullName.split(" ")[0]}.`);
+      toast(`Welcome back, ${user.fullName.split(" ")[0]}`);
       router.replace(nextPath);
       router.refresh();
     } catch (caught) {
       const failure = describeLoginError(caught);
       if (failure.mustChangePassword) {
         setNeedsNewPassword(true);
+        window.requestAnimationFrame(() => newPasswordRef.current?.focus());
       }
       setBanner({ tone: failure.tone, messages: failure.messages });
     } finally {
@@ -141,9 +145,11 @@ export function LoginForm() {
 
   let passwordLabel = "Password";
   let submitLabel = "Sign in";
+  let pendingLabel = "Signing in…";
   if (needsNewPassword) {
     passwordLabel = "Temporary password";
     submitLabel = "Save new password & sign in";
+    pendingLabel = "Saving password…";
   }
 
   let submitStatus: "pending" | "idle" = "idle";
@@ -172,7 +178,11 @@ export function LoginForm() {
           value={emailAddress}
           error={fieldErrors.emailAddress}
           required
-          onBlur={() => validateSingleField("emailAddress")}
+          onBlur={() => {
+            if (emailAddress.trim()) {
+              validateSingleField("emailAddress");
+            }
+          }}
           onChange={(e) => {
             setEmailAddress(e.target.value);
             clearFieldError("emailAddress");
@@ -186,7 +196,11 @@ export function LoginForm() {
           error={fieldErrors.password}
           autoComplete="current-password"
           required
-          onBlur={() => validateSingleField("password")}
+          onBlur={() => {
+            if (password) {
+              validateSingleField("password");
+            }
+          }}
           onChange={(val) => {
             setPassword(val);
             clearFieldError("password");
@@ -225,7 +239,7 @@ export function LoginForm() {
           variant="primary"
           fullWidth
           status={submitStatus}
-          pendingLabel="Signing in…"
+          pendingLabel={pendingLabel}
         >
           {submitLabel}
         </Button>

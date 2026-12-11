@@ -1,3 +1,5 @@
+"use client";
+
 import type { ReactNode } from "react";
 import { Eyebrow } from "@/components/ui";
 import type {
@@ -20,6 +22,58 @@ import {
   groupDaysByCity,
   transportCostsByDay,
 } from "./itinerary-helpers";
+import {
+  PhotoLightbox,
+  usePhotoLightbox,
+  type LightboxImage,
+} from "./PhotoLightbox";
+
+interface ActivityPhotoGalleryProps {
+  activity: ItineraryActivity;
+}
+
+function ActivityPhotoGallery({ activity }: ActivityPhotoGalleryProps) {
+  const lightbox = usePhotoLightbox();
+
+  const lightboxImages: LightboxImage[] = activity.images.map((image, index) => ({
+    id: image.id,
+    url: image.url,
+    alt: `${activity.name}, photo ${index + 1}`,
+  }));
+
+  return (
+    <>
+      <ul className="itn-thumbs" aria-label={`Photos of ${activity.name}`}>
+        {activity.images.map((image, index) => (
+          <li key={image.id} className="itn-thumb">
+            <button
+              type="button"
+              className="itn-thumb-btn"
+              onClick={(event) => lightbox.openAt(index, event.currentTarget)}
+              aria-label={`View photo ${index + 1} of ${activity.images.length} for ${activity.name} full size`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- external Cloudinary URLs are not allowlisted in next.config.ts */}
+              <img
+                src={image.url}
+                alt={`${activity.name}, photo ${index + 1}`}
+                className="itn-thumb-img"
+                loading="lazy"
+                decoding="async"
+              />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <PhotoLightbox
+        images={lightboxImages}
+        activeIndex={lightbox.activeIndex}
+        onClose={lightbox.close}
+        onSelectIndex={lightbox.setActiveIndex}
+        title={activity.name}
+      />
+    </>
+  );
+}
 
 export interface ActivityListProps {
   activities: ItineraryActivity[];
@@ -39,22 +93,7 @@ export function ActivityList({
         if (renderImages) {
           imagesContent = renderImages(activity);
         } else if (activity.images.length > 0) {
-          imagesContent = (
-            <ul className="itn-thumbs" aria-label={`Photos of ${activity.name}`}>
-              {activity.images.map((image, index) => (
-                <li key={image.id} className="itn-thumb">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- external Cloudinary URLs are not allowlisted in next.config.ts */}
-                  <img
-                    src={image.url}
-                    alt={`${activity.name}, photo ${index + 1}`}
-                    className="itn-thumb-img"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </li>
-              ))}
-            </ul>
-          );
+          imagesContent = <ActivityPhotoGallery activity={activity} />;
         }
 
         return (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Button, Dialog, SkeletonLine } from "@/components/ui";
+import { Button, ButtonLink, Dialog, SkeletonLine } from "@/components/ui";
 import {
   ApiError,
   linkItineraryBooking,
@@ -12,6 +12,7 @@ import {
   type ItineraryDetail,
 } from "@/lib/api";
 import { formatCents } from "@/lib/format";
+import { ROUTES } from "@/lib/routes";
 import { describeApiError, formatDateWithYear, formatDayDate } from "../itinerary-helpers";
 
 interface BookingChoice {
@@ -29,18 +30,36 @@ function isLinkable(status: string): boolean {
 
 const MAX_PAGES = 10;
 
+function pageCountFor(total: number, pageSize: number): number {
+  const safeSize = Math.max(1, pageSize);
+  return Math.ceil(total / safeSize);
+}
+
 async function loadFlightBookings(signal: AbortSignal): Promise<FlightBookingItem[]> {
-  const items: FlightBookingItem[] = [];
-  for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const response = await listMyFlightBookings({ upcomingPage: page, pastPage: page }, { signal });
-    items.push(...response.upcoming.items, ...response.past.items);
-    const morePages = [response.upcoming, response.past].some(
-      (group) => group.page * group.pageSize < group.total,
-    );
-    if (!morePages) {
-      break;
+  const first = await listMyFlightBookings({ upcomingPage: 1, pastPage: 1 }, { signal });
+  const items: FlightBookingItem[] = [...first.upcoming.items, ...first.past.items];
+
+  const upcomingPages = pageCountFor(first.upcoming.total, first.upcoming.pageSize);
+  const pastPages = pageCountFor(first.past.total, first.past.pageSize);
+  const totalPages = Math.min(Math.max(upcomingPages, pastPages, 1), MAX_PAGES);
+
+  if (totalPages <= 1) {
+    return items;
+  }
+
+  const pageNumbers = Array.from({ length: totalPages - 1 }, (_, index) => index + 2);
+  const settled = await Promise.allSettled(
+    pageNumbers.map((page) =>
+      listMyFlightBookings({ upcomingPage: page, pastPage: page }, { signal }),
+    ),
+  );
+
+  for (const result of settled) {
+    if (result.status === "fulfilled") {
+      items.push(...result.value.upcoming.items, ...result.value.past.items);
     }
   }
+
   return items;
 }
 
@@ -198,10 +217,20 @@ export function LinkBookingDialog({ open, onOpenChange, itinerary, day, run }: L
     );
   } else if (available.length === 0) {
     bodyContent = (
-      <p className="itn-notice">
-        No confirmed bookings left to link. Bookings appear here once they are paid and
-        confirmed.
-      </p>
+      <div className="itn-choice-empty">
+        <p className="itn-notice">
+          No confirmed bookings left to link. Bookings appear here once they are paid and
+          confirmed.
+        </p>
+        <div className="itn-form-actions">
+          <ButtonLink href={ROUTES.flights} variant="secondary" size="sm">
+            Find flights
+          </ButtonLink>
+          <ButtonLink href={ROUTES.hotels} variant="secondary" size="sm">
+            Browse hotels
+          </ButtonLink>
+        </div>
+      </div>
     );
   } else {
     bodyContent = (
@@ -221,22 +250,24 @@ export function LinkBookingDialog({ open, onOpenChange, itinerary, day, run }: L
                 <span className="itn-entry-label">
                   {typeLabel} · {choice.title}
                 </span>
-                <span className="itn-entry-sub">
-                  {choice.detail}
-                  {choice.price && ` · ${choice.price}`}
-                </span>
+                <span className="itn-entry-sub">{choice.detail}</span>
               </div>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => void handleLink(choice)}
-                disabled={Boolean(linkingId)}
-                status={buttonStatus}
-                pendingLabel="Linking…"
-                aria-label={`Link ${choice.title} to day ${day.dayNumber}`}
-              >
-                Link
-              </Button>
+              <div className="itn-choice-side">
+                {choice.price && (
+                  <span className="itn-amount tabular-val">{choice.price}</span>
+                )}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void handleLink(choice)}
+                  disabled={Boolean(linkingId)}
+                  status={buttonStatus}
+                  pendingLabel="Linking…"
+                  aria-label={`Link ${choice.title} to day ${day.dayNumber}`}
+                >
+                  Link
+                </Button>
+              </div>
             </li>
           );
         })}

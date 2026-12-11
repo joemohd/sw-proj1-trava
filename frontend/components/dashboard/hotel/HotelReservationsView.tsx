@@ -2,12 +2,15 @@
 
 import "@/styles/role-workspace.css";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { cn } from "@/lib/cn";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
+  Button,
   DataTable,
   EmptyState,
   Pagination,
   SkeletonBlock,
+  Tag,
   type DataTableColumn,
 } from "@/components/ui";
 import {
@@ -16,6 +19,7 @@ import {
   getMyHotel,
   listHotelReservations,
   type ModeratorHotelReservation,
+  type MyHotelProfile,
 } from "@/lib/api";
 import { DESIGN_TOKENS } from "@/lib/design-tokens";
 import {
@@ -26,6 +30,7 @@ import {
 import {
   DropdownSelect,
   ErrorPanel,
+  ProviderDeactivatedBanner,
   readUrlQueryParams,
   RolePageHeader,
   StatusBadge,
@@ -33,10 +38,13 @@ import {
 } from "../shared";
 
 export function HotelReservationsView() {
+  const [hotel, setHotel] = useState<MyHotelProfile | null>(null);
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState("");
+  const [refFilter, setRefFilter] = useState("");
   const [hydrated, setHydrated] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reservations, setReservations] = useState<ModeratorHotelReservation[]>(
     [],
@@ -47,9 +55,11 @@ export function HotelReservationsView() {
     const params = readUrlQueryParams();
     const initialPage = Math.max(1, Number(params.get("page") ?? 1) || 1);
     const initialStatus = params.get("status") ?? "";
+    const initialRef = params.get("ref") ?? "";
     void Promise.resolve().then(() => {
       setPage(initialPage);
       setStatusFilter(initialStatus);
+      setRefFilter(initialRef);
       setHydrated(true);
     });
   }, []);
@@ -58,13 +68,74 @@ export function HotelReservationsView() {
     if (!hydrated) {
       return;
     }
-    syncUrlQueryParams({ page, status: statusFilter });
-  }, [hydrated, page, statusFilter]);
+    syncUrlQueryParams({ page, status: statusFilter, ref: refFilter });
+  }, [hydrated, page, statusFilter, refFilter]);
 
   const loadReservations = useCallback(
     async (signal?: AbortSignal) => {
       try {
         const myHotel = await getMyHotel({ signal });
+        if (signal?.aborted) {
+          return;
+        }
+        setHotel(myHotel);
+
+        const trimmedRef = refFilter.trim();
+        if (trimmedRef) {
+          const first = await listHotelReservations(
+            myHotel.id,
+            {
+              page: 1,
+              limit: DESIGN_TOKENS.DEFAULT_PAGE_SIZE,
+              status: statusFilter || undefined,
+            },
+            { signal },
+          );
+          if (signal?.aborted) {
+            return;
+          }
+          const allItems = [...first.items];
+          const totalPages = Math.min(first.totalPages, 50);
+          if (totalPages > 1) {
+            const pageNumbers = Array.from(
+              { length: totalPages - 1 },
+              (_, idx) => idx + 2,
+            );
+            const settled = await Promise.allSettled(
+              pageNumbers.map((pageNum) =>
+                listHotelReservations(
+                  myHotel.id,
+                  {
+                    page: pageNum,
+                    limit: DESIGN_TOKENS.DEFAULT_PAGE_SIZE,
+                    status: statusFilter || undefined,
+                  },
+                  { signal },
+                ),
+              ),
+            );
+            if (signal?.aborted) {
+              return;
+            }
+            for (const res of settled) {
+              if (res.status === "fulfilled") {
+                allItems.push(...res.value.items);
+              }
+            }
+          }
+          const needle = trimmedRef.replace(/^#/, "").toLowerCase();
+          const matched = allItems.filter((item) =>
+            item.id.toLowerCase().includes(needle),
+          );
+          const startIdx = (page - 1) * DESIGN_TOKENS.DEFAULT_PAGE_SIZE;
+          setReservations(
+            matched.slice(startIdx, startIdx + DESIGN_TOKENS.DEFAULT_PAGE_SIZE),
+          );
+          setTotal(matched.length);
+          setError(null);
+          return;
+        }
+
         const res = await listHotelReservations(
           myHotel.id,
           {
@@ -92,10 +163,11 @@ export function HotelReservationsView() {
       } finally {
         if (!signal?.aborted) {
           setLoading(false);
+          setUpdating(false);
         }
       }
     },
-    [page, statusFilter],
+    [page, statusFilter, refFilter],
   );
 
   useEffect(() => {
@@ -111,6 +183,13 @@ export function HotelReservationsView() {
     setLoading(true);
     setError(null);
     void loadReservations();
+  };
+
+  const resetFilters = () => {
+    setUpdating(true);
+    setStatusFilter("");
+    setRefFilter("");
+    setPage(1);
   };
 
   const columns: DataTableColumn<ModeratorHotelReservation>[] = [
@@ -177,6 +256,16 @@ export function HotelReservationsView() {
       mainLabel="Hotel reservations"
     >
       {() => {
+        let deactivatedBanner: ReactNode = null;
+        if (hotel?.status === "deactivated") {
+          deactivatedBanner = (
+            <ProviderDeactivatedBanner
+              provider="hotel"
+              providerName={hotel.name}
+            />
+          );
+        }
+
         let bodyContent: ReactNode;
         if (loading) {
           bodyContent = <SkeletonBlock className="role-skeleton-md" />;
@@ -190,17 +279,24 @@ export function HotelReservationsView() {
                 rows={reservations}
                 getRowKey={(r) => r.id}
                 ariaLabel="Hotel reservations table"
+                stackOnMobile
                 emptyState={
                   <EmptyState
                     title="No reservations found"
-                    description="Guest reservations matching this status will appear here."
+                    description="Guest reservations matching these filters will appear here."
+                    action={(statusFilter || refFilter) && (
+                      <Button variant="secondary" size="sm" onClick={resetFilters}>Reset filters</Button>
+                    )}
                   />
                 }
               />
               <Pagination
                 page={page}
                 totalItems={total}
-                onPageChange={setPage}
+                onPageChange={(nextPage) => {
+                  setUpdating(true);
+                  setPage(nextPage);
+                }}
                 ariaLabel="Reservations pagination"
               />
             </>
@@ -213,6 +309,7 @@ export function HotelReservationsView() {
               kicker="Hotel Operations · Reservations"
               title="Guest Reservations"
               subtitle="Inspect all guest reservations for your assigned hotel, filtered by booking status."
+              banner={deactivatedBanner}
             />
 
             <div className="role-workspace">
@@ -223,15 +320,40 @@ export function HotelReservationsView() {
                     options={BOOKING_STATUS_OPTIONS}
                     value={statusFilter}
                     onChange={(val) => {
-                      setLoading(true);
+                      setUpdating(true);
                       setStatusFilter(val);
                       setPage(1);
                     }}
                     fieldClassName="role-filter-field-sm"
                   />
+                  {refFilter && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Tag>
+                        Ref:{" "}
+                        <span className="code-mono">
+                          #{refFilter.slice(-8)}
+                        </span>
+                      </Tag>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setUpdating(true);
+                          setRefFilter("");
+                          setPage(1);
+                        }}
+                      >
+                        Clear reference
+                      </Button>
+                    </div>
+                  )}
                 </div>
 
-                {bodyContent}
+                {updating && <p role="status" className="role-updating-indicator">Updating…</p>}
+                <div aria-busy={updating} className={cn(updating && "role-table-updating")}>
+                  {bodyContent}
+                </div>
               </div>
             </div>
           </div>

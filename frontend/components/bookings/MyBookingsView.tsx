@@ -25,7 +25,7 @@ import {
 import {
   ApiError,
   getFlightETicketUrl,
-  listMyFlightBookings,
+  listAllMyFlightBookings,
   listMyHotelBookings,
   normalizeBookingStatus,
   type BookingStatus,
@@ -40,10 +40,11 @@ import {
   formatCents,
   formatDuration,
   formatShortDateUtc,
+  holdSecondsLeft,
   parseLocalTime,
   plural,
 } from "@/lib/format";
-import { formatTime, guestsLabel } from "@/lib/hotels/reservations";
+import { guestsLabel } from "@/lib/hotels/reservations";
 import { ROUTES } from "@/lib/routes";
 import { BookingsSkeleton } from "./BookingsSkeleton";
 
@@ -107,6 +108,25 @@ function parseTypeFilter(value: string | null): TypeFilter {
   return "all";
 }
 
+function dayOffsetLabel(
+  fromDate: string | undefined,
+  toDate: string | undefined,
+): string | undefined {
+  if (!fromDate || !toDate) {
+    return undefined;
+  }
+  const from = Date.parse(`${fromDate}T00:00:00Z`);
+  const to = Date.parse(`${toDate}T00:00:00Z`);
+  if (Number.isNaN(from) || Number.isNaN(to)) {
+    return undefined;
+  }
+  const diff = Math.round((to - from) / 86_400_000);
+  if (diff > 0) {
+    return `+${diff}`;
+  }
+  return undefined;
+}
+
 function loadErrorMessage(err: unknown): string {
   if (err instanceof ApiError && err.status < 500) {
     return err.messages[0] ?? "We couldn't load your bookings.";
@@ -118,12 +138,14 @@ interface FlightLedgerCardProps {
   booking: FlightBookingItem;
   status: BookingStatus;
   archived: boolean;
+  now: number;
 }
 
 function FlightLedgerCard({
   booking,
   status,
   archived,
+  now,
 }: FlightLedgerCardProps) {
   const outbound = booking.segments[0];
   const returnLeg = booking.segments[1];
@@ -131,6 +153,7 @@ function FlightLedgerCard({
   const pending = status === "Pending Payment";
   const confirmed = status === "Confirmed";
   const ticketIssued = hasIssuedFlightTicket(status);
+  const holdSeconds = holdSecondsLeft(booking.holdExpiresAt, now);
 
   let dep: ReturnType<typeof parseLocalTime> | null = null;
   let arr: ReturnType<typeof parseLocalTime> | null = null;
@@ -139,10 +162,7 @@ function FlightLedgerCard({
     arr = parseLocalTime(outbound.arrival.localTime);
   }
 
-  let dayOffset: string | undefined;
-  if (dep?.date && arr?.date && arr.date > dep.date) {
-    dayOffset = "+1";
-  }
+  const dayOffset = dayOffsetLabel(dep?.date, arr?.date);
 
   let routeHeading = "Flight booking";
   if (outbound) {
@@ -221,11 +241,11 @@ function FlightLedgerCard({
               <FlightRoute
                 departure={{
                   time: dep.time,
-                  label: `${outbound.departure.iataCode} · Local`,
+                  label: `${outbound.departure.iataCode} · ${outbound.departure.timeZone}`,
                 }}
                 arrival={{
                   time: arr.time,
-                  label: `${outbound.arrival.iataCode} · Local`,
+                  label: `${outbound.arrival.iataCode} · ${outbound.arrival.timeZone}`,
                   dayOffset,
                 }}
                 duration={formatDuration(
@@ -250,7 +270,7 @@ function FlightLedgerCard({
 
       <footer className="booking-card-footer">
         <div className="booking-card-actions">
-          {pending && (
+          {pending && holdSeconds !== null && holdSeconds > 0 && (
             <>
               <ButtonLink
                 href={ROUTES.paymentCheckout("flight", booking.id)}
@@ -259,12 +279,13 @@ function FlightLedgerCard({
               >
                 Complete payment
               </ButtonLink>
-              {booking.holdExpiresAt && (
-                <span className="booking-hold-note">
-                  Held until {formatTime(booking.holdExpiresAt)}
-                </span>
-              )}
+              <span className="booking-hold-note">
+                Held · {Math.ceil(holdSeconds / 60)} min left
+              </span>
             </>
+          )}
+          {pending && (holdSeconds === null || holdSeconds <= 0) && (
+            <Badge tone="error">Hold expired</Badge>
           )}
           {confirmed && (
             <a
@@ -291,17 +312,20 @@ interface HotelLedgerCardProps {
   reservation: HotelReservationSummary;
   status: BookingStatus;
   archived: boolean;
+  now: number;
 }
 
 function HotelLedgerCard({
   reservation,
   status,
   archived,
+  now,
 }: HotelLedgerCardProps) {
   const detailHref = ROUTES.hotelBooking(reservation.id);
   const hotelName = reservation.hotel?.name ?? "Hotel no longer listed";
   const pending = status === "Pending Payment";
   const booked = status === "Confirmed" || status === "Completed";
+  const holdSeconds = holdSecondsLeft(reservation.holdExpiresAt, now);
 
   let archivedAttr: string | undefined;
   if (archived) {
@@ -365,7 +389,7 @@ function HotelLedgerCard({
 
       <footer className="booking-card-footer">
         <div className="booking-card-actions">
-          {pending && (
+          {pending && holdSeconds !== null && holdSeconds > 0 && (
             <>
               <ButtonLink
                 href={ROUTES.hotelBookingPay(reservation.id)}
@@ -374,12 +398,13 @@ function HotelLedgerCard({
               >
                 Complete payment
               </ButtonLink>
-              {reservation.holdExpiresAt && (
-                <span className="booking-hold-note">
-                  Held until {formatTime(reservation.holdExpiresAt)}
-                </span>
-              )}
+              <span className="booking-hold-note">
+                Held · {Math.ceil(holdSeconds / 60)} min left
+              </span>
             </>
+          )}
+          {pending && (holdSeconds === null || holdSeconds <= 0) && (
+            <Badge tone="error">Hold expired</Badge>
           )}
         </div>
 
@@ -412,6 +437,7 @@ export function MyBookingsView({
   const [partialError, setPartialError] = useState<string | null>(null);
   const [activePage, setActivePage] = useState(1);
   const [oldPage, setOldPage] = useState(1);
+  const [now, setNow] = useState(() => Date.now());
 
   const loadAll = async () => {
     setLoading(true);
@@ -419,7 +445,7 @@ export function MyBookingsView({
     setPartialError(null);
 
     const [flightsRes, hotelsRes] = await Promise.allSettled([
-      listMyFlightBookings(undefined, { cache: "no-store" }),
+      listAllMyFlightBookings({ cache: "no-store" }),
       listMyHotelBookings({ cache: "no-store" }),
     ]);
 
@@ -459,7 +485,7 @@ export function MyBookingsView({
     let active = true;
 
     Promise.allSettled([
-      listMyFlightBookings(undefined, { cache: "no-store" }),
+      listAllMyFlightBookings({ cache: "no-store" }),
       listMyHotelBookings({ cache: "no-store" }),
     ]).then(([flightsRes, hotelsRes]) => {
       if (!active) {
@@ -601,6 +627,26 @@ export function MyBookingsView({
     };
   }, [flightsData, hotelsData, typeFilter]);
 
+  const hasActivePendingHold = useMemo(() => {
+    return activeBookings.some((entry) => {
+      if (entry.status !== "Pending Payment") {
+        return false;
+      }
+      const left = holdSecondsLeft(entry.item.holdExpiresAt, now);
+      return left !== null && left > 0;
+    });
+  }, [activeBookings, now]);
+
+  useEffect(() => {
+    if (!hasActivePendingHold) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [hasActivePendingHold]);
+
   const handleTypeChange = (next: TypeFilter) => {
     setTypeFilter(next);
     setActivePage(1);
@@ -651,6 +697,7 @@ export function MyBookingsView({
           booking={entry.item}
           status={entry.status}
           archived={archived}
+          now={now}
         />
       );
     } else {
@@ -659,6 +706,7 @@ export function MyBookingsView({
           reservation={entry.item}
           status={entry.status}
           archived={archived}
+          now={now}
         />
       );
     }
@@ -788,7 +836,6 @@ export function MyBookingsView({
           <button
             type="button"
             className="bookings-archive-toggle"
-            aria-pressed={showOldBookings}
             aria-expanded={showOldBookings}
             aria-controls="old-bookings-section"
             onClick={toggleOldBookings}

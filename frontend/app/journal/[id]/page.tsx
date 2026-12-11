@@ -131,7 +131,9 @@ async function PostDetailContent({ params }: JournalPostPageProps) {
   const postPath = ROUTES.journalPost(post.id);
 
   return (
-    <div className="app-container journal-article-shell">
+    <>
+      <div className="journal-reading-progress" aria-hidden="true" />
+      <div className="app-container journal-article-shell">
       <div className="journal-article-container">
         <Breadcrumbs
           items={[
@@ -214,14 +216,19 @@ async function PostDetailContent({ params }: JournalPostPageProps) {
             initialLiked={Boolean(post.liked)}
           />
           <div className="journal-engagement-actions">
-            <ShareLinkButton path={postPath} />
-            <ReportPostButton postId={post.id} currentPath={postPath} />
+            <ShareLinkButton path={postPath} title={post.title} />
+            <ReportPostButton
+              postId={post.id}
+              authorId={post.author.id}
+              currentPath={postPath}
+            />
           </div>
         </div>
 
         <CommentsSection postId={post.id} initialComments={post.comments} />
       </div>
     </div>
+    </>
   );
 }
 

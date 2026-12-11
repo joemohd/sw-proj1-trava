@@ -17,7 +17,7 @@ export default function GlobalError({ reset }: GlobalErrorProps) {
     <StatusPageShell
       label="Something went wrong"
       title="We could not load this page"
-      description="Something interrupted this page. Try loading it again, or return to the home page."
+      description="Try loading this page again, or go back to the previous page."
       actions={
         <>
           <Button variant="primary" onClick={reset}>

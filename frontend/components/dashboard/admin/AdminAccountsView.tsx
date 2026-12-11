@@ -1,7 +1,13 @@
 "use client";
 
 import "@/styles/role-workspace.css";
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Button,
@@ -17,12 +23,14 @@ import {
 import {
   ApiError,
   listAdminAccounts,
+  listAdminProviders,
   reactivateAccount,
   suspendAccount,
   type AccountStatus,
   type AdminAccount,
   type UserRole,
 } from "@/lib/api";
+import { cn } from "@/lib/cn";
 import { formatShortDate } from "@/lib/format";
 import {
   ConfirmActionDialog,
@@ -66,9 +74,13 @@ export function AdminAccountsView() {
   const [hydrated, setHydrated] = useState(false);
 
   const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [accounts, setAccounts] = useState<AdminAccount[]>([]);
   const [total, setTotal] = useState(0);
+  const [providerNames, setProviderNames] = useState<Map<string, string>>(
+    () => new Map(),
+  );
 
   const [createOpen, setCreateOpen] = useState(false);
   const [statusTarget, setStatusTarget] =
@@ -89,6 +101,58 @@ export function AdminAccountsView() {
       setStatusFilter(initialStatus);
       setHydrated(true);
     });
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const loadProviderMap = async () => {
+      try {
+        const firstPage = await listAdminProviders(
+          { page: 1 },
+          { signal: controller.signal },
+        );
+        if (controller.signal.aborted) {
+          return;
+        }
+        const allItems = [...firstPage.items];
+        const maxPages = Math.min(firstPage.totalPages, 50);
+        if (maxPages > 1) {
+          const pageNumbers = Array.from(
+            { length: maxPages - 1 },
+            (_, idx) => idx + 2,
+          );
+          const settled = await Promise.allSettled(
+            pageNumbers.map((pageNum) =>
+              listAdminProviders(
+                { page: pageNum },
+                { signal: controller.signal },
+              ),
+            ),
+          );
+          if (controller.signal.aborted) {
+            return;
+          }
+          for (const res of settled) {
+            if (res.status === "fulfilled") {
+              allItems.push(...res.value.items);
+            }
+          }
+        }
+        const map = new Map<string, string>();
+        for (const provider of allItems) {
+          let label = provider.name;
+          if (provider.iataCode) {
+            label = `${provider.name} (${provider.iataCode})`;
+          }
+          map.set(provider.id, label);
+        }
+        setProviderNames(map);
+      } catch {
+        // Provider names fall back to truncated ID if lookup fails
+      }
+    };
+    void loadProviderMap();
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {
@@ -133,6 +197,7 @@ export function AdminAccountsView() {
       } finally {
         if (!signal?.aborted) {
           setLoading(false);
+          setUpdating(false);
         }
       }
     },
@@ -154,11 +219,23 @@ export function AdminAccountsView() {
     void loadAccounts();
   };
 
+  const handleResetFilters = () => {
+    setUpdating(true);
+    setSearchInput("");
+    setAppliedSearch("");
+    setRoleFilter("");
+    setStatusFilter("");
+    setPage(1);
+  };
+
   const handleSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    const nextSearch = searchInput.trim();
+    if (nextSearch !== appliedSearch || page !== 1) {
+      setUpdating(true);
+    }
     setPage(1);
-    setAppliedSearch(searchInput.trim());
+    setAppliedSearch(nextSearch);
   };
 
   const handleConfirmStatusChange = async (reason: string) => {
@@ -167,13 +244,16 @@ export function AdminAccountsView() {
     }
     if (statusTarget.action === "suspend") {
       await suspendAccount(statusTarget.account.id, reason || undefined);
-      toast(`Suspended ${statusTarget.account.fullName}.`);
+      toast(`Suspended ${statusTarget.account.fullName}`);
     } else {
       await reactivateAccount(statusTarget.account.id, reason || undefined);
-      toast(`Reactivated ${statusTarget.account.fullName}.`);
+      toast(`Reactivated ${statusTarget.account.fullName}`);
     }
+    setUpdating(true);
     void loadAccounts();
   };
+
+  const hasActiveFilters = Boolean(appliedSearch || roleFilter || statusFilter);
 
   const columns: DataTableColumn<AdminAccount>[] = [
     {
@@ -202,6 +282,12 @@ export function AdminAccountsView() {
       header: "Assigned Provider",
       render: (acc) => {
         if (acc.providerId) {
+          const resolvedName = providerNames.get(acc.providerId);
+          if (resolvedName) {
+            return (
+              <span className="text-sm text-text-primary">{resolvedName}</span>
+            );
+          }
           return <span className="code-mono">{acc.providerId.slice(-8)}</span>;
         }
         return <span className="text-xs text-text-muted">—</span>;
@@ -226,6 +312,7 @@ export function AdminAccountsView() {
                 variant="destructive"
                 size="sm"
                 disabled={isAdmin}
+                aria-label={`Suspend ${acc.fullName}`}
                 onClick={() =>
                   setStatusTarget({ account: acc, action: "suspend" })
                 }
@@ -238,6 +325,7 @@ export function AdminAccountsView() {
                 variant="secondary"
                 size="sm"
                 disabled={isAdmin}
+                aria-label={`Reactivate ${acc.fullName}`}
                 onClick={() =>
                   setStatusTarget({ account: acc, action: "reactivate" })
                 }
@@ -248,7 +336,8 @@ export function AdminAccountsView() {
             <Button
               variant="secondary"
               size="sm"
-              disabled={isAdmin}
+              disabled={isAdmin || acc.status === "inactive"}
+              aria-label={`Reset password for ${acc.fullName}`}
               onClick={() => setResetTarget(acc)}
             >
               Reset password
@@ -259,6 +348,15 @@ export function AdminAccountsView() {
     },
   ];
 
+  let emptyAction: ReactNode = null;
+  if (hasActiveFilters) {
+    emptyAction = (
+      <Button variant="secondary" size="sm" onClick={handleResetFilters}>
+        Reset filters
+      </Button>
+    );
+  }
+
   let workspaceContent: ReactNode;
   if (loading) {
     workspaceContent = <SkeletonBlock className="role-skeleton-md" />;
@@ -266,7 +364,19 @@ export function AdminAccountsView() {
     workspaceContent = <ErrorPanel message={error} onRetry={handleRetry} />;
   } else {
     workspaceContent = (
-      <>
+      <div
+        className={cn("role-stack", updating && "role-table-updating")}
+        aria-busy={updating}
+      >
+        {updating && (
+          <div
+            className="role-updating-indicator"
+            role="status"
+            aria-live="polite"
+          >
+            Updating…
+          </div>
+        )}
         <DataTable
           columns={columns}
           rows={accounts}
@@ -277,6 +387,7 @@ export function AdminAccountsView() {
             <EmptyState
               title="No matching accounts"
               description="Try broadening your search or clearing the role and status filters."
+              action={emptyAction}
             />
           }
         />
@@ -284,12 +395,12 @@ export function AdminAccountsView() {
           page={page}
           totalItems={total}
           onPageChange={(nextPage) => {
-            setLoading(true);
+            setUpdating(true);
             setPage(nextPage);
           }}
           ariaLabel="Accounts pagination"
         />
-      </>
+      </div>
     );
   }
 
@@ -340,7 +451,7 @@ export function AdminAccountsView() {
                   options={ROLE_OPTIONS}
                   value={roleFilter}
                   onChange={(val) => {
-                    setLoading(true);
+                    setUpdating(true);
                     setRoleFilter(val);
                     setPage(1);
                   }}
@@ -351,7 +462,7 @@ export function AdminAccountsView() {
                   options={STATUS_OPTIONS}
                   value={statusFilter}
                   onChange={(val) => {
-                    setLoading(true);
+                    setUpdating(true);
                     setStatusFilter(val);
                     setPage(1);
                   }}
@@ -360,19 +471,12 @@ export function AdminAccountsView() {
                 <Button type="submit" variant="primary" size="sm">
                   Search
                 </Button>
-                {(appliedSearch || roleFilter || statusFilter) && (
+                {hasActiveFilters && (
                   <Button
                     type="button"
                     variant="secondary"
                     size="sm"
-                    onClick={() => {
-                      setLoading(true);
-                      setSearchInput("");
-                      setAppliedSearch("");
-                      setRoleFilter("");
-                      setStatusFilter("");
-                      setPage(1);
-                    }}
+                    onClick={handleResetFilters}
                   >
                     Clear
                   </Button>
@@ -387,6 +491,7 @@ export function AdminAccountsView() {
             open={createOpen}
             onOpenChange={setCreateOpen}
             onCreated={() => {
+              setUpdating(true);
               setPage(1);
               void loadAccounts();
             }}

@@ -31,16 +31,20 @@ function parseAmount(raw: string): number | null | "invalid" {
   if (!trimmed) {
     return null;
   }
-  if (!AMOUNT_PATTERN.test(trimmed)) {
+  const normalized = trimmed.replace(/[\p{Sc},\s]/gu, "");
+  if (!AMOUNT_PATTERN.test(normalized)) {
     return "invalid";
   }
-  return Number(trimmed);
+  return Number(normalized);
 }
 
 const AMOUNT_MESSAGE = "Enter an amount of 0 or more, with at most 2 decimals.";
 
+export type FormHeadingLevel = "h3" | "h4" | "h5";
+
 interface FormShellProps {
   title: string;
+  headingAs?: FormHeadingLevel;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onCancel: () => void;
   submitLabel: string;
@@ -51,6 +55,7 @@ interface FormShellProps {
 
 function FormShell({
   title,
+  headingAs = "h5",
   onSubmit,
   onCancel,
   submitLabel,
@@ -59,6 +64,7 @@ function FormShell({
   children,
 }: FormShellProps) {
   const headingId = useId();
+  const HeadingTag = headingAs;
   let submitStatus: "pending" | "idle";
   if (pending) {
     submitStatus = "pending";
@@ -67,9 +73,9 @@ function FormShell({
   }
   return (
     <form className="itn-inline-form" onSubmit={onSubmit} noValidate aria-labelledby={headingId}>
-      <h5 id={headingId} className="itn-block-title">
+      <HeadingTag id={headingId} className="itn-block-title">
         {title}
-      </h5>
+      </HeadingTag>
       {children}
       {formError && (
         <p className="itn-form-error" role="alert">
@@ -123,6 +129,7 @@ export interface DayFormValues {
 
 export interface DayFormProps {
   title: string;
+  headingAs?: FormHeadingLevel;
   submitLabel: string;
   initial: DayFormValues;
   preferredCountries: string[];
@@ -132,6 +139,7 @@ export interface DayFormProps {
 
 export function DayForm({
   title,
+  headingAs,
   submitLabel,
   initial,
   preferredCountries,
@@ -154,6 +162,7 @@ export function DayForm({
   return (
     <FormShell
       title={title}
+      headingAs={headingAs}
       submitLabel={submitLabel}
       onSubmit={handleSubmit}
       onCancel={onCancel}
@@ -294,7 +303,10 @@ export function ActivityForm({
       <Input
         label="Name"
         value={name}
-        onChange={(event) => setName(event.target.value)}
+        onChange={(event) => {
+          setName(event.target.value);
+          setErrors((previous) => ({ ...previous, name: undefined }));
+        }}
         maxLength={ACTIVITY_NAME_MAX_LENGTH}
         hint={`${name.trim().length} / ${ACTIVITY_NAME_MAX_LENGTH} characters`}
         error={errors.name}
@@ -317,7 +329,10 @@ export function ActivityForm({
           label="Time"
           type="time"
           value={time}
-          onChange={(event) => setTime(event.target.value)}
+          onChange={(event) => {
+            setTime(event.target.value);
+            setErrors((previous) => ({ ...previous, time: undefined }));
+          }}
           hint="Optional"
           error={errors.time}
           disabled={pending}
@@ -327,7 +342,10 @@ export function ActivityForm({
           label="Cost"
           inputMode="decimal"
           value={cost}
-          onChange={(event) => setCost(event.target.value)}
+          onChange={(event) => {
+            setCost(event.target.value);
+            setErrors((previous) => ({ ...previous, cost: undefined }));
+          }}
           placeholder="0.00"
           hint="Optional"
           error={errors.cost}
@@ -337,7 +355,10 @@ export function ActivityForm({
         <CurrencySelect
           label="Currency"
           value={currency}
-          onChange={setCurrency}
+          onChange={(next) => {
+            setCurrency(next);
+            setErrors((previous) => ({ ...previous, currency: undefined }));
+          }}
           hint="Needed when there is a cost"
           error={errors.currency}
           disabled={pending}
@@ -428,7 +449,10 @@ export function BudgetEntryForm({
           label="Amount"
           inputMode="decimal"
           value={amount}
-          onChange={(event) => setAmount(event.target.value)}
+          onChange={(event) => {
+            setAmount(event.target.value);
+            setErrors((previous) => ({ ...previous, amount: undefined }));
+          }}
           placeholder="0.00"
           error={errors.amount}
           required
@@ -438,7 +462,10 @@ export function BudgetEntryForm({
         <CurrencySelect
           label="Currency"
           value={currency}
-          onChange={setCurrency}
+          onChange={(next) => {
+            setCurrency(next);
+            setErrors((previous) => ({ ...previous, currency: undefined }));
+          }}
           error={errors.currency}
           disabled={pending}
           required
@@ -558,7 +585,10 @@ export function TransportCostForm({
         <Input
           label="Mode"
           value={mode}
-          onChange={(event) => setMode(event.target.value)}
+          onChange={(event) => {
+            setMode(event.target.value);
+            setErrors((previous) => ({ ...previous, mode: undefined }));
+          }}
           maxLength={TRANSPORT_MODE_MAX_LENGTH}
           placeholder="Train, bus, ferry…"
           error={errors.mode}
@@ -569,7 +599,10 @@ export function TransportCostForm({
         <Select
           label="Day of travel"
           value={selectedDayId}
-          onChange={(event) => setSelectedDayId(event.target.value)}
+          onChange={(event) => {
+            setSelectedDayId(event.target.value);
+            setErrors((previous) => ({ ...previous, dayId: undefined }));
+          }}
           options={days.map((day) => ({
             value: day.id,
             label: `Day ${day.dayNumber} · ${formatDayDate(day.date)} · ${day.city.name}`,
@@ -580,7 +613,10 @@ export function TransportCostForm({
         <CitySelect
           label="From"
           value={fromCityId}
-          onChange={setFromCityId}
+          onChange={(next) => {
+            setFromCityId(next);
+            setErrors((previous) => ({ ...previous, fromCityId: undefined }));
+          }}
           preferredCountries={preferredCountries}
           error={errors.fromCityId}
           disabled={pending}
@@ -588,16 +624,25 @@ export function TransportCostForm({
         <CitySelect
           label="To"
           value={toCityId}
-          onChange={setToCityId}
+          onChange={(next) => {
+            setToCityId(next);
+            setErrors((previous) => ({ ...previous, toCityId: undefined }));
+          }}
           preferredCountries={preferredCountries}
           error={errors.toCityId}
           disabled={pending}
         />
+        {fromCityId && fromCityId === toCityId && (
+          <p className="meta-text" role="status">Both locations are in the same city.</p>
+        )}
         <Input
           label="Amount"
           inputMode="decimal"
           value={amount}
-          onChange={(event) => setAmount(event.target.value)}
+          onChange={(event) => {
+            setAmount(event.target.value);
+            setErrors((previous) => ({ ...previous, amount: undefined }));
+          }}
           placeholder="0.00"
           error={errors.amount}
           required
@@ -607,7 +652,10 @@ export function TransportCostForm({
         <CurrencySelect
           label="Currency"
           value={currency}
-          onChange={setCurrency}
+          onChange={(next) => {
+            setCurrency(next);
+            setErrors((previous) => ({ ...previous, currency: undefined }));
+          }}
           error={errors.currency}
           disabled={pending}
           required

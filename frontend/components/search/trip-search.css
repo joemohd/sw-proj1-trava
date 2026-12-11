@@ -45,6 +45,12 @@
     cursor: pointer;
   }
 
+  .trip-party-footer {
+    display: flex;
+    justify-content: flex-end;
+    padding-block-start: var(--space-2);
+  }
+
   .trip-party-popover {
     position: absolute;
     inset-inline-end: 0;

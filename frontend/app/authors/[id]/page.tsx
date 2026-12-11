@@ -30,6 +30,7 @@ interface AuthorRouteParams {
 }
 
 interface AuthorProfileSearchParams {
+  from?: string | string[];
   postsPage?: string | string[];
   itinerariesPage?: string | string[];
 }
@@ -109,6 +110,18 @@ async function AuthorProfileContent({
     notFound();
   }
 
+  let parentLabel = "Home";
+  let parentHref: string = ROUTES.home;
+  let from: "itineraries" | "journal" | undefined;
+  if (resolvedSearch.from === "itineraries") {
+    parentLabel = "Itineraries";
+    parentHref = ROUTES.itineraries;
+    from = "itineraries";
+  } else if (resolvedSearch.from === "journal") {
+    parentLabel = "Journal";
+    parentHref = ROUTES.journal;
+    from = "journal";
+  }
   const authorBasePath = ROUTES.author(author.id);
   const joinedLabel = formatJoinedMonthYear(author.joinedAt);
   let postsCountLabel = `${author.posts.total} stories`;
@@ -187,6 +200,7 @@ async function AuthorProfileContent({
             basePath={authorBasePath}
             pageParam="itinerariesPage"
             preservedParams={{
+              from,
               postsPage: preservedPostsPage,
             }}
             page={author.itineraries.page}
@@ -208,7 +222,7 @@ async function AuthorProfileContent({
         <div className="app-container">
           <Breadcrumbs
             items={[
-              { label: "Journal", href: ROUTES.journal },
+              { label: parentLabel, href: parentHref },
               { label: author.name },
             ]}
             className="mb-4"
@@ -248,6 +262,7 @@ async function AuthorProfileContent({
             basePath={authorBasePath}
             pageParam="postsPage"
             preservedParams={{
+              from,
               itinerariesPage: preservedItinerariesPage,
             }}
             headingLevel="h3"

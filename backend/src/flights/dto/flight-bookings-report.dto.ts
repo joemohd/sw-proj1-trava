@@ -34,6 +34,7 @@ export class CabinSeatsDto {
   @ApiProperty({ description: 'Seats still available to book', example: 120 }) availableSeats: number;
 }
 
+// FLT-29: Moderator flight manifest and cancellation impact.
 export class FlightBookingsReportDto {
   @ApiProperty() flightId: string;
   @ApiProperty({ type: [CabinSeatsDto] }) cabins: CabinSeatsDto[];
@@ -41,4 +42,6 @@ export class FlightBookingsReportDto {
   @ApiProperty({ example: 1 }) page: number;
   @ApiProperty({ example: 10 }) pageSize: number;
   @ApiProperty({ example: 42 }) total: number;
+  @ApiProperty({ description: 'Confirmed or awaiting-payment bookings affected by flight cancellation' })
+  affectedBookingCount: number;
 }

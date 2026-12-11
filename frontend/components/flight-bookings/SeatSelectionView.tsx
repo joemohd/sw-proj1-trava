@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Badge,
@@ -116,6 +124,7 @@ export function SeatSelectionView({ bookingId, initialBooking }: SeatSelectionVi
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
+  const passengerButtonRefs = useRef<Record<number, HTMLButtonElement | null>>({});
 
   useEffect(() => {
     if (initialBooking && reloadKey === 0) {
@@ -276,23 +285,20 @@ export function SeatSelectionView({ bookingId, initialBooking }: SeatSelectionVi
         return;
       }
       setSaveError(null);
-      setDraft((prev) => {
-        const current = { ...(prev[segmentIndex] ?? {}) };
-        const holder = Object.entries(current).find(([, s]) => s === seat)?.[0];
-        const mine = current[activePassenger];
-        if (holder !== undefined && Number(holder) !== activePassenger) {
-          if (mine) {
-            current[Number(holder)] = mine;
-          }
-          else {
-            delete current[Number(holder)];
-          }
+      const nextSegmentMap = { ...(draft[segmentIndex] ?? {}) };
+      const holder = Object.entries(nextSegmentMap).find(([, s]) => s === seat)?.[0];
+      const mine = nextSegmentMap[activePassenger];
+      if (holder !== undefined && Number(holder) !== activePassenger) {
+        if (mine) {
+          nextSegmentMap[Number(holder)] = mine;
+        } else {
+          delete nextSegmentMap[Number(holder)];
         }
-        current[activePassenger] = seat;
-        return { ...prev, [segmentIndex]: current };
-      });
+      }
+      nextSegmentMap[activePassenger] = seat;
+      setDraft((prev) => ({ ...prev, [segmentIndex]: nextSegmentMap }));
       const nextUnseated = booking.passengers.findIndex(
-        (p, i) => i !== activePassenger && !isInfant(p) && !(draft[segmentIndex] ?? {})[i],
+        (p, i) => i !== activePassenger && !isInfant(p) && !nextSegmentMap[i],
       );
       if (nextUnseated >= 0) {
         setActivePassenger(nextUnseated);
@@ -406,6 +412,48 @@ export function SeatSelectionView({ bookingId, initialBooking }: SeatSelectionVi
           );
         }
 
+        const seatedPassengerIndexes: number[] = [];
+        booking.passengers.forEach((passenger, index) => {
+          if (!isInfant(passenger)) {
+            seatedPassengerIndexes.push(index);
+          }
+        });
+
+        let tabStopPassenger = activePassenger;
+        if (tabStopPassenger === null || !seatedPassengerIndexes.includes(tabStopPassenger)) {
+          tabStopPassenger = seatedPassengerIndexes[0] ?? null;
+        }
+
+        const handlePassengerKeyDown = (
+          event: KeyboardEvent<HTMLButtonElement>,
+          currentIndex: number,
+        ) => {
+          if (!editable || seatedPassengerIndexes.length === 0) {
+            return;
+          }
+          const currentPos = seatedPassengerIndexes.indexOf(currentIndex);
+          if (currentPos < 0) {
+            return;
+          }
+          let nextPos: number | null = null;
+          if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+            nextPos = (currentPos + 1) % seatedPassengerIndexes.length;
+          } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+            nextPos = (currentPos - 1 + seatedPassengerIndexes.length) % seatedPassengerIndexes.length;
+          } else if (event.key === "Home") {
+            nextPos = 0;
+          } else if (event.key === "End") {
+            nextPos = seatedPassengerIndexes.length - 1;
+          }
+          if (nextPos === null) {
+            return;
+          }
+          event.preventDefault();
+          const targetIndex = seatedPassengerIndexes[nextPos];
+          setActivePassenger(targetIndex);
+          passengerButtonRefs.current[targetIndex]?.focus();
+        };
+
         return (
           <div className="app-container bookings-page fb-page">
             <Breadcrumbs
@@ -472,6 +520,10 @@ export function SeatSelectionView({ bookingId, initialBooking }: SeatSelectionVi
                     const draftSeat = segmentDraft[pIndex];
                     const changed = draftSeat && draftSeat !== seatFor(passenger, segmentIndex);
                     const selected = pIndex === activePassenger;
+                    let radioTabIndex = -1;
+                    if (pIndex === tabStopPassenger) {
+                      radioTabIndex = 0;
+                    }
                     let passengerControl: ReactNode;
                     if (infant) {
                       passengerControl = (
@@ -488,12 +540,17 @@ export function SeatSelectionView({ bookingId, initialBooking }: SeatSelectionVi
                     } else {
                       passengerControl = (
                         <button
+                          ref={(node) => {
+                            passengerButtonRefs.current[pIndex] = node;
+                          }}
                           type="button"
                           role="radio"
                           aria-checked={selected}
+                          tabIndex={radioTabIndex}
                           className="fb-passenger-option"
                           disabled={!editable}
                           onClick={() => setActivePassenger(pIndex)}
+                          onKeyDown={(event) => handlePassengerKeyDown(event, pIndex)}
                         >
                           <span className="fb-passenger-number" aria-hidden="true">
                             {pIndex + 1}
@@ -512,7 +569,7 @@ export function SeatSelectionView({ bookingId, initialBooking }: SeatSelectionVi
                       );
                     }
                     return (
-                      <li key={`${passenger.passportNumber}-${pIndex}`}>
+                      <li role="none" key={`${passenger.passportNumber}-${pIndex}`}>
                         {passengerControl}
                       </li>
                     );

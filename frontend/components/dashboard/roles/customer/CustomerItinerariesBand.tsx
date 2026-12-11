@@ -74,14 +74,14 @@ export function CustomerItinerariesBand({
           )}
         </div>
 
-        <h2 className="dash-card-title">
+        <h3 className="dash-card-title">
           <Link
             href={ROUTES.myItinerary(primaryItinerary.id)}
             className="dash-card-title-link"
           >
             {primaryItinerary.title}
           </Link>
-        </h2>
+        </h3>
 
         <MetaText tabular>
           {primaryItinerary.countries.join(", ")} · {primaryItinerary.dayCount}{" "}
@@ -102,7 +102,7 @@ export function CustomerItinerariesBand({
   } else {
     footer = (
       <>
-        <ButtonLink href={ROUTES.myItineraries} variant="secondary" size="sm">
+        <ButtonLink href={ROUTES.newItinerary} variant="secondary" size="sm">
           Create itinerary
         </ButtonLink>
         <Link href={ROUTES.itineraries} className="dash-card-link-quiet">
@@ -113,7 +113,7 @@ export function CustomerItinerariesBand({
 
     content = (
       <>
-        <h2 className="dash-card-title">No itineraries yet</h2>
+        <h3 className="dash-card-title">No itineraries yet</h3>
         <p className="dash-card-copy">
           Build a day-by-day trip plan with automatic {preferredCurrency}{" "}
           budget conversion, or clone a public one.

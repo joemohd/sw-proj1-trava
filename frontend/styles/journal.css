@@ -215,13 +215,14 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-3);
     list-style: none;
     margin: 0;
     padding: 0;
   }
 
   .journal-tag-link {
+    position: relative;
     display: inline-flex;
     align-items: center;
     padding: 0.2rem 0.55rem;
@@ -235,6 +236,13 @@
     transition: border-color var(--duration-hover) var(--ease-calm),
       background-color var(--duration-hover) var(--ease-calm),
       color var(--duration-hover) var(--ease-calm);
+  }
+
+  .journal-tag-link::after {
+    content: "";
+    position: absolute;
+    inset-block: -10px;
+    inset-inline: -4px;
   }
 
   .journal-tag-link:hover {
@@ -289,6 +297,44 @@
 
   .journal-skeleton-hero {
     block-size: 16rem;
+  }
+
+  .journal-reading-progress {
+    display: none;
+  }
+
+  @keyframes journal-reading-progress {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .journal-reading-progress {
+      display: block;
+      position: fixed;
+      inset-block-start: var(--nav-offset);
+      inset-inline: 0;
+      block-size: 2px;
+      background-color: var(--accent);
+      opacity: 0.75;
+      transform-origin: left center;
+      transform: scaleX(0);
+      z-index: var(--z-sticky);
+      pointer-events: none;
+      animation: journal-reading-progress linear both;
+      animation-timeline: scroll(root);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .journal-reading-progress {
+        display: none;
+        animation: none;
+      }
+    }
   }
 
   .journal-article-shell {
@@ -371,11 +417,32 @@
     aspect-ratio: 16 / 10;
   }
 
+  .journal-gallery-btn {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: none;
+    cursor: zoom-in;
+  }
+
+  .journal-gallery-btn:hover .journal-gallery-img {
+    opacity: 0.94;
+  }
+
+  .journal-gallery-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
   .journal-gallery-img {
     display: block;
     inline-size: 100%;
     block-size: 100%;
     object-fit: cover;
+    transition: opacity var(--duration-hover) var(--ease-calm);
   }
 
   .journal-itinerary-callout {
@@ -637,5 +704,50 @@
     font-size: var(--text-small);
     line-height: var(--leading-body);
     color: var(--text-secondary);
+  }
+
+  .photo-lightbox-dialog {
+    inline-size: min(92vw, 64rem);
+    max-inline-size: min(92vw, 64rem);
+  }
+
+  .photo-lightbox-stage {
+    display: grid;
+    place-items: center;
+    min-block-size: 14rem;
+    max-block-size: 72dvh;
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+    overflow: hidden;
+  }
+
+  .photo-lightbox-img {
+    display: block;
+    max-inline-size: 100%;
+    max-block-size: 72dvh;
+    inline-size: auto;
+    block-size: auto;
+    object-fit: contain;
+  }
+
+  .photo-lightbox-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    inline-size: 100%;
+  }
+
+  .photo-lightbox-counter {
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .photo-lightbox-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
   }
 }

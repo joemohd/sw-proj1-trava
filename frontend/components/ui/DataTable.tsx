@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 export interface DataTableColumn<T> {
@@ -29,6 +31,26 @@ export function DataTable<T>({
   className,
   stackOnMobile = false,
 }: DataTableProps<T>) {
+  const observerRef = useRef<ResizeObserver | null>(null);
+  const [isOverflowing, setIsOverflowing] = useState(false);
+  const observeTable = useCallback((wrapper: HTMLDivElement | null) => {
+    observerRef.current?.disconnect();
+    if (!wrapper || !wrapper.firstElementChild) {
+      return;
+    }
+    const measure = () => setIsOverflowing(wrapper.scrollWidth > wrapper.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(wrapper);
+    observer.observe(wrapper.firstElementChild);
+    observerRef.current = observer;
+  }, []);
+
+  let tabIndex: number | undefined;
+  if (isOverflowing) {
+    tabIndex = 0;
+  }
+
   if (rows.length === 0 && emptyState) {
     return <>{emptyState}</>;
   }
@@ -46,11 +68,13 @@ export function DataTable<T>({
   return (
     <div
       className={cn("table-wrapper", stackOnMobile && "table-wrapper-stacked", className)}
-      tabIndex={0}
+      ref={observeTable}
+      tabIndex={tabIndex}
       role="region"
       aria-label={ariaLabel}
     >
       <table className="data-table" role="table">
+        <caption className="visually-hidden">{ariaLabel}</caption>
         <thead role="rowgroup">
           <tr role="row">
             {columns.map((col) => (
@@ -71,6 +95,9 @@ export function DataTable<T>({
                 if (col.isRowHeader) {
                   return (
                     <th key={col.key} scope="row" role="rowheader" className={cellClass}>
+                      {stackOnMobile && (
+                        <span className="table-mobile-label" aria-hidden="true">{col.header}</span>
+                      )}
                       {col.render(row)}
                     </th>
                   );

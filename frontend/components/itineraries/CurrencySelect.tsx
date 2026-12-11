@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Input, Select, type SelectOption } from "@/components/ui";
 import { useCurrencies } from "./use-reference-data";
 
@@ -29,16 +30,42 @@ export function CurrencySelect({
   fieldClassName,
 }: CurrencySelectProps) {
   const currencies = useCurrencies();
+  const [draft, setDraft] = useState<string | null>(null);
 
   if (currencies.error) {
+    let inputValue = value;
+    if (draft !== null) {
+      inputValue = draft;
+    }
+
     return (
       <Input
         id={id}
         label={label}
-        value={value}
-        onChange={(event) =>
-          onChange(event.target.value.replace(/[^a-z]/gi, "").slice(0, 3).toUpperCase())
-        }
+        value={inputValue}
+        onChange={(event) => {
+          const normalized = event.target.value
+            .replace(/[^a-z]/gi, "")
+            .slice(0, 3)
+            .toUpperCase();
+          if (normalized.length === 3) {
+            setDraft(null);
+            if (normalized !== value) {
+              onChange(normalized);
+            }
+          } else {
+            setDraft(normalized);
+          }
+        }}
+        onBlur={() => {
+          if (draft !== null) {
+            const committed = draft;
+            setDraft(null);
+            if (committed !== value) {
+              onChange(committed);
+            }
+          }
+        }}
         maxLength={3}
         autoComplete="off"
         spellCheck={false}

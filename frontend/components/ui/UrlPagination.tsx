@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { buildQueryHref, type QueryParams } from "@/lib/query";
 import { Pagination } from "./Pagination";
 
@@ -27,23 +26,18 @@ export function UrlPagination({
   ariaLabel = "Pagination",
   className,
 }: UrlPaginationProps) {
-  const router = useRouter();
-
-  const handlePageChange = (nextPage: number) => {
-    let href: string;
+  const resolveHref = (nextPage: number): string => {
     if (buildHref) {
-      href = buildHref(nextPage);
-    } else {
-      let pageValue: number | undefined;
-      if (nextPage > 1) {
-        pageValue = nextPage;
-      }
-      href = buildQueryHref(basePath, {
-        ...preservedParams,
-        [pageParam]: pageValue,
-      });
+      return buildHref(nextPage);
     }
-    router.push(href);
+    let pageValue: number | undefined;
+    if (nextPage > 1) {
+      pageValue = nextPage;
+    }
+    return buildQueryHref(basePath, {
+      ...preservedParams,
+      [pageParam]: pageValue,
+    });
   };
 
   return (
@@ -52,7 +46,7 @@ export function UrlPagination({
       page={page}
       totalItems={totalItems}
       pageSize={pageSize}
-      onPageChange={handlePageChange}
+      buildHref={resolveHref}
       ariaLabel={ariaLabel}
     />
   );

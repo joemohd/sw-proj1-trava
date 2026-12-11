@@ -76,6 +76,9 @@ export class AuditLogEntryDto {
   @ApiProperty({ example: '665f1c2e9b1e8a0012345672' })
   targetId: string;
 
+  @ApiPropertyOptional({ type: String })
+  targetLabel?: string;
+
   @ApiProperty({ nullable: true, type: String, example: 'Spam content removed' })
   reason: string | null;
 

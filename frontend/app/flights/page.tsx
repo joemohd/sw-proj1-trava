@@ -10,7 +10,8 @@ import {
 import type { AirportItem } from "@/lib/api";
 import { getCachedAirports } from "@/lib/flights/server-data";
 import { PublicShell } from "@/components/layout/PublicShell";
-import { ButtonLink, Card, SkeletonBlock, SkeletonLine } from "@/components/ui";
+import { ButtonLink } from "@/components/ui";
+import { HotelResultsSkeleton } from "@/components/hotels/HotelResultsSkeleton";
 import { ROUTES } from "@/lib/routes";
 import { SearchError, TripSearchHeader } from "@/components/search/SearchPresentation";
 import { FlightFilters } from "@/components/flights/FlightFilters";
@@ -43,13 +44,8 @@ function FlightSearchSkeleton() {
   return (
     <div className="app-container refine-results-layout trip-results-layout">
       <div className="refine-results-aside" />
-      <div className="refine-results-main search-results-list" role="status" aria-busy="true" aria-label="Loading flights">
-        {[0, 1].map((index) => (
-          <Card as="div" key={index} className="search-result-card flight-result">
-            <SkeletonLine variant="title" />
-            <SkeletonBlock className="flight-result-skeleton-block" />
-          </Card>
-        ))}
+      <div className="refine-results-main search-results-main">
+        <HotelResultsSkeleton count={2} label="Loading flights" />
       </div>
     </div>
   );
@@ -63,8 +59,6 @@ async function FlightSearchContent({ searchParams }: FlightsPageProps) {
   const invalidPassengerSearch = search.infants > search.adults ||
     search.adults + search.children + search.infants > MAX_PASSENGERS_PER_BOOKING;
   const searchKey = serializeFlightSearchValues(search).toString();
-  const { departureAirportId, arrivalAirportId, departureDate, returnDate, adults, children, infants, cabin } = search;
-  const formKey = JSON.stringify([departureAirportId, arrivalAirportId, departureDate, returnDate, adults, children, infants, cabin]);
   let priceError: string | undefined;
   if (search.minPrice !== undefined && search.maxPrice !== undefined && search.minPrice > search.maxPrice) {
     priceError = "The maximum must be at least the minimum.";
@@ -185,7 +179,7 @@ async function FlightSearchContent({ searchParams }: FlightsPageProps) {
       <div className="trip-search-band">
         <div className="app-container">
           <div className="trip-search-card">
-            <FlightSearchForm key={formKey} airports={airportResult.items} initial={search} />
+            <FlightSearchForm airports={airportResult.items} initial={search} />
           </div>
         </div>
       </div>

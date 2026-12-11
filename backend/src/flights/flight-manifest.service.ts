@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model, Types } from 'mongoose';
 import { Airport } from '../database/schemas/airport.schema.js';
 import { City } from '../database/schemas/city.schema.js';
-import { FlightBooking } from '../database/schemas/expense.schema.js';
+import { BookingStatus, FlightBooking } from '../database/schemas/expense.schema.js';
 import { Flight, SeatAvailability } from '../database/schemas/flight.schema.js';
 import { Airline } from '../database/schemas/provider.schema.js';
 import { AirlinesService } from './airlines.service.js';
@@ -59,7 +59,7 @@ export class FlightManifestService {
     const page = query.page ?? 1;
     const filter = { 'segments.flightId': flight._id, status: { $in: MANIFEST_STATUSES } };
 
-    const [bookings, total] = await Promise.all([
+    const [bookings, total, affectedBookingCount] = await Promise.all([
       this.bookingModel
         .find(filter)
         .select(MANIFEST_FIELDS)
@@ -69,6 +69,10 @@ export class FlightManifestService {
         .lean<ManifestBooking[]>()
         .exec(),
       this.bookingModel.countDocuments(filter).exec(),
+      this.bookingModel.countDocuments({
+        'segments.flightId': flight._id,
+        status: { $in: [BookingStatus.CONFIRMED, BookingStatus.PENDING_PAYMENT] },
+      }).exec(),
     ]);
 
     return {
@@ -82,6 +86,7 @@ export class FlightManifestService {
       page,
       pageSize: PAGE_SIZE,
       total,
+      affectedBookingCount,
     };
   }
 

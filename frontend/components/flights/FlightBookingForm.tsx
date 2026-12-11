@@ -2,6 +2,7 @@
 
 import "@/styles/flight-bookings.css";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
@@ -28,7 +29,7 @@ import {
   SeatMap,
   type SeatAssignment,
 } from "@/components/flight-bookings/SeatMap";
-import { formatCents, formatDuration } from "@/lib/format";
+import { formatCents, formatDuration, formatShortDateUtc, parseLocalTime, plural } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
 import type { BookingLegSelection, PassengerCounts } from "./FlightBookingScreen";
 
@@ -41,30 +42,81 @@ interface LegTabOption {
 
 const EMPTY_SEAT_SET = new Set<string>();
 
+type ExpectedPassengerType = "adult" | "child" | "infant";
+
 interface PassengerFormData {
   fullName: string;
   dateOfBirth: string;
   passportNumber: string;
   extraBagWeights: number[];
+  expectedType?: ExpectedPassengerType;
 }
 
 interface FlightBookingFormProps {
   legs: BookingLegSelection[];
   passengerCounts: PassengerCounts;
   selectionError?: string;
+  searchHref: string;
   user: UserProfile;
 }
 
-function emptyPassenger(): PassengerFormData {
-  return { fullName: "", dateOfBirth: "", passportNumber: "", extraBagWeights: [] };
+function emptyPassenger(expectedType?: ExpectedPassengerType): PassengerFormData {
+  return {
+    fullName: "",
+    dateOfBirth: "",
+    passportNumber: "",
+    extraBagWeights: [],
+    expectedType,
+  };
 }
 
-function makeInitialPassengers(counts: FlightBookingFormProps["passengerCounts"]) {
-  const total = Math.min(
-    MAX_PASSENGERS_PER_BOOKING,
-    Math.max(1, counts.adults + counts.children + counts.infants),
-  );
-  return Array.from({ length: total }, emptyPassenger);
+function makeInitialPassengers(counts: PassengerCounts): PassengerFormData[] {
+  const roles: ExpectedPassengerType[] = [];
+  for (let index = 0; index < counts.adults; index += 1) {
+    roles.push("adult");
+  }
+  for (let index = 0; index < counts.children; index += 1) {
+    roles.push("child");
+  }
+  for (let index = 0; index < counts.infants; index += 1) {
+    roles.push("infant");
+  }
+  if (roles.length === 0) {
+    roles.push("adult");
+  }
+  return roles
+    .slice(0, MAX_PASSENGERS_PER_BOOKING)
+    .map((role) => emptyPassenger(role));
+}
+
+function formatSearchedMix(counts: PassengerCounts): string | null {
+  const parts: string[] = [];
+  if (counts.adults > 0) {
+    parts.push(plural(counts.adults, "adult", "adults"));
+  }
+  if (counts.children > 0) {
+    parts.push(plural(counts.children, "child", "children"));
+  }
+  if (counts.infants > 0) {
+    parts.push(plural(counts.infants, "infant", "infants"));
+  }
+  if (parts.length === 0) {
+    return null;
+  }
+  return parts.join(", ");
+}
+
+function expectedTypeHint(expectedType?: ExpectedPassengerType): string {
+  if (expectedType === "adult") {
+    return "Expected: Adult (12+) — enter date of birth";
+  }
+  if (expectedType === "child") {
+    return "Expected: Child (2–11) — enter date of birth";
+  }
+  if (expectedType === "infant") {
+    return "Expected: Infant (under 2) — enter date of birth";
+  }
+  return "Enter date of birth";
 }
 
 function passengerType(dateOfBirth: string, departureDate: string): string | null {
@@ -103,6 +155,7 @@ export function FlightBookingForm({
   legs,
   passengerCounts,
   selectionError,
+  searchHref,
   user,
 }: FlightBookingFormProps) {
   const router = useRouter();
@@ -169,7 +222,7 @@ export function FlightBookingForm({
   const passengerTypes = passengers.map((passenger) =>
     passengerType(passenger.dateOfBirth, departureDate),
   );
-  const passengerSummary = useMemo(() => {
+  const passengerSummary = useMemo<PassengerCounts>(() => {
     const adults = passengerTypes.filter((type) => type === "Adult 12+").length;
     const children = passengerTypes.filter((type) => type === "Child 2–11").length;
     const infants = passengerTypes.filter((type) =>
@@ -178,12 +231,40 @@ export function FlightBookingForm({
     return { adults, children, infants };
   }, [passengerTypes]);
 
+  const effectiveSummary = useMemo<PassengerCounts>(() => {
+    let adults = 0;
+    let children = 0;
+    let infants = 0;
+    passengers.forEach((passenger, index) => {
+      const resolved = passengerTypes[index];
+      if (resolved === "Adult 12+") {
+        adults += 1;
+      } else if (resolved === "Child 2–11") {
+        children += 1;
+      } else if (resolved?.startsWith("Infant")) {
+        infants += 1;
+      } else if (passenger.expectedType === "child") {
+        children += 1;
+      } else if (passenger.expectedType === "infant") {
+        infants += 1;
+      } else {
+        adults += 1;
+      }
+    });
+    return { adults, children, infants };
+  }, [passengers, passengerTypes]);
+
   const farePending = passengerTypes.some((type) => type === null);
+  const searchedMix = formatSearchedMix(passengerCounts);
   const seatedPassengerIndexes = useMemo(() => {
     const indexes: number[] = [];
-    passengers.forEach((_, index) => {
+    passengers.forEach((passenger, index) => {
       const type = passengerTypes[index];
-      if (!type || !type.startsWith("Infant")) {
+      if (type) {
+        if (!type.startsWith("Infant")) {
+          indexes.push(index);
+        }
+      } else if (passenger.expectedType !== "infant") {
         indexes.push(index);
       }
     });
@@ -217,26 +298,32 @@ export function FlightBookingForm({
 
   const handleSelectSeat = (seatCode: string) => {
     setFormError(null);
-    setSelectedSeats((current) => {
-      const segSeats = { ...(current[activeSegmentIndex] ?? {}) };
-      if (segSeats[effectiveActivePassenger] === seatCode) {
-        delete segSeats[effectiveActivePassenger];
-      } else {
-        for (const [key, assignedCode] of Object.entries(segSeats)) {
-          if (assignedCode === seatCode) {
-            delete segSeats[Number(key)];
-          }
-        }
-        segSeats[effectiveActivePassenger] = seatCode;
-        const nextUnassigned = seatedPassengerIndexes.find(
-          (pIndex) => pIndex !== effectiveActivePassenger && !segSeats[pIndex],
-        );
-        if (nextUnassigned !== undefined) {
-          setActivePassengerIndex(nextUnassigned);
+    const segSeats = { ...(selectedSeats[activeSegmentIndex] ?? {}) };
+    let nextUnassigned: number | undefined;
+    if (segSeats[effectiveActivePassenger] === seatCode) {
+      delete segSeats[effectiveActivePassenger];
+    } else {
+      const currentSeat = segSeats[effectiveActivePassenger];
+      const holderEntry = Object.entries(segSeats).find(
+        ([, assignedCode]) => assignedCode === seatCode,
+      );
+      if (holderEntry && Number(holderEntry[0]) !== effectiveActivePassenger) {
+        const holderIndex = Number(holderEntry[0]);
+        if (currentSeat) {
+          segSeats[holderIndex] = currentSeat;
+        } else {
+          delete segSeats[holderIndex];
         }
       }
-      return { ...current, [activeSegmentIndex]: segSeats };
-    });
+      segSeats[effectiveActivePassenger] = seatCode;
+      nextUnassigned = seatedPassengerIndexes.find(
+        (pIndex) => pIndex !== effectiveActivePassenger && !segSeats[pIndex],
+      );
+    }
+    setSelectedSeats((current) => ({ ...current, [activeSegmentIndex]: segSeats }));
+    if (nextUnassigned !== undefined) {
+      setActivePassengerIndex(nextUnassigned);
+    }
   };
 
   const clearSegmentSeats = (segmentIndex: number) => {
@@ -251,8 +338,8 @@ export function FlightBookingForm({
     const seatPrice = cabinOptions[index]?.seatPrice ?? 0;
     return (
       total +
-      seatPrice * (passengerSummary.adults + passengerSummary.children) +
-      Math.round(seatPrice * 0.1) * passengerSummary.infants
+      seatPrice * (effectiveSummary.adults + effectiveSummary.children) +
+      Math.round(seatPrice * 0.1) * effectiveSummary.infants
     );
   }, 0) ?? 0;
   const baggageFee = flights?.reduce((total, flight) => {
@@ -279,6 +366,14 @@ export function FlightBookingForm({
     setFieldErrors((current) => {
       const next = { ...current };
       delete next[`${index}.${field}`];
+      if (field === "extraBagWeights") {
+        const bagErrorPrefix = `${index}.extraBagWeights.`;
+        for (const key of Object.keys(next)) {
+          if (key.startsWith(bagErrorPrefix)) {
+            delete next[key];
+          }
+        }
+      }
       delete next.form;
       return next;
     });
@@ -295,7 +390,21 @@ export function FlightBookingForm({
     }
     const nextWeights = [...passenger.extraBagWeights];
     nextWeights[bagIndex] = weight;
-    updatePassenger(passengerIndex, "extraBagWeights", nextWeights);
+    setPassengers((current) =>
+      current.map((item, itemIndex) => {
+        if (itemIndex === passengerIndex) {
+          return { ...item, extraBagWeights: nextWeights };
+        }
+        return item;
+      }),
+    );
+    setFieldErrors((current) => {
+      const next = { ...current };
+      delete next[`${passengerIndex}.extraBagWeights`];
+      delete next[`${passengerIndex}.extraBagWeights.${bagIndex}`];
+      delete next.form;
+      return next;
+    });
   };
 
   const validate = (): boolean => {
@@ -329,14 +438,12 @@ export function FlightBookingForm({
         nextErrors[`${index}.extraBagWeights`] =
           `This flight allows up to ${maxExtraBags} extra bags per passenger.`;
       }
-      if (
-        passenger.extraBagWeights.some(
-          (weight) => !Number.isInteger(weight) || weight < 1 || weight > maxBagWeight,
-        )
-      ) {
-        nextErrors[`${index}.extraBagWeights`] =
-          `Each extra bag must weigh between 1 and ${maxBagWeight} kg.`;
-      }
+      passenger.extraBagWeights.forEach((weight, bagIndex) => {
+        if (!Number.isInteger(weight) || weight < 1 || weight > maxBagWeight) {
+          nextErrors[`${index}.extraBagWeights.${bagIndex}`] =
+            `Each extra bag must weigh between 1 and ${maxBagWeight} kg.`;
+        }
+      });
       return passengerType(passenger.dateOfBirth, departureDate);
     });
 
@@ -382,11 +489,11 @@ export function FlightBookingForm({
     setFormError(nextErrors.form ?? null);
     if (Object.keys(nextErrors).length > 0) {
       const firstField = Object.keys(nextErrors).find((key) => key !== "form");
-      const [passengerIndex, field] = firstField?.split(".") ?? [];
+      const [passengerIndex, field, bagIndex] = firstField?.split(".") ?? [];
       let targetId: string | null = null;
       if (passengerIndex && field) {
         if (field === "extraBagWeights") {
-          targetId = `passenger-${passengerIndex}-bag-0`;
+          targetId = `passenger-${passengerIndex}-bag-${bagIndex ?? "0"}`;
         } else {
           targetId = `passenger-${passengerIndex}-${field}`;
         }
@@ -488,10 +595,11 @@ export function FlightBookingForm({
   if (loadError || selectionError) {
     return (
       <div className="app-container flights-page">
+        <Breadcrumbs items={[{ label: "Flights", href: searchHref }, { label: "Passenger details" }]} />
         <div className="flight-error-panel" role="alert">
           <Heading as="h1">Your flight selection needs attention</Heading>
           <p>{loadError ?? selectionError}</p>
-          <ButtonLink href={ROUTES.flights} variant="secondary">Search flights again</ButtonLink>
+          <ButtonLink href={searchHref} variant="secondary">Search flights again</ButtonLink>
         </div>
       </div>
     );
@@ -500,7 +608,7 @@ export function FlightBookingForm({
   if (!flights) {
     return (
       <div className="app-container flights-page" aria-busy="true">
-        <p className="eyebrow">Passenger details</p>
+        <Breadcrumbs items={[{ label: "Flights", href: searchHref }, { label: "Passenger details" }]} />
         <Heading as="h1">Loading your selected flights</Heading>
         <SkeletonBlock className="flight-panel-skeleton" />
       </div>
@@ -516,12 +624,16 @@ export function FlightBookingForm({
     passengerSummary.children,
     passengerSummary.infants,
   ].join(" · ");
-  let fareTotalLabel = formatCents(fareTotal);
-  let estimatedTotalLabel = formatCents(fareTotal + baggageFee);
+  const fareTotalLabel = formatCents(fareTotal);
+  const estimatedTotalLabel = formatCents(fareTotal + baggageFee);
+  let estimatedTotalHeading = "Estimated total";
   if (farePending) {
-    partyCountsLabel = "Awaiting dates of birth";
-    fareTotalLabel = "Not yet calculated";
-    estimatedTotalLabel = "Enter all dates of birth";
+    partyCountsLabel = `${[
+      effectiveSummary.adults,
+      effectiveSummary.children,
+      effectiveSummary.infants,
+    ].join(" · ")} (est.)`;
+    estimatedTotalHeading = "Estimated total (confirmed once dates of birth are entered)";
   }
   let submitLabel = "Continue to payment";
   if (creating) {
@@ -530,12 +642,16 @@ export function FlightBookingForm({
 
   return (
     <div className="app-container flights-page flight-booking-page">
+      <Breadcrumbs items={[{ label: "Flights", href: searchHref }, { label: "Passenger details" }]} />
       <header className="flights-page-header">
         <p className="eyebrow">Booking · Passenger details</p>
-        <Heading as="h1">Who is travelling?</Heading>
+        <Heading as="h1">Who is traveling?</Heading>
         <p className="flights-page-intro">
           Passenger type is based on age on the outbound departure date. Prices are in USD.
         </p>
+        {searchedMix && (
+          <p className="meta-text">Searched for: {searchedMix}</p>
+        )}
       </header>
 
       {!user.isVerified && (
@@ -555,7 +671,7 @@ export function FlightBookingForm({
         <div className="flight-error-panel" role="alert">
           <p>{formError}</p>
           {conflict && (
-            <ButtonLink href={ROUTES.flights} variant="secondary">Search for available flights</ButtonLink>
+            <ButtonLink href={searchHref} variant="secondary">Search for available flights</ButtonLink>
           )}
         </div>
       )}
@@ -571,12 +687,16 @@ export function FlightBookingForm({
             const type = passengerTypes[index];
             const fieldKey = (field: keyof PassengerFormData) =>
               fieldErrors[`${index}.${field}`];
+            let nameAutoComplete = "off";
+            if (index === 0) {
+              nameAutoComplete = "name";
+            }
             return (
               <section className="flight-passenger-card" key={`passenger-${index}`}>
                 <header className="flight-passenger-heading">
                   <div>
                     <p className="eyebrow">Passenger {index + 1}</p>
-                    <Heading as="h2" scale="h3">{type ?? "Enter date of birth"}</Heading>
+                    <Heading as="h2" scale="h3">{type ?? expectedTypeHint(passenger.expectedType)}</Heading>
                   </div>
                   {passengers.length > 1 && (
                     <Button
@@ -585,8 +705,33 @@ export function FlightBookingForm({
                       type="button"
                       onClick={() => {
                         setPassengers((current) => current.filter((_, itemIndex) => itemIndex !== index));
-                        setSelectedSeats({});
-                        setActivePassengerIndex(0);
+                        setSelectedSeats((current) => {
+                          const next: SeatDraftBySegment = {};
+                          for (const [segKey, segSeats] of Object.entries(current)) {
+                            const reindexed: Record<number, string> = {};
+                            for (const [pKey, seatCode] of Object.entries(segSeats)) {
+                              const pIndex = Number(pKey);
+                              if (pIndex < index) {
+                                reindexed[pIndex] = seatCode;
+                              } else if (pIndex > index) {
+                                reindexed[pIndex - 1] = seatCode;
+                              }
+                            }
+                            if (Object.keys(reindexed).length > 0) {
+                              next[Number(segKey)] = reindexed;
+                            }
+                          }
+                          return next;
+                        });
+                        setActivePassengerIndex((current) => {
+                          if (current === index) {
+                            return 0;
+                          }
+                          if (current > index) {
+                            return current - 1;
+                          }
+                          return current;
+                        });
                         setFieldErrors({});
                       }}
                     >
@@ -601,7 +746,7 @@ export function FlightBookingForm({
                     label="Full name"
                     maxLength={100}
                     required
-                    autoComplete="name"
+                    autoComplete={nameAutoComplete}
                     value={passenger.fullName}
                     error={fieldKey("fullName")}
                     onChange={(event) => updatePassenger(index, "fullName", event.target.value)}
@@ -646,7 +791,7 @@ export function FlightBookingForm({
                         <FormField
                           label={`Bag ${bagIndex + 1} weight (kg)`}
                           htmlFor={`passenger-${index}-bag-${bagIndex}`}
-                          error={fieldErrors[`${index}.extraBagWeights`]}
+                          error={fieldErrors[`${index}.extraBagWeights.${bagIndex}`]}
                         >
                           <input
                             id={`passenger-${index}-bag-${bagIndex}`}
@@ -691,7 +836,7 @@ export function FlightBookingForm({
                       Add extra bag
                     </Button>
                   </div>
-                  {fieldErrors[`${index}.extraBagWeights`] && passenger.extraBagWeights.length === 0 && (
+                  {fieldErrors[`${index}.extraBagWeights`] && (
                     <p className="flight-field-error" role="alert">
                       {fieldErrors[`${index}.extraBagWeights`]}
                     </p>
@@ -704,7 +849,7 @@ export function FlightBookingForm({
             <Button
               variant="secondary"
               type="button"
-              disabled={passengers.length >= 9}
+              disabled={passengers.length >= MAX_PASSENGERS_PER_BOOKING}
               onClick={() => setPassengers((current) => [...current, emptyPassenger()])}
             >
               Add passenger
@@ -800,17 +945,19 @@ export function FlightBookingForm({
               if (index === 0) {
                 legLabel = "Outbound";
               }
+              const departureLocal = parseLocalTime(flight.departure.localTime);
+              const arrivalLocal = parseLocalTime(flight.arrival.localTime);
               return (
                 <div className="flight-summary-segment" key={flight.id}>
                   <p>{legLabel} · {legs[index]?.cabinName}</p>
                   <strong>{legDescription(flight)}</strong>
                   <span>{flight.airline.name} {flight.number}</span>
                   <time dateTime={flight.departure.localTime}>
-                    {flight.departure.localTime.replace("T", " ")} · {flight.departure.timeZone}
+                    {formatShortDateUtc(departureLocal.date)} {departureLocal.time} · {flight.departure.timeZone}
                   </time>
                   <span aria-hidden="true">to</span>
                   <time dateTime={flight.arrival.localTime}>
-                    {flight.arrival.localTime.replace("T", " ")} · {flight.arrival.timeZone}
+                    {formatShortDateUtc(arrivalLocal.date)} {arrivalLocal.time} · {flight.arrival.timeZone}
                   </time>
                   <span className="meta-text">
                     {formatDuration(flight.departure.timestamp, flight.arrival.timestamp)}
@@ -848,7 +995,7 @@ export function FlightBookingForm({
               <dd className="tabular-val">{formatCents(baggageFee)}</dd>
             </div>
             <div className="flight-summary-total receipt-total">
-              <dt>Estimated total</dt>
+              <dt>{estimatedTotalHeading}</dt>
               <dd className="tabular-val">{estimatedTotalLabel}</dd>
             </div>
           </dl>
@@ -858,7 +1005,7 @@ export function FlightBookingForm({
           <Button type="submit" fullWidth disabled={creating || !user.isVerified}>
             {submitLabel}
           </Button>
-          <Link className="flight-cancel-link" href={ROUTES.flights}>Return to flight search</Link>
+          <Link className="flight-cancel-link" href={searchHref}>Return to flight search</Link>
         </aside>
       </form>
     </div>

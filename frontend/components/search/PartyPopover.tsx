@@ -9,7 +9,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { FormField } from "@/components/ui";
+import { Button, FormField } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { supportsAnchoredPopover, toAnchorName } from "@/lib/css-features";
 
@@ -80,9 +80,6 @@ export function PartyPopover({ label, summary, error, children }: PartyPopoverPr
         className="trip-party-anchor"
         ref={rootRef}
         onBlur={(event) => {
-          if (nativePopover) {
-            return;
-          }
           if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
             setOpen(false);
           }
@@ -140,6 +137,17 @@ export function PartyPopover({ label, summary, error, children }: PartyPopoverPr
             className="trip-party-popover"
           >
             {children}
+            <div className="trip-party-footer">
+              <Button variant="primary" size="sm" onClick={() => {
+                if (nativePopover && panelRef.current?.matches(":popover-open")) {
+                  panelRef.current.hidePopover();
+                }
+                setOpen(false);
+                triggerRef.current?.focus();
+              }}>
+                Done
+              </Button>
+            </div>
           </div>
         )}
       </div>
