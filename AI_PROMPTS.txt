@@ -859,3 +859,12 @@ Date: 2026-12-11 | Student: joemohd | Tool: Codex | Requirements: GEN-07, GEN-10
 Prompt: Verify and finish audit findings MED-20–MED-30 and LOW-01–LOW-14, run final typechecks, lint and build, and do not use the browser.
 Used to complete remaining usability fixes, including readable audit targets, moderation context links, and the flight cancellation impact count.
 ================================================
+
+================================================
+DATE: 2026-12-11
+STUDENT: Youssef Mohamed
+TOOL: Codex
+REQUIREMENTS: GEN-12, ACC-05, FLT-22, HTL-18, HTL-23, PAY-01, ITN-18, BLG-09
+================================================
+PROMPT: “I want a lot of seeded data. Use this as your guide as to not under-do them.” A course evaluation seed-list CSV was provided.
+RESPONSE USED FOR: Extending the seed with a date-scoped evaluation database, named travel and community fixtures, and optional preparation through the existing Stripe test and FX integrations.

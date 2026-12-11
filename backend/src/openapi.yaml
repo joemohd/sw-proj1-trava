@@ -8446,6 +8446,50 @@ components:
         - paymentIntentId
         - paymentStatus
         - holdExpiresAt
+    RefundResponseDto:
+      type: object
+      properties:
+        id:
+          type: string
+        bookingType:
+          type: string
+          enum:
+            - flight
+            - hotel
+        bookingId:
+          type: string
+        amount:
+          type: number
+          description: Amount in cents
+          example: 49750
+        currency:
+          type: string
+          example: usd
+        status:
+          type: string
+          enum:
+            - Pending
+            - Refunded
+            - Failed
+        stripeStatus:
+          type: string
+          nullable: true
+          description: Stripe's own status
+        failureReason:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+      required:
+        - id
+        - bookingType
+        - bookingId
+        - amount
+        - currency
+        - status
+        - stripeStatus
+        - failureReason
+        - createdAt
     FlightBookingResponseDto:
       type: object
       properties:
@@ -8496,6 +8540,11 @@ components:
           type: object
           allOf:
             - $ref: '#/components/schemas/PendingFlightChangeDto'
+        refunds:
+          description: 'PAY-03: persisted refund records for this booking'
+          type: array
+          items:
+            $ref: '#/components/schemas/RefundResponseDto'
       required:
         - id
         - reference
@@ -8577,50 +8626,6 @@ components:
         - daysBeforeDeparture
         - refundPercentage
         - refundAmount
-    RefundResponseDto:
-      type: object
-      properties:
-        id:
-          type: string
-        bookingType:
-          type: string
-          enum:
-            - flight
-            - hotel
-        bookingId:
-          type: string
-        amount:
-          type: number
-          description: Amount in cents
-          example: 49750
-        currency:
-          type: string
-          example: usd
-        status:
-          type: string
-          enum:
-            - Pending
-            - Refunded
-            - Failed
-        stripeStatus:
-          type: string
-          nullable: true
-          description: Stripe's own status
-        failureReason:
-          type: string
-          nullable: true
-        createdAt:
-          type: string
-      required:
-        - id
-        - bookingType
-        - bookingId
-        - amount
-        - currency
-        - status
-        - stripeStatus
-        - failureReason
-        - createdAt
     CancelFlightBookingResponseDto:
       type: object
       properties:
