@@ -341,6 +341,33 @@ describe('FlightBookingsService (FLT-19, FLT-21)', () => {
         'segments.flightId': { $in: [outbound._id] },
       });
     });
+
+    it('holds explicitly requested seats for seated passengers', async () => {
+      const dto = oneWay();
+      dto.segments[0].seats = ['10B'];
+      const response = await service.create(userId, dto);
+      expect(response.passengers[0].seats).toEqual([{ segment: 0, seat: '10B' }]);
+    });
+
+    it('rejects explicit seats when count does not match seated passengers', async () => {
+      const dto = oneWay();
+      dto.segments[0].seats = ['10A', '10B'];
+      await expect(service.create(userId, dto)).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects duplicate explicit seats on the same segment', async () => {
+      const dto = oneWay();
+      dto.passengers.push({ fullName: 'Second Adult', dateOfBirth: '1992-01-01', passportNumber: 'B98765432' });
+      dto.segments[0].seats = ['10A', '10A'];
+      await expect(service.create(userId, dto)).rejects.toThrow(BadRequestException);
+    });
+
+    it('throws ConflictException when an explicitly requested seat is unavailable', async () => {
+      flightModel.findOneAndUpdate.mockImplementation(() => query(null));
+      const dto = oneWay();
+      dto.segments[0].seats = ['10B'];
+      await expect(service.create(userId, dto)).rejects.toThrow(ConflictException);
+    });
   });
 
   describe('listForUser and findOneForUser (FLT-25)', () => {

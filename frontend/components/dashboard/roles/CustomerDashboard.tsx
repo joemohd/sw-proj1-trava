@@ -219,9 +219,19 @@ async function fetchDashboardSnapshot(
   if (flightsRes.status === "fulfilled") {
     upcomingFlights = flightsRes.value.upcoming.items;
   }
-  let upcomingHotels: HotelReservationSummary[] = [];
+  const upcomingHotels: HotelReservationSummary[] = [];
   if (hotelsRes.status === "fulfilled") {
-    upcomingHotels = hotelsRes.value.upcoming;
+    const seenHotelIds = new Set<string>();
+    const combinedHotels = [
+      ...(hotelsRes.value.pendingPayment ?? []),
+      ...hotelsRes.value.upcoming,
+    ];
+    for (const hotel of combinedHotels) {
+      if (!seenHotelIds.has(hotel.id)) {
+        seenHotelIds.add(hotel.id);
+        upcomingHotels.push(hotel);
+      }
+    }
   }
   let myItineraries: PublicItinerarySummary[] = [];
   if (myItinerariesRes.status === "fulfilled") {
@@ -259,7 +269,7 @@ async function fetchDashboardSnapshot(
       unreadCount,
       errors: {
         bookings:
-          flightsRes.status === "rejected" && hotelsRes.status === "rejected",
+          flightsRes.status === "rejected" || hotelsRes.status === "rejected",
         itineraries: myItinerariesRes.status === "rejected",
         journal: myPostsRes.status === "rejected",
       },

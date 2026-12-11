@@ -1,5 +1,6 @@
 "use client";
 
+import "@/styles/flight-bookings.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -19,11 +20,26 @@ import {
   FormField,
   Heading,
   Input,
+  SegmentedControl,
   SkeletonBlock,
 } from "@/components/ui";
+import {
+  SeatLegend,
+  SeatMap,
+  type SeatAssignment,
+} from "@/components/flight-bookings/SeatMap";
 import { formatCents, formatDuration } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
 import type { BookingLegSelection, PassengerCounts } from "./FlightBookingScreen";
+
+type SeatDraftBySegment = Record<number, Record<number, string>>;
+
+interface LegTabOption {
+  value: string;
+  label: string;
+}
+
+const EMPTY_SEAT_SET = new Set<string>();
 
 interface PassengerFormData {
   fullName: string;
@@ -100,6 +116,9 @@ export function FlightBookingForm({
   const [creating, setCreating] = useState(false);
   const [resending, setResending] = useState(false);
   const [verificationMessage, setVerificationMessage] = useState<string | null>(null);
+  const [activeSegmentIndex, setActiveSegmentIndex] = useState(0);
+  const [activePassengerIndex, setActivePassengerIndex] = useState(0);
+  const [selectedSeats, setSelectedSeats] = useState<SeatDraftBySegment>({});
 
   useEffect(() => {
     if (selectionError || legs.length === 0) {
@@ -160,6 +179,74 @@ export function FlightBookingForm({
   }, [passengerTypes]);
 
   const farePending = passengerTypes.some((type) => type === null);
+  const seatedPassengerIndexes = useMemo(() => {
+    const indexes: number[] = [];
+    passengers.forEach((_, index) => {
+      const type = passengerTypes[index];
+      if (!type || !type.startsWith("Infant")) {
+        indexes.push(index);
+      }
+    });
+    return indexes;
+  }, [passengers, passengerTypes]);
+
+  let effectiveActivePassenger = activePassengerIndex;
+  if (!seatedPassengerIndexes.includes(effectiveActivePassenger)) {
+    effectiveActivePassenger = seatedPassengerIndexes[0] ?? 0;
+  }
+
+  const activeSegmentSeats = useMemo(() => {
+    return selectedSeats[activeSegmentIndex] ?? {};
+  }, [selectedSeats, activeSegmentIndex]);
+
+  const activeAssignedMap = useMemo(() => {
+    const map = new Map<string, SeatAssignment>();
+    for (const pIndex of seatedPassengerIndexes) {
+      const code = activeSegmentSeats[pIndex];
+      if (code) {
+        const name = passengers[pIndex]?.fullName.trim() || `Passenger ${pIndex + 1}`;
+        map.set(code, {
+          label: name,
+          short: String(pIndex + 1),
+          active: pIndex === effectiveActivePassenger,
+        });
+      }
+    }
+    return map;
+  }, [activeSegmentSeats, effectiveActivePassenger, passengers, seatedPassengerIndexes]);
+
+  const handleSelectSeat = (seatCode: string) => {
+    setFormError(null);
+    setSelectedSeats((current) => {
+      const segSeats = { ...(current[activeSegmentIndex] ?? {}) };
+      if (segSeats[effectiveActivePassenger] === seatCode) {
+        delete segSeats[effectiveActivePassenger];
+      } else {
+        for (const [key, assignedCode] of Object.entries(segSeats)) {
+          if (assignedCode === seatCode) {
+            delete segSeats[Number(key)];
+          }
+        }
+        segSeats[effectiveActivePassenger] = seatCode;
+        const nextUnassigned = seatedPassengerIndexes.find(
+          (pIndex) => pIndex !== effectiveActivePassenger && !segSeats[pIndex],
+        );
+        if (nextUnassigned !== undefined) {
+          setActivePassengerIndex(nextUnassigned);
+        }
+      }
+      return { ...current, [activeSegmentIndex]: segSeats };
+    });
+  };
+
+  const clearSegmentSeats = (segmentIndex: number) => {
+    setFormError(null);
+    setSelectedSeats((current) => {
+      const next = { ...current };
+      delete next[segmentIndex];
+      return next;
+    });
+  };
   const fareTotal = flights?.reduce((total, flight, index) => {
     const seatPrice = cabinOptions[index]?.seatPrice ?? 0;
     return (
@@ -278,6 +365,16 @@ export function FlightBookingForm({
         nextErrors.form = "The selected cabin is no longer available.";
       } else if (cabin.availableSeats < adults + types.filter((type) => type === "Child 2–11").length) {
         nextErrors.form = "There are not enough seats for this party. Choose another flight or reduce the number of seated passengers.";
+      } else {
+        const segSeats = selectedSeats[index] ?? {};
+        const assignedCount = seatedPassengerIndexes.filter((pIndex) => Boolean(segSeats[pIndex])).length;
+        if (assignedCount > 0 && assignedCount < seatedPassengerIndexes.length) {
+          let legLabel = "Return";
+          if (index === 0) {
+            legLabel = "Outbound";
+          }
+          nextErrors.form = `Select a seat for every seated passenger on ${legLabel}, or clear seats to assign automatically.`;
+        }
       }
     }
 
@@ -320,10 +417,21 @@ export function FlightBookingForm({
     setFormError(null);
     try {
       const booking = await createFlightBooking({
-        segments: legs.map((leg) => ({
-          flightId: leg.flightId,
-          cabinName: leg.cabinName,
-        })),
+        segments: legs.map((leg, index) => {
+          const segSeats = selectedSeats[index] ?? {};
+          const chosen = seatedPassengerIndexes.map((pIndex) => segSeats[pIndex]).filter(Boolean);
+          if (chosen.length === seatedPassengerIndexes.length && chosen.length > 0) {
+            return {
+              flightId: leg.flightId,
+              cabinName: leg.cabinName,
+              seats: chosen,
+            };
+          }
+          return {
+            flightId: leg.flightId,
+            cabinName: leg.cabinName,
+          };
+        }),
         passengers: passengers.map((passenger) => ({
           fullName: passenger.fullName.trim(),
           dateOfBirth: passenger.dateOfBirth,
@@ -337,8 +445,15 @@ export function FlightBookingForm({
         setConflict(true);
         setFormError(
           error.messages[0] ??
-            "Seats changed while you were entering details. Search again to check availability.",
+            "Seats changed while you were entering details. Choose different seats or search again.",
         );
+        Promise.all(legs.map((leg) => getFlightDetails(leg.flightId)))
+          .then((refreshed) => {
+            setFlights(refreshed);
+          })
+          .catch(() => {
+            // Keep existing flight details if refresh fails.
+          });
       } else if (error instanceof ApiError && error.status === 403 && !user.isVerified) {
         setFormError("Verify your email address before creating a flight booking.");
       } else if (error instanceof ApiError) {
@@ -470,6 +585,8 @@ export function FlightBookingForm({
                       type="button"
                       onClick={() => {
                         setPassengers((current) => current.filter((_, itemIndex) => itemIndex !== index));
+                        setSelectedSeats({});
+                        setActivePassengerIndex(0);
                         setFieldErrors({});
                       }}
                     >
@@ -596,6 +713,82 @@ export function FlightBookingForm({
               {passengers.length} of {MAX_PASSENGERS_PER_BOOKING} passengers
             </span>
           </div>
+
+          {cabinOptions[activeSegmentIndex] && seatedPassengerIndexes.length > 0 && (
+            <section className="flight-passenger-card" aria-labelledby="booking-seat-map-heading">
+              <header className="flight-passenger-heading">
+                <div>
+                  <p className="eyebrow">Seat selection (optional)</p>
+                  <Heading as="h2" id="booking-seat-map-heading" scale="h3">
+                    Choose your seats
+                  </Heading>
+                  <p className="meta-text">
+                    Pick a seat for each seated passenger, or leave blank to assign automatically.
+                  </p>
+                </div>
+                {Object.keys(activeSegmentSeats).length > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    type="button"
+                    onClick={() => clearSegmentSeats(activeSegmentIndex)}
+                  >
+                    Clear seats
+                  </Button>
+                )}
+              </header>
+
+              {flights.length > 1 && (
+                <SegmentedControl
+                  label="Flight leg"
+                  value={String(activeSegmentIndex)}
+                  onChange={(value) => setActiveSegmentIndex(Number(value))}
+                  options={flights.map((flight, index): LegTabOption => {
+                    let legTitle = "Return";
+                    if (index === 0) {
+                      legTitle = "Outbound";
+                    }
+                    return {
+                      value: String(index),
+                      label: `${legTitle} (${flight.departure.iataCode} → ${flight.arrival.iataCode})`,
+                    };
+                  })}
+                />
+              )}
+
+              <div className="fb-seat-passengers" role="group" aria-label="Passengers needing a seat">
+                {seatedPassengerIndexes.map((pIndex) => {
+                  const p = passengers[pIndex];
+                  const seat = activeSegmentSeats[pIndex];
+                  const isActive = pIndex === effectiveActivePassenger;
+                  let buttonVariant: "primary" | "secondary" = "secondary";
+                  if (isActive) {
+                    buttonVariant = "primary";
+                  }
+                  return (
+                    <Button
+                      key={pIndex}
+                      type="button"
+                      size="sm"
+                      variant={buttonVariant}
+                      onClick={() => setActivePassengerIndex(pIndex)}
+                    >
+                      {p?.fullName.trim() || `Passenger ${pIndex + 1}`}: {seat ?? "Auto"}
+                    </Button>
+                  );
+                })}
+              </div>
+
+              <SeatLegend />
+              <SeatMap
+                seats={cabinOptions[activeSegmentIndex].seats}
+                partySeats={EMPTY_SEAT_SET}
+                assigned={activeAssignedMap}
+                onSelect={handleSelectSeat}
+                caption={`${legs[activeSegmentIndex]?.cabinName ?? "Cabin"} seat map for ${legDescription(flights[activeSegmentIndex])}`}
+              />
+            </section>
+          )}
         </div>
 
         <aside className="flight-booking-summary receipt-paper" aria-labelledby="booking-summary-heading">
@@ -621,6 +814,17 @@ export function FlightBookingForm({
                   </time>
                   <span className="meta-text">
                     {formatDuration(flight.departure.timestamp, flight.arrival.timestamp)}
+                  </span>
+                  <span className="meta-text">
+                    Seats:{" "}
+                    {(() => {
+                      const segSeats = selectedSeats[index] ?? {};
+                      const chosen = seatedPassengerIndexes.map((pIndex) => segSeats[pIndex]).filter(Boolean);
+                      if (chosen.length === seatedPassengerIndexes.length && chosen.length > 0) {
+                        return chosen.join(", ");
+                      }
+                      return "Assigned automatically";
+                    })()}
                   </span>
                 </div>
               );

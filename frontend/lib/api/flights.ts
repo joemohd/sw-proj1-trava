@@ -147,6 +147,7 @@ export interface FlightDetailsResponse {
 interface CreateFlightBookingSegment {
   flightId: string;
   cabinName: CabinType;
+  seats?: string[];
 }
 
 interface CreateFlightBookingPassenger {

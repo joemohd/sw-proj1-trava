@@ -2,22 +2,17 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { FlightTicket, hasIssuedFlightTicket } from "@/components/flight-bookings/FlightTicket";
-import { HotelStayCard } from "@/components/bookings/hotels/HotelStayCard";
 import {
   ArrowRightIcon,
   Badge,
   ButtonLink,
   CalendarIcon,
-  DownloadIcon,
-  FlightRoute,
   HotelIcon,
   MetaText,
   PlaneIcon,
-  Tag,
+  type BadgeTone,
 } from "@/components/ui";
 import {
-  getFlightETicketUrl,
   normalizeBookingStatus,
   normalizeHotelStatus,
   type FlightBookingItem,
@@ -25,13 +20,13 @@ import {
 } from "@/lib/api";
 import {
   bookingStatusTone,
-  formatCents,
-  formatDuration,
   formatShortDateUtc,
   parseLocalTime,
 } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
 import { DashboardCard } from "../../DashboardCard";
+
+const MAX_VISIBLE_BOOKINGS = 3;
 
 interface CustomerJourneysBandProps {
   loading: boolean;
@@ -41,180 +36,93 @@ interface CustomerJourneysBandProps {
   upcomingHotels: HotelReservationSummary[];
 }
 
-function shouldShowFlightFirst(
-  nextFlight: FlightBookingItem | null,
-  nextStay: HotelReservationSummary | null,
-): boolean {
-  if (nextFlight && !nextStay) {
-    return true;
-  }
-  if (!nextFlight || !nextStay) {
-    return false;
-  }
-
-  const flightTime = Date.parse(
-    nextFlight.segments[0]?.departure.timestamp ?? "",
-  );
-  const hotelTime = Date.parse(nextStay.checkIn);
-  if (!Number.isNaN(flightTime) && !Number.isNaN(hotelTime)) {
-    return flightTime <= hotelTime;
-  }
-  return true;
+interface UpcomingBookingRow {
+  key: string;
+  kind: "flight" | "hotel";
+  href: string;
+  title: string;
+  meta: string;
+  statusLabel: string;
+  statusTone: BadgeTone;
+  sortMs: number;
+  pendingPaymentHref: string | null;
 }
 
-interface FlightBookingSummaryProps {
-  booking: FlightBookingItem;
-  totalUpcoming: number;
+function parseSortMs(iso: string | undefined): number {
+  if (!iso) {
+    return Number.MAX_SAFE_INTEGER;
+  }
+  const parsed = Date.parse(iso);
+  if (Number.isNaN(parsed)) {
+    return Number.MAX_SAFE_INTEGER;
+  }
+  return parsed;
 }
 
-function FlightBookingSummary({
-  booking,
-  totalUpcoming,
-}: FlightBookingSummaryProps) {
-  const outbound = booking.segments[0];
-  if (!outbound) {
-    return null;
+function buildBookingRows(
+  upcomingFlights: FlightBookingItem[],
+  upcomingHotels: HotelReservationSummary[],
+): UpcomingBookingRow[] {
+  const rows: UpcomingBookingRow[] = [];
+
+  for (const flight of upcomingFlights) {
+    const outbound = flight.segments[0];
+    if (!outbound) {
+      continue;
+    }
+
+    const dep = parseLocalTime(outbound.departure.localTime);
+    let routeArrow = "→";
+    if (flight.segments.length > 1) {
+      routeArrow = "⇄";
+    }
+
+    const statusLabel = normalizeBookingStatus(flight.status) ?? flight.status;
+    let pendingPaymentHref: string | null = null;
+    if (statusLabel === "Pending Payment") {
+      pendingPaymentHref = ROUTES.paymentCheckout("flight", flight.id);
+    }
+
+    rows.push({
+      key: `flight:${flight.id}`,
+      kind: "flight",
+      href: ROUTES.flightBookingDetails(flight.id),
+      title: `${outbound.departure.iataCode} ${routeArrow} ${outbound.arrival.iataCode}`,
+      meta: `${formatShortDateUtc(dep.date)} · ${outbound.flightNumber} · ${outbound.airlineName}`,
+      statusLabel,
+      statusTone: bookingStatusTone(flight.status),
+      sortMs: parseSortMs(outbound.departure.timestamp),
+      pendingPaymentHref,
+    });
   }
 
-  const dep = parseLocalTime(outbound.departure.localTime);
-  const arr = parseLocalTime(outbound.arrival.localTime);
-  let dayOffset: string | undefined;
-  if (dep.date && arr.date && arr.date > dep.date) {
-    dayOffset = "+1";
+  for (const hotel of upcomingHotels) {
+    const statusLabel = normalizeHotelStatus(hotel.status) ?? hotel.status;
+    let nightLabel = "nights";
+    if (hotel.nights === 1) {
+      nightLabel = "night";
+    }
+
+    let pendingPaymentHref: string | null = null;
+    if (statusLabel === "Pending Payment") {
+      pendingPaymentHref = ROUTES.paymentCheckout("hotel", hotel.id);
+    }
+
+    rows.push({
+      key: `hotel:${hotel.id}`,
+      kind: "hotel",
+      href: ROUTES.hotelBooking(hotel.id),
+      title: hotel.hotel?.name ?? "Hotel reservation",
+      meta: `${formatShortDateUtc(hotel.checkIn)} – ${formatShortDateUtc(hotel.checkOut)} · ${hotel.nights} ${nightLabel}`,
+      statusLabel,
+      statusTone: bookingStatusTone(hotel.status),
+      sortMs: parseSortMs(hotel.checkIn),
+      pendingPaymentHref,
+    });
   }
 
-  let stopsLabel = "One way";
-  if (booking.segments.length > 1) {
-    stopsLabel = "Round trip";
-  }
-
-  let referencePrefix = "";
-  if (booking.reference) {
-    referencePrefix = `Ref ${booking.reference} · `;
-  }
-
-  let moreUpcomingLabel = "";
-  if (totalUpcoming > 1) {
-    moreUpcomingLabel = ` · +${totalUpcoming - 1} more`;
-  }
-
-  let route = (
-    <FlightRoute
-      departure={{
-        time: dep.time,
-        label: `${outbound.departure.iataCode} · Local`,
-      }}
-      arrival={{
-        time: arr.time,
-        label: `${outbound.arrival.iataCode} · Local`,
-        dayOffset,
-      }}
-      duration={formatDuration(outbound.departure.timestamp, outbound.arrival.timestamp)}
-      stopsLabel={stopsLabel}
-    />
-  );
-  const ticketIssued = hasIssuedFlightTicket(booking.status);
-  if (ticketIssued) {
-    route = <FlightTicket segment={outbound} segmentIndex={0} reference={booking.reference} />;
-  }
-
-  return (
-    <>
-      <div className="flex flex-wrap items-center gap-2">
-        <Tag>
-          <PlaneIcon size={12} className="mr-1 inline-block" />
-          Flight
-        </Tag>
-        <Badge tone={bookingStatusTone(booking.status)}>{booking.status}</Badge>
-      </div>
-
-      {!ticketIssued && (
-        <MetaText tabular>
-          {outbound.airlineName} · {outbound.flightNumber} ·{" "}
-          {formatShortDateUtc(dep.date)}
-        </MetaText>
-      )}
-
-      <Link
-        href={ROUTES.flightBookingDetails(booking.id)}
-        className="dash-booking-link"
-        aria-label={`View flight ${outbound.flightNumber} from ${outbound.departure.iataCode} to ${outbound.arrival.iataCode}`}
-      >
-        {route}
-      </Link>
-
-      <MetaText tabular>
-        {!ticketIssued && referencePrefix}
-        {outbound.cabinName} · {formatCents(booking.total)}
-        {moreUpcomingLabel}
-      </MetaText>
-    </>
-  );
-}
-
-interface HotelBookingSummaryProps {
-  reservation: HotelReservationSummary;
-  totalUpcoming: number;
-}
-
-function HotelBookingSummary({
-  reservation,
-  totalUpcoming,
-}: HotelBookingSummaryProps) {
-  const status = normalizeHotelStatus(reservation.status);
-  const booked = status === "Confirmed" || status === "Completed";
-  let nightLabel = "nights";
-  if (reservation.nights === 1) {
-    nightLabel = "night";
-  }
-
-  let roomLabel = "rooms";
-  if (reservation.rooms.length === 1) {
-    roomLabel = "room";
-  }
-
-  let moreUpcomingLabel = "";
-  if (totalUpcoming > 1) {
-    moreUpcomingLabel = ` · +${totalUpcoming - 1} more`;
-  }
-
-  return (
-    <>
-      <div className="flex flex-wrap items-center gap-2">
-        <Tag>
-          <HotelIcon size={12} className="mr-1 inline-block" />
-          Hotel
-        </Tag>
-        <Badge tone={bookingStatusTone(reservation.status)}>
-          {reservation.status}
-        </Badge>
-      </div>
-
-      <h2 className="dash-card-title">
-        <Link href={ROUTES.hotelBooking(reservation.id)} className="dash-card-title-link">
-          {reservation.hotel?.name ?? "Hotel reservation"}
-        </Link>
-      </h2>
-
-      {booked && <HotelStayCard reservation={reservation} showHotelName={false} />}
-      <MetaText tabular>
-        {!booked && (
-          <>
-            {formatShortDateUtc(reservation.checkIn)} –{" "}
-            {formatShortDateUtc(reservation.checkOut)} ·{" "}
-          </>
-        )}
-        {reservation.nights} {nightLabel}
-      </MetaText>
-
-      <MetaText tabular>
-        {!booked && <>Ref {reservation.reference} · </>}
-        {reservation.rooms.length} {roomLabel} ·{" "}
-        {formatCents(reservation.total)}
-        {moreUpcomingLabel}
-      </MetaText>
-    </>
-  );
+  rows.sort((a, b) => a.sortMs - b.sortMs);
+  return rows;
 }
 
 export function CustomerJourneysBand({
@@ -224,88 +132,69 @@ export function CustomerJourneysBand({
   upcomingFlights,
   upcomingHotels,
 }: CustomerJourneysBandProps) {
-  const nextFlight = upcomingFlights[0] ?? null;
-  const nextStay = upcomingHotels[0] ?? null;
-  const totalUpcoming = upcomingFlights.length + upcomingHotels.length;
-  const showFlight =
-    shouldShowFlightFirst(nextFlight, nextStay) &&
-    Boolean(nextFlight?.segments[0]);
+  const rows = buildBookingRows(upcomingFlights, upcomingHotels);
+  const visibleRows = rows.slice(0, MAX_VISIBLE_BOOKINGS);
+  const remainingCount = Math.max(0, rows.length - visibleRows.length);
 
-  const nextFlightStatus = normalizeBookingStatus(nextFlight?.status);
   let footer: ReactNode;
   let content: ReactNode;
-  if (showFlight && nextFlight) {
-    let primaryFlightAction: ReactNode;
-    if (nextFlightStatus === "Pending Payment") {
-      primaryFlightAction = (
-        <ButtonLink
-          href={ROUTES.paymentCheckout("flight", nextFlight.id)}
-          variant="primary"
-          size="sm"
-        >
-          Complete payment
-        </ButtonLink>
-      );
-    } else if (nextFlightStatus === "Confirmed") {
-      primaryFlightAction = (
-        <a
-          href={getFlightETicketUrl(nextFlight.id)}
-          className="dash-card-link"
-          download
-        >
-          <DownloadIcon size={14} />
-          Download e-ticket
-        </a>
-      );
-    } else {
-      primaryFlightAction = (
-        <Link
-          href={ROUTES.flightBookingDetails(nextFlight.id)}
-          className="dash-card-link"
-        >
-          View booking
-          <ArrowRightIcon size={14} />
-        </Link>
-      );
+
+  if (visibleRows.length > 0) {
+    let summaryText = `${rows.length} upcoming`;
+    if (remainingCount === 0) {
+      summaryText = `Showing all ${rows.length} upcoming`;
     }
 
     footer = (
       <>
-        {primaryFlightAction}
-
-        <Link
-          href={ROUTES.flightBookingDetails(nextFlight.id)}
-          className="dash-card-link-quiet"
-        >
-          Manage booking
-        </Link>
+        <MetaText tabular>{summaryText}</MetaText>
+        {remainingCount > 0 && (
+          <Link href={ROUTES.bookings} className="dash-card-link">
+            +{remainingCount} more bookings
+            <ArrowRightIcon size={14} />
+          </Link>
+        )}
       </>
     );
 
     content = (
-      <FlightBookingSummary
-        booking={nextFlight}
-        totalUpcoming={totalUpcoming}
-      />
-    );
-  } else if (nextStay) {
-    footer = (
-      <>
-        <Link href={ROUTES.hotelBooking(nextStay.id)} className="dash-card-link">
-          View reservation
-          <ArrowRightIcon size={14} />
-        </Link>
-        <Link href={ROUTES.bookings} className="dash-card-link-quiet">
-          All bookings
-        </Link>
-      </>
-    );
+      <ul className="dash-booking-list">
+        {visibleRows.map((row) => {
+          let kindIcon: ReactNode;
+          if (row.kind === "flight") {
+            kindIcon = <PlaneIcon size={14} aria-hidden="true" />;
+          } else {
+            kindIcon = <HotelIcon size={14} aria-hidden="true" />;
+          }
 
-    content = (
-      <HotelBookingSummary
-        reservation={nextStay}
-        totalUpcoming={totalUpcoming}
-      />
+          return (
+            <li key={row.key} className="dash-booking-row">
+              <span className="dash-booking-icon" aria-hidden="true">
+                {kindIcon}
+              </span>
+
+              <div className="dash-booking-main">
+                <Link href={row.href} className="dash-booking-row-link">
+                  {row.title}
+                </Link>
+                <MetaText tabular>{row.meta}</MetaText>
+              </div>
+
+              <div className="dash-booking-aside">
+                <Badge tone={row.statusTone}>{row.statusLabel}</Badge>
+                {row.pendingPaymentHref && (
+                  <Link
+                    href={row.pendingPaymentHref}
+                    className="dash-booking-pay-link"
+                  >
+                    Pay now
+                  </Link>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     );
   } else {
     footer = (
@@ -324,8 +213,8 @@ export function CustomerJourneysBand({
       <>
         <h2 className="dash-card-title">No upcoming bookings</h2>
         <p className="dash-card-copy">
-          Your booked flights and hotel reservations will appear here once
-          confirmed.
+          Your upcoming flights and hotel reservations will appear here once you
+          book.
         </p>
       </>
     );

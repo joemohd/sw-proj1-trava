@@ -8138,6 +8138,16 @@ components:
             - Business
             - First
           example: Economy
+        seats:
+          description: >-
+            Optional seat codes (e.g. ["12A", "12B"]) aligned with seated passengers in order. When omitted, available
+            seats are assigned automatically.
+          example:
+            - 12A
+            - 12B
+          type: array
+          items:
+            type: string
       required:
         - flightId
         - cabinName

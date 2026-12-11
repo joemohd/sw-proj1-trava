@@ -357,14 +357,91 @@
     }
   }
 
-  .dash-booking-link {
-    display: block;
-    color: inherit;
-    text-decoration: none;
-    transition: opacity var(--duration-hover) var(--ease-calm);
+  .dash-booking-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
   }
 
-  .dash-booking-link:hover {
-    opacity: 0.85;
+  .dash-booking-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-block-size: 48px;
+    padding-block: 0.625rem;
+    border-block-end: 1px solid var(--border-subtle);
+  }
+
+  .dash-booking-row:first-child {
+    padding-block-start: 0.125rem;
+  }
+
+  .dash-booking-row:last-child {
+    border-block-end: 0;
+    padding-block-end: 0.125rem;
+  }
+
+  .dash-booking-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    flex-shrink: 0;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-secondary);
+    color: var(--accent);
+  }
+
+  .dash-booking-main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .dash-booking-row-link {
+    font-size: var(--text-small);
+    font-weight: 600;
+    color: var(--text-primary);
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dash-booking-row-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .dash-booking-row:hover .dash-booking-row-link {
+    color: var(--accent);
+  }
+
+  .dash-booking-aside {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.25rem;
+    flex-shrink: 0;
+  }
+
+  .dash-booking-pay-link {
+    position: relative;
+    z-index: 1;
+    font-size: var(--text-micro);
+    font-weight: 600;
+    color: var(--accent);
+    text-decoration: none;
+    padding-block: 0.125rem;
+  }
+
+  .dash-booking-pay-link:hover {
+    color: var(--accent-hover);
+    text-decoration: underline;
   }
 }
