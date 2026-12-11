@@ -162,7 +162,7 @@ interface RefundSkeletonProps {
 
 function RefundSkeleton({ className }: RefundSkeletonProps) {
   return (
-    <div className={cn("pay-panel pay-refund", className)} role="status" aria-busy="true" aria-label="Loading refund">
+    <div className={cn("pay-panel pay-refund receipt-paper", className)} role="status" aria-busy="true" aria-label="Loading refund">
       <SkeletonLine variant="short" />
       <SkeletonLine variant="title" />
       <SkeletonBlock className="pay-skeleton-ledger" />
@@ -208,13 +208,13 @@ function RefundDetails({
   }
 
   return (
-    <article className={cn("pay-panel pay-refund", className)} aria-labelledby={`refund-${refund.id}`}>
+    <article className={cn("pay-panel pay-refund receipt-paper", className)} aria-labelledby={`refund-${refund.id}`}>
       <header className="pay-refund-head">
         <div>
           <span className="card-label" id={`refund-${refund.id}`}>
             Refund for your {BOOKING_TYPE_LABEL[refund.bookingType].toLowerCase()} booking
           </span>
-          <p className="pay-amount">{formatPaymentAmount(refund.amount, refund.currency)}</p>
+          <p className="pay-amount receipt-amount">{formatPaymentAmount(refund.amount, refund.currency)}</p>
         </div>
         <Badge tone={REFUND_STATUS_TONE[refund.status]}>{refund.status}</Badge>
       </header>
@@ -236,7 +236,7 @@ function RefundDetails({
       )}
 
       <LedgerList
-        className="pay-ledger"
+        className="pay-ledger receipt-ledger"
         rows={[
           { label: "Refund ID", value: <span className="pay-mono">{refund.id}</span> },
           { label: "Booking", value: BOOKING_TYPE_LABEL[refund.bookingType] },

@@ -1,5 +1,7 @@
 "use client";
 
+import { HotelStayCard } from "./HotelStayCard";
+
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
@@ -179,6 +181,7 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
 
         const status = statusDisplay(booking.status);
         const pending = isStatus(booking.status, "Pending Payment");
+        const booked = isStatus(booking.status, "Confirmed") || isStatus(booking.status, "Completed");
         const hotelName = booking.hotel?.name ?? "Hotel no longer listed";
         let refund: ReservationRefundSummary | null;
         if (cancelResult) {
@@ -260,21 +263,33 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
                 <h2 id="stay-heading" className="hotel-section-title">
                   Your stay
                 </h2>
+                {booked && (
+                  <HotelStayCard
+                    reservation={booking}
+                    checkInTime={policies?.checkInTime}
+                    checkOutTime={policies?.checkOutTime}
+                    showHotelName={false}
+                  />
+                )}
                 <dl className="hotel-detail-facts">
-                  <div>
-                    <dt>Check-in</dt>
-                    <dd>
-                      {formatShortDateUtc(booking.checkIn)}
-                      {policies?.checkInTime && <span className="hotel-detail-time"> · from {policies.checkInTime}</span>}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Check-out</dt>
-                    <dd>
-                      {formatShortDateUtc(booking.checkOut)}
-                      {policies?.checkOutTime && <span className="hotel-detail-time"> · by {policies.checkOutTime}</span>}
-                    </dd>
-                  </div>
+                  {!booked && (
+                    <>
+                      <div>
+                        <dt>Check-in</dt>
+                        <dd>
+                          {formatShortDateUtc(booking.checkIn)}
+                          {policies?.checkInTime && <span className="hotel-detail-time"> · from {policies.checkInTime}</span>}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Check-out</dt>
+                        <dd>
+                          {formatShortDateUtc(booking.checkOut)}
+                          {policies?.checkOutTime && <span className="hotel-detail-time"> · by {policies.checkOutTime}</span>}
+                        </dd>
+                      </div>
+                    </>
+                  )}
                   <div>
                     <dt>Nights</dt>
                     <dd>{booking.nights}</dd>
@@ -301,15 +316,11 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
                 </ul>
               </section>
 
-              <section className="hotel-detail-card" aria-labelledby="payment-heading">
+              <section className="hotel-detail-card receipt-paper" aria-labelledby="payment-heading">
                 <h2 id="payment-heading" className="hotel-section-title">
                   Payment
                 </h2>
-                <p className="hotel-summary-total">
-                  <span>Total</span>
-                  <span className="hotel-summary-total-amount">{formatCents(booking.total)}</span>
-                </p>
-                <dl className="hotel-detail-facts">
+                <dl className="hotel-detail-facts receipt-ledger">
                   <div>
                     <dt>Payment</dt>
                     <dd>{paymentLabel}</dd>
@@ -325,6 +336,10 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
                     <dd>{policiesAcceptedLabel}</dd>
                   </div>
                 </dl>
+                <p className="hotel-summary-total receipt-total">
+                  <span>Total</span>
+                  <span className="hotel-summary-total-amount">{formatCents(booking.total)}</span>
+                </p>
               </section>
             </div>
 

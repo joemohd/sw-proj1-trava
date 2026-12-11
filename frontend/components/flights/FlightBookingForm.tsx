@@ -598,7 +598,7 @@ export function FlightBookingForm({
           </div>
         </div>
 
-        <aside className="flight-booking-summary" aria-labelledby="booking-summary-heading">
+        <aside className="flight-booking-summary receipt-paper" aria-labelledby="booking-summary-heading">
           <p className="eyebrow">Before payment</p>
           <Heading as="h2" id="booking-summary-heading" scale="h3">Booking summary</Heading>
           <div className="flight-summary-segments">
@@ -626,7 +626,7 @@ export function FlightBookingForm({
               );
             })}
           </div>
-          <dl className="flight-summary-costs">
+          <dl className="flight-summary-costs receipt-ledger">
             <div>
               <dt>Passengers</dt>
               <dd>{passengers.length}</dd>
@@ -643,7 +643,7 @@ export function FlightBookingForm({
               <dt>Extra baggage</dt>
               <dd className="tabular-val">{formatCents(baggageFee)}</dd>
             </div>
-            <div className="flight-summary-total">
+            <div className="flight-summary-total receipt-total">
               <dt>Estimated total</dt>
               <dd className="tabular-val">{estimatedTotalLabel}</dd>
             </div>

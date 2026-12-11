@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
+import { FlightTicket, hasIssuedFlightTicket } from "@/components/flight-bookings/FlightTicket";
+import { HotelStayCard } from "./hotels/HotelStayCard";
 import {
   ArrowRightIcon,
   Badge,
@@ -128,6 +130,7 @@ function FlightLedgerCard({
   const detailHref = ROUTES.flightBookingDetails(booking.id);
   const pending = status === "Pending Payment";
   const confirmed = status === "Confirmed";
+  const ticketIssued = hasIssuedFlightTicket(status);
 
   let dep: ReturnType<typeof parseLocalTime> | null = null;
   let arr: ReturnType<typeof parseLocalTime> | null = null;
@@ -178,7 +181,7 @@ function FlightLedgerCard({
             <PlaneIcon size={14} aria-hidden="true" />
             Flight
           </span>
-          {booking.reference && (
+          {booking.reference && (!ticketIssued || !outbound) && (
             <span className="booking-ref">Ref. {booking.reference}</span>
           )}
         </div>
@@ -195,7 +198,7 @@ function FlightLedgerCard({
             </Link>
           </h3>
 
-          {outbound && (
+          {outbound && !ticketIssued && (
             <p className="booking-card-subtitle">
               {outbound.airlineName} · {outbound.flightNumber}
               {returnFlightText} ·{" "}
@@ -204,7 +207,16 @@ function FlightLedgerCard({
             </p>
           )}
 
-          {outbound && dep && arr && (
+          {ticketIssued && booking.segments.map((segment, index) => (
+            <FlightTicket
+              key={`${segment.flightId}-${index}`}
+              segment={segment}
+              segmentIndex={index}
+              reference={booking.reference}
+            />
+          ))}
+
+          {!ticketIssued && outbound && dep && arr && (
             <div className="booking-card-route">
               <FlightRoute
                 departure={{
@@ -289,6 +301,7 @@ function HotelLedgerCard({
   const detailHref = ROUTES.hotelBooking(reservation.id);
   const hotelName = reservation.hotel?.name ?? "Hotel no longer listed";
   const pending = status === "Pending Payment";
+  const booked = status === "Confirmed" || status === "Completed";
 
   let archivedAttr: string | undefined;
   if (archived) {
@@ -307,7 +320,7 @@ function HotelLedgerCard({
             <HotelIcon size={14} aria-hidden="true" />
             Hotel
           </span>
-          {reservation.reference && (
+          {reservation.reference && !booked && (
             <span className="booking-ref">Ref. {reservation.reference}</span>
           )}
         </div>
@@ -324,11 +337,14 @@ function HotelLedgerCard({
             </Link>
           </h3>
 
-          <p className="booking-card-subtitle">
-            {formatShortDateUtc(reservation.checkIn)} –{" "}
-            {formatShortDateUtc(reservation.checkOut)} ·{" "}
-            {plural(reservation.nights, "night", "nights")}
-          </p>
+          {booked && <HotelStayCard reservation={reservation} showHotelName={false} />}
+          {!booked && (
+            <p className="booking-card-subtitle">
+              {formatShortDateUtc(reservation.checkIn)} –{" "}
+              {formatShortDateUtc(reservation.checkOut)} ·{" "}
+              {plural(reservation.nights, "night", "nights")}
+            </p>
+          )}
 
           <p className="booking-card-meta">
             {plural(reservation.rooms.length, "room", "rooms")} ·{" "}

@@ -12,6 +12,7 @@ import {
 import { getFlightETicketUrl, type FlightBookingItem } from "@/lib/api/flight-bookings";
 import { formatCents, formatDuration } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
+import { FlightTicket, hasIssuedFlightTicket } from "./FlightTicket";
 import {
   bookingStatus,
   holdSecondsLeft,
@@ -35,6 +36,7 @@ export function FlightBookingCard({
   now,
 }: FlightBookingCardProps) {
   const status = bookingStatus(booking);
+  const ticketIssued = hasIssuedFlightTicket(status);
   const titleId = `flight-booking-${booking.id}`;
   const outbound = booking.segments[0];
   const holdLeft = holdSecondsLeft(booking.holdExpiresAt, now);
@@ -60,7 +62,9 @@ export function FlightBookingCard({
             <PlaneIcon size={14} aria-hidden="true" />
             {tripKindLabel}
           </span>
-          <span className="booking-ref">{referenceLabel(booking)}</span>
+          {(!ticketIssued || !outbound) && (
+            <span className="booking-ref">{referenceLabel(booking)}</span>
+          )}
         </div>
         <Badge tone={statusTone(status)} dot>
           {status}
@@ -80,6 +84,14 @@ export function FlightBookingCard({
 
           <ol className="fb-card-legs">
             {booking.segments.map((segment, index) => {
+              const key = `${segment.flightId}-${index}`;
+              if (ticketIssued) {
+                return (
+                  <li key={key} className="fb-card-leg">
+                    <FlightTicket segment={segment} segmentIndex={index} reference={booking.reference} />
+                  </li>
+                );
+              }
               const ends = segmentEndpoints(segment);
               return (
                 <li key={`${segment.flightId}-${index}`} className="fb-card-leg">

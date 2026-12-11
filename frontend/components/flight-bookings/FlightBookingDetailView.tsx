@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import { RefundStatusCard } from "@/components/payments";
 import {
@@ -29,6 +29,7 @@ import {
   FlightBookingUnavailable,
   FlightBookingsSkeleton,
 } from "./FlightBookingStates";
+import { FlightTicket, hasIssuedFlightTicket } from "./FlightTicket";
 import {
   bookingStatus,
   formatDateOnly,
@@ -296,13 +297,33 @@ export function FlightBookingDetailView({
                   </h2>
                   <ol className="flight-segment-list">
                     {booking.segments.map((segment, index) => {
-                      const ends = segmentEndpoints(segment);
+                      const key = `${segment.flightId}-${index}`;
                       let infantFareNote = "";
                       if (segment.infants > 0) {
                         infantFareNote = ` + ${plural(segment.infants, "infant", "infants")} × ${formatCents(segment.infantPrice)}`;
                       }
+                      const fareNote = (
+                        <p className="fb-leg-fare-note">
+                          {plural(segment.seatedPassengers, "seat", "seats")} ×{" "}
+                          {formatCents(segment.seatPrice)}
+                          {infantFareNote}
+                        </p>
+                      );
+                      if (hasIssuedFlightTicket(status)) {
+                        return (
+                          <li key={key} className="flight-segment-item">
+                            <FlightTicket
+                              segment={segment}
+                              segmentIndex={index}
+                              reference={booking.reference}
+                            />
+                            {fareNote}
+                          </li>
+                        );
+                      }
+                      const ends = segmentEndpoints(segment);
                       return (
-                        <li key={`${segment.flightId}-${index}`} className="flight-segment-item">
+                        <li key={key} className="flight-segment-item">
                           <div className="flight-segment-top">
                             <div className="flight-segment-meta">
                               <span className="font-medium text-text-primary">
@@ -328,11 +349,7 @@ export function FlightBookingDetailView({
                             )}
                             stopsLabel="Direct"
                           />
-                          <p className="fb-leg-fare-note">
-                            {plural(segment.seatedPassengers, "seat", "seats")} ×{" "}
-                            {formatCents(segment.seatPrice)}
-                            {infantFareNote}
-                          </p>
+                          {fareNote}
                         </li>
                       );
                     })}
@@ -382,9 +399,13 @@ export function FlightBookingDetailView({
                       <tbody>
                         {booking.passengers.map((passenger, pIndex) => {
                           const bagKg = passenger.extraBagWeights.reduce((sum, w) => sum + w, 0);
-                          let extraBagsLabel = "—";
+                          let extraBagsLabel: ReactNode = "—";
                           if (passenger.extraBagWeights.length > 0) {
-                            extraBagsLabel = `${passenger.extraBagWeights.length} · ${bagKg} kg`;
+                            extraBagsLabel = (
+                              <span className="fb-bag-tag">
+                                {passenger.extraBagWeights.length} · {bagKg} kg
+                              </span>
+                            );
                           }
                           return (
                             <tr key={`${passenger.passportNumber}-${pIndex}`}>
@@ -455,13 +476,13 @@ export function FlightBookingDetailView({
 
               <aside className="flight-detail-rail" aria-label="Fare summary and actions">
                 <section
-                  className="booking-dossier-card booking-dossier-card--tinted"
+                  className="booking-dossier-card receipt-paper"
                   aria-labelledby="fare-heading"
                 >
                   <h2 id="fare-heading" className="booking-dossier-heading">
                     Fare summary
                   </h2>
-                  <dl className="booking-fare-list">
+                  <dl className="booking-fare-list receipt-ledger">
                     <div className="booking-fare-row">
                       <dt>Base fare ({plural(booking.segments.length, "flight", "flights")})</dt>
                       <dd>{formatCents(booking.fareTotal)}</dd>
@@ -471,12 +492,12 @@ export function FlightBookingDetailView({
                       <dd>{formatCents(booking.baggageFee)}</dd>
                     </div>
                   </dl>
-                  <p className="booking-fare-total">
+                  <p className="booking-fare-total receipt-total">
                     <span>Total (USD)</span>
                     <span className="booking-fare-total-amount">{formatCents(booking.total)}</span>
                   </p>
 
-                  <div className="booking-rail-actions">
+                  <div className="booking-rail-actions receipt-actions">
                     {confirmed && (
                       <ButtonLink
                         href={getFlightETicketUrl(booking.id)}

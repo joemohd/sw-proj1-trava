@@ -98,83 +98,85 @@ export function SeatMap({
 
   return (
     <div className="fb-seatmap" role="group" aria-label={caption} onKeyDown={onKeyDown}>
-      <div className="fb-seatmap-nose" aria-hidden="true">
-        Front of aircraft
-      </div>
+      <div className="fb-cabin-shell">
+        <div className="fb-seatmap-nose" aria-hidden="true">
+          Front of aircraft
+        </div>
 
-      <div className="fb-seat-row fb-seat-row--head" aria-hidden="true">
-        <span className="fb-row-number" />
-        {layout.columns.map((column) => (
-          <span key={column} className="fb-seat-cell-wrap">
-            <span className="fb-col-letter">{column}</span>
-            {layout.aisleAfter.has(column) && <span className="fb-aisle" />}
-          </span>
-        ))}
-      </div>
+        <div className="fb-seat-row fb-seat-row--head" aria-hidden="true">
+          <span className="fb-row-number" />
+          {layout.columns.map((column) => (
+            <span key={column} className="fb-seat-cell-wrap">
+              <span className="fb-col-letter">{column}</span>
+              {layout.aisleAfter.has(column) && <span className="fb-aisle" />}
+            </span>
+          ))}
+        </div>
 
-      {layout.rows.map((row) => (
-        <div key={row} className="fb-seat-row">
-          <span className="fb-row-number" aria-hidden="true">
-            {row}
-          </span>
-          {layout.columns.map((column, colIndex) => {
-            const seat = layout.byCode.get(`${row}${column}`);
-            let aisle: ReactNode = null;
-            if (layout.aisleAfter.has(column)) {
-              aisle = <span className="fb-aisle" aria-hidden="true" />;
-            }
-            if (!seat) {
+        {layout.rows.map((row) => (
+          <div key={row} className="fb-seat-row">
+            <span className="fb-row-number" aria-hidden="true">
+              {row}
+            </span>
+            {layout.columns.map((column, colIndex) => {
+              const seat = layout.byCode.get(`${row}${column}`);
+              let aisle: ReactNode = null;
+              if (layout.aisleAfter.has(column)) {
+                aisle = <span className="fb-aisle" aria-hidden="true" />;
+              }
+              if (!seat) {
+                return (
+                  <span key={column} className="fb-seat-cell-wrap">
+                    <span className="fb-seat fb-seat--none" aria-hidden="true" />
+                    {aisle}
+                  </span>
+                );
+              }
+              const code = seatCode(seat);
+              const state = stateOf(seat);
+              const owner = assigned.get(code);
+              let stateLabel = "Occupied";
+              if (state === "selected") {
+                stateLabel = `Selected for ${owner?.label}`;
+              } else if (state === "party") {
+                stateLabel = `Assigned to ${owner?.label}`;
+              } else if (state === "available") {
+                stateLabel = "Available";
+              } else if (seat.availability === "held") {
+                stateLabel = "Held";
+              }
+              let seatGlyph = owner?.short ?? "";
+              if (state === "occupied") {
+                seatGlyph = "×";
+              }
+              const unavailable = state === "occupied";
               return (
                 <span key={column} className="fb-seat-cell-wrap">
-                  <span className="fb-seat fb-seat--none" aria-hidden="true" />
+                  <button
+                    type="button"
+                    className={cn("fb-seat", `fb-seat--${state}`)}
+                    data-row={row}
+                    data-col={colIndex}
+                    aria-label={`Seat ${code}, ${TYPE_LABEL[seat.type]}, ${stateLabel}`}
+                    aria-pressed={state === "selected"}
+                    aria-disabled={unavailable || disabled || undefined}
+                    onClick={() => {
+                      if (!unavailable && !disabled) {
+                        onSelect(code);
+                      }
+                    }}
+                  >
+                    <span aria-hidden="true">
+                      {seatGlyph}
+                    </span>
+                  </button>
                   {aisle}
                 </span>
               );
-            }
-            const code = seatCode(seat);
-            const state = stateOf(seat);
-            const owner = assigned.get(code);
-            let stateLabel = "Occupied";
-            if (state === "selected") {
-              stateLabel = `Selected for ${owner?.label}`;
-            } else if (state === "party") {
-              stateLabel = `Assigned to ${owner?.label}`;
-            } else if (state === "available") {
-              stateLabel = "Available";
-            } else if (seat.availability === "held") {
-              stateLabel = "Held";
-            }
-            let seatGlyph = owner?.short ?? "";
-            if (state === "occupied") {
-              seatGlyph = "×";
-            }
-            const unavailable = state === "occupied";
-            return (
-              <span key={column} className="fb-seat-cell-wrap">
-                <button
-                  type="button"
-                  className={cn("fb-seat", `fb-seat--${state}`)}
-                  data-row={row}
-                  data-col={colIndex}
-                  aria-label={`Seat ${code}, ${TYPE_LABEL[seat.type]}, ${stateLabel}`}
-                  aria-pressed={state === "selected"}
-                  aria-disabled={unavailable || disabled || undefined}
-                  onClick={() => {
-                    if (!unavailable && !disabled) {
-                      onSelect(code);
-                    }
-                  }}
-                >
-                  <span aria-hidden="true">
-                    {seatGlyph}
-                  </span>
-                </button>
-                {aisle}
-              </span>
-            );
-          })}
-        </div>
-      ))}
+            })}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

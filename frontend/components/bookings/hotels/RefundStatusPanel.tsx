@@ -43,7 +43,7 @@ const STATUS: Record<RefundPanelStatus, RefundStatusMeta> = {
 export function RefundStatusPanel({ status, amount, percent, createdAt }: RefundStatusPanelProps) {
   const info = STATUS[status];
   return (
-    <section className="hotel-refund-panel" aria-labelledby="refund-heading" aria-live="polite">
+    <section className="hotel-refund-panel receipt-paper" aria-labelledby="refund-heading" aria-live="polite">
       <div className="hotel-refund-head">
         <h2 id="refund-heading" className="hotel-section-label">
           Refund
@@ -52,7 +52,7 @@ export function RefundStatusPanel({ status, amount, percent, createdAt }: Refund
           {info.label}
         </Badge>
       </div>
-      <p className="hotel-refund-amount">
+      <p className="hotel-refund-amount receipt-amount">
         {formatCents(amount)}
         {typeof percent === "number" && <span className="hotel-refund-percent"> · {percent}% of the total</span>}
       </p>

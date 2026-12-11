@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { HotelStayCard } from "@/components/bookings/hotels/HotelStayCard";
+import { FlightTicket, hasIssuedFlightTicket } from "@/components/flight-bookings/FlightTicket";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Badge,
@@ -23,7 +25,12 @@ import {
   ApiError,
   RETRYABLE_INTENT_STATUSES,
   getFlightETicketUrl,
+  getMyFlightBooking,
+  getMyHotelBooking,
   getPayment,
+  normalizeHotelStatus,
+  type FlightBookingItem,
+  type HotelReservationDetail,
   type Payment,
 } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
@@ -50,6 +57,66 @@ export function PaymentConfirmationView({ paymentId }: PaymentConfirmationViewPr
 }
 
 type View = "confirmed" | "verifying" | "retry" | "expired" | "cancelled";
+
+interface ConfirmedBookingDocumentProps {
+  bookingId: string;
+  bookingType: Payment["bookingType"];
+}
+
+function ConfirmedBookingDocument({ bookingId, bookingType }: ConfirmedBookingDocumentProps) {
+  const [booking, setBooking] = useState<FlightBookingItem | HotelReservationDetail | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    let request: Promise<FlightBookingItem | HotelReservationDetail>;
+    if (bookingType === "flight") {
+      request = getMyFlightBooking(bookingId, options);
+    } else {
+      request = getMyHotelBooking(bookingId, options);
+    }
+    request.then((result) => {
+      if (!controller.signal.aborted) {
+        setBooking(result);
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) {
+        setUnavailable(true);
+      }
+    });
+    return () => controller.abort();
+  }, [bookingId, bookingType]);
+
+  if (unavailable) {
+    return <p className="pay-note" role="status">Booking details couldn’t load here. They’re available from your booking.</p>;
+  }
+  if (!booking) {
+    return <p className="pay-note" role="status">Loading booking details…</p>;
+  }
+  if ("segments" in booking) {
+    if (!hasIssuedFlightTicket(booking.status)) {
+      return null;
+    }
+    return (
+      <section className="grid min-w-0 gap-3" aria-label="Flight tickets">
+        {booking.segments.map((segment, index) => (
+          <FlightTicket
+            key={`${segment.flightId}-${index}`}
+            segment={segment}
+            segmentIndex={index}
+            reference={booking.reference}
+          />
+        ))}
+      </section>
+    );
+  }
+  const status = normalizeHotelStatus(booking.status);
+  if (status !== "Confirmed" && status !== "Completed") {
+    return null;
+  }
+  return <HotelStayCard reservation={booking} />;
+}
 
 function deriveView(payment: Payment, holdExpired: boolean): View {
   switch (payment.bookingStatus) {
@@ -245,7 +312,7 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
 
   const ledger = (
     <LedgerList
-      className="pay-ledger"
+      className="pay-ledger receipt-ledger"
       rows={[
         { label: "Booking", value: typeLabel },
         { label: "Booking ID", value: <span className="pay-mono">{payment.bookingId}</span> },
@@ -306,13 +373,17 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
     return (
       <div className="app-container pay-page pay-page-narrow">
         {header(confirmedTitle, "Payment confirmed")}
-        <article className="pay-panel pay-receipt" aria-labelledby="pay-receipt-title">
+        <ConfirmedBookingDocument
+          key={`${payment.bookingType}:${payment.bookingId}`}
+          bookingId={payment.bookingId}
+          bookingType={payment.bookingType}
+        />
+        <article className="pay-panel receipt-paper" aria-labelledby="pay-receipt-title">
           <header className="pay-refund-head">
             <div>
               <h2 className="card-label" id="pay-receipt-title">
                 Receipt
               </h2>
-              <p className="pay-amount">{amount}</p>
             </div>
             <Badge tone="success">Confirmed</Badge>
           </header>
@@ -325,7 +396,7 @@ function ConfirmationContent({ paymentId }: PaymentConfirmationViewProps) {
             <BellIcon size={15} aria-hidden="true" />
             <span>We&apos;ve sent the booking details to your notifications.</span>
           </p>
-          <footer className="pay-actions">
+          <footer className="pay-actions receipt-actions">
             {confirmedActions}
             <LinkButton href={ROUTES.dashboard}>Back to dashboard</LinkButton>
           </footer>

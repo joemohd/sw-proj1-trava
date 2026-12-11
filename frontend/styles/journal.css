@@ -132,6 +132,8 @@
     display: grid;
     gap: var(--space-3);
     padding: var(--card-padding);
+    background-color: var(--bg-primary);
+    border-block-start: 2px solid var(--border-default);
   }
 
   .journal-post-meta {
@@ -141,6 +143,13 @@
     gap: var(--space-2) var(--space-3);
     font-size: var(--text-caption);
     color: var(--text-muted);
+  }
+
+  .journal-post-date {
+    margin-inline-start: auto;
+    padding: var(--space-1) var(--space-2);
+    border: 1px dashed var(--border-strong);
+    color: var(--text-secondary);
   }
 
   .journal-author-link {
@@ -198,6 +207,8 @@
     justify-content: space-between;
     gap: var(--space-3) var(--space-5);
     margin-block-start: var(--space-1);
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--border-subtle);
   }
 
   .journal-tag-list {
@@ -368,6 +379,7 @@
   }
 
   .journal-itinerary-callout {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -376,7 +388,19 @@
     padding: var(--card-padding);
     background-color: var(--bg-secondary);
     border: 1px solid var(--border-subtle);
+    padding-inline-start: calc(var(--card-padding) + var(--space-1));
     margin-block-end: var(--space-8);
+  }
+
+  .journal-itinerary-callout::before {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: var(--space-1);
+    background: repeating-linear-gradient(
+      -45deg, var(--accent) 0 5px, transparent 5px 12px
+    );
+    content: "";
   }
 
   .journal-itinerary-copy {

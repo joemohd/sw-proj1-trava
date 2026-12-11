@@ -53,14 +53,9 @@ export function PostCard({ post, headingLevel = "h2" }: PostCardProps) {
         <AuthorByline author={post.author} />
 
         {formattedDate && (
-          <>
-            <span className="meta-sep" aria-hidden="true">
-              ·
-            </span>
-            <time dateTime={post.createdAt} className="tabular-val">
-              {formattedDate}
-            </time>
-          </>
+          <time dateTime={post.createdAt} className="journal-post-date tabular-val">
+            {formattedDate}
+          </time>
         )}
       </div>
 

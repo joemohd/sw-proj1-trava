@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { FlightTicket, hasIssuedFlightTicket } from "@/components/flight-bookings/FlightTicket";
+import { HotelStayCard } from "@/components/bookings/hotels/HotelStayCard";
 import {
   ArrowRightIcon,
   Badge,
@@ -17,6 +19,7 @@ import {
 import {
   getFlightETicketUrl,
   normalizeBookingStatus,
+  normalizeHotelStatus,
   type FlightBookingItem,
   type HotelReservationSummary,
 } from "@/lib/api";
@@ -95,6 +98,26 @@ function FlightBookingSummary({
     moreUpcomingLabel = ` · +${totalUpcoming - 1} more`;
   }
 
+  let route = (
+    <FlightRoute
+      departure={{
+        time: dep.time,
+        label: `${outbound.departure.iataCode} · Local`,
+      }}
+      arrival={{
+        time: arr.time,
+        label: `${outbound.arrival.iataCode} · Local`,
+        dayOffset,
+      }}
+      duration={formatDuration(outbound.departure.timestamp, outbound.arrival.timestamp)}
+      stopsLabel={stopsLabel}
+    />
+  );
+  const ticketIssued = hasIssuedFlightTicket(booking.status);
+  if (ticketIssued) {
+    route = <FlightTicket segment={outbound} segmentIndex={0} reference={booking.reference} />;
+  }
+
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
@@ -105,36 +128,23 @@ function FlightBookingSummary({
         <Badge tone={bookingStatusTone(booking.status)}>{booking.status}</Badge>
       </div>
 
-      <MetaText tabular>
-        {outbound.airlineName} · {outbound.flightNumber} ·{" "}
-        {formatShortDateUtc(dep.date)}
-      </MetaText>
+      {!ticketIssued && (
+        <MetaText tabular>
+          {outbound.airlineName} · {outbound.flightNumber} ·{" "}
+          {formatShortDateUtc(dep.date)}
+        </MetaText>
+      )}
 
       <Link
         href={ROUTES.flightBookingDetails(booking.id)}
         className="dash-booking-link"
         aria-label={`View flight ${outbound.flightNumber} from ${outbound.departure.iataCode} to ${outbound.arrival.iataCode}`}
       >
-        <FlightRoute
-          departure={{
-            time: dep.time,
-            label: `${outbound.departure.iataCode} · Local`,
-          }}
-          arrival={{
-            time: arr.time,
-            label: `${outbound.arrival.iataCode} · Local`,
-            dayOffset,
-          }}
-          duration={formatDuration(
-            outbound.departure.timestamp,
-            outbound.arrival.timestamp,
-          )}
-          stopsLabel={stopsLabel}
-        />
+        {route}
       </Link>
 
       <MetaText tabular>
-        {referencePrefix}
+        {!ticketIssued && referencePrefix}
         {outbound.cabinName} · {formatCents(booking.total)}
         {moreUpcomingLabel}
       </MetaText>
@@ -151,6 +161,8 @@ function HotelBookingSummary({
   reservation,
   totalUpcoming,
 }: HotelBookingSummaryProps) {
+  const status = normalizeHotelStatus(reservation.status);
+  const booked = status === "Confirmed" || status === "Completed";
   let nightLabel = "nights";
   if (reservation.nights === 1) {
     nightLabel = "night";
@@ -184,14 +196,20 @@ function HotelBookingSummary({
         </Link>
       </h2>
 
+      {booked && <HotelStayCard reservation={reservation} showHotelName={false} />}
       <MetaText tabular>
-        {formatShortDateUtc(reservation.checkIn)} –{" "}
-        {formatShortDateUtc(reservation.checkOut)} · {reservation.nights}{" "}
-        {nightLabel}
+        {!booked && (
+          <>
+            {formatShortDateUtc(reservation.checkIn)} –{" "}
+            {formatShortDateUtc(reservation.checkOut)} ·{" "}
+          </>
+        )}
+        {reservation.nights} {nightLabel}
       </MetaText>
 
       <MetaText tabular>
-        Ref {reservation.reference} · {reservation.rooms.length} {roomLabel} ·{" "}
+        {!booked && <>Ref {reservation.reference} · </>}
+        {reservation.rooms.length} {roomLabel} ·{" "}
         {formatCents(reservation.total)}
         {moreUpcomingLabel}
       </MetaText>

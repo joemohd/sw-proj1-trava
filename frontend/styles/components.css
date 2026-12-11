@@ -2688,3 +2688,62 @@
     transform: translateY(-4px);
   }
 }
+
+@layer receipt {
+  .receipt-paper {
+    --receipt-paper: var(--bg-secondary);
+    position: relative;
+    min-inline-size: 0;
+    margin-block-end: var(--space-2);
+    border: 1px solid var(--border-default);
+    border-block-start: 2px solid var(--accent);
+    border-block-end: 0;
+    background-color: var(--receipt-paper);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .receipt-paper::after {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline: 0;
+    block-size: 6px;
+    background: var(--receipt-paper);
+    mask: conic-gradient(from -45deg at bottom, #000 90deg, transparent 0) 0 0 / 12px 100% repeat-x;
+    pointer-events: none;
+    content: "";
+  }
+
+  .receipt-ledger {
+    border-block-start: 1px dashed var(--border-strong);
+    padding-block-start: var(--space-2);
+  }
+
+  .receipt-ledger dd,
+  .receipt-amount,
+  .receipt-total {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .receipt-total,
+  .receipt-ledger .is-grand-total {
+    border-block-start: 3px double var(--border-strong);
+    padding-block-start: var(--space-2);
+  }
+
+  .receipt-actions {
+    padding-block-start: var(--space-4);
+    border-block-start: 1px dashed var(--border-strong);
+  }
+
+  @media (forced-colors: active), print {
+    .receipt-paper {
+      border-block-end: 1px solid;
+    }
+
+    .receipt-paper::after {
+      display: none;
+    }
+  }
+}

@@ -454,10 +454,6 @@
     color: var(--text-secondary);
   }
 
-  .pay-receipt {
-    border-block-start: 3px solid var(--status-success);
-  }
-
   .pay-skeleton-ledger {
     block-size: 8rem;
   }
