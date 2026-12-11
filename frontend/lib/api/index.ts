@@ -1,5 +1,4 @@
-export {  ApiError } from "./client";
-;
+export { ApiError } from "./client";
 
 export {
   login,
@@ -11,11 +10,17 @@ export {
   logout,
   
   getMyProfile,
+  requestPasswordReset,
+  resetPassword,
+  changePassword,
+  updateMyProfile,
+  deactivateMyAccount,
   getCurrentUser,
 } from "./auth";
 export type {
   UserRole,
   UserProfile,
+  MyProfile,
   
   CountryOption,
   LoginPayload,
@@ -37,6 +42,8 @@ export {
   createHotelBooking,
   getMyHotelBooking,
   cancelHotelBooking,
+  getHotelCancellationQuote,
+  retryHotelCancellationRefund,
   submitHotelReview,
   updateReview,
   deleteReview,

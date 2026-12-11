@@ -36,6 +36,9 @@ function extractErrorMessages(data: unknown, fallback: string): string[] {
 
 export interface ApiFetchOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
+  /** Session checks distinguish a failed refresh service from refused credentials. */
+  surfaceRefreshFailure?: boolean;
+  /** Optional query parameters appended to the request path. */
   params?: Record<string, string | number | boolean | undefined | null>;
 }
 
@@ -91,7 +94,9 @@ const AUTH_ENDPOINTS_WITHOUT_REFRESH = [
   "/api/auth/verify-email",
 ];
 
-let refreshPromise: Promise<boolean> | null = null;
+type RefreshOutcome = "refreshed" | "rejected" | "unavailable";
+
+let refreshPromise: Promise<RefreshOutcome> | null = null;
 
 function shouldAttemptRefresh(path: string): boolean {
   if (typeof window === "undefined") {
@@ -104,14 +109,22 @@ function shouldAttemptRefresh(path: string): boolean {
   );
 }
 
-async function ensureSessionRefreshed(): Promise<boolean> {
+/**
+ * Deduplicates concurrent 401 refresh attempts so refresh-token rotation
+ * does not revoke a newly issued session when parallel requests fail together.
+ */
+async function ensureSessionRefreshed(): Promise<RefreshOutcome> {
   if (!refreshPromise) {
     refreshPromise = fetch(buildUrl("/auth/refresh"), {
       method: "POST",
       credentials: "include",
     })
-      .then((res) => res.ok)
-      .catch(() => false)
+      .then((res): RefreshOutcome => {
+        if (res.ok) return "refreshed";
+        if (res.status === 401 || res.status === 403) return "rejected";
+        return "unavailable";
+      })
+      .catch((): RefreshOutcome => "unavailable")
       .finally(() => {
         refreshPromise = null;
       });
@@ -121,7 +134,7 @@ async function ensureSessionRefreshed(): Promise<boolean> {
 
 export async function apiFetch<T>(
   path: string,
-  { body, params, headers, ...init }: ApiFetchOptions = {},
+  { body, params, headers, surfaceRefreshFailure, ...init }: ApiFetchOptions = {},
 ): Promise<T> {
   const isFormData =
     typeof FormData !== "undefined" && body instanceof FormData;
@@ -151,9 +164,11 @@ export async function apiFetch<T>(
   let response = await fetch(url, requestInit);
 
   if (response.status === 401 && shouldAttemptRefresh(path)) {
-    const refreshed = await ensureSessionRefreshed();
-    if (refreshed) {
+    const refresh = await ensureSessionRefreshed();
+    if (refresh === "refreshed") {
       response = await fetch(url, requestInit);
+    } else if (refresh === "unavailable" && surfaceRefreshFailure) {
+      throw new ApiError(503, "The session could not be checked right now.");
     }
   }
 

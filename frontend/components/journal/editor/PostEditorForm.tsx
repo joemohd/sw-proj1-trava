@@ -198,7 +198,8 @@ export function PostEditorForm(props: PostEditorFormProps) {
           title: trimmedTitle,
           body: trimmedBody,
           tags,
-          status: targetStatus,
+          // BLG-10/13: uploads belong to an existing post. Prepare privately first.
+          status: "draft",
         });
 
         const attachmentWarnings: string[] = [];
@@ -231,26 +232,25 @@ export function PostEditorForm(props: PostEditorFormProps) {
           }
         }
 
+        let published = false;
+        if (targetStatus === "published" && attachmentWarnings.length === 0) {
+          try {
+            await updatePost(created.id, { status: "published" });
+            published = true;
+          } catch {
+            // The draft exists; reopen it rather than creating another on retry.
+            attachmentWarnings.push("publish");
+          }
+        }
         expirePostCache(created.id);
-        if (targetStatus === "published") {
-          toast("Post published");
-        } else {
-          toast("Draft saved");
-        }
+        toast(published ? "Post published" : "Draft saved");
 
-        if (attachmentWarnings.length > 0) {
-          toast(
-            `Post saved, but some attachments failed: ${attachmentWarnings.join("; ")}`,
-            { duration: 7000 },
-          );
-        }
-
-        let destination: string;
-        if (targetStatus === "published") {
-          destination = ROUTES.journalPost(created.id);
-        } else {
-          destination = ROUTES.journalEdit(created.id);
-        }
+        const editPath = ROUTES.journalEdit(created.id);
+        const recovery = attachmentWarnings.includes("publish")
+          ? "publish" : attachmentWarnings.length > 0 ? "attachments" : "";
+        const destination = published
+          ? ROUTES.journalPost(created.id)
+          : recovery ? `${editPath}?resume=${recovery}` : editPath;
         router.replace(destination);
         return;
       }
@@ -262,7 +262,7 @@ export function PostEditorForm(props: PostEditorFormProps) {
         title: trimmedTitle,
         body: trimmedBody,
         tags,
-        status: targetStatus,
+        status: previousStatus === "draft" && targetStatus === "published" ? "draft" : targetStatus,
       });
 
       expirePostCache(props.post.id);
@@ -286,6 +286,10 @@ export function PostEditorForm(props: PostEditorFormProps) {
         }
       }
 
+      if (previousStatus === "draft" && targetStatus === "published") {
+        updated = await updatePost(props.post.id, { status: "published" });
+        expirePostCache(props.post.id);
+      }
       props.onPostChange(updated);
 
       if (previousStatus !== "published" && targetStatus === "published") {

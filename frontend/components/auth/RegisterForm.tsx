@@ -1,11 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { getCountries, getCurrentUser, register, type CountryOption } from "@/lib/api";
 import { describeRegisterError } from "@/lib/auth/errors";
 import {
   toRegisterPayload,
+  safeRedirectPath,
   validateRegister,
   type FieldErrors,
   type RegisterField,
@@ -21,7 +22,7 @@ import {
   Prose,
   Select,
 } from "@/components/ui";
-import { ROUTES } from "@/lib/routes";
+import { authHref, ROUTES } from "@/lib/routes";
 import {
   AuthAlert,
   focusFirstError,
@@ -31,6 +32,7 @@ import {
 
 export function RegisterForm() {
   const router = useRouter();
+  const next = safeRedirectPath(useSearchParams().get("next"), "");
   const [fullName, setFullName] = useState("");
   const [emailAddress, setEmailAddress] = useState("");
   const [username, setUsername] = useState("");
@@ -156,7 +158,7 @@ export function RegisterForm() {
 
     try {
       const payload = toRegisterPayload(draft);
-      const { user } = await register(payload);
+      const { user } = await register({ ...payload, ...(next ? { next } : {}) });
       setRegisteredEmail(user.emailAddress);
     } catch (caught) {
       const failure = describeRegisterError(caught);
@@ -182,11 +184,11 @@ export function RegisterForm() {
           Verify your address to unlock flight and hotel bookings.
         </Prose>
 
-        <ButtonLink href={`${ROUTES.login}?registered=1`} variant="primary" fullWidth>
+        <ButtonLink href={authHref(ROUTES.login, next, true)} variant="primary" fullWidth>
           Continue to sign in
         </ButtonLink>
 
-        <ResendVerificationForm emailAddress={registeredEmail} />
+        <ResendVerificationForm emailAddress={registeredEmail} next={next} />
       </div>
     );
   }

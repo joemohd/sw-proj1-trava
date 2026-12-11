@@ -43,6 +43,23 @@ export class BookingSegmentDto {
   @ApiProperty({ enum: CabinType, example: CabinType.ECONOMY })
   @IsEnum(CabinType)
   cabinName: CabinType;
+
+  @ApiPropertyOptional({
+    description:
+      'Optional seat codes (e.g. ["12A", "12B"]) aligned with seated passengers in order. When omitted, available seats are assigned automatically.',
+    type: [String],
+    example: ['12A', '12B'],
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_PASSENGERS_PER_BOOKING)
+  @IsString({ each: true })
+  @Matches(/^[1-9]\d*[A-Za-z]$/, {
+    each: true,
+    message: 'Each seat must be a row number followed by a seat letter (e.g. "12A").',
+  })
+  seats?: string[];
 }
 
 export class BookingPassengerDto {

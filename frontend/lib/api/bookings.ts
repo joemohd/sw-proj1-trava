@@ -287,6 +287,7 @@ export interface HotelReservationDetail extends HotelReservationSummary {
   payment: HotelBookingPayment | null;
   review: MyHotelReview | null;
   refund?: HotelRefundRecord | null;
+  cancellationRefund?: CancelHotelBookingResponse["refund"] | null;
 }
 
 type HotelRefundStatus = "Pending" | "Refunded" | "Failed" | "none";
@@ -365,4 +366,18 @@ export function deleteReview(reviewId: string, options?: ApiFetchOptions) {
     ...options,
     method: "DELETE",
   });
+}
+
+export function getHotelCancellationQuote(bookingId: string, options?: ApiFetchOptions) {
+  return apiFetch<{ amount: number; percent: number }>(
+    `/hotel-bookings/${encodeURIComponent(bookingId)}/cancellation`,
+    { cache: "no-store", ...options },
+  );
+}
+
+export function retryHotelCancellationRefund(bookingId: string) {
+  return apiFetch<CancelHotelBookingResponse["refund"]>(
+    `/hotel-bookings/${encodeURIComponent(bookingId)}/refund/retry`,
+    { method: "POST" },
+  );
 }

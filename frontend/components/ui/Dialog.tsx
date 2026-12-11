@@ -20,6 +20,8 @@ export interface DialogProps {
   footer?: ReactNode;
   lightDismiss?: boolean;
   closeLabel?: string;
+  /** Keep focus in an in-flight confirmation until the request finishes. */
+  dismissDisabled?: boolean;
   className?: string;
   children: ReactNode;
 }
@@ -33,12 +35,14 @@ export function Dialog({
   footer,
   lightDismiss = true,
   closeLabel,
+  dismissDisabled = false,
   className,
   children,
 }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const downOutsideRef = useRef(false);
+  const closedByStateRef = useRef(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -49,6 +53,7 @@ export function Dialog({
     if (open && !dialog.open) {
       dialog.showModal();
     } else if (!open && dialog.open) {
+      closedByStateRef.current = true;
       dialog.close();
     }
   }, [open]);
@@ -60,7 +65,11 @@ export function Dialog({
     }
 
     const handleClose = () => {
-      onOpenChange(false);
+      if (closedByStateRef.current) {
+        closedByStateRef.current = false;
+      } else if (!dialog.open) {
+        onOpenChange(false);
+      }
     };
 
     dialog.addEventListener("close", handleClose);
@@ -69,9 +78,7 @@ export function Dialog({
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog || !lightDismiss) {
-      return;
-    }
+    if (!dialog || !lightDismiss || dismissDisabled) return;
     if (typeof HTMLDialogElement !== "undefined" && "closedBy" in HTMLDialogElement.prototype) {
       return;
     }
@@ -103,7 +110,7 @@ export function Dialog({
       dialog.removeEventListener("pointerdown", handlePointerDown);
       dialog.removeEventListener("pointerup", handlePointerUp);
     };
-  }, [lightDismiss]);
+  }, [dismissDisabled, lightDismiss]);
 
   let defaultCloseLabel = "Close modal";
   if (variant === "drawer") {
@@ -111,16 +118,21 @@ export function Dialog({
   }
   const resolvedCloseLabel = closeLabel ?? defaultCloseLabel;
 
-  let dialogDismissProps: Record<string, string> = {};
-  if (lightDismiss) {
-    dialogDismissProps = { closedby: "any" };
-  }
-
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      {...dialogDismissProps}
+      {...({ closedby: dismissDisabled ? "none" : lightDismiss ? "any" : "closerequest" } as Record<string, string>)}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!dismissDisabled) onOpenChange(false);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !event.defaultPrevented) {
+          event.preventDefault();
+          if (!dismissDisabled) onOpenChange(false);
+        }
+      }}
       className={cn(
         "ui-dialog",
         variant === "drawer" && "ui-drawer",
@@ -137,7 +149,8 @@ export function Dialog({
         <Button
           variant="icon"
           aria-label={resolvedCloseLabel}
-          onClick={() => dialogRef.current?.close()}
+          disabled={dismissDisabled}
+          onClick={() => onOpenChange(false)}
         >
           ✕
         </Button>

@@ -290,8 +290,15 @@ export class FlightBookingsService {
 
     const held: HeldSegment[] = [];
     try {
-      for (const { flight, cabin, label } of segments) {
-        held.push({ flightId: flight._id, cabinName: cabin.name, seats: await this.holdSeats(flight, cabin.name, seatedIndexes.length, label) });
+      for (const [index, { flight, cabin, label }] of segments.entries()) {
+        const requestedSeats = dto.segments[index]?.seats;
+        let seats: SeatCoordinate[];
+        if (requestedSeats !== undefined) {
+          seats = await this.holdRequestedSeats(flight, cabin, requestedSeats, seatedIndexes.length, label);
+        } else {
+          seats = await this.holdSeats(flight, cabin.name, seatedIndexes.length, label);
+        }
+        held.push({ flightId: flight._id, cabinName: cabin.name, seats });
       }
     } catch (error) {
       await this.releaseHeld(held);
@@ -1345,6 +1352,33 @@ export class FlightBookingsService {
       }
       this.logger.warn(`Could not cancel PaymentIntent ${paymentIntentId}: ${message}`);
     }
+  }
+
+  private async holdRequestedSeats(
+    flight: FlightRecord,
+    cabin: FlightRecord['cabins'][number],
+    requestedSeats: string[],
+    seatedCount: number,
+    label: string,
+  ): Promise<SeatCoordinate[]> {
+    if (requestedSeats.length !== seatedCount) {
+      throw new BadRequestException(`Select ${seatedCount} seat(s) for ${label}.`);
+    }
+    const coords = requestedSeats.map((code) => parseSeatInput({ seat: code.trim().toUpperCase() }));
+    const keys = coords.map(({ row, column }) => `${row}${column}`);
+    if (new Set(keys).size !== keys.length) {
+      throw new BadRequestException(`Each passenger on ${label} must have a different seat.`);
+    }
+    for (const { row, column } of coords) {
+      const exists = cabin.seats.some((seat) => seat.row === row && seat.column === column);
+      if (!exists) {
+        throw new BadRequestException(`Seat ${row}${column} does not exist in ${cabin.name} on ${label}.`);
+      }
+    }
+    if (!(await this.tryHoldSeats(flight._id, cabin.name, coords))) {
+      throw new ConflictException(`One or more selected seats on ${label} are no longer available. Choose different seats.`);
+    }
+    return coords;
   }
 
   private async holdSeats(flight: FlightRecord, cabinName: CabinType, count: number, label: string): Promise<SeatCoordinate[]> {

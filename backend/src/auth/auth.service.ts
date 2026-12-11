@@ -98,7 +98,8 @@ export class AuthService {
       termsAcceptedAt: new Date(),
     });
 
-    await this.sendVerificationEmail(user);
+    // A failed email doesn't undo the registration; MailService logs the error
+    await this.sendVerificationEmail(user, dto.next);
 
     return { user: toProfile(user) };
   }
@@ -114,7 +115,7 @@ export class AuthService {
       const lastSentAt = this.lastVerificationResend.get(key) ?? 0;
       if (now - lastSentAt >= VERIFICATION_RESEND_COOLDOWN_MS) {
         this.lastVerificationResend.set(key, now);
-        await this.sendVerificationEmail(user);
+        await this.sendVerificationEmail(user, dto.next);
       }
     }
 
@@ -249,14 +250,18 @@ export class AuthService {
       throw new BadRequestException(MESSAGES.invalidResetLink);
     }
 
-    const updated = await this.updateUser(resetToken.userId, {
-      passwordHash: await hashPassword(dto.newPassword),
-      mustChangePassword: false,
-      ...clearedLoginAttempts(),
-    });
-    if (!updated) {
-      throw new BadRequestException(MESSAGES.invalidResetLink);
-    }
+    const { matchedCount } = await this.userModel.updateOne(
+      { _id: resetToken.userId },
+      {
+        $set: {
+          passwordHash: await hashPassword(dto.newPassword),
+          mustChangePassword: false,
+          ...clearedLoginAttempts(),
+        },
+        $inc: { sessionVersion: 1 },
+      },
+    ).exec();
+    if (!matchedCount) throw new BadRequestException(MESSAGES.invalidResetLink);
 
     await this.revokeSessions(resetToken.userId);
     return { message: MESSAGES.passwordReset };
@@ -305,12 +310,18 @@ export class AuthService {
     return toProfile(record);
   }
 
-  private async sendVerificationEmail(user: UserRecord): Promise<boolean> {
+  /* ---------------------------------------------------------------- */
+  /* Database helpers                                                 */
+  /* ---------------------------------------------------------------- */
+
+  /** Emails a 24-hour verification link (ACC-02). Returns whether the SMTP server accepted it. */
+  private async sendVerificationEmail(user: UserRecord, next?: string): Promise<boolean> {
     const verificationToken = await this.jwtService.signAsync(emailVerificationPayload(user._id), {
       expiresIn: EMAIL_VERIFICATION_TTL_SECONDS,
     });
-    const verificationLink = buildFrontendLink(this.config.frontendUrl, 'verify-email', verificationToken);
-    return this.mailService.send(verificationEmail(user.emailAddress, user.fullName, verificationLink));
+    const verificationLink = new URL(buildFrontendLink(this.config.frontendUrl, 'verify-email', verificationToken));
+    if (next) verificationLink.searchParams.set('next', next);
+    return this.mailService.send(verificationEmail(user.emailAddress, user.fullName, verificationLink.toString()));
   }
 
   private async createUser(fields: Partial<User>): Promise<UserRecord> {

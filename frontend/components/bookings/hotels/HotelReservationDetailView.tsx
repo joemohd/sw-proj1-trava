@@ -18,8 +18,8 @@ import {
   ApiError,
   getHotelDetails,
   getMyHotelBooking,
+  retryHotelCancellationRefund,
   type CancelHotelBookingResponse,
-  type HotelDetailsCancellationTier,
   type HotelReservationDetail,
 } from "@/lib/api";
 import { formatCents, formatShortDateUtc } from "@/lib/format";
@@ -44,7 +44,6 @@ import { ReservationsSkeleton } from "./ReservationsSkeleton";
 export interface HotelPolicySnapshot {
   checkInTime: string | null;
   checkOutTime: string | null;
-  cancellationTiers: HotelDetailsCancellationTier[];
 }
 
 export interface HotelReservationDetailViewProps {
@@ -75,6 +74,8 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
   const [policies, setPolicies] = useState<HotelPolicySnapshot | null>(initialPolicies);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelResult, setCancelResult] = useState<CancelHotelBookingResponse["refund"] | null>(null);
+  const [retryingRefund, setRetryingRefund] = useState(false);
+  const [refundRetryError, setRefundRetryError] = useState(false);
   const [holdExpired, setHoldExpired] = useState(false);
   const [holdSeconds] = useState(() => holdSecondsLeft(initialBooking?.holdExpiresAt));
 
@@ -118,11 +119,11 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
           setPolicies({
             checkInTime: hotel.checkInTime,
             checkOutTime: hotel.checkOutTime,
-            cancellationTiers: hotel.cancellationTiers,
           });
         }
       })
       .catch(() => {
+        // Times are optional; cancellation uses its own booking-specific quote.
       });
     return () => {
       active = false;
@@ -145,6 +146,19 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
       return prev;
     });
     toast("Your reservation was cancelled.");
+  };
+
+  const retryRefund = async () => {
+    if (retryingRefund) return;
+    setRetryingRefund(true);
+    setRefundRetryError(false);
+    try {
+      setCancelResult(await retryHotelCancellationRefund(bookingId));
+    } catch {
+      setRefundRetryError(true);
+    } finally {
+      setRetryingRefund(false);
+    }
   };
 
   return (
@@ -183,18 +197,20 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
         const pending = isStatus(booking.status, "Pending Payment");
         const booked = isStatus(booking.status, "Confirmed") || isStatus(booking.status, "Completed");
         const hotelName = booking.hotel?.name ?? "Hotel no longer listed";
-        let refund: ReservationRefundSummary | null;
-        if (cancelResult) {
-          refund = { status: cancelResult.status, amount: cancelResult.amount, percent: cancelResult.percent };
-        } else if (booking.refund) {
-          refund = {
-            status: booking.refund.status,
-            amount: booking.refund.amount,
-            createdAt: booking.refund.createdAt,
-          };
-        } else {
-          refund = null;
-        }
+        const refundSummary = cancelResult ?? booking.cancellationRefund;
+        const refundRecord = booking.refund;
+        const refund: { id: string | null; status: RefundPanelStatus; amount: number; percent?: number; createdAt?: string | null } | null =
+          refundSummary
+            ? {
+                id: refundSummary.id,
+                status: refundSummary.status,
+                amount: refundSummary.amount,
+                percent: refundSummary.percent,
+                createdAt: refundRecord?.createdAt,
+              }
+            : refundRecord
+              ? { id: refundRecord.id, status: refundRecord.status, amount: refundRecord.amount, createdAt: refundRecord.createdAt }
+              : null;
 
         let hotelHeading: ReactNode;
         if (booking.hotel) {
@@ -350,7 +366,23 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
                   amount={refund.amount}
                   percent={refund.percent}
                   createdAt={refund.createdAt}
+                  notInitiated={refund.amount > 0 && !refund.id}
                 />
+                {refund.id ? (
+                  <ButtonLink href={ROUTES.refundDetail(refund.id)} variant="secondary" size="sm">
+                    View refund details
+                  </ButtonLink>
+                ) : refund.amount > 0 ? (
+                  <Button variant="secondary" size="sm" status={retryingRefund ? "pending" : "idle"}
+                    pendingLabel="Checking refund…" onClick={() => void retryRefund()}>
+                    Try refund again
+                  </Button>
+                ) : null}
+                {refundRetryError && (
+                  <p className="hotel-banner hotel-banner-error" role="alert">
+                    We couldn’t retry the refund. Please try again later.
+                  </p>
+                )}
               </div>
             )}
 
@@ -373,7 +405,6 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
                   hotelName={hotelName}
                   checkIn={booking.checkIn}
                   total={booking.total ?? 0}
-                  tiers={policies?.cancellationTiers ?? null}
                   onCancelled={handleCancelled}
                 />
               </section>

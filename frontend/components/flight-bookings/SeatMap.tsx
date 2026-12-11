@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { FlightDetailsSeat } from "@/lib/api/flights";
 import { cn } from "@/lib/cn";
 
@@ -38,6 +38,8 @@ export function SeatMap({
   onSelect,
   caption,
 }: SeatMapProps) {
+  const instructionsId = useId();
+  const [focusedSeat, setFocusedSeat] = useState<string>();
   const layout = useMemo(() => {
     const columns = [...new Set(seats.map((s) => s.column))].sort();
     const rows = [...new Set(seats.map((s) => s.row))].sort((a, b) => a - b);
@@ -66,6 +68,11 @@ export function SeatMap({
     return "occupied";
   };
 
+  const firstSeat = seats.find((seat) => stateOf(seat) !== "occupied") ?? seats[0];
+  const tabSeat = focusedSeat && layout.byCode.has(focusedSeat)
+    ? focusedSeat
+    : firstSeat && seatCode(firstSeat);
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
     const row = Number(target.dataset.row);
@@ -84,20 +91,32 @@ export function SeatMap({
       return;
     }
     event.preventDefault();
-    const rowIndex = layout.rows.indexOf(row);
-    const nextRow = layout.rows[rowIndex + move[0]];
-    const nextCol = colIndex + move[1];
-    if (nextRow === undefined || nextCol < 0 || nextCol >= layout.columns.length) {
-      return;
+    let nextRow = layout.rows.indexOf(row) + move[0];
+    let nextCol = colIndex + move[1];
+    while (nextRow >= 0 && nextRow < layout.rows.length && nextCol >= 0 && nextCol < layout.columns.length) {
+      const next = event.currentTarget.querySelector<HTMLButtonElement>(
+        `[data-row="${layout.rows[nextRow]}"][data-col="${nextCol}"]`,
+      );
+      if (next) {
+        next.focus();
+        return;
+      }
+      nextRow += move[0];
+      nextCol += move[1];
     }
-    const next = event.currentTarget.querySelector<HTMLButtonElement>(
-      `[data-row="${nextRow}"][data-col="${nextCol}"]`,
-    );
-    next?.focus();
   };
 
   return (
-    <div className="fb-seatmap" role="group" aria-label={caption} onKeyDown={onKeyDown}>
+    <div
+      className="fb-seatmap"
+      role="group"
+      aria-label={caption}
+      aria-describedby={instructionsId}
+      onKeyDown={onKeyDown}
+    >
+      <p id={instructionsId} className="sr-only">
+        Use arrow keys to move between seats and Enter or Space to select a seat.
+      </p>
       <div className="fb-cabin-shell">
         <div className="fb-seatmap-nose" aria-hidden="true">
           Front of aircraft
@@ -157,6 +176,8 @@ export function SeatMap({
                     className={cn("fb-seat", `fb-seat--${state}`)}
                     data-row={row}
                     data-col={colIndex}
+                    tabIndex={code === tabSeat ? 0 : -1}
+                    onFocus={() => setFocusedSeat(code)}
                     aria-label={`Seat ${code}, ${TYPE_LABEL[seat.type]}, ${stateLabel}`}
                     aria-pressed={state === "selected"}
                     aria-disabled={unavailable || disabled || undefined}

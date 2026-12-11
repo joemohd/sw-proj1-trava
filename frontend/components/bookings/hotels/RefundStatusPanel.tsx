@@ -9,6 +9,7 @@ export interface RefundStatusPanelProps {
   amount: number;
   percent?: number | null;
   createdAt?: string | null;
+  notInitiated?: boolean;
 }
 
 interface RefundStatusMeta {
@@ -31,7 +32,7 @@ const STATUS: Record<RefundPanelStatus, RefundStatusMeta> = {
   Failed: {
     label: "Failed",
     tone: REFUND_STATUS_TONE.Failed,
-    copy: "The refund couldn't be processed automatically. Our team has been notified and will follow up.",
+    copy: "The refund could not be processed. If the status does not change, contact Trava support with your reservation reference.",
   },
   none: {
     label: "No refund",
@@ -40,7 +41,12 @@ const STATUS: Record<RefundPanelStatus, RefundStatusMeta> = {
   },
 };
 
-export function RefundStatusPanel({ status, amount, percent, createdAt }: RefundStatusPanelProps) {
+/**
+ * Refund status after a cancellation (PAY-03): Pending, Refunded, Failed or none.
+ * Payment-provider error text (e.g. Stripe's) is deliberately not shown to the
+ * user; the copy says what happens next instead.
+ */
+export function RefundStatusPanel({ status, amount, percent, createdAt, notInitiated }: RefundStatusPanelProps) {
   const info = STATUS[status];
   return (
     <section className="hotel-refund-panel receipt-paper" aria-labelledby="refund-heading" aria-live="polite">
@@ -56,7 +62,7 @@ export function RefundStatusPanel({ status, amount, percent, createdAt }: Refund
         {formatCents(amount)}
         {typeof percent === "number" && <span className="hotel-refund-percent"> · {percent}% of the total</span>}
       </p>
-      <p className="hotel-refund-copy">{info.copy}</p>
+      <p className="hotel-refund-copy">{notInitiated ? "The refund hasn’t started. You can retry without cancelling the reservation again." : info.copy}</p>
       {createdAt && <p className="hotel-refund-date">Requested {formatDateTime(createdAt)}</p>}
     </section>
   );

@@ -70,9 +70,10 @@ function EditPostSkeleton() {
 
 export interface EditPostViewProps {
   postId: string;
+  recovery?: "attachments" | "publish";
 }
 
-function EditPostContent({ postId }: EditPostViewProps) {
+function EditPostContent({ postId, recovery }: EditPostViewProps) {
   const router = useRouter();
   const { toast } = useToast();
 
@@ -266,6 +267,14 @@ function EditPostContent({ postId }: EditPostViewProps) {
         )}
       </header>
 
+      {recovery && post.status === "draft" && (
+        <div className="je-state-panel" role="status">
+          <p className="m-0">{recovery === "attachments"
+            ? "Your draft was saved, but some attachments didn’t upload. Add the missing items before publishing."
+            : "Your draft was saved, but we couldn’t publish it. Review the draft and try Publish again."}</p>
+        </div>
+      )}
+
       <PostEditorForm
         key={post.id}
         mode="edit"
@@ -306,12 +315,15 @@ function EditPostContent({ postId }: EditPostViewProps) {
   );
 }
 
-export function EditPostView({ postId }: EditPostViewProps) {
+/**
+ * Authenticated view for /journal/[id]/edit (ACC-10, BLG-04, GEN-03).
+ */
+export function EditPostView({ postId, recovery }: EditPostViewProps) {
   return (
     <AuthenticatedShell allowedRoles={["user"]} mainLabel="Edit journal post">
       {() => (
         <div className="app-container je-page">
-          <EditPostContent postId={postId} />
+          <EditPostContent postId={postId} recovery={recovery} />
         </div>
       )}
     </AuthenticatedShell>

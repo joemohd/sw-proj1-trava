@@ -42,8 +42,11 @@ function setup({ bookings = [] as unknown[], one = null as unknown, refund = nul
   const bookingModel = {
     find: vi.fn().mockReturnValue({ sort: vi.fn().mockReturnValue(exec(bookings)) }),
     findById: vi.fn().mockReturnValue(exec(one)),
+    findOneAndUpdate: vi.fn(),
+    updateOne: vi.fn(),
   };
   const roomModel = {
+    findById: vi.fn().mockReturnValue(lean({ hotelId })),
     find: vi.fn().mockReturnValue(
       lean([
         { _id: roomA, hotelId, number: 101, roomTypeId: typeA },
@@ -51,19 +54,27 @@ function setup({ bookings = [] as unknown[], one = null as unknown, refund = nul
       ]),
     ),
   };
-  const hotelModel = { find: vi.fn().mockReturnValue(lean([{ _id: hotelId, name: 'Caldera Limestone Suites' }])) };
+  const hotelModel = {
+    find: vi.fn().mockReturnValue(lean([{ _id: hotelId, name: 'Caldera Limestone Suites' }])),
+    findById: vi.fn().mockReturnValue(lean({
+      _id: hotelId, name: 'Caldera Limestone Suites',
+      cancellationPolicies: [{ daysBeforeService: { startDay: 1, endDay: null }, refundPercentage: 50 }],
+    })),
+  };
   const roomTypeModel = {
     find: vi.fn().mockReturnValue({ select: vi.fn().mockReturnValue(lean([{ _id: typeA, name: 'Cave Courtyard Room' }])) }),
   };
-  const refundsService = { findForBooking: vi.fn().mockResolvedValue(refund) };
+  const refundsService = { findForBooking: vi.fn().mockResolvedValue(refund), issue: vi.fn() };
+  const notifications = { create: vi.fn() };
   const service = new HotelBookingsService(
     bookingModel as unknown as Model<never>,
     hotelModel as unknown as Model<never>,
     roomModel as unknown as Model<never>,
     roomTypeModel as unknown as Model<never>,
     refundsService as never,
+    notifications as never,
   );
-  return { service, refundsService };
+  return { service, refundsService, bookingModel, notifications };
 }
 
 describe('GET /api/hotel-bookings/:id — additive detail fields (HTL-20, HTL-18, PAY-03)', () => {
@@ -135,5 +146,59 @@ describe('GET /api/hotel-bookings — pendingPayment group (HTL-18, HTL-20)', ()
   it('returns an empty pendingPayment array when there are no active holds', async () => {
     const { service } = setup({ bookings: [booking()] });
     expect((await service.listMine(user)).pendingPayment).toEqual([]);
+  });
+});
+
+describe('HTL-21 / PAY-03: cancellation refunds', () => {
+  it('quotes only an eligible owned reservation and does not mutate it', async () => {
+    const doc = booking();
+    const { service, bookingModel } = setup({ one: doc });
+    const id = doc._id.toString();
+    await expect(service.cancellationQuote(id, user)).resolves.toEqual({ percent: 50, amount: 74_250 });
+    await expect(service.cancellationQuote(id, { id: new Types.ObjectId().toString() } as never))
+      .rejects.toThrow('Reservation not found.');
+    expect(bookingModel.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('keeps a failed refund visible after cancellation and allows reconciliation without cancelling again', async () => {
+    const doc = booking({ payment: { paymentIntentId: 'pi_test' } });
+    const { service, refundsService, bookingModel, notifications } = setup({ one: doc });
+    const id = doc._id.toString();
+    bookingModel.findOneAndUpdate.mockImplementation((_filter, update) => {
+      Object.assign(doc, update.$set);
+      return exec(doc);
+    });
+    bookingModel.updateOne.mockImplementation(() => {
+      const snapshot = (doc as typeof doc & { cancellationRefund: { initiationFailed: boolean } }).cancellationRefund;
+      snapshot.initiationFailed = true;
+      return exec({ modifiedCount: 1 });
+    });
+    refundsService.issue.mockRejectedValueOnce(new Error('provider unavailable'));
+
+    await expect(service.cancel(id, user)).resolves.toMatchObject({
+      status: BookingStatus.CANCELLED, refund: { status: 'Failed', id: null, amount: 74_250 },
+    });
+    expect(notifications.create).toHaveBeenCalledWith(expect.objectContaining({
+      message: expect.stringContaining('The refund could not be processed.'),
+    }));
+    await expect(service.getMine(id, user)).resolves.toMatchObject({
+      refund: null, cancellationRefund: { status: 'Failed', amount: 74_250 },
+    });
+
+    refundsService.issue.mockResolvedValueOnce({
+      _id: new Types.ObjectId(), bookingId: doc._id, bookingType: 'hotel',
+      amount: 74_250, status: 'succeeded', currency: 'usd',
+    });
+    await expect(service.retryCancellationRefund(id, user)).resolves.toMatchObject({ status: 'Refunded' });
+    expect(refundsService.issue).toHaveBeenLastCalledWith(expect.objectContaining({ amount: 74_250 }), true);
+    expect(bookingModel.findOneAndUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not issue a refund if another request wins the cancellation transition', async () => {
+    const doc = booking();
+    const { service, refundsService, bookingModel } = setup({ one: doc });
+    bookingModel.findOneAndUpdate.mockReturnValue(exec(null));
+    await expect(service.cancel(doc._id.toString(), user)).rejects.toThrow('no longer eligible');
+    expect(refundsService.issue).not.toHaveBeenCalled();
   });
 });

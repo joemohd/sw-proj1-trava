@@ -60,6 +60,7 @@ export const ROUTES = {
   login: "/login",
   register: "/register",
   verifyEmail: "/verify-email",
+  resetPassword: "/reset-password",
   profile: "/profile",
 
   adminAccounts: "/admin/accounts",
@@ -81,8 +82,15 @@ export const ROUTES = {
   hotelPolicies: "/hotel/policies",
 } as const;
 
-export const loginWithNext = (path: string) =>
-  `${ROUTES.login}?next=${encodeURIComponent(path)}`;
+/** ACC-10: send guests to login and bring them back to `path` afterwards. */
+export function authHref(path: string, next?: string, registered = false) {
+  const query = new URLSearchParams();
+  if (next) query.set("next", next);
+  if (registered) query.set("registered", "1");
+  return query.size ? `${path}?${query.toString()}` : path;
+}
+
+export const loginWithNext = (path: string) => authHref(ROUTES.login, path);
 
 export const PRIMARY_NAV_ITEMS = [
   { label: "Flights", href: ROUTES.flights },
@@ -143,4 +151,5 @@ export const AUTH_ROUTES: ReadonlySet<string> = new Set([
   ROUTES.login,
   ROUTES.register,
   ROUTES.verifyEmail,
+  ROUTES.resetPassword,
 ]);

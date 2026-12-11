@@ -39,6 +39,7 @@ import {
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatShortDateUtc } from "@/lib/format";
+import { flightSearchForBooking, hotelSearchForBooking } from "@/lib/bookings/recovery";
 import { ROUTES } from "@/lib/routes";
 import { flightBookingSearchHref } from "@/lib/flights/booking-search";
 import { hotelBookingRecheckHref } from "@/lib/hotels/booking";
@@ -175,12 +176,7 @@ function CheckoutContent({
   const [acceptError, setAcceptError] = useState<string | undefined>();
 
   const typeLabel = BOOKING_TYPE_LABEL[type];
-  let searchHref: string;
-  if (type === "flight") {
-    searchHref = flightBookingSearchHref(flight);
-  } else {
-    searchHref = hotelBookingRecheckHref(hotel);
-  }
+  const searchHref = type === "flight" ? flightSearchForBooking(flight) : hotelSearchForBooking(hotel);
 
   const applyHold = useCallback((deadline: string | null) => {
     if (!deadline) {
@@ -617,8 +613,8 @@ function CheckoutContent({
           </p>
           <p>
             Bookings are held for 10 minutes. This one ran out before payment, so the{" "}
-            {heldItems} went back on sale and you haven&apos;t been charged. Search again to
-            make a new booking.
+            {heldItems} went back on sale. If payment arrived after the hold ended,
+            any charge is refunded automatically.
           </p>
           <div className="pay-actions">
             <ButtonLink href={searchHref} variant="primary" size="sm">

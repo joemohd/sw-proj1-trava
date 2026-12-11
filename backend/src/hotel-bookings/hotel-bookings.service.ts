@@ -27,6 +27,8 @@ import type { ReplyReviewDto } from './dto/reply-review.dto.js';
 import type {
   CancelHotelBookingResponseDto,
   HotelReservationDetailDto,
+  HotelCancellationQuoteDto,
+  HotelCancelRefundSummaryDto,
   HotelReservationGroupsResponseDto,
   HotelReservationSummaryDto,
   ReviewResponseDto,
@@ -127,119 +129,127 @@ export class HotelBookingsService {
     return this.toDetail(booking, context, refundDto);
   }
 
+  // ---- HTL-21, PAY-03, GEN-01: cancel -------------------------------------
+
+  async cancellationQuote(bookingId: string, user: AuthenticatedUser): Promise<HotelCancellationQuoteDto> {
+    return this.quote(await this.getOwnedBookingOrThrow(bookingId, user.id));
+  }
   async cancel(bookingId: string, user: AuthenticatedUser): Promise<CancelHotelBookingResponseDto> {
     const booking = await this.getOwnedBookingOrThrow(bookingId, user.id);
+    const quote = await this.quote(booking);
+    const requestedAt = new Date();
+    // HTL-21 / PAY-03: commit cancellation and the liability together, once.
+    const cancelled = await this.bookingModel.findOneAndUpdate(
+      { _id: booking._id, userId: booking.userId, status: BookingStatus.CONFIRMED, startDate: { $gt: this.toUtcMidnight(requestedAt) } },
+      { $set: { status: BookingStatus.CANCELLED, cancellationRefund: { ...quote, requestedAt } } },
+      { new: true },
+    ).exec();
+    if (!cancelled) throw new ConflictException('The reservation is no longer eligible for cancellation.');
+
+    const refund = await this.issueCancellationRefund(cancelled);
+    await this.notifyCancellation(cancelled, refund);
+    return { id: bookingId, status: BookingStatus.CANCELLED, refund };
+  }
+
+  async retryCancellationRefund(bookingId: string, user: AuthenticatedUser): Promise<HotelCancelRefundSummaryDto> {
+    const booking = await this.getOwnedBookingOrThrow(bookingId, user.id);
+    if (booking.status !== BookingStatus.CANCELLED || !booking.cancellationRefund?.amount) {
+      throw new BadRequestException('This reservation has no outstanding cancellation refund.');
+    }
+    return this.issueCancellationRefund(booking, true);
+  }
+
+  private async quote(booking: BookingDoc): Promise<HotelCancellationQuoteDto> {
     if (booking.status !== BookingStatus.CONFIRMED) {
       throw new BadRequestException('Only a Confirmed reservation can be cancelled.');
     }
-    if (this.toUtcMidnight(booking.startDate) <= this.todayUtcMidnight()) {
-      throw new BadRequestException('A reservation can only be cancelled before its check-in date.');
-    }
-
-    const hotel = await this.hotelForBooking(booking);
     const daysBefore = Math.floor(
       (this.toUtcMidnight(booking.startDate).getTime() - this.todayUtcMidnight().getTime()) / DAY_MS,
     );
-    const refundPercent = this.refundPercentFor(hotel, daysBefore);
-    const refundAmount = Math.round(((booking.cost ?? 0) * refundPercent) / 100);
-
-    booking.status = BookingStatus.CANCELLED;
-    await booking.save();
-
-    let refundDetails: RefundResponseDto | null = null;
-    let refundError: string | null = null;
-    if (refundAmount > 0 && booking.payment?.paymentIntentId && this.refundsService) {
-      try {
-        const saved = await this.refundsService.issue({
-          bookingId: booking._id,
-          bookingType: 'hotel',
-          userId: booking.userId,
-          paymentIntentId: booking.payment.paymentIntentId,
-          amount: refundAmount,
-        });
-        if (saved) {
-          refundDetails = toRefundResponse(saved);
-        } else {
-          refundDetails = null;
-        }
-      } catch (error) {
-        if (error instanceof Error) {
-          refundError = error.message;
-        } else {
-          refundError = String(error);
-        }
-        this.logger.error(`Refund for cancelled hotel booking ${booking._id.toString()} failed: ${refundError}`);
-      }
+    if (daysBefore <= 0) {
+      throw new BadRequestException('A reservation can only be cancelled before its check-in date.');
     }
+    const hotel = await this.hotelForBooking(booking);
+    if (!hotel) throw new ConflictException('The cancellation policy is unavailable.');
+    const percent = this.refundPercentFor(hotel, daysBefore);
+    return { percent, amount: Math.round(((booking.cost ?? 0) * percent) / 100) };
+  }
 
-    if (this.notificationsService) {
-      const hotelName = hotel?.name ?? 'your hotel';
-      let refundNote: string;
-      if (refundAmount > 0) {
-        refundNote = ` A ${refundPercent}% refund (${refundAmount} cents) has been initiated.`;
-      } else {
-        refundNote = ' Per the hotel cancellation policy, no refund applies.';
+  private async issueCancellationRefund(booking: BookingDoc, reconcile = false): Promise<HotelCancelRefundSummaryDto> {
+    const snapshot = booking.cancellationRefund;
+    if (!snapshot) throw new ConflictException('The cancellation refund is unavailable.');
+    if (!snapshot.amount) return this.refundSummary(snapshot, null);
+
+    try {
+      if (!booking.payment?.paymentIntentId || !this.refundsService) {
+        throw new Error('The booking has no refundable payment.');
       }
-      let notificationType: NotificationType;
-      if (refundAmount > 0) {
-        notificationType = NotificationType.REFUND_ISSUED;
-      } else {
-        notificationType = NotificationType.BOOKING_CANCELLED;
-      }
-      try {
-        await this.notificationsService.create({
-          userId: booking.userId,
-          type: notificationType,
-          title: `Hotel reservation at ${hotelName} cancelled`,
-          message: `Your hotel reservation ${booking._id.toString()} at ${hotelName} has been cancelled.${refundNote}`,
-          metadata: {
-            bookingId: booking._id.toString(),
-            bookingType: 'hotel',
-            hotelId: hotel?._id?.toString() ?? null,
-            refundPercentage: refundPercent,
-            refundAmount,
-            refundId: refundDetails?.id ?? null,
-          },
-        });
-      } catch (error) {
-        let errorMessage: string;
-        if (error instanceof Error) {
-          errorMessage = error.message;
-        } else {
-          errorMessage = String(error);
-        }
-        this.logger.warn(
-          `Failed to send cancellation notification for hotel booking ${booking._id.toString()}: ${errorMessage}`,
-        );
-      }
+      // RefundsService reuses an existing record and the Stripe idempotency key.
+      const refund = await this.refundsService.issue({
+        bookingId: booking._id,
+        bookingType: 'hotel',
+        userId: booking.userId,
+        paymentIntentId: booking.payment.paymentIntentId,
+        amount: snapshot.amount,
+      }, reconcile);
+      if (!refund) throw new Error('No refund record was returned.');
+      return this.refundSummary(snapshot, toRefundResponse(refund));
+    } catch (error) {
+      this.logger.error(`Could not initiate refund for hotel reservation ${booking._id.toString()}`, error);
+      await this.bookingModel.updateOne(
+        { _id: booking._id },
+        { $set: { 'cancellationRefund.initiationFailed': true } },
+      ).exec();
+      return this.refundSummary({ amount: snapshot.amount, percent: snapshot.percent, requestedAt: snapshot.requestedAt, initiationFailed: true }, null);
     }
+  }
 
-    let status: string;
-    if (refundDetails) {
-      status = refundDetails.status;
-    } else if (refundError) {
-      status = 'Failed';
-    } else if (refundAmount > 0) {
-      status = 'Pending';
-    } else {
-      status = 'none';
-    }
-
+  private refundSummary(
+    snapshot: NonNullable<HotelBooking['cancellationRefund']>,
+    details: RefundResponseDto | null,
+  ): HotelCancelRefundSummaryDto {
     return {
-      id: booking._id.toString(),
-      status: booking.status,
-      refund: {
-        id: refundDetails?.id ?? null,
-        percent: refundPercent,
-        amount: refundAmount,
-        currency: refundDetails?.currency ?? 'usd',
-        status,
-        details: refundDetails,
-        error: refundError,
-      },
+      id: details?.id ?? null,
+      percent: snapshot.percent,
+      amount: snapshot.amount,
+      status: details?.status ?? (snapshot.initiationFailed ? 'Failed' : snapshot.amount > 0 ? 'Pending' : 'none'),
+      currency: details?.currency ?? 'usd',
+      details,
+      error: !details && snapshot.initiationFailed ? 'The refund could not be started.' : null,
     };
   }
 
+  private async notifyCancellation(booking: BookingDoc, refund: HotelCancelRefundSummaryDto): Promise<void> {
+    if (!this.notificationsService) return;
+    const hotel = await this.hotelForBooking(booking).catch(() => null);
+    const hotelName = hotel?.name ?? 'your hotel';
+    const refundNote = {
+      none: 'No refund applies under the cancellation policy.',
+      Pending: refund.id ? 'Your refund has been initiated.' : 'Your refund has not been initiated yet.',
+      Refunded: 'Your refund has been sent.',
+      Failed: 'The refund could not be processed. Check your reservation for next steps.',
+    }[refund.status];
+    try {
+      await this.notificationsService.create({
+        userId: booking.userId,
+        type: refund.id && refund.status !== 'Failed' ? NotificationType.REFUND_ISSUED : NotificationType.BOOKING_CANCELLED,
+        title: `Hotel reservation at ${hotelName} cancelled`,
+        message: `Your hotel reservation at ${hotelName} has been cancelled. ${refundNote}`,
+        metadata: {
+          bookingId: booking._id.toString(),
+          bookingType: 'hotel',
+          hotelId: hotel?._id?.toString() ?? null,
+          refundPercentage: refund.percent,
+          refundAmount: refund.amount,
+          refundId: refund.id ?? null,
+        },
+      });
+    } catch (error) {
+      this.logger.warn(`Failed to send cancellation notification for hotel booking ${booking._id.toString()}: ${String(error)}`);
+    }
+  }
+
+  // ---- HTL-23: submit / edit / delete review ------------------------------
   async submitReview(bookingId: string, user: AuthenticatedUser, dto: CreateReviewDto) {
     const booking = await this.getOwnedBookingOrThrow(bookingId, user.id);
     if (!this.isCompleted(booking)) {
@@ -409,6 +419,9 @@ export class HotelBookingsService {
       payment: booking.payment ?? null,
       review,
       refund,
+      cancellationRefund: booking.cancellationRefund
+        ? this.refundSummary(booking.cancellationRefund, refund)
+        : null,
     };
   }
 
