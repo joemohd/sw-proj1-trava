@@ -2,7 +2,6 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsString, Matches, Min } from 'class-validator';
 
-/** Query for GET /api/hotels/:id/rooms/available (HTL-15). */
 export class AvailableRoomsQueryDto {
   @ApiProperty({ example: '2026-12-20', format: 'date' })
   @IsString()

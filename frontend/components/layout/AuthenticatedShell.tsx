@@ -14,23 +14,23 @@ import { MAIN_CONTENT_ID, SkipToMain } from "./SkipToMain";
 import { getNavLinksForRole, loginWithNext, ROUTES } from "@/lib/routes";
 import { AppFooter } from "./AppFooter";
 
+interface VerifiedSessionResult {
+  userId: string;
+}
+
+interface AuthSessionState {
+  key: string;
+  result: VerifiedSessionResult | "unavailable";
+}
+
 export interface AuthenticatedShellProps {
-  /** Optional role allow-list for role-restricted pages. */
   allowedRoles?: readonly UserRole[];
-  /** Accessible label for the `<main>` landmark. */
   mainLabel?: string;
-  /** Optional className for `<main>`. */
   mainClassName?: string;
-  /** Optional complete in-app return path, including query parameters. */
   loginNextPath?: string;
-  /** Render prop receiving the verified current user. */
   children: (user: UserProfile) => ReactNode;
 }
 
-/**
- * Shared client shell for authenticated and role-aware pages.
- * Confirms the session before mounting any protected view.
- */
 export function AuthenticatedShell({
   allowedRoles,
   mainLabel,
@@ -43,28 +43,42 @@ export function AuthenticatedShell({
   const { toast } = useToast();
   const cachedUser = useCachedAuthUser();
   const [attempt, retry] = useState(0);
-  const [session, setSession] = useState<{
-    key: string;
-    result: { userId: string } | "unavailable";
-  } | null>(null);
+  const [session, setSession] = useState<AuthSessionState | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
   const allowedRolesKey = allowedRoles?.join("\0") ?? "";
 
   const nextPath = loginNextPath || pathname || ROUTES.dashboard;
   const sessionKey = JSON.stringify([pathname, nextPath, allowedRolesKey, attempt]);
-  const result = session?.key === sessionKey ? session.result : null;
-  const user = result && result !== "unavailable" && result.userId === cachedUser?.id
-    ? cachedUser
-    : null;
+  let result: VerifiedSessionResult | "unavailable" | null;
+  if (session?.key === sessionKey) {
+    result = session.result;
+  } else {
+    result = null;
+  }
+  let user: UserProfile | null;
+  if (result && result !== "unavailable" && result.userId === cachedUser?.id) {
+    user = cachedUser;
+  } else {
+    user = null;
+  }
   const denied = user && allowedRoles && !allowedRoles.includes(user.role);
+
+  let resolvedMainClassName: string;
+  if (mainClassName) {
+    resolvedMainClassName = `app-main-offset flex-1 ${mainClassName}`;
+  } else {
+    resolvedMainClassName = "app-main-offset flex-1";
+  }
 
   useEffect(() => {
     let active = true;
 
     getCurrentUser()
       .then((profile) => {
-        if (!active) return;
+        if (!active) {
+          return;
+        }
         if (!profile) {
           setAuthCacheSnapshot(null);
           router.replace(loginWithNext(nextPath));
@@ -74,7 +88,9 @@ export function AuthenticatedShell({
         setSession({ key: sessionKey, result: { userId: profile.id } });
       })
       .catch(() => {
-        if (active) setSession({ key: sessionKey, result: "unavailable" });
+        if (active) {
+          setSession({ key: sessionKey, result: "unavailable" });
+        }
       });
 
     return () => {
@@ -83,7 +99,9 @@ export function AuthenticatedShell({
   }, [nextPath, router, sessionKey]);
 
   const handleSignOut = async () => {
-    if (signingOut) return;
+    if (signingOut) {
+      return;
+    }
     setSigningOut(true);
     try {
       await logout();
@@ -98,6 +116,32 @@ export function AuthenticatedShell({
   };
 
   if (!user || denied) {
+    let fallbackContent: ReactNode;
+    if (denied) {
+      fallbackContent = (
+        <EmptyState
+          title="This page isn’t available to your role"
+          description="Return to your dashboard to continue in your workspace."
+          action={<ButtonLink href={ROUTES.dashboard}>Go to dashboard</ButtonLink>}
+        />
+      );
+    } else if (result === "unavailable") {
+      fallbackContent = (
+        <EmptyState
+          title="We couldn’t check your session"
+          description="Try again to reopen this page without signing in again."
+          action={<Button onClick={() => retry((value) => value + 1)}>Try again</Button>}
+        />
+      );
+    } else {
+      fallbackContent = (
+        <div className="grid gap-4">
+          <SkeletonLine variant="short" />
+          <SkeletonBlock className="skeleton-block-md" />
+        </div>
+      );
+    }
+
     return (
       <div className="flex min-h-dvh flex-col bg-bg-primary text-text-primary">
         <SkipToMain />
@@ -105,33 +149,12 @@ export function AuthenticatedShell({
         <main
           id={MAIN_CONTENT_ID}
           tabIndex={-1}
-          className={
-            mainClassName
-              ? `app-main-offset flex-1 ${mainClassName}`
-              : "app-main-offset flex-1"
-          }
+          className={resolvedMainClassName}
           aria-label={mainLabel}
           aria-busy={result === null}
         >
           <div className="app-container py-10">
-            {denied ? (
-              <EmptyState
-                title="This page isn’t available to your role"
-                description="Return to your dashboard to continue in your workspace."
-                action={<ButtonLink href={ROUTES.dashboard}>Go to dashboard</ButtonLink>}
-              />
-            ) : result === "unavailable" ? (
-              <EmptyState
-                title="We couldn’t check your session"
-                description="Try again to reopen this page without signing in again."
-                action={<Button onClick={() => retry((value) => value + 1)}>Try again</Button>}
-              />
-            ) : (
-              <div className="grid gap-4">
-                <SkeletonLine variant="short" />
-                <SkeletonBlock className="skeleton-block-md" />
-              </div>
-            )}
+            {fallbackContent}
           </div>
         </main>
         <AppFooter />
@@ -153,11 +176,7 @@ export function AuthenticatedShell({
       <main
         id={MAIN_CONTENT_ID}
         tabIndex={-1}
-        className={
-          mainClassName
-            ? `app-main-offset flex-1 ${mainClassName}`
-            : "app-main-offset flex-1"
-        }
+        className={resolvedMainClassName}
         aria-label={mainLabel}
       >
         {children(user)}

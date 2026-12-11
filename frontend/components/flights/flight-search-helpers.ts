@@ -43,7 +43,9 @@ export function serializeFlightSearchValues(
     sortBy: search.sortBy,
     sortOrder: search.sortOrder,
   });
-  if (search.returnDate) params.set("returnDate", search.returnDate);
+  if (search.returnDate) {
+    params.set("returnDate", search.returnDate);
+  }
   if (search.selectedOutboundId) {
     params.set("selectedOutboundId", search.selectedOutboundId);
     if (search.selectedOutboundCabin) {
@@ -51,16 +53,25 @@ export function serializeFlightSearchValues(
     }
     params.set("selectedOutboundPage", String(search.selectedOutboundPage));
   }
-  if (search.cabin) params.set("cabin", search.cabin);
-  if (search.minPrice !== undefined) params.set("minPrice", String(search.minPrice));
-  if (search.maxPrice !== undefined) params.set("maxPrice", String(search.maxPrice));
+  if (search.cabin) {
+    params.set("cabin", search.cabin);
+  }
+  if (search.minPrice !== undefined) {
+    params.set("minPrice", String(search.minPrice));
+  }
+  if (search.maxPrice !== undefined) {
+    params.set("maxPrice", String(search.maxPrice));
+  }
   return params;
 }
 
 export function queryStringValue(
   value: string | string[] | undefined,
 ): string {
-  return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
+  if (Array.isArray(value)) {
+    return value[0] ?? "";
+  }
+  return value ?? "";
 }
 
 export function serializeFlightSearchQuery(query: FlightSearchQuery): string {
@@ -77,13 +88,21 @@ export function serializeFlightSearchQuery(query: FlightSearchQuery): string {
 
 function positiveInt(value: string, fallback: number): number {
   const parsed = Number(value);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
+  if (Number.isSafeInteger(parsed) && parsed > 0) {
+    return parsed;
+  }
+  return fallback;
 }
 
 function nonNegativeInt(value: string): number | undefined {
-  if (!value) return undefined;
+  if (!value) {
+    return undefined;
+  }
   const parsed = Number(value);
-  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : undefined;
+  if (Number.isSafeInteger(parsed) && parsed >= 0) {
+    return parsed;
+  }
+  return undefined;
 }
 
 function cabinValue(value: string): CabinType | "" {
@@ -99,8 +118,16 @@ export function readFlightSearchValues(
   );
   const minPrice = nonNegativeInt(queryStringValue(query.minPrice));
   const maxPrice = nonNegativeInt(queryStringValue(query.maxPrice));
-  const sortBy = queryStringValue(query.sortBy);
-  const sortOrder = queryStringValue(query.sortOrder);
+  const rawSortBy = queryStringValue(query.sortBy);
+  let sortBy: FlightSortBy = "departureTime";
+  if (rawSortBy === "duration" || rawSortBy === "departureTime" || rawSortBy === "price") {
+    sortBy = rawSortBy;
+  }
+  const rawSortOrder = queryStringValue(query.sortOrder);
+  let sortOrder: SortOrder = "asc";
+  if (rawSortOrder === "desc") {
+    sortOrder = "desc";
+  }
 
   return {
     departureAirportId: queryStringValue(query.departureAirportId),
@@ -113,11 +140,8 @@ export function readFlightSearchValues(
     cabin: cabinValue(queryStringValue(query.cabin)),
     minPrice,
     maxPrice,
-    sortBy:
-      sortBy === "duration" || sortBy === "departureTime" || sortBy === "price"
-        ? sortBy
-        : "departureTime",
-    sortOrder: sortOrder === "desc" ? "desc" : "asc",
+    sortBy,
+    sortOrder,
     page: positiveInt(queryStringValue(query.page), 1),
     selectedOutboundId: queryStringValue(query.selectedOutboundId),
     selectedOutboundCabin,
@@ -128,15 +152,22 @@ export function readFlightSearchValues(
   };
 }
 
-function formatAirportChoice(
-  airport: {
-    name: string;
-    city: { name: string } | null;
-    country: { name: string } | null;
-  },
-): string {
+interface NamedLocation {
+  name: string;
+}
+
+interface AirportChoice {
+  name: string;
+  city: NamedLocation | null;
+  country: NamedLocation | null;
+}
+
+function formatAirportChoice(airport: AirportChoice): string {
   const location = [airport.city?.name, airport.country?.name]
     .filter(Boolean)
     .join(", ");
-  return location ? `${airport.name} · ${location}` : airport.name;
+  if (location) {
+    return `${airport.name} · ${location}`;
+  }
+  return airport.name;
 }

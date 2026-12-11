@@ -33,15 +33,10 @@ import { StaySummary } from "./StaySummary";
 
 export interface HotelConfirmationViewProps {
   bookingId: string;
-  /** Server-rendered data; null when the server couldn't load it (the view loads it instead). */
   initialBooking: HotelReservationDetail | null;
   initialPolicies: BookingPolicies | null;
 }
 
-/**
- * Hotel reservation confirmation (HTL-17, PAY-01, PAY-04): the reference and
- * stay once the backend has verified the payment, or what to do if it hasn't.
- */
 export function HotelConfirmationView(props: HotelConfirmationViewProps) {
   return (
     <AuthenticatedShell allowedRoles={["user"]} mainLabel="Reservation confirmation">
@@ -58,48 +53,74 @@ function ConfirmationContent({ bookingId, initialBooking, initialPolicies }: Hot
   const [attempts, setAttempts] = useState(0);
 
   useEffect(() => {
-    if (reloadKey === 0 && initialBooking) return;
+    if (reloadKey === 0 && initialBooking) {
+      return;
+    }
     const controller = new AbortController();
     getMyHotelBooking(bookingId, { signal: controller.signal })
       .then((result) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+          return;
+        }
         setBooking(result);
         setLoadError(null);
       })
       .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+          return;
+        }
         const missing = error instanceof ApiError && (error.status === 404 || error.status === 400);
-        setLoadError(missing ? "not-found" : "error");
+        if (missing) {
+          setLoadError("not-found");
+        } else {
+          setLoadError("error");
+        }
       });
     return () => controller.abort();
   }, [bookingId, initialBooking, reloadKey]);
 
-  // Check-in and check-out times come with the policies; without them the dates still show.
   useEffect(() => {
-    if (policies) return;
+    if (policies) {
+      return;
+    }
     const controller = new AbortController();
     getBookingPolicies("hotel", bookingId, { signal: controller.signal })
       .then((result) => {
-        if (!controller.signal.aborted) setPolicies(result);
+        if (!controller.signal.aborted) {
+          setPolicies(result);
+        }
       })
       .catch(() => {});
     return () => controller.abort();
   }, [bookingId, policies]);
 
-  const status = booking ? normalizeHotelStatus(booking.status) : null;
+  let status: ReturnType<typeof normalizeHotelStatus> | null;
+  if (booking) {
+    status = normalizeHotelStatus(booking.status);
+  } else {
+    status = null;
+  }
   const payment = booking?.payment ?? null;
   const verifying =
     status === "Pending Payment" && (payment?.status === "succeeded" || payment?.status === "processing");
   const polling = verifying && attempts < VERIFY_POLL_MAX_ATTEMPTS;
-  const pollPaymentId = polling && payment ? payment.paymentIntentId : null;
+  let pollPaymentId: string | null;
+  if (polling && payment) {
+    pollPaymentId = payment.paymentIntentId;
+  } else {
+    pollPaymentId = null;
+  }
 
-  // PAY-01: reading the payment makes the backend check it with Stripe; then reload the booking.
   useEffect(() => {
-    if (!pollPaymentId) return;
+    if (!pollPaymentId) {
+      return;
+    }
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       await getPayment(pollPaymentId, { signal: controller.signal }).catch(() => null);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {
+        return;
+      }
       setAttempts((count) => count + 1);
       setReloadKey((key) => key + 1);
     }, VERIFY_POLL_INTERVAL_MS);
@@ -115,7 +136,9 @@ function ConfirmationContent({ bookingId, initialBooking, initialPolicies }: Hot
     setReloadKey((key) => key + 1);
   };
 
-  if (!booking && !loadError) return <PaymentPageFallback label="Loading confirmation" narrow />;
+  if (!booking && !loadError) {
+    return <PaymentPageFallback label="Loading confirmation" narrow />;
+  }
 
   const page = (eyebrow: string, title: string, children: ReactNode) => (
     <div className="app-container pay-page pay-page-narrow">
@@ -134,33 +157,46 @@ function ConfirmationContent({ bookingId, initialBooking, initialPolicies }: Hot
 
   if (!booking) {
     const missing = loadError === "not-found";
+    let headingTitle: string;
+    let emptyTitle: string;
+    let emptyDescription: string;
+    let emptyAction: ReactNode;
+    if (missing) {
+      headingTitle = "Reservation not found";
+      emptyTitle = "We can't find this reservation";
+      emptyDescription = "It may have been removed, or it belongs to another account.";
+      emptyAction = (
+        <ButtonLink href={ROUTES.hotelBookings} variant="secondary">
+          All hotel reservations
+        </ButtonLink>
+      );
+    } else {
+      headingTitle = "Confirmation unavailable";
+      emptyTitle = "We couldn't load this reservation";
+      emptyDescription = "Please try again in a moment.";
+      emptyAction = (
+        <Button variant="secondary" onClick={refresh}>
+          Try again
+        </Button>
+      );
+    }
     return page(
       "Reservation",
-      missing ? "Reservation not found" : "Confirmation unavailable",
+      headingTitle,
       <div className="pay-panel" role="alert">
-        <EmptyState
-          title={missing ? "We can't find this reservation" : "We couldn't load this reservation"}
-          description={
-            missing ? "It may have been removed, or it belongs to another account." : "Please try again in a moment."
-          }
-          action={
-            missing ? (
-              <ButtonLink href={ROUTES.hotelBookings} variant="secondary">
-                All hotel reservations
-              </ButtonLink>
-            ) : (
-              <Button variant="secondary" onClick={refresh}>
-                Try again
-              </Button>
-            )
-          }
-        />
+        <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
       </div>,
     );
   }
 
   if (status === "Confirmed" || status === "Completed") {
     const hotelPolicy = policies?.providers.find((provider) => provider.providerType === "hotel");
+    let paymentLabel: string;
+    if (payment) {
+      paymentLabel = paymentStatusLabel(payment.status);
+    } else {
+      paymentLabel = "—";
+    }
     return page(
       "Payment confirmed",
       "Your stay is reserved",
@@ -187,7 +223,7 @@ function ConfirmationContent({ bookingId, initialBooking, initialPolicies }: Hot
         <dl className="hotel-detail-facts">
           <div>
             <dt>Payment</dt>
-            <dd>{payment ? paymentStatusLabel(payment.status) : "—"}</dd>
+            <dd>{paymentLabel}</dd>
           </div>
           <div>
             <dt>Policies accepted</dt>
@@ -209,19 +245,25 @@ function ConfirmationContent({ bookingId, initialBooking, initialPolicies }: Hot
   }
 
   if (verifying) {
+    let verifyingStatusText: string;
+    let verifyingCopy: string;
+    if (polling) {
+      verifyingStatusText = "Verifying payment with Stripe";
+      verifyingCopy =
+        "Stripe accepted your card. Your reservation is confirmed once we've checked the result, usually within a few seconds.";
+    } else {
+      verifyingStatusText = "Still waiting for Stripe to confirm";
+      verifyingCopy = "This is taking longer than usual. You won't be charged twice. Check again in a moment.";
+    }
     return page(
       "Payment received",
       "Confirming your payment",
       <section className="pay-panel">
         <p className="pay-verifying" role="status" aria-live="polite">
           {polling && <Spinner />}
-          {polling ? "Verifying payment with Stripe" : "Still waiting for Stripe to confirm"}
+          {verifyingStatusText}
         </p>
-        <p className="pay-refund-copy">
-          {polling
-            ? "Stripe accepted your card. Your reservation is confirmed once we've checked the result, usually within a few seconds."
-            : "This is taking longer than usual. You won't be charged twice. Check again in a moment."}
-        </p>
+        <p className="pay-refund-copy">{verifyingCopy}</p>
         <footer className="pay-actions">
           {!polling && (
             <Button variant="secondary" onClick={refresh}>
@@ -252,23 +294,31 @@ function ConfirmationContent({ bookingId, initialBooking, initialPolicies }: Hot
     );
   }
 
-  // Expired or Cancelled
   const isExpired = status === "Expired";
-  const hotelHref = booking.hotel
-    ? ROUTES.hotel(booking.hotel.id, {
-        checkIn: booking.checkIn.slice(0, 10),
-        checkOut: booking.checkOut.slice(0, 10),
-      })
-    : ROUTES.hotels;
+  let hotelHref: string;
+  if (booking.hotel) {
+    hotelHref = ROUTES.hotel(booking.hotel.id, {
+      checkIn: booking.checkIn.slice(0, 10),
+      checkOut: booking.checkOut.slice(0, 10),
+    });
+  } else {
+    hotelHref = ROUTES.hotels;
+  }
+  let expiredOrCancelledTitle: string;
+  let expiredOrCancelledCopy: string;
+  if (isExpired) {
+    expiredOrCancelledTitle = "Your hold has expired";
+    expiredOrCancelledCopy =
+      "Payment didn't finish within 10 minutes, so the rooms were released. If your card was charged after the hold ended, it's refunded in full automatically.";
+  } else {
+    expiredOrCancelledTitle = "This reservation was cancelled";
+    expiredOrCancelledCopy = "This reservation is no longer active. Any refund is shown with the reservation details.";
+  }
   return page(
     "Reservation",
-    isExpired ? "Your hold has expired" : "This reservation was cancelled",
+    expiredOrCancelledTitle,
     <section className="pay-panel">
-      <p className="pay-refund-copy">
-        {isExpired
-          ? "Payment didn't finish within 10 minutes, so the rooms were released. If your card was charged after the hold ended, it's refunded in full automatically."
-          : "This reservation is no longer active. Any refund is shown with the reservation details."}
-      </p>
+      <p className="pay-refund-copy">{expiredOrCancelledCopy}</p>
       <footer className="pay-actions">
         <ButtonLink href={hotelHref} variant="primary">
           Re-check room availability

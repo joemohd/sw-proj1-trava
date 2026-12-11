@@ -13,13 +13,19 @@ import {
 import { describeApiError, pdfFileName, saveBlob } from "../itinerary-helpers";
 import { expirePublicItinerary } from "../expire-cache";
 
-/** ITN-28: downloads the PDF through the /api rewrite with the session cookie. */
-export function PdfExportButton({ itineraryId, title }: { itineraryId: string; title: string }) {
+export interface PdfExportButtonProps {
+  itineraryId: string;
+  title: string;
+}
+
+export function PdfExportButton({ itineraryId, title }: PdfExportButtonProps) {
   const { toast } = useToast();
   const [pending, setPending] = useState(false);
 
   const handleExport = async () => {
-    if (pending) return;
+    if (pending) {
+      return;
+    }
     setPending(true);
     try {
       const blob = await downloadItineraryPdf(itineraryId);
@@ -32,13 +38,18 @@ export function PdfExportButton({ itineraryId, title }: { itineraryId: string; t
     }
   };
 
+  let exportStatus: "pending" | "idle" = "idle";
+  if (pending) {
+    exportStatus = "pending";
+  }
+
   return (
     <Button
       variant="secondary"
       size="sm"
       onClick={handleExport}
       disabled={pending}
-      status={pending ? "pending" : "idle"}
+      status={exportStatus}
       pendingLabel="Preparing PDF…"
     >
       <DownloadIcon size={15} />
@@ -47,30 +58,33 @@ export function PdfExportButton({ itineraryId, title }: { itineraryId: string; t
   );
 }
 
-/** ITN-20: publish or unpublish; the backend is the source of truth. */
-export function VisibilitySwitch({
-  itinerary,
-  onUpdated,
-}: {
+export interface VisibilitySwitchProps {
   itinerary: ItineraryDetail;
   onUpdated: (detail: ItineraryDetail) => void;
-}) {
+}
+
+export function VisibilitySwitch({ itinerary, onUpdated }: VisibilitySwitchProps) {
   const { toast } = useToast();
   const [pending, setPending] = useState(false);
   const isPublic = itinerary.visibility === "public";
 
   const handleChange = async (checked: boolean) => {
-    if (pending) return;
-    const visibility: ItineraryVisibility = checked ? "public" : "private";
+    if (pending) {
+      return;
+    }
+    let visibility: ItineraryVisibility = "private";
+    if (checked) {
+      visibility = "public";
+    }
     setPending(true);
     try {
       const updated = await updateItinerary(itinerary.id, { visibility });
       onUpdated(updated);
-      toast(
-        visibility === "public"
-          ? "Itinerary published. Anyone can now find and clone it."
-          : "Itinerary is private again",
-      );
+      if (visibility === "public") {
+        toast("Itinerary published. Anyone can now find and clone it.");
+      } else {
+        toast("Itinerary is private again");
+      }
     } catch (err) {
       toast(describeApiError(err, "Visibility could not be changed. Try again."));
     } finally {
@@ -78,14 +92,15 @@ export function VisibilitySwitch({
     }
   };
 
+  let description = "Only you can see it. Publish it to share it and let others clone it.";
+  if (isPublic) {
+    description = "Listed in public search. Others can read and clone it; linked bookings stay private.";
+  }
+
   return (
     <ToggleSwitch
       title="Public itinerary"
-      description={
-        isPublic
-          ? "Listed in public search. Others can read and clone it; linked bookings stay private."
-          : "Only you can see it. Publish it to share it and let others clone it."
-      }
+      description={description}
       checked={isPublic}
       disabled={pending}
       aria-busy={pending}
@@ -94,18 +109,24 @@ export function VisibilitySwitch({
   );
 }
 
-/** ITN-01: confirm before deleting; clones other travelers made are not affected. */
+export interface DeleteItineraryTarget {
+  id: string;
+  title: string;
+}
+
+export interface DeleteItineraryDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  itinerary: DeleteItineraryTarget | null;
+  onDeleted: (itineraryId: string) => void;
+}
+
 export function DeleteItineraryDialog({
   open,
   onOpenChange,
   itinerary,
   onDeleted,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  itinerary: { id: string; title: string } | null;
-  onDeleted: (itineraryId: string) => void;
-}) {
+}: DeleteItineraryDialogProps) {
   return (
     <ConfirmActionDialog
       open={open}
@@ -123,7 +144,9 @@ export function DeleteItineraryDialog({
       pendingLabel="Deleting…"
       destructive
       onConfirm={async () => {
-        if (!itinerary) return;
+        if (!itinerary) {
+          return;
+        }
         try {
           await deleteItinerary(itinerary.id);
         } catch (err) {

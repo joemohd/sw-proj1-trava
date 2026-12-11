@@ -14,8 +14,12 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
+interface FlightCheckoutRouteParams {
+  bookingId: string;
+}
+
 interface FlightCheckoutPageProps {
-  params: Promise<{ bookingId: string }>;
+  params: Promise<FlightCheckoutRouteParams>;
   searchParams: Promise<FlightSearchQuery>;
 }
 
@@ -25,11 +29,15 @@ async function FlightCheckoutContent({
 }: FlightCheckoutPageProps) {
   const [{ bookingId }, query] = await Promise.all([params, searchParams]);
   const search = serializeFlightSearchQuery(query);
+  let loginNextPath = ROUTES.flightCheckout(bookingId);
+  if (search) {
+    loginNextPath = `${loginNextPath}?${search}`;
+  }
   return (
     <PaymentCheckoutView
       type="flight"
       bookingId={bookingId}
-      loginNextPath={`${ROUTES.flightCheckout(bookingId)}${search ? `?${search}` : ""}`}
+      loginNextPath={loginNextPath}
     />
   );
 }

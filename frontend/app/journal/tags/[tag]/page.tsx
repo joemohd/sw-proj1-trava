@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import "@/styles/journal.css";
 import { PostList } from "@/components/journal/PostList";
 import { PostListSkeleton } from "@/components/journal/PostListSkeleton";
@@ -18,9 +18,17 @@ import { ApiError, listPostsByTag, type PublicPostsPage } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
 import { buildQueryHref, parsePositivePage } from "@/lib/query";
 
+interface TagArchiveRouteParams {
+  tag: string;
+}
+
+interface TagArchiveSearchParams {
+  page?: string | string[];
+}
+
 interface TagArchivePageProps {
-  params: Promise<{ tag: string }>;
-  searchParams: Promise<{ page?: string | string[] }>;
+  params: Promise<TagArchiveRouteParams>;
+  searchParams: Promise<TagArchiveSearchParams>;
 }
 
 export async function generateMetadata({
@@ -54,9 +62,6 @@ function TagArchiveSkeleton() {
   );
 }
 
-/**
- * Dynamic SSR tag archive content reading `params` and `searchParams` inside `<Suspense>` (BLG-08).
- */
 async function TagArchiveContent({
   params,
   searchParams,
@@ -65,8 +70,13 @@ async function TagArchiveContent({
   const decodedTag = safeDecodeSegment(tag);
   const page = parsePositivePage(resolvedSearch.page);
   const basePath = ROUTES.journalTag(decodedTag);
+  let queryPage: number | undefined;
+  if (page > 1) {
+    queryPage = page;
+  }
+
   const retryHref = buildQueryHref(basePath, {
-    page: page > 1 ? page : undefined,
+    page: queryPage,
   });
 
   let data: PublicPostsPage | null = null;
@@ -75,17 +85,48 @@ async function TagArchiveContent({
   try {
     data = await listPostsByTag(decodedTag, page);
   } catch (err) {
-    errorMessage =
-      err instanceof ApiError
-        ? (err.messages[0] ?? "We could not load stories for this tag.")
-        : "We could not load stories for this tag.";
+    if (err instanceof ApiError) {
+      errorMessage = err.messages[0] ?? "We could not load stories for this tag.";
+    } else {
+      errorMessage = "We could not load stories for this tag.";
+    }
   }
 
-  const totalLabel = data
-    ? data.total === 1
-      ? "1 published story"
-      : `${data.total} published stories`
-    : null;
+  let totalLabel: string | null = null;
+  if (data) {
+    if (data.total === 1) {
+      totalLabel = "1 published story";
+    } else {
+      totalLabel = `${data.total} published stories`;
+    }
+  }
+
+  let archiveContent: ReactNode;
+  if (errorMessage || !data) {
+    archiveContent = (
+      <SearchError
+        title="Unable to load stories"
+        description={errorMessage ?? "Please try again in a moment."}
+        action={<ButtonLink href={retryHref} variant="secondary">Try again</ButtonLink>}
+      />
+    );
+  } else {
+    archiveContent = (
+      <PostList
+        data={data}
+        basePath={basePath}
+        headingLevel="h2"
+        emptyTitle={`No stories tagged #${decodedTag}`}
+        emptyDescription="There are no published journal posts with this tag yet."
+        emptyAction={
+          <ButtonLink href={ROUTES.journal} variant="secondary" size="sm">
+            Back to Journal
+          </ButtonLink>
+        }
+        paginationLabel={`Stories tagged ${decodedTag} pagination`}
+      />
+    );
+  }
 
   return (
     <>
@@ -114,27 +155,7 @@ async function TagArchiveContent({
 
       <section className="journal-section">
         <div className="app-container">
-          {errorMessage || !data ? (
-            <SearchError
-              title="Unable to load stories"
-              description={errorMessage ?? "Please try again in a moment."}
-              action={<ButtonLink href={retryHref} variant="secondary">Try again</ButtonLink>}
-            />
-          ) : (
-            <PostList
-              data={data}
-              basePath={basePath}
-              headingLevel="h2"
-              emptyTitle={`No stories tagged #${decodedTag}`}
-              emptyDescription="There are no published journal posts with this tag yet."
-              emptyAction={
-                <ButtonLink href={ROUTES.journal} variant="secondary" size="sm">
-                  Back to Journal
-                </ButtonLink>
-              }
-              paginationLabel={`Stories tagged ${decodedTag} pagination`}
-            />
-          )}
+          {archiveContent}
         </div>
       </section>
     </>

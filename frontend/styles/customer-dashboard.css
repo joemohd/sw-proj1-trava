@@ -1,18 +1,9 @@
-/* ==========================================================================
-   TRAVA CUSTOMER DASHBOARD — AT-A-GLANCE TRAVEL DESK
-   Consumes canonical tokens from styles/tokens.css.
-   Zero reused landing imagery; crisp line icons, sharp architectural grid.
-   ========================================================================== */
-
 @layer components {
   .dash-shell {
     background-color: var(--bg-primary);
     color: var(--text-primary);
   }
 
-  /* ------------------------------------------------------------------------
-     1. MASTHEAD & UTILITY STRIP
-     ------------------------------------------------------------------------ */
   .dash-masthead {
     padding-block: clamp(1.5rem, 3vw, 2.25rem) clamp(1.75rem, 3.5vw, 2.25rem);
     border-block-end: 1px solid var(--border-subtle);
@@ -138,6 +129,33 @@
     box-shadow: var(--shadow-card);
   }
 
+  @supports (anchor-name: --a) {
+    .dash-notifications-trigger {
+      anchor-name: var(--popover-anchor);
+    }
+
+    .dash-notifications-popover[popover] {
+      position: fixed;
+      inset: auto;
+      margin: 0;
+      margin-block-start: var(--space-2);
+      position-anchor: var(--popover-anchor);
+      position-area: block-end span-inline-start;
+      position-try-fallbacks: flip-inline, flip-block;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity var(--duration-fast) var(--ease-calm),
+        transform var(--duration-fast) var(--ease-calm),
+        display var(--duration-fast) allow-discrete,
+        overlay var(--duration-fast) allow-discrete;
+    }
+
+    .dash-notifications-popover[popover]:popover-open {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
   .dash-notifications-head {
     display: flex;
     align-items: center;
@@ -201,7 +219,6 @@
     transition: color var(--duration-hover) var(--ease-calm);
   }
 
-  /* Invisible 44px hit-target expansion (Fitts's Law & WCAG 2.2) */
   .dash-notification-dismiss::after {
     content: "";
     position: absolute;
@@ -220,9 +237,6 @@
     text-align: center;
   }
 
-  /* ------------------------------------------------------------------------
-     2. SEARCH DESK — UNIFIED ELEVATED CARD WITH UNDERLINE ICON TABS
-     ------------------------------------------------------------------------ */
   .dash-search-card {
     margin-block-start: 1.5rem;
     border: 1px solid var(--border-default);
@@ -326,10 +340,6 @@
     margin: 0;
   }
 
-  /* ------------------------------------------------------------------------
-     3. AT-A-GLANCE 3-CARD WORKSPACE (Hick's Law & Miller's Law)
-     Three equal-height calm cards, one clear focus per domain.
-     ------------------------------------------------------------------------ */
   .dash-workspace {
     padding-block: clamp(2rem, 4vw, 3rem) clamp(3rem, 5vw, 4.5rem);
   }

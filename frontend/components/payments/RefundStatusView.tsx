@@ -9,7 +9,6 @@ export interface RefundStatusViewProps {
   refundId: string;
 }
 
-/** PAY-03: refund status page for the refund's owner (ACC-11). */
 export function RefundStatusView({ refundId }: RefundStatusViewProps) {
   return (
     <AuthenticatedShell allowedRoles={["user"]} mainLabel="Refund status">

@@ -9,8 +9,11 @@ import {
 } from "@/components/ui";
 import { ROUTES } from "@/lib/routes";
 
-/** Geometry-matched loading state for the booking pages (zero CLS). */
-export function FlightBookingsSkeleton({ rows = 3 }: { rows?: number }) {
+export interface FlightBookingsSkeletonProps {
+  rows?: number;
+}
+
+export function FlightBookingsSkeleton({ rows = 3 }: FlightBookingsSkeletonProps) {
   return (
     <div
       className="app-container bookings-page fb-page"
@@ -29,28 +32,31 @@ export function FlightBookingsSkeleton({ rows = 3 }: { rows?: number }) {
   );
 }
 
-/**
- * ACC-11: a missing booking and someone else's booking look the same (404),
- * so the copy never confirms that the id exists.
- */
+export interface FlightBookingUnavailableProps {
+  kind: "not-found" | "error";
+  onRetry?: () => void;
+}
+
 export function FlightBookingUnavailable({
   kind,
   onRetry,
-}: {
-  kind: "not-found" | "error";
-  onRetry?: () => void;
-}) {
+}: FlightBookingUnavailableProps) {
   const notFound = kind === "not-found";
+  let mark = "!";
+  let title = "Booking unavailable";
+  let description =
+    "We couldn't load this flight booking. Check your connection and try again.";
+  if (notFound) {
+    mark = "—";
+    title = "Booking not found";
+    description = "This booking doesn't exist, or it belongs to another account.";
+  }
   return (
     <div className="app-container bookings-page fb-page">
       <EmptyState
-        mark={notFound ? "—" : "!"}
-        title={notFound ? "Booking not found" : "Booking unavailable"}
-        description={
-          notFound
-            ? "This booking doesn't exist, or it belongs to another account."
-            : "We couldn't load this flight booking. Check your connection and try again."
-        }
+        mark={mark}
+        title={title}
+        description={description}
         action={
           <div className="flex flex-wrap justify-center gap-3">
             {!notFound && onRetry && (

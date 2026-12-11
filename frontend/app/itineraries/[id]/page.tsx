@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cacheLife, cacheTag } from "next/cache";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import "@/styles/itineraries.css";
 import { getCachedCountries } from "@/components/itineraries/cached-reference";
 import {
@@ -20,16 +20,14 @@ import { Breadcrumbs, Eyebrow, Heading, SkeletonBlock, SkeletonLine } from "@/co
 import { ApiError, getPublicItinerary, type PublicItineraryDetail } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
 
-interface ItineraryPageProps {
-  params: Promise<{ id: string }>;
+interface ItineraryRouteParams {
+  id: string;
 }
 
-/**
- * Cached public itinerary loader (ISR via Next.js 16 `'use cache'`, ITN-21).
- * Returns `null` on 404 (missing, private, hidden or deactivated author) so the
- * caller invokes `notFound()`; rethrows anything else. Owner mutations expire
- * the tag through a Server Action, so publishing or editing shows up at once.
- */
+interface ItineraryPageProps {
+  params: Promise<ItineraryRouteParams>;
+}
+
 async function getCachedPublicItinerary(itineraryId: string): Promise<PublicItineraryDetail | null> {
   "use cache";
   cacheLife("minutes");
@@ -54,7 +52,10 @@ export async function generateMetadata({ params }: ItineraryPageProps): Promise<
   }
 
   const cities = [...new Set(itinerary.cityGroups.map((group) => group.city.name))];
-  const place = cities.length > 0 ? ` through ${cities.slice(0, 3).join(", ")}` : "";
+  let place = "";
+  if (cities.length > 0) {
+    place = ` through ${cities.slice(0, 3).join(", ")}`;
+  }
   return {
     title: `${itinerary.title} — Itineraries — Trava`,
     description: `A ${formatDayCount(itinerary.dayCount)} itinerary${place} by ${
@@ -89,6 +90,35 @@ async function ItineraryDetailContent({ params }: ItineraryPageProps) {
 
   const countryNames = buildCountryNames(countries);
 
+  let authorNode: ReactNode = <span>By a Trava traveler</span>;
+  if (itinerary.author.name) {
+    authorNode = (
+      <span>
+        By{" "}
+        <Link href={ROUTES.author(itinerary.author.id)} className="itn-link">
+          {itinerary.author.name}
+        </Link>
+      </span>
+    );
+  }
+
+  let clonedFromNode: ReactNode = null;
+  if (itinerary.clonedFrom) {
+    let clonedAuthorNode: ReactNode = "a Trava traveler";
+    if (itinerary.clonedFrom.author.name) {
+      clonedAuthorNode = (
+        <Link href={ROUTES.author(itinerary.clonedFrom.author.id)} className="itn-link">
+          {itinerary.clonedFrom.author.name}
+        </Link>
+      );
+    }
+    clonedFromNode = (
+      <p className="itn-attribution">
+        Adapted from “{itinerary.clonedFrom.title}” by {clonedAuthorNode}
+      </p>
+    );
+  }
+
   return (
     <div className="app-container itn-page">
       <Breadcrumbs
@@ -107,30 +137,9 @@ async function ItineraryDetailContent({ params }: ItineraryPageProps) {
             <span aria-hidden="true">·</span>
             <span>{formatDayCount(itinerary.dayCount)}</span>
             <span aria-hidden="true">·</span>
-            {itinerary.author.name ? (
-              <span>
-                By{" "}
-                <Link href={ROUTES.author(itinerary.author.id)} className="itn-link">
-                  {itinerary.author.name}
-                </Link>
-              </span>
-            ) : (
-              <span>By a Trava traveler</span>
-            )}
+            {authorNode}
           </p>
-          {/* ITN-21: clone attribution survives deletion of the original */}
-          {itinerary.clonedFrom && (
-            <p className="itn-attribution">
-              Adapted from “{itinerary.clonedFrom.title}” by{" "}
-              {itinerary.clonedFrom.author.name ? (
-                <Link href={ROUTES.author(itinerary.clonedFrom.author.id)} className="itn-link">
-                  {itinerary.clonedFrom.author.name}
-                </Link>
-              ) : (
-                "a Trava traveler"
-              )}
-            </p>
-          )}
+          {clonedFromNode}
         </div>
         <PublicItineraryActions itineraryId={itinerary.id} authorId={itinerary.author.id} />
       </header>

@@ -2,11 +2,19 @@ import { BadRequestException, Injectable, InternalServerErrorException, Logger }
 import { v2 as cloudinary, type UploadApiResponse } from 'cloudinary';
 import { randomUUID } from 'node:crypto';
 
+export interface UploadedImageResult {
+  url: string;
+}
+
+interface ErrorWithMessage {
+  message: unknown;
+}
+
 @Injectable()
 export class UploadService {
   private readonly logger = new Logger(UploadService.name);
 
-  async uploadImage(file: Express.Multer.File): Promise<{ url: string }> {
+  async uploadImage(file: Express.Multer.File): Promise<UploadedImageResult> {
     if (!this.hasAllowedImageContent(file)) {
       throw new BadRequestException('Only valid JPG and PNG image files are allowed');
     }
@@ -34,13 +42,19 @@ export class UploadService {
 
       stream.end(file.buffer);
     }).catch((error: unknown) => {
-      const message =
-        error instanceof Error
-          ? error.message
-          : typeof error === 'object' && error !== null && 'message' in error
-            ? String((error as { message: unknown }).message)
-            : String(error);
-      const details = error instanceof Error ? error.stack : JSON.stringify(error);
+      let message: string;
+      let details: string | undefined;
+      if (error instanceof Error) {
+        message = error.message;
+        details = error.stack;
+      } else {
+        if (typeof error === 'object' && error !== null && 'message' in error) {
+          message = String((error as ErrorWithMessage).message);
+        } else {
+          message = String(error);
+        }
+        details = JSON.stringify(error);
+      }
       this.logger.error(`Image upload to Cloudinary failed: ${message}`, details);
       throw new InternalServerErrorException('Image upload to Cloudinary failed');
     });
@@ -61,15 +75,17 @@ export class UploadService {
 
     let refreshed: ReturnType<typeof cloudinary.config>;
     try {
-      // Re-read CLOUDINARY_URL because the Cloudinary SDK caches an empty config at import time
-      // before NestJS ConfigModule loads .env.
       refreshed = cloudinary.config(true);
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      this.logger.error(
-        `Invalid Cloudinary configuration: ${message}`,
-        error instanceof Error ? error.stack : undefined,
-      );
+      let message: string;
+      let stack: string | undefined;
+      if (error instanceof Error) {
+        message = error.message;
+        stack = error.stack;
+      } else {
+        message = String(error);
+      }
+      this.logger.error(`Invalid Cloudinary configuration: ${message}`, stack);
       throw new InternalServerErrorException('Cloudinary is not configured');
     }
 
@@ -80,7 +96,9 @@ export class UploadService {
   }
 
   private hasAllowedImageContent(file: Express.Multer.File): boolean {
-    if (!file.buffer) return false;
+    if (!file.buffer) {
+      return false;
+    }
 
     const isJpeg =
       file.mimetype === 'image/jpeg' &&

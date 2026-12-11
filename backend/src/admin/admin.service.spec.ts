@@ -9,6 +9,10 @@ import { AdminService } from './admin.service.js';
 import { AdminProviderType } from './dto/admin-accounts.dto.js';
 import { AdminBookingType } from './dto/admin-bookings.dto.js';
 
+interface MockMailService {
+  send: ReturnType<typeof vi.fn>;
+}
+
 const targetId = new Types.ObjectId();
 const admin = { id: new Types.ObjectId().toString(), role: UserRole.ADMIN, status: UserActivityStatus.ACTIVE, isVerified: true };
 const session = { id: 'test-session' };
@@ -36,7 +40,7 @@ describe('AdminService', () => {
   let flightBookingModel: Record<string, ReturnType<typeof vi.fn>>;
   let hotelBookingModel: Record<string, ReturnType<typeof vi.fn>>;
   let countryModel: Record<string, ReturnType<typeof vi.fn>>;
-  let mailService: { send: ReturnType<typeof vi.fn> };
+  let mailService: MockMailService;
 
   beforeEach(() => {
     userModel = {

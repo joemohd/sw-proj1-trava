@@ -61,6 +61,35 @@
     overflow-y: auto;
   }
 
+  @supports (anchor-name: --a) {
+    .trip-party-trigger {
+      anchor-name: var(--popover-anchor);
+    }
+
+    .trip-party-popover[popover] {
+      position: fixed;
+      inset: auto;
+      margin: 0;
+      margin-block-start: var(--space-1);
+      position-anchor: var(--popover-anchor);
+      position-area: block-end span-inline-start;
+      position-try-fallbacks: flip-inline, flip-block;
+      inline-size: min(17rem, calc(100vw - 2rem));
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity var(--duration-fast) var(--ease-calm),
+        transform var(--duration-fast) var(--ease-calm),
+        display var(--duration-fast) allow-discrete,
+        overlay var(--duration-fast) allow-discrete;
+    }
+
+    .trip-party-popover[popover]:popover-open {
+      display: grid;
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
   .trip-stepper-row,
   .trip-stepper-controls {
     display: flex;
@@ -171,7 +200,7 @@
       position: relative;
     }
 
-    .trip-party-popover {
+    .trip-party-popover:not([popover]) {
       inset-inline-start: 0;
       inset-inline-end: auto;
     }
@@ -186,7 +215,7 @@
       grid-column: auto;
     }
 
-    .is-hotel .trip-party-popover {
+    .is-hotel .trip-party-popover:not([popover]) {
       inset-inline-start: auto;
       inset-inline-end: 0;
     }
@@ -203,7 +232,7 @@
       grid-column: auto;
     }
 
-    .is-flight .trip-party-popover {
+    .is-flight .trip-party-popover:not([popover]) {
       inset-inline-start: auto;
       inset-inline-end: 0;
     }

@@ -1,14 +1,4 @@
-/* ==========================================================================
-   TRAVA BOOKINGS — UNIFIED DOSSIER & FLIGHT DETAIL STYLES
-   (frontend/styles/bookings.css)
-   Editorial quiet-luxury ledger for /bookings and /bookings/flights/[id].
-   Paper-first layering, 1px hairlines, container queries, tabular figures.
-   ========================================================================== */
-
 @layer components {
-  /* ------------------------------------------------------------------------
-     1. PAGE FRAME & EDITORIAL MASTHEAD
-     ------------------------------------------------------------------------ */
   .bookings-page {
     display: grid;
     gap: var(--space-6);
@@ -53,9 +43,6 @@
     background-color: var(--border-default);
   }
 
-  /* ------------------------------------------------------------------------
-     2. TOOLBAR (TYPE FILTER + ARCHIVE TOGGLE)
-     ------------------------------------------------------------------------ */
   .bookings-toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -123,9 +110,6 @@
     color: var(--accent);
   }
 
-  /* ------------------------------------------------------------------------
-     3. SECTIONS & CHRONOLOGICAL LEDGER LIST
-     ------------------------------------------------------------------------ */
   .bookings-section {
     display: grid;
     gap: var(--space-4);
@@ -172,9 +156,6 @@
     list-style: none;
   }
 
-  /* ------------------------------------------------------------------------
-     4. BOOKING LEDGER CARD (GROUNDED HOVER + STRETCHED LINK)
-     ------------------------------------------------------------------------ */
   .booking-card {
     position: relative;
     display: grid;
@@ -397,9 +378,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* ------------------------------------------------------------------------
-     5. ERROR & PAGINATION
-     ------------------------------------------------------------------------ */
   .bookings-error-panel {
     display: grid;
     gap: var(--space-3);
@@ -437,9 +415,6 @@
     padding-block-start: var(--space-2);
   }
 
-  /* ------------------------------------------------------------------------
-     6. FLIGHT BOOKING DETAIL PAGE (/bookings/flights/[id])
-     ------------------------------------------------------------------------ */
   .flight-detail-header {
     display: flex;
     flex-wrap: wrap;
@@ -714,9 +689,6 @@
     padding-block-start: var(--space-2);
   }
 
-  /* ------------------------------------------------------------------------
-     7. SKELETONS (ZERO CLS GEOMETRY PARITY)
-     ------------------------------------------------------------------------ */
   .bookings-skeleton-card {
     block-size: 11.5rem;
   }

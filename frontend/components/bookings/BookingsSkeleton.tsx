@@ -1,12 +1,14 @@
 import { SkeletonBlock, SkeletonLine } from "@/components/ui";
 
+export interface BookingsSkeletonProps {
+  rows?: number;
+  inline?: boolean;
+}
+
 export function BookingsSkeleton({
   rows = 3,
   inline = false,
-}: {
-  rows?: number;
-  inline?: boolean;
-}) {
+}: BookingsSkeletonProps) {
   if (inline) {
     return (
       <div

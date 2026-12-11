@@ -15,23 +15,15 @@ export interface DialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   variant?: DialogVariant;
-  /** Optional eyebrow/category label above the dialog title. */
   label?: ReactNode;
   title: ReactNode;
-  /** Optional footer slot (e.g. Cancel / Confirm buttons). */
   footer?: ReactNode;
-  /** Allow light-dismiss by clicking the backdrop (default true). */
   lightDismiss?: boolean;
   closeLabel?: string;
   className?: string;
   children: ReactNode;
 }
 
-/**
- * Native `<dialog>` primitive supporting both centred modals (`variant="modal"`)
- * and right-anchored slide-over drawers (`variant="drawer"`).
- * Uses `closedby="any"` with a pointerdown/pointerup backdrop-click fallback.
- */
 export function Dialog({
   open,
   onOpenChange,
@@ -50,7 +42,9 @@ export function Dialog({
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
+    if (!dialog) {
+      return;
+    }
 
     if (open && !dialog.open) {
       dialog.showModal();
@@ -61,7 +55,9 @@ export function Dialog({
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
+    if (!dialog) {
+      return;
+    }
 
     const handleClose = () => {
       onOpenChange(false);
@@ -71,10 +67,11 @@ export function Dialog({
     return () => dialog.removeEventListener("close", handleClose);
   }, [onOpenChange]);
 
-  // Fallback for browsers that do not yet implement `closedby="any"`
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog || !lightDismiss) return;
+    if (!dialog || !lightDismiss) {
+      return;
+    }
     if (typeof HTMLDialogElement !== "undefined" && "closedBy" in HTMLDialogElement.prototype) {
       return;
     }
@@ -108,14 +105,22 @@ export function Dialog({
     };
   }, [lightDismiss]);
 
-  const resolvedCloseLabel =
-    closeLabel ?? (variant === "drawer" ? "Close drawer" : "Close modal");
+  let defaultCloseLabel = "Close modal";
+  if (variant === "drawer") {
+    defaultCloseLabel = "Close drawer";
+  }
+  const resolvedCloseLabel = closeLabel ?? defaultCloseLabel;
+
+  let dialogDismissProps: Record<string, string> = {};
+  if (lightDismiss) {
+    dialogDismissProps = { closedby: "any" };
+  }
 
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      {...(lightDismiss ? ({ closedby: "any" } as Record<string, string>) : {})}
+      {...dialogDismissProps}
       className={cn(
         "ui-dialog",
         variant === "drawer" && "ui-drawer",

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Badge,
@@ -47,51 +47,68 @@ export interface HotelPolicySnapshot {
 
 export interface HotelReservationDetailViewProps {
   bookingId: string;
-  /** Server-rendered reservation; null when the server couldn't load it. */
   initialBooking: HotelReservationDetail | null;
   initialPolicies: HotelPolicySnapshot | null;
 }
 
 type LoadState = "ready" | "loading" | "not-found" | "error";
 
-/**
- * One hotel reservation (HTL-20): breakdown, pending-payment recovery,
- * whole-reservation cancellation with a refund preview (HTL-21, PAY-03), and
- * the review for completed stays (HTL-23).
- */
+interface ReservationRefundSummary {
+  status: RefundPanelStatus;
+  amount: number;
+  percent?: number;
+  createdAt?: string | null;
+}
+
 export function HotelReservationDetailView({ bookingId, initialBooking, initialPolicies }: HotelReservationDetailViewProps) {
   const { toast } = useToast();
+  let initialLoadState: LoadState;
+  if (initialBooking) {
+    initialLoadState = "ready";
+  } else {
+    initialLoadState = "loading";
+  }
   const [booking, setBooking] = useState<HotelReservationDetail | null>(initialBooking);
-  const [loadState, setLoadState] = useState<LoadState>(initialBooking ? "ready" : "loading");
+  const [loadState, setLoadState] = useState<LoadState>(initialLoadState);
   const [policies, setPolicies] = useState<HotelPolicySnapshot | null>(initialPolicies);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelResult, setCancelResult] = useState<CancelHotelBookingResponse["refund"] | null>(null);
   const [holdExpired, setHoldExpired] = useState(false);
   const [holdSeconds] = useState(() => holdSecondsLeft(initialBooking?.holdExpiresAt));
 
-  // The server couldn't load the reservation (e.g. expired access token): load it here.
   useEffect(() => {
-    if (initialBooking) return;
+    if (initialBooking) {
+      return;
+    }
     let active = true;
     getMyHotelBooking(bookingId)
       .then((result) => {
-        if (!active) return;
+        if (!active) {
+          return;
+        }
         setBooking(result);
         setLoadState("ready");
       })
       .catch((err: unknown) => {
-        if (!active) return;
-        setLoadState(err instanceof ApiError && (err.status === 404 || err.status === 400) ? "not-found" : "error");
+        if (!active) {
+          return;
+        }
+        if (err instanceof ApiError && (err.status === 404 || err.status === 400)) {
+          setLoadState("not-found");
+        } else {
+          setLoadState("error");
+        }
       });
     return () => {
       active = false;
     };
   }, [bookingId, initialBooking]);
 
-  // Policies (times, tiers) come from the hotel; fetch them if the server didn't.
   const hotelId = booking?.hotel?.id ?? null;
   useEffect(() => {
-    if (policies || !hotelId) return;
+    if (policies || !hotelId) {
+      return;
+    }
     let active = true;
     getHotelDetails(hotelId)
       .then((hotel) => {
@@ -104,40 +121,52 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
         }
       })
       .catch(() => {
-        // Times show as "—" and the cancel dialog explains it can't preview.
       });
     return () => {
       active = false;
     };
   }, [hotelId, policies]);
 
-  // GEN-16: cancelling removes the button that had focus, so move to the refund.
   const refundRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (cancelResult) refundRef.current?.focus();
+    if (cancelResult) {
+      refundRef.current?.focus();
+    }
   }, [cancelResult]);
 
   const handleCancelled = (result: CancelHotelBookingResponse) => {
     setCancelResult(result.refund);
-    setBooking((prev) => (prev ? { ...prev, status: result.status } : prev));
+    setBooking((prev) => {
+      if (prev) {
+        return { ...prev, status: result.status };
+      }
+      return prev;
+    });
     toast("Your reservation was cancelled.");
   };
 
   return (
     <AuthenticatedShell allowedRoles={["user"]} mainLabel="Hotel reservation">
       {() => {
-        if (loadState === "loading" || (!booking && loadState === "ready")) return <ReservationsSkeleton rows={2} />;
+        if (loadState === "loading" || (!booking && loadState === "ready")) {
+          return <ReservationsSkeleton rows={2} />;
+        }
         if (loadState === "not-found" || !booking) {
+          let emptyTitle: string;
+          let emptyDescription: string;
+          if (loadState === "error") {
+            emptyTitle = "Reservation unavailable";
+            emptyDescription = "We couldn't load this reservation. Please try again in a moment.";
+          } else {
+            emptyTitle = "Reservation not found";
+            emptyDescription = "It may have been removed, or it belongs to another account.";
+          }
           return (
             <div className="app-container hotel-bookings-page">
               <EmptyState
                 className="hotel-results-empty"
-                title={loadState === "error" ? "Reservation unavailable" : "Reservation not found"}
-                description={
-                  loadState === "error"
-                    ? "We couldn't load this reservation. Please try again in a moment."
-                    : "It may have been removed, or it belongs to another account."
-                }
+                title={emptyTitle}
+                description={emptyDescription}
                 action={
                   <ButtonLink href={ROUTES.hotelBookings} variant="secondary" size="sm">
                     All hotel reservations
@@ -151,12 +180,48 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
         const status = statusDisplay(booking.status);
         const pending = isStatus(booking.status, "Pending Payment");
         const hotelName = booking.hotel?.name ?? "Hotel no longer listed";
-        const refund: { status: RefundPanelStatus; amount: number; percent?: number; createdAt?: string | null } | null =
-          cancelResult
-            ? { status: cancelResult.status, amount: cancelResult.amount, percent: cancelResult.percent }
-            : booking.refund
-              ? { status: booking.refund.status, amount: booking.refund.amount, createdAt: booking.refund.createdAt }
-              : null;
+        let refund: ReservationRefundSummary | null;
+        if (cancelResult) {
+          refund = { status: cancelResult.status, amount: cancelResult.amount, percent: cancelResult.percent };
+        } else if (booking.refund) {
+          refund = {
+            status: booking.refund.status,
+            amount: booking.refund.amount,
+            createdAt: booking.refund.createdAt,
+          };
+        } else {
+          refund = null;
+        }
+
+        let hotelHeading: ReactNode;
+        if (booking.hotel) {
+          hotelHeading = <Link href={ROUTES.hotel(booking.hotel.id)}>{hotelName}</Link>;
+        } else {
+          hotelHeading = hotelName;
+        }
+
+        let paymentLabel: string;
+        if (booking.payment) {
+          paymentLabel = paymentStatusLabel(booking.payment.status);
+        } else if (pending) {
+          paymentLabel = "Not paid yet";
+        } else {
+          paymentLabel = "—";
+        }
+
+        let policiesAcceptedLabel: string;
+        if (booking.policiesAcceptedAt) {
+          policiesAcceptedLabel = formatDateTime(booking.policiesAcceptedAt);
+        } else {
+          policiesAcceptedLabel = "Not yet";
+        }
+
+        let cancelRoomScopeLabel: string;
+        if (booking.rooms.length === 1) {
+          cancelRoomScopeLabel = "of it";
+        } else {
+          cancelRoomScopeLabel = `${booking.rooms.length} rooms`;
+        }
 
         return (
           <div className="app-container hotel-bookings-page">
@@ -173,9 +238,7 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
                 <p className="hotel-reservation-ref">
                   Ref. <span className="hotel-ref-code">{booking.reference}</span>
                 </p>
-                <h1 className="hotel-profile-name">
-                  {booking.hotel ? <Link href={ROUTES.hotel(booking.hotel.id)}>{hotelName}</Link> : hotelName}
-                </h1>
+                <h1 className="hotel-profile-name">{hotelHeading}</h1>
               </div>
               <Badge tone={status.tone} dot>
                 {status.label}
@@ -249,13 +312,7 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
                 <dl className="hotel-detail-facts">
                   <div>
                     <dt>Payment</dt>
-                    <dd>
-                      {booking.payment
-                        ? paymentStatusLabel(booking.payment.status)
-                        : pending
-                          ? "Not paid yet"
-                          : "—"}
-                    </dd>
+                    <dd>{paymentLabel}</dd>
                   </div>
                   {booking.payment?.lastError && (
                     <div>
@@ -265,7 +322,7 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
                   )}
                   <div>
                     <dt>Policies accepted</dt>
-                    <dd>{booking.policiesAcceptedAt ? formatDateTime(booking.policiesAcceptedAt) : "Not yet"}</dd>
+                    <dd>{policiesAcceptedLabel}</dd>
                   </div>
                 </dl>
               </section>
@@ -288,8 +345,8 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
                   Cancel reservation
                 </h2>
                 <p className="hotel-dialog-copy">
-                  Cancelling cancels the whole reservation, all {booking.rooms.length === 1 ? "of it" : `${booking.rooms.length} rooms`}.
-                  You&apos;ll see the refund under the hotel&apos;s policy before you confirm.
+                  Cancelling cancels the whole reservation, all {cancelRoomScopeLabel}. You&apos;ll see the refund under
+                  the hotel&apos;s policy before you confirm.
                 </p>
                 <Button type="button" variant="secondary" size="sm" onClick={() => setCancelOpen(true)}>
                   Cancel reservation
@@ -311,7 +368,14 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
               <ReservationReview
                 bookingId={booking.id}
                 review={booking.review}
-                onChange={(review) => setBooking((prev) => (prev ? { ...prev, review } : prev))}
+                onChange={(review) =>
+                  setBooking((prev) => {
+                    if (prev) {
+                      return { ...prev, review };
+                    }
+                    return prev;
+                  })
+                }
               />
             )}
 
@@ -330,19 +394,22 @@ export function HotelReservationDetailView({ bookingId, initialBooking, initialP
 interface PendingPaymentBannerProps {
   bookingId: string;
   hotelId: string | null;
-  /** Seconds left when the page loaded, or null if the backend doesn't send holdExpiresAt. */
   seconds: number | null;
   expired: boolean;
   onExpire: () => void;
 }
 
-/** HTL-18: finish paying while the 10-minute hold lasts. */
 function PendingPaymentBanner({ bookingId, hotelId, seconds, expired, onExpire }: PendingPaymentBannerProps) {
-  const recheck = hotelId ? (
-    <ButtonLink href={ROUTES.hotel(hotelId)} variant="secondary" size="sm">
-      Re-check room availability
-    </ButtonLink>
-  ) : null;
+  let recheck: ReactNode;
+  if (hotelId) {
+    recheck = (
+      <ButtonLink href={ROUTES.hotel(hotelId)} variant="secondary" size="sm">
+        Re-check room availability
+      </ButtonLink>
+    );
+  } else {
+    recheck = null;
+  }
   const pay = (
     <ButtonLink href={ROUTES.hotelBookingPay(bookingId)} variant="primary" size="sm">
       Complete payment
@@ -360,18 +427,27 @@ function PendingPaymentBanner({ bookingId, hotelId, seconds, expired, onExpire }
     );
   }
 
+  let holdState: "expired" | undefined;
+  let holdDescription: string;
+  let holdAction: ReactNode;
+  if (expired || seconds === 0) {
+    holdState = "expired";
+    holdDescription = "The hold has ended and the rooms were released. Check whether they're still free.";
+    holdAction = recheck;
+  } else {
+    holdState = undefined;
+    holdDescription = "Your rooms are held while you pay. Complete payment to confirm the stay.";
+    holdAction = pay;
+  }
+
   return (
     <HoldBanner
       live
       remainingSeconds={seconds}
-      state={expired || seconds === 0 ? "expired" : undefined}
+      state={holdState}
       onExpire={onExpire}
-      description={
-        expired || seconds === 0
-          ? "The hold has ended and the rooms were released. Check whether they're still free."
-          : "Your rooms are held while you pay. Complete payment to confirm the stay."
-      }
-      action={expired || seconds === 0 ? recheck : pay}
+      description={holdDescription}
+      action={holdAction}
     />
   );
 }

@@ -42,7 +42,6 @@ export class FlightsController {
     private readonly flightManifestService: FlightManifestService,
   ) {}
 
-  // GET /api/flights/mine (FLT-03, FLT-30, GEN-05)
   @Get('mine')
   @ApiOperation({
     summary: "List your assigned airline's flights, 10 per page, filterable by status (FLT-03, FLT-30)",
@@ -58,7 +57,6 @@ export class FlightsController {
     return this.flightsService.listMine(moderatorId, query);
   }
 
-  // GET /api/flights/mine/:id (FLT-05, FLT-29, FLT-30)
   @Get('mine/:id')
   @ApiOperation({
     summary: "Get details of one of your airline's flights (including cancelled or departed flights)",
@@ -74,7 +72,6 @@ export class FlightsController {
     return this.flightsService.getMineById(flightId, moderatorId);
   }
 
-  // GET /api/flights/:id/bookings (FLT-29)
   @Get(':id/bookings')
   @ApiOperation({
     summary: "Your flight's Confirmed and Cancelled bookings, with seats remaining per cabin",
@@ -93,7 +90,6 @@ export class FlightsController {
     return this.flightManifestService.listBookings(flightId, moderatorId, query);
   }
 
-  // GET /api/flights/:id/passengers/export (FLT-29)
   @Get(':id/passengers/export')
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @ApiProduces('text/csv')
@@ -117,7 +113,6 @@ export class FlightsController {
     return csv;
   }
 
-  // POST /api/flights (FLT-03, FLT-04)
   @Post()
   @ApiOperation({
     summary: 'Create a Scheduled flight for your airline',
@@ -136,7 +131,6 @@ export class FlightsController {
     return this.flightsService.create(moderatorId, dto);
   }
 
-  // PATCH /api/flights/:id (FLT-05)
   @Patch(':id')
   @ApiOperation({
     summary: 'Change departure/arrival times (and airports, until a seat is held or booked) (FLT-05)',
@@ -161,7 +155,6 @@ export class FlightsController {
     return this.flightsService.update(flightId, moderatorId, dto);
   }
 
-  // POST /api/flights/:id/cancel (FLT-06)
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -178,7 +171,6 @@ export class FlightsController {
     return this.flightsService.cancel(flightId, moderatorId);
   }
 
-  // POST /api/flights/:id/cabins (FLT-04)
   @Post(':id/cabins')
   @ApiOperation({ summary: 'Add a cabin type the flight does not have yet (Scheduled flights only)' })
   @ApiParam({ name: 'id', description: 'Flight id' })
@@ -195,7 +187,6 @@ export class FlightsController {
     return this.flightsService.addCabin(flightId, moderatorId, dto);
   }
 
-  // PATCH /api/flights/:id/cabins/:cabinId (FLT-05); cabins have no _id, so :cabinId is the cabin name
   @Patch(':id/cabins/:cabinId')
   @ApiOperation({
     summary: "Change a cabin's seat price and/or row range (Scheduled flights only)",

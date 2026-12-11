@@ -24,19 +24,38 @@ import {
 import { utcToLocal } from './flight-time.js';
 import { PAGE_SIZE } from './flights.constants.js';
 
-type AirportRecord = { _id: Types.ObjectId; iataCode: string; name: string; cityId: Types.ObjectId };
-type CityRecord = { _id: Types.ObjectId; timeZone?: string };
-type AirlineRecord = {
+interface AirportRecord {
+  _id: Types.ObjectId;
+  iataCode: string;
+  name: string;
+  cityId: Types.ObjectId;
+}
+
+interface CityRecord {
+  _id: Types.ObjectId;
+  timeZone?: string;
+}
+
+interface AirlineBagPolicyRecord {
+  priceExtraBag: number;
+  maxExtraBagCount: number;
+}
+
+interface AirlineRecord {
   _id: Types.ObjectId;
   name: string;
   iataCode: string;
   logoUrl?: string;
   status: ProviderStatus;
-  bagPolicy?: { priceExtraBag: number; maxExtraBagCount: number };
+  bagPolicy?: AirlineBagPolicyRecord;
   cancellationPolicies?: CancellationPolicy[];
-};
-type FlightRecord = Flight & { _id: Types.ObjectId };
-type MatchOptions = {
+}
+
+interface FlightRecord extends Flight {
+  _id: Types.ObjectId;
+}
+
+interface MatchOptions {
   seatsRequired: number;
   infants: number;
   cabin?: CabinType;
@@ -47,7 +66,14 @@ type MatchOptions = {
   airportMap: Map<string, AirportRecord>;
   zoneByAirportId: Map<string, string>;
   airlineMap: Map<string, AirlineRecord>;
-};
+}
+
+interface FindMatchingFlightsParams extends MatchOptions {
+  departureAirportIds: string[];
+  arrivalAirportIds: string[];
+  localDate: string;
+  minDepartureAfterUtc?: Date;
+}
 
 export interface MultiAirportFlightSearchOptions {
   departureAirportIds: string[];
@@ -75,7 +101,6 @@ export class FlightSearchService {
     @Optional() private readonly flightBookingsService?: FlightBookingsService,
   ) {}
 
-  // FLT-11, FLT-12, FLT-15: guest or registered user searches one-way or round-trip flights
   async search(dto: SearchFlightsQueryDto): Promise<SearchFlightsResponseDto> {
     const adults = dto.adults ?? dto.passengers ?? 1;
     const children = dto.children ?? 0;
@@ -98,10 +123,6 @@ export class FlightSearchService {
     });
   }
 
-  /**
-   * FLT-11, FLT-12, FLT-15, ITN-26: searches flights between one or more departure airports and one or more
-   * arrival airports (used both for direct airport-to-airport search and for ITN-26 city-airport search).
-   */
   async searchForAirports(options: MultiAirportFlightSearchOptions): Promise<SearchFlightsResponseDto> {
     const adults = options.adults;
     const children = options.children;
@@ -109,7 +130,6 @@ export class FlightSearchService {
     const page = options.page ?? 1;
     const sortOrder = options.sortOrder ?? 'asc';
 
-    // FLT-12(b): at least one adult, and no more infants than adults
     if (adults < 1) {
       throw new BadRequestException('At least one adult passenger is required.');
     }
@@ -117,7 +137,6 @@ export class FlightSearchService {
       throw new BadRequestException('Number of infants cannot exceed number of adults.');
     }
 
-    // FLT-15: inclusive min/max price filter; error if min > max
     if (options.minPrice !== undefined && options.maxPrice !== undefined && options.minPrice > options.maxPrice) {
       throw new BadRequestException('minPrice cannot be greater than maxPrice.');
     }
@@ -182,12 +201,10 @@ export class FlightSearchService {
       zoneByAirportId.set(airport._id.toString(), zone);
     }
 
-    // Release any expired 10-minute seat holds before checking available seats (FLT-11, FLT-22)
     if (this.flightBookingsService) {
       await this.flightBookingsService.expireOverdueHolds();
     }
 
-    // FLT-11: only active airlines' flights are listed
     const activeAirlines = await this.airlineModel
       .find({ status: ProviderStatus.ACTIVE })
       .select('name iataCode logoUrl status')
@@ -216,55 +233,74 @@ export class FlightSearchService {
 
     let returnPage: FlightSearchLegPageDto | null = null;
     if (options.returnDate !== undefined) {
-      // In a round-trip search, a return flight must depart after at least one matching outbound flight arrives
-      const earliestOutboundArrival = outboundMatches.length
-        ? new Date(Math.min(...outboundMatches.map((flight) => new Date(flight.arrival.timestamp).getTime())))
-        : undefined;
+      let earliestOutboundArrival: Date | undefined;
+      if (outboundMatches.length) {
+        earliestOutboundArrival = new Date(
+          Math.min(...outboundMatches.map((flight) => new Date(flight.arrival.timestamp).getTime())),
+        );
+      }
 
-      const returnMatches =
-        outboundMatches.length === 0 && options.returnDate === options.departureDate
-          ? await this.findMatchingFlights({
-              departureAirportIds: arrivalIds,
-              arrivalAirportIds: departureIds,
-              localDate: options.returnDate,
-              seatsRequired,
-              infants,
-              cabin: options.cabin,
-              minPrice: options.minPrice,
-              maxPrice: options.maxPrice,
-              sortBy: options.sortBy,
-              sortOrder,
-              airportMap,
-              zoneByAirportId,
-              airlineMap,
-            })
-          : await this.findMatchingFlights({
-              departureAirportIds: arrivalIds,
-              arrivalAirportIds: departureIds,
-              localDate: options.returnDate,
-              minDepartureAfterUtc: earliestOutboundArrival,
-              seatsRequired,
-              infants,
-              cabin: options.cabin,
-              minPrice: options.minPrice,
-              maxPrice: options.maxPrice,
-              sortBy: options.sortBy,
-              sortOrder,
-              airportMap,
-              zoneByAirportId,
-              airlineMap,
-            });
+      let returnMatches: FlightSearchItemDto[];
+      if (outboundMatches.length === 0 && options.returnDate === options.departureDate) {
+        returnMatches = await this.findMatchingFlights({
+          departureAirportIds: arrivalIds,
+          arrivalAirportIds: departureIds,
+          localDate: options.returnDate,
+          seatsRequired,
+          infants,
+          cabin: options.cabin,
+          minPrice: options.minPrice,
+          maxPrice: options.maxPrice,
+          sortBy: options.sortBy,
+          sortOrder,
+          airportMap,
+          zoneByAirportId,
+          airlineMap,
+        });
+      } else {
+        returnMatches = await this.findMatchingFlights({
+          departureAirportIds: arrivalIds,
+          arrivalAirportIds: departureIds,
+          localDate: options.returnDate,
+          minDepartureAfterUtc: earliestOutboundArrival,
+          seatsRequired,
+          infants,
+          cabin: options.cabin,
+          minPrice: options.minPrice,
+          maxPrice: options.maxPrice,
+          sortBy: options.sortBy,
+          sortOrder,
+          airportMap,
+          zoneByAirportId,
+          airlineMap,
+        });
+      }
 
       returnPage = this.paginate(returnMatches, page);
     }
 
     const isRoundTrip = options.returnDate !== undefined;
-    const noMatches = isRoundTrip
-      ? outboundPage.total === 0 || (returnPage !== null && returnPage.total === 0)
-      : outboundPage.total === 0;
+    let noMatches: boolean;
+    if (isRoundTrip) {
+      noMatches = outboundPage.total === 0 || (returnPage !== null && returnPage.total === 0);
+    } else {
+      noMatches = outboundPage.total === 0;
+    }
+
+    let tripType: SearchFlightsResponseDto['tripType'];
+    if (isRoundTrip) {
+      tripType = 'round-trip';
+    } else {
+      tripType = 'one-way';
+    }
+
+    let message: string | null = null;
+    if (noMatches) {
+      message = 'No flights found.';
+    }
 
     return {
-      tripType: isRoundTrip ? 'round-trip' : 'one-way',
+      tripType,
       passengers: {
         adults,
         children,
@@ -273,11 +309,10 @@ export class FlightSearchService {
       },
       outbound: outboundPage,
       return: returnPage,
-      message: noMatches ? 'No flights found.' : null,
+      message,
     };
   }
 
-  /** FLT-11, FLT-15: live discovery for users who have not chosen a route and date. */
   async upcoming(dto: UpcomingFlightsQueryDto): Promise<SearchFlightsResponseDto> {
     const adults = dto.adults ?? 1;
     const children = dto.children ?? 0;
@@ -303,17 +338,25 @@ export class FlightSearchService {
     const airportIds = [...new Set(flights.flatMap((flight) => [
       flight.departure.airportId.toString(), flight.arrival.airportId.toString(),
     ]))];
-    const airports = airportIds.length ? await this.airportModel
-      .find({ _id: { $in: airportIds.map((id) => new Types.ObjectId(id)) } })
-      .select('iataCode name cityId').lean<AirportRecord[]>().exec() : [];
-    const cities = airports.length ? await this.cityModel
-      .find({ _id: { $in: airports.map((airport) => airport.cityId) } })
-      .select('timeZone').lean<CityRecord[]>().exec() : [];
+    let airports: AirportRecord[] = [];
+    if (airportIds.length) {
+      airports = await this.airportModel
+        .find({ _id: { $in: airportIds.map((id) => new Types.ObjectId(id)) } })
+        .select('iataCode name cityId').lean<AirportRecord[]>().exec();
+    }
+    let cities: CityRecord[] = [];
+    if (airports.length) {
+      cities = await this.cityModel
+        .find({ _id: { $in: airports.map((airport) => airport.cityId) } })
+        .select('timeZone').lean<CityRecord[]>().exec();
+    }
     const zones = new Map(cities.map((city) => [city._id.toString(), city.timeZone]));
     const zoneByAirportId = new Map<string, string>();
     for (const airport of airports) {
       const zone = zones.get(airport.cityId.toString());
-      if (zone) zoneByAirportId.set(airport._id.toString(), zone);
+      if (zone) {
+        zoneByAirportId.set(airport._id.toString(), zone);
+      }
     }
     const matches = this.buildMatches(flights, {
       ...dto,
@@ -324,58 +367,72 @@ export class FlightSearchService {
       airportMap: new Map(airports.map((airport) => [airport._id.toString(), airport])),
       airlineMap: new Map(airlines.map((airline) => [airline._id.toString(), airline])),
     });
+    let message: string | null = null;
+    if (!matches.length) {
+      message = 'No flights found.';
+    }
     return {
       tripType: 'one-way',
       passengers: { adults, children, infants, seatsRequired },
       outbound: this.paginate(matches, dto.page ?? 1),
       return: null,
-      message: matches.length ? null : 'No flights found.',
+      message,
     };
   }
 
-  private async findMatchingFlights(params: {
-    departureAirportIds: string[];
-    arrivalAirportIds: string[];
-    localDate: string;
-    minDepartureAfterUtc?: Date;
-  } & MatchOptions): Promise<FlightSearchItemDto[]> {
-    if (params.airlineMap.size === 0) return [];
+  private async findMatchingFlights(params: FindMatchingFlightsParams): Promise<FlightSearchItemDto[]> {
+    if (params.airlineMap.size === 0) {
+      return [];
+    }
 
     const now = new Date();
-    const minDepartureFloor =
-      params.minDepartureAfterUtc && params.minDepartureAfterUtc > now ? params.minDepartureAfterUtc : now;
+    let minDepartureFloor = now;
+    if (params.minDepartureAfterUtc && params.minDepartureAfterUtc > now) {
+      minDepartureFloor = params.minDepartureAfterUtc;
+    }
 
-    // Build per-departure-airport UTC day bounds for the local date in each departure airport's time zone
     const departureOrClauses: Record<string, unknown>[] = [];
     for (const depId of params.departureAirportIds) {
       const zone = params.zoneByAirportId.get(depId)!;
       const startLocal = DateTime.fromISO(params.localDate, { zone }).startOf('day');
       const dayStartUtc = startLocal.toUTC().toJSDate();
       const dayEndUtc = startLocal.plus({ days: 1 }).toUTC().toJSDate();
-      if (dayEndUtc <= minDepartureFloor) continue;
+      if (dayEndUtc <= minDepartureFloor) {
+        continue;
+      }
 
-      const lowerBound = dayStartUtc > minDepartureFloor ? dayStartUtc : minDepartureFloor;
+      let departureTimestampFilter: Record<string, Date>;
+      if (dayStartUtc > minDepartureFloor) {
+        departureTimestampFilter = { $gte: dayStartUtc, $lt: dayEndUtc };
+      } else {
+        departureTimestampFilter = { $gt: minDepartureFloor, $lt: dayEndUtc };
+      }
       departureOrClauses.push({
         'departure.airportId': new Types.ObjectId(depId),
-        'departure.timestamp':
-          dayStartUtc > minDepartureFloor
-            ? { $gte: lowerBound, $lt: dayEndUtc }
-            : { $gt: lowerBound, $lt: dayEndUtc },
+        'departure.timestamp': departureTimestampFilter,
       });
     }
 
-    if (!departureOrClauses.length) return [];
+    if (!departureOrClauses.length) {
+      return [];
+    }
 
     const activeAirlineIds = [...params.airlineMap.keys()].map((id) => new Types.ObjectId(id));
     const arrivalObjectIds = params.arrivalAirportIds.map((id) => new Types.ObjectId(id));
 
+    const flightFilter: Record<string, unknown> = {
+      status: FlightStatus.SCHEDULED,
+      airlineId: { $in: activeAirlineIds },
+      'arrival.airportId': { $in: arrivalObjectIds },
+    };
+    if (departureOrClauses.length === 1) {
+      Object.assign(flightFilter, departureOrClauses[0]);
+    } else {
+      flightFilter.$or = departureOrClauses;
+    }
+
     const flights = await this.flightModel
-      .find({
-        status: FlightStatus.SCHEDULED,
-        airlineId: { $in: activeAirlineIds },
-        'arrival.airportId': { $in: arrivalObjectIds },
-        ...(departureOrClauses.length === 1 ? departureOrClauses[0] : { $or: departureOrClauses }),
-      })
+      .find(flightFilter)
       .lean<FlightRecord[]>()
       .exec();
 
@@ -386,25 +443,36 @@ export class FlightSearchService {
     const results: FlightSearchItemDto[] = [];
     for (const flight of flights) {
       const airline = params.airlineMap.get(flight.airlineId.toString());
-      if (!airline) continue;
+      if (!airline) {
+        continue;
+      }
 
       const depAirport = params.airportMap.get(flight.departure.airportId.toString());
       const arrAirport = params.airportMap.get(flight.arrival.airportId.toString());
       const depZone = params.zoneByAirportId.get(flight.departure.airportId.toString());
       const arrZone = params.zoneByAirportId.get(flight.arrival.airportId.toString());
-      if (!depAirport || !arrAirport || !depZone || !arrZone) continue;
+      if (!depAirport || !arrAirport || !depZone || !arrZone) {
+        continue;
+      }
 
-      // Filter cabins by optional cabin class, seat availability (total - booked - held), and price bounds
       const qualifyingCabins: FlightSearchCabinDto[] = [];
       for (const cabin of flight.cabins) {
-        if (params.cabin !== undefined && cabin.name !== params.cabin) continue;
-        if (params.minPrice !== undefined && cabin.seatPrice < params.minPrice) continue;
-        if (params.maxPrice !== undefined && cabin.seatPrice > params.maxPrice) continue;
+        if (params.cabin !== undefined && cabin.name !== params.cabin) {
+          continue;
+        }
+        if (params.minPrice !== undefined && cabin.seatPrice < params.minPrice) {
+          continue;
+        }
+        if (params.maxPrice !== undefined && cabin.seatPrice > params.maxPrice) {
+          continue;
+        }
 
         const availableSeats = cabin.seats.filter(
           (seat) => seat.availability === SeatAvailability.AVAILABLE,
         ).length;
-        if (availableSeats < params.seatsRequired) continue;
+        if (availableSeats < params.seatsRequired) {
+          continue;
+        }
 
         qualifyingCabins.push({
           name: cabin.name,
@@ -416,7 +484,9 @@ export class FlightSearchService {
         });
       }
 
-      if (!qualifyingCabins.length) continue;
+      if (!qualifyingCabins.length) {
+        continue;
+      }
 
       qualifyingCabins.sort((a, b) => a.seatPrice - b.seatPrice);
       const lowestSeatPrice = qualifyingCabins[0].seatPrice;
@@ -459,7 +529,10 @@ export class FlightSearchService {
       });
     }
 
-    const direction = params.sortOrder === 'desc' ? -1 : 1;
+    let direction = 1;
+    if (params.sortOrder === 'desc') {
+      direction = -1;
+    }
     const sortBy = params.sortBy ?? 'departureTime';
     results.sort((a, b) => {
       let diff = 0;
@@ -470,12 +543,17 @@ export class FlightSearchService {
       } else {
         diff = (new Date(a.departure.timestamp).getTime() - new Date(b.departure.timestamp).getTime()) * direction;
       }
-      if (diff !== 0) return diff;
-      // Tie-breakers: earliest departure, then lowest price, then id
+      if (diff !== 0) {
+        return diff;
+      }
       const timeDiff = new Date(a.departure.timestamp).getTime() - new Date(b.departure.timestamp).getTime();
-      if (timeDiff !== 0) return timeDiff;
+      if (timeDiff !== 0) {
+        return timeDiff;
+      }
       const priceDiff = a.lowestSeatPrice - b.lowestSeatPrice;
-      if (priceDiff !== 0) return priceDiff;
+      if (priceDiff !== 0) {
+        return priceDiff;
+      }
       return a.id.localeCompare(b.id);
     });
 
@@ -501,11 +579,6 @@ export class FlightSearchService {
     };
   }
 
-  /**
-   * FLT-17: flight details showing airline, flight number, airports, local departure and arrival times,
-   * duration, each cabin category with price, seats remaining, baggage allowance and seat map, and the
-   * airline's extra-baggage and cancellation policies.
-   */
   async getFlightDetails(flightId: string): Promise<FlightDetailsResponseDto> {
     if (!isValidObjectId(flightId)) {
       throw new NotFoundException('Flight not found.');
@@ -584,20 +657,26 @@ export class FlightSearchService {
       },
       durationMinutes,
       maxBagWeight: flight.maxBagWeight,
-      cabins: flight.cabins.map((cabin) => ({
-        name: cabin.name,
-        seatPrice: cabin.seatPrice,
-        freeBagCount: cabin.freeBagCount ?? (cabin.freeBagWeight > 0 ? 1 : 0),
-        freeBagWeight: cabin.freeBagWeight,
-        seatCount: cabin.seats.length,
-        availableSeats: cabin.seats.filter((seat) => seat.availability === SeatAvailability.AVAILABLE).length,
-        seats: cabin.seats.map((seat) => ({
-          row: seat.row,
-          column: seat.column,
-          type: seat.type,
-          availability: seat.availability,
-        })),
-      })),
+      cabins: flight.cabins.map((cabin) => {
+        let defaultFreeBagCount = 0;
+        if (cabin.freeBagWeight > 0) {
+          defaultFreeBagCount = 1;
+        }
+        return {
+          name: cabin.name,
+          seatPrice: cabin.seatPrice,
+          freeBagCount: cabin.freeBagCount ?? defaultFreeBagCount,
+          freeBagWeight: cabin.freeBagWeight,
+          seatCount: cabin.seats.length,
+          availableSeats: cabin.seats.filter((seat) => seat.availability === SeatAvailability.AVAILABLE).length,
+          seats: cabin.seats.map((seat) => ({
+            row: seat.row,
+            column: seat.column,
+            type: seat.type,
+            availability: seat.availability,
+          })),
+        };
+      }),
       baggagePolicy: {
         priceExtraBag: airline.bagPolicy?.priceExtraBag ?? 0,
         maxExtraBagCount: airline.bagPolicy?.maxExtraBagCount ?? 0,

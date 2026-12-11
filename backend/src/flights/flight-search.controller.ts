@@ -14,7 +14,6 @@ import { FlightSearchService } from './flight-search.service.js';
 export class FlightSearchController {
   constructor(private readonly flightSearchService: FlightSearchService) {}
 
-  // GET /api/flights/search (FLT-11, FLT-12, FLT-15)
   @Public()
   @Get('search')
   @ApiOperation({
@@ -39,7 +38,6 @@ export class FlightSearchController {
     return this.flightSearchService.upcoming(query);
   }
 
-  // GET /api/flights/:id (FLT-17)
   @Public()
   @Get(':id')
   @ApiOperation({

@@ -1,4 +1,3 @@
-// Brand & Typography
 export {  Wordmark } from "./Logo";
 ;
 
@@ -12,7 +11,6 @@ export {
 } from "./Typography";
 ;
 
-// Buttons & Actions
 export {
   Button,
   ButtonLink,
@@ -24,7 +22,6 @@ export {
 export { Spinner } from "./Spinner";
 ;
 
-// Form Controls
 export {
   FormField,
   FieldError,
@@ -59,14 +56,12 @@ export {  ChoiceCard } from "./ChoiceCard";
 export { ToggleSwitch } from "./ToggleSwitch";
 ;
 
-// Badges & Tags
 export { Badge } from "./Badge";
 export type {  BadgeTone } from "./Badge";
 
 export { Tag } from "./Tag";
 ;
 
-// Surface Cards
 export {
   Card,
   
@@ -86,7 +81,6 @@ export type {
   
 } from "./Card";
 
-// Navigation & Wayfinding
 export { Navbar,  } from "./Navbar";
 export type {
   NavbarProps,
@@ -110,7 +104,6 @@ export { UrlPagination } from "./UrlPagination";
 export { StarRating } from "./StarRating";
 ;
 
-// Overlays & Feedback
 export { Dialog } from "./Dialog";
 ;
 
@@ -137,7 +130,6 @@ export {
 } from "./Skeleton";
 ;
 
-// Data & Domain Composition Primitives
 export { DataTable } from "./DataTable";
 export type {  DataTableColumn } from "./DataTable";
 
@@ -153,7 +145,6 @@ export { HoldBanner } from "./HoldBanner";
 export { FlightRoute } from "./FlightRoute";
 ;
 
-// Page Shells & Motion
 export { PageTransition } from "./PageTransition";
 ;
 
@@ -168,7 +159,6 @@ export { BackButton } from "./BackButton";
 export { StatusPageShell } from "./StatusPageShell";
 ;
 
-// Icons
 export {
   
   PlaneIcon,

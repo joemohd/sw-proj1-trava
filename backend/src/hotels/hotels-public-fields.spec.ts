@@ -4,7 +4,13 @@ import { ProviderStatus } from '../database/schemas/provider.schema.js';
 import { UserActivityStatus } from '../database/schemas/user.schema.js';
 import { HotelsService } from './hotels.service.js';
 
-// HTL-02, HTL-24, GEN-10, ACC-12: public hotel details and reviews (additive fields, hidden reviews excluded)
+interface MockCityModel {
+  find: ReturnType<typeof vi.fn>;
+}
+
+interface HotelsServiceWithCityModel {
+  cityModel: MockCityModel;
+}
 
 const hotelId = new Types.ObjectId();
 const cityId = new Types.ObjectId();
@@ -133,7 +139,7 @@ describe('GET /api/hotels/:id — city, country and reviewCount (HTL-02)', () =>
 
   it('returns null names when the city is unknown', async () => {
     const { service } = setup();
-    const cityModel = (service as unknown as { cityModel: { find: ReturnType<typeof vi.fn> } }).cityModel;
+    const cityModel = (service as unknown as HotelsServiceWithCityModel).cityModel;
     cityModel.find.mockReturnValue(lean([]));
     const details = await service.getHotelDetails(hotelId.toString(), {});
     expect(details.city).toBeNull();

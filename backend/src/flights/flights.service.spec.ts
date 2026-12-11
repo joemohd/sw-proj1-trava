@@ -5,10 +5,27 @@ import { ProviderStatus } from '../database/schemas/provider.schema.js';
 import { CreateFlightDto } from './dto/create-flight.dto.js';
 import { FlightsService } from './flights.service.js';
 
-/** Mimics a chainable mongoose query resolved by exec(). */
+interface MockAirlinesService {
+  findOwnedAirline: ReturnType<typeof vi.fn>;
+}
+
+interface SavedCabinSeats {
+  seats: unknown[];
+}
+
+interface StatusNotEqualFilter {
+  $ne: string;
+}
+
+interface FlightDuplicateFilter {
+  status: StatusNotEqualFilter;
+}
+
 const query = (result: unknown) => {
   const q: Record<string, ReturnType<typeof vi.fn>> = { exec: vi.fn().mockResolvedValue(result) };
-  for (const method of ['select', 'lean']) q[method] = vi.fn().mockReturnValue(q);
+  for (const method of ['select', 'lean']) {
+    q[method] = vi.fn().mockReturnValue(q);
+  }
   return q;
 };
 
@@ -24,7 +41,7 @@ describe('FlightsService.create (FLT-03, FLT-04)', () => {
   let flightModel: Record<string, ReturnType<typeof vi.fn>>;
   let airportModel: Record<string, ReturnType<typeof vi.fn>>;
   let cityModel: Record<string, ReturnType<typeof vi.fn>>;
-  let airlinesService: { findOwnedAirline: ReturnType<typeof vi.fn> };
+  let airlinesService: MockAirlinesService;
   let service: FlightsService;
 
   const dto = (overrides: Partial<CreateFlightDto> = {}): CreateFlightDto => ({
@@ -70,7 +87,7 @@ describe('FlightsService.create (FLT-03, FLT-04)', () => {
       arrival: { airportId: jfk._id, timestamp: new Date('2026-12-01T19:30:00Z') },
       maxBagWeight: 32,
     });
-    expect(saved.cabins.map((cabin: { seats: unknown[] }) => cabin.seats.length)).toEqual([16, 156]);
+    expect(saved.cabins.map((cabin: SavedCabinSeats) => cabin.seats.length)).toEqual([16, 156]);
 
     expect(airlinesService.findOwnedAirline).toHaveBeenCalledWith(airlineId.toString(), moderatorId);
     expect(result.departure).toEqual({
@@ -99,10 +116,12 @@ describe('FlightsService.create (FLT-03, FLT-04)', () => {
 
   it('lets a cancelled flight number be reused on the same local date', async () => {
     const cancelled = { _id: new Types.ObjectId(), number: '123', status: 'cancelled' };
-    // Behaves like MongoDB: only non-cancelled flights match the duplicate filter
-    flightModel.exists.mockImplementation((filter: { status: { $ne: string } }) =>
-      query(cancelled.status !== filter.status.$ne ? { _id: cancelled._id } : null),
-    );
+    flightModel.exists.mockImplementation((filter: FlightDuplicateFilter) => {
+      if (cancelled.status !== filter.status.$ne) {
+        return query({ _id: cancelled._id });
+      }
+      return query(null);
+    });
 
     const result = await service.create(moderatorId, dto());
 
@@ -141,7 +160,6 @@ describe('FlightsService.create (FLT-03, FLT-04)', () => {
   });
 
   it('compares arrival and departure in UTC, not by local clock', async () => {
-    // 03:00 in New York is 08:00 UTC: the same instant as the 10:00 Cairo departure
     await expect(service.create(moderatorId, dto({ arrivalLocalTime: '2026-12-01T03:00' }))).rejects.toThrow(
       /Arrival must be after departure/,
     );
@@ -150,7 +168,7 @@ describe('FlightsService.create (FLT-03, FLT-04)', () => {
   it('rejects a departure in the past', async () => {
     await expect(
       service.create(moderatorId, dto({ departureLocalTime: '2026-11-19T13:00', arrivalLocalTime: '2026-11-19T20:00' })),
-    ).rejects.toThrow(/future/); // 13:00 Cairo = 11:00 UTC, an hour before NOW
+    ).rejects.toThrow(/future/);
   });
 
   it('rejects a deactivated airline with 403', async () => {

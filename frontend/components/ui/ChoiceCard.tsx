@@ -15,17 +15,12 @@ function ChoiceStack({
 
 export interface ChoiceCardProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "title"> {
-  /** Strictly round `radio` for mutually exclusive options; strictly square `checkbox` for independent add-ons (Jakob's Law). */
   type: "radio" | "checkbox";
   title: ReactNode;
   description?: ReactNode;
   containerClassName?: string;
 }
 
-/**
- * Selectable choice card pairing honest control geometry (round radio / square checkbox)
- * with generous 44px+ hit targets and tonal selection highlighting.
- */
 export function ChoiceCard({
   type,
   title,
@@ -34,11 +29,16 @@ export function ChoiceCard({
   className,
   ...props
 }: ChoiceCardProps) {
+  let inputClass = "choice-check";
+  if (type === "radio") {
+    inputClass = "choice-radio";
+  }
+
   return (
     <label className={cn("choice-item", containerClassName)}>
       <input
         type={type}
-        className={cn(type === "radio" ? "choice-radio" : "choice-check", className)}
+        className={cn(inputClass, className)}
         {...props}
       />
       <span className="choice-copy">

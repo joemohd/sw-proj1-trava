@@ -1,11 +1,4 @@
-/* ==========================================================================
-   TRAVA HOTELS — PUBLIC SEARCH & DETAIL STYLES (frontend/styles/hotels.css)
-   Consumes canonical tokens from styles/tokens.css only.
-   Paper canvas, linen bands, hairline separators, tabular figures for prices.
-   ========================================================================== */
-
 @layer components {
-  /* GEN-16: controls focused by keyboard scroll to below the fixed navbar, not under it. */
   html:has(.hotel-detail, .hotel-bookings-page) {
     scroll-padding-block-start: calc(var(--nav-offset) + var(--space-4));
   }
@@ -22,9 +15,6 @@
     color: var(--accent-hover);
   }
 
-  /* ------------------------------------------------------------------------
-     3. RESULTS SUMMARY, LIST & CARDS (HTL-11, PAY-04)
-     ------------------------------------------------------------------------ */
   .ui-card.hotel-result {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -177,9 +167,6 @@
     max-inline-size: var(--measure-prose);
   }
 
-  /* ------------------------------------------------------------------------
-     4. EMPTY & ERROR STATES (GEN-04, GEN-16)
-     ------------------------------------------------------------------------ */
   .hotel-results-empty {
     border: 1px solid var(--border-subtle);
     background-color: var(--bg-elevated);
@@ -217,9 +204,6 @@
     color: var(--text-secondary);
   }
 
-  /* ------------------------------------------------------------------------
-     5. HOTEL DETAIL: profile, gallery, overview (HTL-02, HTL-09, HTL-10)
-     ------------------------------------------------------------------------ */
   .hotel-detail {
     display: grid;
     gap: clamp(2rem, 5vw, 3.5rem);
@@ -274,7 +258,6 @@
     object-fit: cover;
   }
 
-  /* Lead photo takes the left half over two rows; one photo spans everything. */
   .hotel-gallery-item:first-child {
     grid-column: span 2;
     grid-row: span 2;
@@ -367,7 +350,6 @@
     color: var(--text-muted);
   }
 
-  /* Policies (HTL-09, HTL-10) */
   .hotel-policies {
     padding: var(--card-padding);
     background-color: var(--bg-secondary);
@@ -427,9 +409,6 @@
     color: var(--text-muted);
   }
 
-  /* ------------------------------------------------------------------------
-     6. ROOM SELECTION & SUMMARY (HTL-15, HTL-16, HTL-18)
-     ------------------------------------------------------------------------ */
   .hotel-booking {
     display: grid;
     gap: var(--grid-gap);
@@ -576,7 +555,6 @@
     block-size: 6rem;
   }
 
-  /* Summary rail */
   .hotel-summary {
     display: grid;
     gap: var(--space-4);
@@ -668,7 +646,6 @@
     color: var(--text-muted);
   }
 
-  /* Inline banners: unverified email (ACC-02), conflict (HTL-18), errors */
   .hotel-banner {
     display: grid;
     gap: var(--space-2);
@@ -687,9 +664,6 @@
     margin: 0;
   }
 
-  /* ------------------------------------------------------------------------
-     7. REVIEWS (HTL-24, GEN-09)
-     ------------------------------------------------------------------------ */
   .hotel-reviews {
     padding-block-start: var(--space-6);
     border-block-start: 1px solid var(--border-subtle);

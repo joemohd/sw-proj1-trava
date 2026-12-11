@@ -2,13 +2,11 @@ import type { NavLinkItem } from "@/components/ui";
 import type { PaymentBookingType, UserRole } from "@/lib/api";
 import { buildQueryHref } from "./query";
 
-/** Stay criteria carried from search to hotel details (HTL-11 → HTL-15). */
 export interface HotelStayQuery {
   checkIn?: string;
   checkOut?: string;
   guests?: number;
   rooms?: number;
-  /** Canonical query from the hotel results page. */
   search?: string;
 }
 
@@ -32,7 +30,6 @@ export const ROUTES = {
     `/bookings/flights/${encodeURIComponent(bookingId)}`,
   flightBookingSeats: (bookingId: string) =>
     `/bookings/flights/${encodeURIComponent(bookingId)}/seats`,
-  // FLT-27: change flight / date
   flightBookingChange: (bookingId: string) =>
     `/bookings/flights/${encodeURIComponent(bookingId)}/change`,
   hotels: "/hotels",
@@ -41,18 +38,15 @@ export const ROUTES = {
   journal: "/journal",
   myJournal: "/journal/mine",
   newJournal: "/journal/new",
-  // Dynamic Journal (blog) routes — BLG-02, BLG-04, BLG-08, BLG-12, BLG-13
   journalPost: (id: string) => `/journal/${encodeURIComponent(id)}`,
   journalEdit: (id: string) => `/journal/${encodeURIComponent(id)}/edit`,
   journalTag: (tag: string) => `/journal/tags/${encodeURIComponent(tag)}`,
   author: (id: string) => `${AUTHORS_PATH}/${encodeURIComponent(id)}`,
-  // Itinerary routes — ITN-01, ITN-03, ITN-21
   itinerary: (id: string) => `/itineraries/${encodeURIComponent(id)}`,
   newItinerary: "/itineraries/new",
   myItinerary: (id: string) => `/itineraries/mine/${encodeURIComponent(id)}`,
   editItinerary: (id: string) =>
     `/itineraries/mine/${encodeURIComponent(id)}/edit`,
-  // Guest hotels & hotel reservations — HTL-11, HTL-15, HTL-17, HTL-20
   hotel: (id: string, stay?: HotelStayQuery) =>
     buildQueryHref(`/hotels/${encodeURIComponent(id)}`, { ...stay }),
   hotelBookings: "/bookings/hotels",
@@ -61,7 +55,6 @@ export const ROUTES = {
     `/bookings/hotels/${encodeURIComponent(id)}/pay`,
   hotelBookingConfirmation: (id: string) =>
     `/bookings/hotels/${encodeURIComponent(id)}/confirmation`,
-  // Refund status — PAY-03
   refundDetail: (refundId: string) =>
     `/payments/refunds/${encodeURIComponent(refundId)}`,
   login: "/login",
@@ -69,7 +62,6 @@ export const ROUTES = {
   verifyEmail: "/verify-email",
   profile: "/profile",
 
-  // Administrator routes
   adminAccounts: "/admin/accounts",
   adminProviders: "/admin/providers",
   adminBookings: "/admin/bookings",
@@ -77,12 +69,10 @@ export const ROUTES = {
   adminAuditLogs: "/admin/audit-logs",
   adminAnalytics: "/admin/analytics",
 
-  // Airline Moderator routes
   airlineFlights: "/airline/flights",
   airlineProfile: "/airline/profile",
   airlinePolicies: "/airline/policies",
 
-  // Hotel Moderator routes
   hotelRooms: "/hotel/rooms",
   hotelAvailability: "/hotel/availability",
   hotelReservations: "/hotel/reservations",
@@ -91,7 +81,6 @@ export const ROUTES = {
   hotelPolicies: "/hotel/policies",
 } as const;
 
-/** ACC-10: send guests to login and bring them back to `path` afterwards. */
 export const loginWithNext = (path: string) =>
   `${ROUTES.login}?next=${encodeURIComponent(path)}`;
 
@@ -126,9 +115,6 @@ const HOTEL_MODERATOR_NAV_ITEMS = [
   { label: "Policies", href: ROUTES.hotelPolicies },
 ] as const;
 
-/**
- * Top-level navigation links per role.
- */
 export const ROLE_NAV_ITEMS: Record<
   UserRole,
   readonly Omit<NavLinkItem, "current">[]
@@ -143,7 +129,10 @@ export function getNavLinksForRole(
   role: UserRole,
   pathname?: string | null,
 ): NavLinkItem[] {
-  const section = pathname?.startsWith(`${AUTHORS_PATH}/`) ? ROUTES.journal : pathname;
+  let section = pathname;
+  if (pathname?.startsWith(`${AUTHORS_PATH}/`)) {
+    section = ROUTES.journal;
+  }
   return ROLE_NAV_ITEMS[role].map((item) => ({
     ...item,
     current: section === item.href || Boolean(section?.startsWith(`${item.href}/`)),

@@ -19,19 +19,21 @@ const DELTA_TONE_CLASS = {
   neutral: "is-neutral",
 } as const;
 
-/**
- * Open editorial KPI deck separated by whitespace and hairline rules (no boxed cages).
- */
 export function KpiDeck({
   items,
   ariaLabel = "Key performance indicators",
   className,
   ...props
 }: KpiDeckProps) {
+  let role: string | undefined = undefined;
+  if (ariaLabel) {
+    role = "region";
+  }
+
   return (
     <div
       className={cn("kpi-deck", className)}
-      role={ariaLabel ? "region" : undefined}
+      role={role}
       aria-label={ariaLabel}
       {...props}
     >

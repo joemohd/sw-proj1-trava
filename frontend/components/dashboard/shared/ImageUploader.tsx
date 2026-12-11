@@ -15,10 +15,6 @@ export interface ImageUploaderProps {
   disabled?: boolean;
 }
 
-/**
- * Shared image uploader enforcing GEN-08 (JPG/PNG, <= 5 MB per file,
- * max 1 logo for airlines or max 5 photos for hotels).
- */
 export function ImageUploader({
   label,
   hint,
@@ -39,7 +35,9 @@ export function ImageUploader({
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file) return;
+    if (!file) {
+      return;
+    }
 
     const validationError = validateImageFile(file);
     if (validationError) {
@@ -62,11 +60,11 @@ export function ImageUploader({
         onChange([...urls, url]);
       }
     } catch (err) {
-      setLocalError(
-        err instanceof ApiError
-          ? err.message
-          : "Could not upload image. Please try again.",
-      );
+      let uploadError = "Could not upload image. Please try again.";
+      if (err instanceof ApiError) {
+        uploadError = err.message;
+      }
+      setLocalError(uploadError);
     } finally {
       setUploading(false);
     }
@@ -78,6 +76,21 @@ export function ImageUploader({
   };
 
   const activeError = localError ?? error;
+
+  let dataContain: "true" | undefined;
+  if (containPreview) {
+    dataContain = "true";
+  }
+
+  let uploadStatus: "pending" | "idle" = "idle";
+  if (uploading) {
+    uploadStatus = "pending";
+  }
+
+  let uploadButtonLabel = "Upload image";
+  if (maxImages === 1 && urls.length > 0) {
+    uploadButtonLabel = "Replace image";
+  }
 
   return (
     <div className="field">
@@ -97,7 +110,7 @@ export function ImageUploader({
             <div
               key={`${url}-${idx}`}
               className="uploader-thumb"
-              data-contain={containPreview ? "true" : undefined}
+              data-contain={dataContain}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={url} alt={`${label} ${idx + 1}`} loading="lazy" />
@@ -135,12 +148,12 @@ export function ImageUploader({
             type="button"
             variant="secondary"
             size="sm"
-            status={uploading ? "pending" : "idle"}
+            status={uploadStatus}
             pendingLabel="Uploading…"
             disabled={disabled}
             onClick={() => fileInputRef.current?.click()}
           >
-            {maxImages === 1 && urls.length > 0 ? "Replace image" : "Upload image"}
+            {uploadButtonLabel}
           </Button>
         </div>
       )}

@@ -10,7 +10,6 @@ import { LikesService } from './likes.service.js';
 import { PublicBlogService } from './public-blog.service.js';
 import { TagsController } from './tags.controller.js';
 
-// Blog and community: BLG-01 to BLG-10, BLG-12, BLG-13
 @Module({
   imports: [DatabaseModule, UploadModule],
   controllers: [

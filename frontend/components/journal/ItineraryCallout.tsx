@@ -7,9 +7,6 @@ export interface ItineraryCalloutProps {
   itinerary: AttachedItinerary;
 }
 
-/**
- * Editorial callout card linking a post to its attached public itinerary (BLG-13).
- */
 export function ItineraryCallout({ itinerary }: ItineraryCalloutProps) {
   const formattedStart = formatCompactDateUtc(itinerary.startDate);
 

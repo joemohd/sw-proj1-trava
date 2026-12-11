@@ -17,14 +17,9 @@ export interface ConfirmActionDialogProps {
   reasonLabel?: string;
   reasonPlaceholder?: string;
   reasonRequired?: boolean;
-  /** Throw an Error / ApiError on failure so the dialog stays open and preserves user input. */
   onConfirm: (reason: string) => Promise<void> | void;
 }
 
-/**
- * Canonical confirmation dialog for destructive or high-impact actions (GEN-03).
- * Preserves user input and displays inline recovery errors when an action fails.
- */
 export function ConfirmActionDialog({
   open,
   onOpenChange,
@@ -73,17 +68,27 @@ export function ConfirmActionDialog({
       setReason("");
       onOpenChange(false);
     } catch (err) {
-      setSubmitError(
-        err instanceof ApiError
-          ? err.message
-          : err instanceof Error
-            ? err.message
-            : "The action could not be completed. Please try again.",
-      );
+      let message = "The action could not be completed. Please try again.";
+      if (err instanceof ApiError) {
+        message = err.message;
+      } else if (err instanceof Error) {
+        message = err.message;
+      }
+      setSubmitError(message);
     } finally {
       setSubmitting(false);
     }
   };
+
+  let confirmVariant: "destructive" | "primary" = "primary";
+  if (destructive) {
+    confirmVariant = "destructive";
+  }
+
+  let confirmStatus: "pending" | "idle" = "idle";
+  if (submitting) {
+    confirmStatus = "pending";
+  }
 
   return (
     <Dialog
@@ -102,8 +107,8 @@ export function ConfirmActionDialog({
             Cancel
           </Button>
           <Button
-            variant={destructive ? "destructive" : "primary"}
-            status={submitting ? "pending" : "idle"}
+            variant={confirmVariant}
+            status={confirmStatus}
             pendingLabel={pendingLabel}
             onClick={() => void handleConfirm()}
           >
@@ -127,8 +132,12 @@ export function ConfirmActionDialog({
             value={reason}
             onChange={(e) => {
               setReason(e.target.value);
-              if (reasonError) setReasonError(undefined);
-              if (submitError) setSubmitError(undefined);
+              if (reasonError) {
+                setReasonError(undefined);
+              }
+              if (submitError) {
+                setSubmitError(undefined);
+              }
             }}
             placeholder={reasonPlaceholder}
             maxLength={1000}

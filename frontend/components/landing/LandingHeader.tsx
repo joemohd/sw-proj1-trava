@@ -21,7 +21,9 @@ export function LandingHeader() {
     let active = true;
     getCurrentUser()
       .then((profile) => {
-        if (!active) return;
+        if (!active) {
+          return;
+        }
         if (profile) {
           setAuthCacheSnapshot(profile);
           router.replace(ROUTES.dashboard);
@@ -30,10 +32,11 @@ export function LandingHeader() {
         setAuthCacheSnapshot(null);
       })
       .catch(() => {
-        // Stay in guest state if backend is unreachable
       })
       .finally(() => {
-        if (active) setAuthReady(true);
+        if (active) {
+          setAuthReady(true);
+        }
       });
     return () => {
       active = false;
@@ -41,7 +44,9 @@ export function LandingHeader() {
   }, [router]);
 
   const handleSignOut = async () => {
-    if (signingOut) return;
+    if (signingOut) {
+      return;
+    }
     setSigningOut(true);
     try {
       await logout();

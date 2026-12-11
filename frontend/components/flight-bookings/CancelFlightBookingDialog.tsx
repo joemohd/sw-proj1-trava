@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button, Dialog } from "@/components/ui";
 import {
   cancelFlightBooking,
@@ -22,12 +22,10 @@ export interface CancelFlightBookingDialogProps {
 
 interface QuoteState {
   quote: FlightCancellationQuote | null;
-  /** The airline's tiers (FLT-09); null when policies couldn't be loaded. */
   tiers: RefundTier[] | null;
   error: string | null;
 }
 
-/** The tier the backend applies: the largest threshold the days left still meet. */
 function appliedTier(tiers: RefundTier[], daysLeft: number): RefundTier | null {
   return (
     [...tiers]
@@ -36,11 +34,6 @@ function appliedTier(tiers: RefundTier[], daysLeft: number): RefundTier | null {
   );
 }
 
-/**
- * Confirm cancelling a confirmed flight booking (FLT-26, GEN-03, PAY-03).
- * The exact refund comes from GET /api/flight-bookings/:id/cancellation before
- * the user can confirm; the airline's tiers (PAY-02) explain where it comes from.
- */
 export function CancelFlightBookingDialog({
   open,
   onOpenChange,
@@ -53,7 +46,9 @@ export function CancelFlightBookingDialog({
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      return;
+    }
     let active = true;
     Promise.all([
       getFlightCancellationQuote(bookingId),
@@ -62,7 +57,9 @@ export function CancelFlightBookingDialog({
         .catch(() => null),
     ])
       .then(([quote, tiers]) => {
-        if (active) setState({ quote, tiers, error: null });
+        if (active) {
+          setState({ quote, tiers, error: null });
+        }
       })
       .catch((err: unknown) => {
         if (active) {
@@ -82,7 +79,9 @@ export function CancelFlightBookingDialog({
   const quote = state?.quote ?? null;
 
   const handleOpenChange = (next: boolean) => {
-    if (submitting) return;
+    if (submitting) {
+      return;
+    }
     if (!next) {
       setState(null);
       setSubmitError(null);
@@ -105,8 +104,79 @@ export function CancelFlightBookingDialog({
     }
   };
 
-  const tier =
-    quote && state?.tiers ? appliedTier(state.tiers, quote.daysBeforeDeparture) : null;
+  let tier: RefundTier | null = null;
+  if (quote && state?.tiers) {
+    tier = appliedTier(state.tiers, quote.daysBeforeDeparture);
+  }
+
+  let confirmStatus: "pending" | "idle" = "idle";
+  if (submitting) {
+    confirmStatus = "pending";
+  }
+
+  let confirmLabel = "Cancel booking";
+  if (quote?.cancellable) {
+    confirmLabel = `Cancel and refund ${formatCents(quote.refundAmount)}`;
+  }
+
+  let tierSummary = "";
+  if (quote) {
+    if (tier) {
+      tierSummary = `${tier.daysBefore}+ days before · ${tier.refundPercentage}%`;
+    } else {
+      tierSummary = `${quote.refundPercentage}% refund`;
+    }
+  }
+
+  let quoteSection: ReactNode = null;
+  if (loading) {
+    quoteSection = (
+      <p className="booking-cancel-copy" role="status">
+        Calculating your refund under the airline&apos;s policy…
+      </p>
+    );
+  } else if (state?.error) {
+    quoteSection = (
+      <p className="bookings-error-copy" role="alert">
+        {state.error}
+      </p>
+    );
+  } else if (quote && !quote.cancellable) {
+    quoteSection = (
+      <p className="bookings-error-copy" role="alert">
+        {quote.reason ?? "This booking can no longer be cancelled."}
+      </p>
+    );
+  } else if (quote) {
+    quoteSection = (
+      <>
+        <dl className="booking-cancel-preview">
+          <div>
+            <dt>Time before departure</dt>
+            <dd>{plural(quote.daysBeforeDeparture, "day", "days")}</dd>
+          </div>
+          <div>
+            <dt>Airline tier applied</dt>
+            <dd>{tierSummary}</dd>
+          </div>
+          <div>
+            <dt>Amount paid</dt>
+            <dd>{formatCents(quote.totalPaid)}</dd>
+          </div>
+          <div className="booking-cancel-preview-amount">
+            <dt>Refund ({quote.refundPercentage}%)</dt>
+            <dd>{formatCents(quote.refundAmount)}</dd>
+          </div>
+        </dl>
+        {quote.refundAmount === 0 && (
+          <p className="booking-card-meta">
+            Under the airline&apos;s policy this fare is no longer refundable, so
+            nothing will be returned.
+          </p>
+        )}
+      </>
+    );
+  }
 
   return (
     <Dialog
@@ -131,13 +201,11 @@ export function CancelFlightBookingDialog({
             variant="destructive"
             size="sm"
             disabled={!quote?.cancellable}
-            status={submitting ? "pending" : "idle"}
+            status={confirmStatus}
             pendingLabel="Cancelling…"
             onClick={() => void handleConfirm()}
           >
-            {quote?.cancellable
-              ? `Cancel and refund ${formatCents(quote.refundAmount)}`
-              : "Cancel booking"}
+            {confirmLabel}
           </Button>
         </>
       }
@@ -148,50 +216,7 @@ export function CancelFlightBookingDialog({
           flights. It can&apos;t be undone.
         </p>
 
-        {loading ? (
-          <p className="booking-cancel-copy" role="status">
-            Calculating your refund under the airline&apos;s policy…
-          </p>
-        ) : state?.error ? (
-          <p className="bookings-error-copy" role="alert">
-            {state.error}
-          </p>
-        ) : quote && !quote.cancellable ? (
-          <p className="bookings-error-copy" role="alert">
-            {quote.reason ?? "This booking can no longer be cancelled."}
-          </p>
-        ) : quote ? (
-          <>
-            <dl className="booking-cancel-preview">
-              <div>
-                <dt>Time before departure</dt>
-                <dd>{plural(quote.daysBeforeDeparture, "day", "days")}</dd>
-              </div>
-              <div>
-                <dt>Airline tier applied</dt>
-                <dd>
-                  {tier
-                    ? `${tier.daysBefore}+ days before · ${tier.refundPercentage}%`
-                    : `${quote.refundPercentage}% refund`}
-                </dd>
-              </div>
-              <div>
-                <dt>Amount paid</dt>
-                <dd>{formatCents(quote.totalPaid)}</dd>
-              </div>
-              <div className="booking-cancel-preview-amount">
-                <dt>Refund ({quote.refundPercentage}%)</dt>
-                <dd>{formatCents(quote.refundAmount)}</dd>
-              </div>
-            </dl>
-            {quote.refundAmount === 0 && (
-              <p className="booking-card-meta">
-                Under the airline&apos;s policy this fare is no longer refundable, so
-                nothing will be returned.
-              </p>
-            )}
-          </>
-        ) : null}
+        {quoteSection}
 
         <p className="booking-card-meta">
           Refunds go back to the card you paid with, in USD.

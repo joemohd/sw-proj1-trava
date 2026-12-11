@@ -12,8 +12,19 @@ const MAX_ITINERARY_PAGES = 5;
 
 function formatItineraryLabel(item: PublicItinerarySummary): string {
   const visibility = item.visibility.toLowerCase();
-  const suffix = visibility === "public" ? "Public" : "Private";
+  let suffix: string;
+  if (visibility === "public") {
+    suffix = "Public";
+  } else {
+    suffix = "Private";
+  }
   return `${item.title} (${suffix})`;
+}
+
+interface ItineraryFetchState {
+  key: number | null;
+  items: PublicItinerarySummary[];
+  error: string | null;
 }
 
 export interface ItinerarySelectProps {
@@ -22,25 +33,26 @@ export interface ItinerarySelectProps {
   disabled?: boolean;
 }
 
-/**
- * Optional selector for attaching one of the author's itineraries to a post (BLG-13).
- * Loads page 1 and fetches remaining pages (up to 5) when totalPages > 1.
- */
 export function ItinerarySelect({
   value,
   onChange,
   disabled = false,
 }: ItinerarySelectProps) {
   const [reloadKey, setReloadKey] = useState(0);
-  const [fetchState, setFetchState] = useState<{
-    key: number | null;
-    items: PublicItinerarySummary[];
-    error: string | null;
-  }>({ key: null, items: [], error: null });
+  const [fetchState, setFetchState] = useState<ItineraryFetchState>({
+    key: null,
+    items: [],
+    error: null,
+  });
 
   const loading = fetchState.key !== reloadKey;
   const itineraries = fetchState.items;
-  const error = loading ? null : fetchState.error;
+  let error: string | null;
+  if (loading) {
+    error = null;
+  } else {
+    error = fetchState.error;
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -49,7 +61,9 @@ export function ItinerarySelect({
       const firstPage = await listMyItineraries(1, {
         signal: controller.signal,
       });
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {
+        return;
+      }
 
       const items = [...firstPage.items];
       const pagesToFetch = Math.min(firstPage.totalPages, MAX_ITINERARY_PAGES);
@@ -59,11 +73,15 @@ export function ItinerarySelect({
           listMyItineraries(i + 2, { signal: controller.signal }),
         );
         const settled = await Promise.allSettled(restPromises);
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+          return;
+        }
 
         const seen = new Set(items.map((item) => item.id));
         for (const result of settled) {
-          if (result.status !== "fulfilled") continue;
+          if (result.status !== "fulfilled") {
+            continue;
+          }
           for (const item of result.value.items) {
             if (!seen.has(item.id)) {
               seen.add(item.id);
@@ -77,11 +95,15 @@ export function ItinerarySelect({
     };
 
     loadAll().catch((err: unknown) => {
-      if (controller.signal.aborted) return;
-      const msg =
-        err instanceof ApiError
-          ? err.messages[0]
-          : "Could not load your itineraries.";
+      if (controller.signal.aborted) {
+        return;
+      }
+      let msg: string;
+      if (err instanceof ApiError) {
+        msg = err.messages[0];
+      } else {
+        msg = "Could not load your itineraries.";
+      }
       setFetchState({ key: reloadKey, items: [], error: msg });
     });
 
@@ -90,19 +112,28 @@ export function ItinerarySelect({
     };
   }, [reloadKey]);
 
-  const options: SelectOption[] = loading
-    ? [{ value: "", label: "Loading itineraries…" }]
-    : [
-        { value: "", label: "No itinerary" },
-        ...itineraries.map((item) => ({
-          value: item.id,
-          label: formatItineraryLabel(item),
-        })),
-      ];
+  let options: SelectOption[];
+  if (loading) {
+    options = [{ value: "", label: "Loading itineraries…" }];
+  } else {
+    options = [
+      { value: "", label: "No itinerary" },
+      ...itineraries.map((item) => ({
+        value: item.id,
+        label: formatItineraryLabel(item),
+      })),
+    ];
+  }
 
-  // Preserve an already-attached itinerary if it wasn't returned in the first pages
   if (!loading && value && !options.some((opt) => opt.value === value)) {
     options.push({ value, label: "Currently attached itinerary" });
+  }
+
+  let selectedValue: string;
+  if (loading) {
+    selectedValue = "";
+  } else {
+    selectedValue = value;
   }
 
   return (
@@ -110,7 +141,7 @@ export function ItinerarySelect({
       <Select
         label="Attached itinerary"
         hint="Only public itineraries are shown on the published post."
-        value={loading ? "" : value}
+        value={selectedValue}
         disabled={disabled || loading}
         options={options}
         onChange={(event) => onChange(event.target.value)}

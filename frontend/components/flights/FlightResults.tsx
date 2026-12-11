@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SearchError, SearchResultsHeader } from "@/components/search/SearchPresentation";
@@ -45,28 +46,36 @@ function flightHref(flightId: string, search: FlightSearchValues): string {
   return `${ROUTES.flightDetails(flightId)}?${params.toString()}`;
 }
 
+interface FlightOptionProps {
+  flight: FlightSearchItem;
+  search: FlightSearchValues;
+  onSelect: (cabin: CabinType) => void;
+}
+
 function FlightOption({
   flight,
   search,
   onSelect,
-}: {
-  flight: FlightSearchItem;
-  search: FlightSearchValues;
-  onSelect: (cabin: CabinType) => void;
-}) {
+}: FlightOptionProps) {
+  let airlineBadge: ReactNode;
+  if (flight.airline.logoUrl) {
+    airlineBadge = (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={flight.airline.logoUrl} alt="" className="flight-airline-logo" />
+    );
+  } else {
+    airlineBadge = (
+      <span className="flight-airline-monogram" aria-hidden="true">
+        {flight.airline.iataCode}
+      </span>
+    );
+  }
+
   return (
     <Card className="search-result-card flight-result">
       <header className="flight-result-header">
         <div className="flight-airline">
-          {flight.airline.logoUrl ? (
-            // External airline logos are supplied by the backend and may not be configured in next/image.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={flight.airline.logoUrl} alt="" className="flight-airline-logo" />
-          ) : (
-            <span className="flight-airline-monogram" aria-hidden="true">
-              {flight.airline.iataCode}
-            </span>
-          )}
+          {airlineBadge}
           <div>
             <Heading as="h3" scale="h3" className="flight-airline-name">{flight.airline.name}</Heading>
             <p className="meta-text">{flight.airline.iataCode} {flight.number}</p>
@@ -86,49 +95,62 @@ function FlightOption({
       />
 
       <div className="flight-cabin-options" role="group" aria-label="Available cabin options">
-        {flight.cabins.map((cabin) => (
-          <div className="flight-cabin-option" key={cabin.name}>
-            <div className="flight-cabin-copy">
-              <span className="flight-cabin-name">{cabin.name}</span>
-              <span className="meta-text">
-                {cabin.availableSeats} {cabin.availableSeats === 1 ? "seat" : "seats"} available
-              </span>
+        {flight.cabins.map((cabin) => {
+          let seatNoun = "seats";
+          if (cabin.availableSeats === 1) {
+            seatNoun = "seat";
+          }
+          return (
+            <div className="flight-cabin-option" key={cabin.name}>
+              <div className="flight-cabin-copy">
+                <span className="flight-cabin-name">{cabin.name}</span>
+                <span className="meta-text">
+                  {cabin.availableSeats} {seatNoun} available
+                </span>
+              </div>
+              <div className="flight-cabin-action">
+                <span className="search-result-price">{formatCents(cabin.totalFare)}</span>
+                <span className="meta-text">for your party</span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="flight-select-cabin"
+                  aria-label={`Select ${cabin.name} on ${flight.airline.iataCode} ${flight.number}`}
+                  onClick={() => onSelect(cabin.name)}
+                >
+                  Select
+                </Button>
+              </div>
             </div>
-            <div className="flight-cabin-action">
-              <span className="search-result-price">{formatCents(cabin.totalFare)}</span>
-              <span className="meta-text">for your party</span>
-              <Button
-                size="sm"
-                variant="secondary"
-                className="flight-select-cabin"
-                aria-label={`Select ${cabin.name} on ${flight.airline.iataCode} ${flight.number}`}
-                onClick={() => onSelect(cabin.name)}
-              >
-                Select
-              </Button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </Card>
   );
 }
 
 export function FlightResults({ results, search, error, browsing = false }: FlightResultsProps) {
-  // FLT-11/FLT-12/GEN-05: selection and pagination are URL-driven; the backend remains authoritative for availability.
   const router = useRouter();
   const roundTrip = Boolean(search.returnDate);
   const selectingReturn = roundTrip && Boolean(search.selectedOutboundId);
-  const flights = selectingReturn
-    ? (results?.return?.items ?? [])
-    : (results?.outbound.items ?? []);
-  const pageInfo = selectingReturn ? results?.return : results?.outbound;
+  let flights: FlightSearchItem[] = results?.outbound.items ?? [];
+  if (selectingReturn) {
+    flights = results?.return?.items ?? [];
+  }
+  let pageInfo: SearchFlightsResponse["return"] | undefined = results?.outbound;
+  if (selectingReturn) {
+    pageInfo = results?.return;
+  }
 
   const updateQuery = (updates: Record<string, string | undefined>) => {
     const params = serializeFlightSearchValues(search);
     for (const [key, value] of Object.entries(updates)) {
-      if (value) params.set(key, value);
-      else params.delete(key);
+      if (value) {
+        params.set(key, value);
+      }
+      else {
+        params.delete(key);
+      }
     }
     if (!params.has("selectedOutboundId")) {
       params.delete("selectedOutboundPage");
@@ -191,9 +213,10 @@ export function FlightResults({ results, search, error, browsing = false }: Flig
     );
   }
 
-  const outbound = selectingReturn
-    ? results.outbound.items.find((item) => item.id === search.selectedOutboundId)
-    : undefined;
+  let outbound: FlightSearchItem | undefined;
+  if (selectingReturn) {
+    outbound = results.outbound.items.find((item) => item.id === search.selectedOutboundId);
+  }
   const changeOutbound = () => updateQuery({
     selectedOutboundId: undefined,
     selectedOutboundCabin: undefined,
@@ -211,13 +234,75 @@ export function FlightResults({ results, search, error, browsing = false }: Flig
   }
 
   const chosenCabin = outbound?.cabins.find((cabin) => cabin.name === search.selectedOutboundCabin);
-  const title = selectingReturn
-    ? "Choose your return flight"
-    : roundTrip ? "Choose your outbound flight" : browsing ? "Upcoming flights" : "Flight results";
-  const description = roundTrip
-    ? `Round trip · Leg ${selectingReturn ? 2 : 1} of 2`
-    : browsing ? "Departing in the next 30 days" : "One-way";
+  let title = "Flight results";
+  if (selectingReturn) {
+    title = "Choose your return flight";
+  } else if (roundTrip) {
+    title = "Choose your outbound flight";
+  } else if (browsing) {
+    title = "Upcoming flights";
+  }
+
+  let description = "One-way";
+  if (roundTrip) {
+    let legNumber = 1;
+    if (selectingReturn) {
+      legNumber = 2;
+    }
+    description = `Round trip · Leg ${legNumber} of 2`;
+  } else if (browsing) {
+    description = "Departing in the next 30 days";
+  }
+
   const total = pageInfo?.total ?? 0;
+  let flightNoun = "flights";
+  if (total === 1) {
+    flightNoun = "flight";
+  }
+  const countLabel = `${total} ${flightNoun}`;
+
+  let resultsContent: ReactNode;
+  if (flights.length === 0) {
+    let emptyTitle = "No flights found";
+    if (selectingReturn) {
+      emptyTitle = "No return flights found";
+    } else if (browsing) {
+      emptyTitle = "No upcoming flights match";
+    }
+
+    let emptyDescription = "Try another date, route, or price range to see available scheduled flights.";
+    if (selectingReturn) {
+      emptyDescription = "Try another return date or choose a different outbound flight.";
+    }
+
+    let emptyAction: ReactNode = (
+      <ButtonLink href="#flight-search" variant="secondary">Edit search</ButtonLink>
+    );
+    if (selectingReturn) {
+      emptyAction = (
+        <Button variant="secondary" onClick={changeOutbound}>Choose another outbound flight</Button>
+      );
+    }
+
+    resultsContent = (
+      <EmptyState
+        className="search-results-empty"
+        title={emptyTitle}
+        description={emptyDescription}
+        action={emptyAction}
+      />
+    );
+  } else {
+    resultsContent = (
+      <ol className="search-results-list" aria-label="Flights">
+        {flights.map((flight) => (
+          <li key={flight.id}>
+            <FlightOption flight={flight} search={search} onSelect={(cabin) => selectCabin(flight, cabin)} />
+          </li>
+        ))}
+      </ol>
+    );
+  }
 
   return (
     <section className="search-results-stack" aria-labelledby="flight-results-heading">
@@ -225,7 +310,7 @@ export function FlightResults({ results, search, error, browsing = false }: Flig
         id="flight-results-heading"
         title={title}
         description={description}
-        count={`${total} ${total === 1 ? "flight" : "flights"}`}
+        count={countLabel}
         action={outbound && (
           <Button variant="secondary" onClick={changeOutbound}>Change outbound</Button>
         )}
@@ -238,26 +323,7 @@ export function FlightResults({ results, search, error, browsing = false }: Flig
         </div>
       )}
 
-      {flights.length === 0 ? (
-        <EmptyState
-          className="search-results-empty"
-          title={selectingReturn ? "No return flights found" : browsing ? "No upcoming flights match" : "No flights found"}
-          description={selectingReturn
-            ? "Try another return date or choose a different outbound flight."
-            : "Try another date, route, or price range to see available scheduled flights."}
-          action={selectingReturn
-            ? <Button variant="secondary" onClick={changeOutbound}>Choose another outbound flight</Button>
-            : <ButtonLink href="#flight-search" variant="secondary">Edit search</ButtonLink>}
-        />
-      ) : (
-        <ol className="search-results-list" aria-label="Flights">
-          {flights.map((flight) => (
-            <li key={flight.id}>
-              <FlightOption flight={flight} search={search} onSelect={(cabin) => selectCabin(flight, cabin)} />
-            </li>
-          ))}
-        </ol>
-      )}
+      {resultsContent}
       {pageInfo && pageInfo.total > pageInfo.pageSize && (
         <Pagination
           page={pageInfo.page}

@@ -61,19 +61,11 @@ import {
 export interface PaymentCheckoutViewProps {
   type: PaymentBookingType;
   bookingId: string;
-  /** Optional return path when redirecting to login from an alternate checkout route. */
   loginNextPath?: string;
-  /** Optional server-prefetched hotel reservation (skips redundant client fetch). */
   initialHotel?: HotelReservationDetail | null;
-  /** Optional server-prefetched provider policies (skips redundant client fetch). */
   initialPolicies?: BookingPolicies | null;
 }
 
-/**
- * PAY-01, PAY-02, PAY-04, FLT-22, HTL-18: unified checkout for both flight and hotel
- * Pending Payment bookings — live 10-minute hold, mandatory provider-policy acceptance,
- * then Stripe Elements.
- */
 export function PaymentCheckoutView({
   type,
   bookingId,
@@ -81,10 +73,15 @@ export function PaymentCheckoutView({
   initialHotel = null,
   initialPolicies = null,
 }: PaymentCheckoutViewProps) {
+  let mainLabel = "Hotel checkout";
+  if (type === "flight") {
+    mainLabel = "Flight checkout";
+  }
+
   return (
     <AuthenticatedShell
       allowedRoles={["user"]}
-      mainLabel={type === "flight" ? "Flight checkout" : "Hotel checkout"}
+      mainLabel={mainLabel}
       loginNextPath={loginNextPath}
     >
       {() => (
@@ -100,18 +97,60 @@ export function PaymentCheckoutView({
   );
 }
 
-type Phase =
-  | { kind: "loading" }
-  | { kind: "not-found" }
-  | { kind: "load-error"; message: string }
-  | { kind: "closed"; status: BookingStatus | null }
-  | { kind: "review" }
-  | { kind: "preparing" }
-  | { kind: "prepare-error"; message: string }
-  | { kind: "pay" }
-  | { kind: "verifying" };
+interface LoadingPhase {
+  kind: "loading";
+}
 
-type Hold = { deadline: string; remaining: number };
+interface NotFoundPhase {
+  kind: "not-found";
+}
+
+interface LoadErrorPhase {
+  kind: "load-error";
+  message: string;
+}
+
+interface ClosedPhase {
+  kind: "closed";
+  status: BookingStatus | null;
+}
+
+interface ReviewPhase {
+  kind: "review";
+}
+
+interface PreparingPhase {
+  kind: "preparing";
+}
+
+interface PrepareErrorPhase {
+  kind: "prepare-error";
+  message: string;
+}
+
+interface PayPhase {
+  kind: "pay";
+}
+
+interface VerifyingPhase {
+  kind: "verifying";
+}
+
+type Phase =
+  | LoadingPhase
+  | NotFoundPhase
+  | LoadErrorPhase
+  | ClosedPhase
+  | ReviewPhase
+  | PreparingPhase
+  | PrepareErrorPhase
+  | PayPhase
+  | VerifyingPhase;
+
+interface Hold {
+  deadline: string;
+  remaining: number;
+}
 
 const isSettled = (status: BookingStatus | null) => status === "Confirmed" || status === "Completed";
 
@@ -136,16 +175,27 @@ function CheckoutContent({
   const [acceptError, setAcceptError] = useState<string | undefined>();
 
   const typeLabel = BOOKING_TYPE_LABEL[type];
-  const searchHref = type === "flight"
-    ? flightBookingSearchHref(flight)
-    : hotelBookingRecheckHref(hotel);
+  let searchHref: string;
+  if (type === "flight") {
+    searchHref = flightBookingSearchHref(flight);
+  } else {
+    searchHref = hotelBookingRecheckHref(hotel);
+  }
 
-  /** FLT-22 / HTL-18: (re)start the live countdown only when the deadline changes. */
   const applyHold = useCallback((deadline: string | null) => {
-    if (!deadline) return;
+    if (!deadline) {
+      return;
+    }
     const remaining = secondsUntil(deadline, Date.now());
-    setHold((prev) => (prev?.deadline === deadline ? prev : { deadline, remaining }));
-    if (remaining <= 0) setExpired(true);
+    setHold((prev) => {
+      if (prev?.deadline === deadline) {
+        return prev;
+      }
+      return { deadline, remaining };
+    });
+    if (remaining <= 0) {
+      setExpired(true);
+    }
   }, []);
 
   const handleExpire = useCallback(() => setExpired(true), []);
@@ -157,7 +207,9 @@ function CheckoutContent({
 
   const handleFlowError = useCallback(
     (err: unknown, fallbackPhase: Phase) => {
-      if (isAbortError(err)) return;
+      if (isAbortError(err)) {
+        return;
+      }
       if (err instanceof ApiError) {
         if (err.status === 404 || err.status === 400) {
           setPhase({ kind: "not-found" });
@@ -179,7 +231,12 @@ function CheckoutContent({
             return;
           }
           if (conflict === "policies") {
-            setPolicies((prev) => (prev ? { ...prev, accepted: false, acceptedAt: null } : prev));
+            setPolicies((prev) => {
+              if (!prev) {
+                return prev;
+              }
+              return { ...prev, accepted: false, acceptedAt: null };
+            });
             setPhase({ kind: "review" });
             return;
           }
@@ -193,11 +250,12 @@ function CheckoutContent({
     [],
   );
 
-  /** PAY-01: create or reuse the booking's PaymentIntent. */
   const preparePayment = useCallback(
     async (signal?: AbortSignal) => {
       const next = await createPayment(type, bookingId, { signal });
-      if (signal?.aborted) return;
+      if (signal?.aborted) {
+        return;
+      }
       setPayment(next);
       applyHold(next.holdExpiresAt);
 
@@ -208,7 +266,6 @@ function CheckoutContent({
         setExpired(true);
         setPhase({ kind: "review" });
       } else if (next.status === "succeeded" || next.status === "processing") {
-        // Paid in another tab or mid-verification: the confirmation page verifies it
         setPhase({ kind: "verifying" });
         goToConfirmation(next.id);
       } else if (next.clientSecret) {
@@ -220,38 +277,50 @@ function CheckoutContent({
     [applyHold, bookingId, goToConfirmation, type],
   );
 
-  // Initial load: policies + booking summary (reuses SSR-prefetched hotel data on first load)
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
 
-    const loadPolicies =
-      reloadKey === 0 && initialPolicies
-        ? Promise.resolve(initialPolicies)
-        : getBookingPolicies(type, bookingId, { signal });
+    let loadPolicies: Promise<BookingPolicies>;
+    if (reloadKey === 0 && initialPolicies) {
+      loadPolicies = Promise.resolve(initialPolicies);
+    } else {
+      loadPolicies = getBookingPolicies(type, bookingId, { signal });
+    }
 
-    const loadHotel =
-      type === "hotel"
-        ? reloadKey === 0 && initialHotel
-          ? Promise.resolve(initialHotel)
-          : getMyHotelBooking(bookingId, { signal }).catch((err: unknown) => {
-              if (isAbortError(err)) throw err;
-              return null;
-            })
-        : Promise.resolve(null);
+    let loadHotel: Promise<HotelReservationDetail | null>;
+    if (type === "hotel") {
+      if (reloadKey === 0 && initialHotel) {
+        loadHotel = Promise.resolve(initialHotel);
+      } else {
+        loadHotel = getMyHotelBooking(bookingId, { signal }).catch((err: unknown) => {
+          if (isAbortError(err)) {
+            throw err;
+          }
+          return null;
+        });
+      }
+    } else {
+      loadHotel = Promise.resolve(null);
+    }
 
-    Promise.all([
-      loadPolicies,
-      type === "flight"
-        ? getMyFlightBooking(bookingId, { signal }).catch((err: unknown) => {
-            if (isAbortError(err)) throw err;
-            return null;
-          })
-        : Promise.resolve(null),
-      loadHotel,
-    ])
+    let loadFlight: Promise<FlightBookingItem | null>;
+    if (type === "flight") {
+      loadFlight = getMyFlightBooking(bookingId, { signal }).catch((err: unknown) => {
+        if (isAbortError(err)) {
+          throw err;
+        }
+        return null;
+      });
+    } else {
+      loadFlight = Promise.resolve(null);
+    }
+
+    Promise.all([loadPolicies, loadFlight, loadHotel])
       .then(async ([loadedPolicies, loadedFlight, loadedHotel]) => {
-        if (signal.aborted) return;
+        if (signal.aborted) {
+          return;
+        }
         setPolicies(loadedPolicies);
         setFlight(loadedFlight);
         setHotel(loadedHotel);
@@ -267,21 +336,27 @@ function CheckoutContent({
           setPhase({ kind: "closed", status });
           return;
         }
-        if (booking?.holdExpiresAt) applyHold(booking.holdExpiresAt);
+        if (booking?.holdExpiresAt) {
+          applyHold(booking.holdExpiresAt);
+        }
 
         if (loadedPolicies.accepted) {
           setPhase({ kind: "preparing" });
           try {
             await preparePayment(signal);
           } catch (err) {
-            if (!signal.aborted) handleFlowError(err, { kind: "review" });
+            if (!signal.aborted) {
+              handleFlowError(err, { kind: "review" });
+            }
           }
         } else {
           setPhase({ kind: "review" });
         }
       })
       .catch((err: unknown) => {
-        if (signal.aborted || isAbortError(err)) return;
+        if (signal.aborted || isAbortError(err)) {
+          return;
+        }
         if (err instanceof ApiError && (err.status === 404 || err.status === 400 || err.status === 403)) {
           setPhase({ kind: "not-found" });
         } else {
@@ -297,9 +372,10 @@ function CheckoutContent({
 
   const busy = phase.kind === "preparing" || phase.kind === "verifying";
 
-  /** PAY-02: record acceptance (with timestamp), then start the payment. */
   const handleContinue = async () => {
-    if (busy || expired) return;
+    if (busy || expired) {
+      return;
+    }
     if (!accepted) {
       setAcceptError("Accept the provider policies to continue to payment.");
       document.getElementById(checkboxId)?.focus();
@@ -316,7 +392,9 @@ function CheckoutContent({
   };
 
   const handleRetryPrepare = async () => {
-    if (busy) return;
+    if (busy) {
+      return;
+    }
     setPhase({ kind: "preparing" });
     try {
       await preparePayment();
@@ -325,18 +403,22 @@ function CheckoutContent({
     }
   };
 
-  /** PAY-01: Stripe said yes — confirm the backend verified it before showing success. */
   const handleStripeSuccess = async () => {
-    if (!payment) return;
+    if (!payment) {
+      return;
+    }
     setPhase({ kind: "verifying" });
     for (const delay of VERIFY_BACKOFF_MS) {
-      if (delay) await wait(delay);
+      if (delay) {
+        await wait(delay);
+      }
       try {
         const latest = await getPayment(payment.id);
         setPayment(latest);
-        if (isSettled(latest.bookingStatus)) break;
+        if (isSettled(latest.bookingStatus)) {
+          break;
+        }
       } catch {
-        // Keep trying; the confirmation page has its own refresh
       }
     }
     goToConfirmation(payment.id);
@@ -349,6 +431,11 @@ function CheckoutContent({
 
   const stripeConfigured = isStripeTestKey();
 
+  let payTitle = "Pay for your stay";
+  if (type === "flight") {
+    payTitle = "Pay for your flight";
+  }
+
   const header = (
     <header className="pay-header">
       <Breadcrumbs
@@ -360,7 +447,7 @@ function CheckoutContent({
       />
       <Eyebrow>Secure checkout</Eyebrow>
       <Heading as="h1" scale="h2" className="pay-title">
-        {type === "flight" ? "Pay for your flight" : "Pay for your stay"}
+        {payTitle}
       </Heading>
       <p className="meta-text tabular-val">
         {typeLabel} booking <span className="pay-mono">{shortId(bookingId)}</span>
@@ -421,18 +508,22 @@ function CheckoutContent({
 
   if (phase.kind === "closed") {
     const confirmed = isSettled(phase.status);
+    let closedMark: ReactNode = "—";
+    let closedTitle = "This booking can't be paid";
+    let closedDescription = `This booking is ${phase.status?.toLowerCase() ?? "no longer awaiting payment"}, so there's nothing to pay.`;
+    if (confirmed) {
+      closedMark = <CheckIcon size={18} />;
+      closedTitle = "This booking is already paid";
+      closedDescription = "Payment went through and the booking is confirmed. You'll find it with your bookings.";
+    }
     return (
       <div className="app-container pay-page">
         {header}
         <div className="pay-panel" role="status">
           <EmptyState
-            mark={confirmed ? <CheckIcon size={18} /> : "—"}
-            title={confirmed ? "This booking is already paid" : "This booking can't be paid"}
-            description={
-              confirmed
-                ? "Payment went through and the booking is confirmed. You'll find it with your bookings."
-                : `This booking is ${phase.status?.toLowerCase() ?? "no longer awaiting payment"}, so there's nothing to pay.`
-            }
+            mark={closedMark}
+            title={closedTitle}
+            description={closedDescription}
             action={
               <ButtonLink href={ROUTES.bookings} variant="primary">
                 View my bookings
@@ -448,32 +539,76 @@ function CheckoutContent({
   const totalCents = payment?.amount ?? flight?.total ?? hotel?.total ?? null;
   const currency = payment?.currency ?? PLATFORM_CURRENCY;
   const amountLabel = formatPaymentAmount(totalCents, currency);
-  const heldItems = type === "flight" ? "seats" : "rooms";
+  let heldItems = "rooms";
+  if (type === "flight") {
+    heldItems = "seats";
+  }
+
+  let holdBannerNode: ReactNode;
+  if (hold || expired) {
+    let remainingSeconds = hold?.remaining ?? 0;
+    let holdState: "expired" | undefined;
+    let holdDescription = `Your ${heldItems} are held until payment completes.`;
+    if (expired) {
+      remainingSeconds = 0;
+      holdState = "expired";
+      holdDescription = `Your ${heldItems} were released back to inventory.`;
+    }
+    holdBannerNode = (
+      <HoldBanner
+        className="pay-hold"
+        live={!expired}
+        remainingSeconds={remainingSeconds}
+        state={holdState}
+        onExpire={handleExpire}
+        description={holdDescription}
+      />
+    );
+  } else {
+    holdBannerNode = (
+      <p className="pay-hold-pending meta-text">
+        Your {heldItems} are held for 10 minutes from when you reserved them. The
+        countdown appears once payment starts.
+      </p>
+    );
+  }
+
+  let searchAgainLabel = "Re-check room availability";
+  if (type === "flight") {
+    searchAgainLabel = "Search flights again";
+  }
+
+  let summaryTotalLabel: string | null = amountLabel;
+  if (totalCents === null) {
+    summaryTotalLabel = null;
+  }
+
+  let stepOneIndex: ReactNode = "1";
+  if (policiesAccepted) {
+    stepOneIndex = <CheckIcon size={14} />;
+  }
+
+  let policiesLedeSuffix = " and when you can check in and out";
+  if (type === "flight") {
+    policiesLedeSuffix = " and what baggage costs";
+  }
+
+  let continueAriaBusy: "true" | undefined;
+  let continueButtonContent: ReactNode = "Accept and continue to payment";
+  if (phase.kind === "preparing") {
+    continueAriaBusy = "true";
+    continueButtonContent = (
+      <>
+        <Spinner /> Saving acceptance
+      </>
+    );
+  }
 
   return (
     <div className="app-container pay-page">
       {header}
 
-      {/* FLT-22 / HTL-18: live 10-minute hold */}
-      {hold || expired ? (
-        <HoldBanner
-          className="pay-hold"
-          live={!expired}
-          remainingSeconds={expired ? 0 : (hold?.remaining ?? 0)}
-          state={expired ? "expired" : undefined}
-          onExpire={handleExpire}
-          description={
-            expired
-              ? `Your ${heldItems} were released back to inventory.`
-              : `Your ${heldItems} are held until payment completes.`
-          }
-        />
-      ) : (
-        <p className="pay-hold-pending meta-text">
-          Your {heldItems} are held for 10 minutes from when you reserved them. The
-          countdown appears once payment starts.
-        </p>
-      )}
+      {holdBannerNode}
 
       {expired && (
         <section className="pay-alert is-error pay-expired" role="alert" aria-labelledby="pay-expired-title">
@@ -487,7 +622,7 @@ function CheckoutContent({
           </p>
           <div className="pay-actions">
             <ButtonLink href={searchHref} variant="primary" size="sm">
-              {type === "flight" ? "Search flights again" : "Re-check room availability"}
+              {searchAgainLabel}
             </ButtonLink>
             <ButtonLink href={ROUTES.bookings} variant="secondary" size="sm">
               View my bookings
@@ -503,26 +638,24 @@ function CheckoutContent({
           flight={flight}
           hotel={hotel}
           policies={policies}
-          totalLabel={totalCents === null ? null : amountLabel}
+          totalLabel={summaryTotalLabel}
         />
 
         <div className="pay-steps">
-          {/* Step 1 — PAY-02 */}
           <section
             className={cn("pay-step", policiesAccepted && "is-done")}
             aria-labelledby="pay-step-policies"
           >
             <header className="pay-step-head">
               <span className="pay-step-index" aria-hidden="true">
-                {policiesAccepted ? <CheckIcon size={14} /> : "1"}
+                {stepOneIndex}
               </span>
               <h2 className="pay-step-title" id="pay-step-policies">
                 Provider policies
               </h2>
             </header>
             <p className="pay-step-lede">
-              Read how cancellations are refunded
-              {type === "flight" ? " and what baggage costs" : " and when you can check in and out"}.
+              Read how cancellations are refunded{policiesLedeSuffix}.
             </p>
             {policies && (
               <ProviderPoliciesCard
@@ -533,7 +666,9 @@ function CheckoutContent({
                   checked: accepted,
                   onCheckedChange: (checked) => {
                     setAccepted(checked);
-                    if (checked) setAcceptError(undefined);
+                    if (checked) {
+                      setAcceptError(undefined);
+                    }
                   },
                   error: acceptError,
                   disabled: expired || busy,
@@ -545,21 +680,14 @@ function CheckoutContent({
                 <Button
                   onClick={handleContinue}
                   disabled={expired || busy}
-                  aria-busy={phase.kind === "preparing" ? "true" : undefined}
+                  aria-busy={continueAriaBusy}
                 >
-                  {phase.kind === "preparing" ? (
-                    <>
-                      <Spinner /> Saving acceptance
-                    </>
-                  ) : (
-                    "Accept and continue to payment"
-                  )}
+                  {continueButtonContent}
                 </Button>
               </div>
             )}
           </section>
 
-          {/* Step 2 — PAY-01 */}
           <section
             className={cn("pay-step", !policiesAccepted && "is-locked")}
             aria-labelledby="pay-step-payment"
@@ -602,6 +730,17 @@ function CheckoutContent({
   );
 }
 
+interface PaymentStepBodyProps {
+  phase: Phase;
+  policiesAccepted: boolean;
+  expired: boolean;
+  payment: Payment | null;
+  amountLabel: string;
+  stripeReady: boolean;
+  onRetryPrepare: () => void;
+  children: ReactNode;
+}
+
 function PaymentStepBody({
   phase,
   policiesAccepted,
@@ -611,16 +750,7 @@ function PaymentStepBody({
   stripeReady,
   onRetryPrepare,
   children,
-}: {
-  phase: Phase;
-  policiesAccepted: boolean;
-  expired: boolean;
-  payment: Payment | null;
-  amountLabel: string;
-  stripeReady: boolean;
-  onRetryPrepare: () => void;
-  children: ReactNode;
-}) {
+}: PaymentStepBodyProps) {
   if (!policiesAccepted) {
     return <p className="pay-step-lede">Accept the policies above to unlock payment.</p>;
   }
@@ -658,7 +788,6 @@ function PaymentStepBody({
   }
 
   if (!stripeReady) {
-    // Graceful config fallback for local development
     return (
       <div className="pay-alert is-warning" role="alert">
         <p className="pay-alert-title">Card payments aren&apos;t configured</p>
@@ -686,6 +815,15 @@ function PaymentStepBody({
   );
 }
 
+interface OrderSummaryProps {
+  type: PaymentBookingType;
+  bookingId: string;
+  flight: FlightBookingItem | null;
+  hotel: HotelReservationDetail | null;
+  policies: BookingPolicies | null;
+  totalLabel: string | null;
+}
+
 function OrderSummary({
   type,
   bookingId,
@@ -693,15 +831,11 @@ function OrderSummary({
   hotel,
   policies,
   totalLabel,
-}: {
-  type: PaymentBookingType;
-  bookingId: string;
-  flight: FlightBookingItem | null;
-  hotel: HotelReservationDetail | null;
-  policies: BookingPolicies | null;
-  totalLabel: string | null;
-}) {
-  const Icon = type === "flight" ? PlaneIcon : HotelIcon;
+}: OrderSummaryProps) {
+  let Icon = HotelIcon;
+  if (type === "flight") {
+    Icon = PlaneIcon;
+  }
   const first = flight?.segments[0];
   const last = flight?.segments[flight.segments.length - 1];
   const hotelPolicy = policies?.providers[0];
@@ -720,26 +854,38 @@ function OrderSummary({
   if (hotel) {
     const checkInLabel = formatShortDateUtc(hotel.checkIn);
     const checkOutLabel = formatShortDateUtc(hotel.checkOut);
+    let checkInValue = checkInLabel;
+    if (hotelPolicy?.checkInTime) {
+      checkInValue = `${checkInLabel} · from ${hotelPolicy.checkInTime}`;
+    }
     rows.push({
       label: "Check-in",
-      value: hotelPolicy?.checkInTime
-        ? `${checkInLabel} · from ${hotelPolicy.checkInTime}`
-        : checkInLabel,
+      value: checkInValue,
     });
+    let checkOutValue = checkOutLabel;
+    if (hotelPolicy?.checkOutTime) {
+      checkOutValue = `${checkOutLabel} · by ${hotelPolicy.checkOutTime}`;
+    }
     rows.push({
       label: "Check-out",
-      value: hotelPolicy?.checkOutTime
-        ? `${checkOutLabel} · by ${hotelPolicy.checkOutTime}`
-        : checkOutLabel,
+      value: checkOutValue,
     });
+    let stayNightUnit = "nights";
+    if (hotel.nights === 1) {
+      stayNightUnit = "night";
+    }
     rows.push({
       label: "Stay",
-      value: `${hotel.nights} ${hotel.nights === 1 ? "night" : "nights"} · ${guestsLabel(hotel.guests)}`,
+      value: `${hotel.nights} ${stayNightUnit} · ${guestsLabel(hotel.guests)}`,
     });
     hotel.rooms.forEach((room, index) => {
+      let roomPriceValue = "Included";
+      if (typeof room.price === "number") {
+        roomPriceValue = formatPaymentAmount(room.price);
+      }
       rows.push({
         label: roomLabel(room, index),
-        value: typeof room.price === "number" ? formatPaymentAmount(room.price) : "Included",
+        value: roomPriceValue,
       });
     });
   }
@@ -749,6 +895,54 @@ function OrderSummary({
     tone: "total",
   });
 
+  let routeNode: ReactNode;
+  if (first && last) {
+    let cabinSuffix = "";
+    if (first.cabinName) {
+      cabinSuffix = ` · ${first.cabinName}`;
+    }
+    routeNode = (
+      <div className="pay-route">
+        <Icon size={16} aria-hidden="true" />
+        <p className="pay-route-codes">
+          {first.departure.iataCode}
+          <span className="pay-route-line" role="img" aria-label="to" />
+          {last.arrival.iataCode}
+        </p>
+        <p className="meta-text">
+          {flight?.segments.map((segment) => segment.flightNumber).join(" · ")}
+          {cabinSuffix}
+        </p>
+      </div>
+    );
+  } else if (hotel) {
+    let routeNightUnit = "nights";
+    if (hotel.nights === 1) {
+      routeNightUnit = "night";
+    }
+    routeNode = (
+      <div className="pay-route">
+        <Icon size={16} aria-hidden="true" />
+        <p className="pay-route-codes">{hotel.hotel?.name ?? "Hotel stay"}</p>
+        <p className="meta-text tabular-val">
+          {formatShortDateUtc(hotel.checkIn)} – {formatShortDateUtc(hotel.checkOut)} ·{" "}
+          {hotel.nights} {routeNightUnit}
+        </p>
+      </div>
+    );
+  } else {
+    let fallbackTitle = "Hotel stay";
+    if (type === "flight") {
+      fallbackTitle = "Flight booking";
+    }
+    routeNode = (
+      <div className="pay-route">
+        <Icon size={16} aria-hidden="true" />
+        <p className="pay-route-codes">{fallbackTitle}</p>
+      </div>
+    );
+  }
+
   return (
     <aside className="pay-summary" aria-labelledby="pay-summary-title">
       <div className="pay-summary-inner">
@@ -756,34 +950,7 @@ function OrderSummary({
           Order summary
         </h2>
 
-        {first && last ? (
-          <div className="pay-route">
-            <Icon size={16} aria-hidden="true" />
-            <p className="pay-route-codes">
-              {first.departure.iataCode}
-              <span className="pay-route-line" role="img" aria-label="to" />
-              {last.arrival.iataCode}
-            </p>
-            <p className="meta-text">
-              {flight?.segments.map((segment) => segment.flightNumber).join(" · ")}
-              {first.cabinName ? ` · ${first.cabinName}` : ""}
-            </p>
-          </div>
-        ) : hotel ? (
-          <div className="pay-route">
-            <Icon size={16} aria-hidden="true" />
-            <p className="pay-route-codes">{hotel.hotel?.name ?? "Hotel stay"}</p>
-            <p className="meta-text tabular-val">
-              {formatShortDateUtc(hotel.checkIn)} – {formatShortDateUtc(hotel.checkOut)} ·{" "}
-              {hotel.nights} {hotel.nights === 1 ? "night" : "nights"}
-            </p>
-          </div>
-        ) : (
-          <div className="pay-route">
-            <Icon size={16} aria-hidden="true" />
-            <p className="pay-route-codes">{type === "flight" ? "Flight booking" : "Hotel stay"}</p>
-          </div>
-        )}
+        {routeNode}
 
         <LedgerList className="pay-ledger" rows={rows} />
 

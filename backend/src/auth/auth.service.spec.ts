@@ -10,7 +10,6 @@ const PASSWORD = 'Correct123';
 const userId = new Types.ObjectId();
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
-/** Mimics a mongoose query: chainable select/lean, resolved by exec(). */
 const query = (result: unknown) => {
   const q = { select: vi.fn(), lean: vi.fn(), exec: vi.fn().mockResolvedValue(result) };
   q.select.mockReturnValue(q);
@@ -29,13 +28,17 @@ const config = {
   smtp: { host: undefined, port: 587, secure: false, user: undefined, pass: undefined, from: 'test@example.com' },
 };
 
+interface MockMailService {
+  send: ReturnType<typeof vi.fn>;
+}
+
 describe('AuthService', () => {
   let passwordHash: string;
   let userModel: Record<string, ReturnType<typeof vi.fn>>;
   let countryModel: Record<string, ReturnType<typeof vi.fn>>;
   let passwordResetTokenModel: Record<string, ReturnType<typeof vi.fn>>;
   let refreshTokenModel: Record<string, ReturnType<typeof vi.fn>>;
-  let mailService: { send: ReturnType<typeof vi.fn> };
+  let mailService: MockMailService;
   let service: AuthService;
   const sentEmail = () => mailService.send.mock.calls[0][0];
 
@@ -93,12 +96,21 @@ describe('AuthService', () => {
       countryOfOriginId: countryId,
     };
 
-    /** emailTaken, usernameTaken, countryExists */
     const givenChecks = (emailTaken: boolean, usernameTaken: boolean, countryExists: boolean) => {
-      userModel.exists
-        .mockReturnValueOnce(write(emailTaken ? { _id: userId } : null))
-        .mockReturnValueOnce(write(usernameTaken ? { _id: userId } : null));
-      countryModel.exists.mockReturnValue(write(countryExists ? { _id: countryId } : null));
+      let emailResult: unknown = null;
+      if (emailTaken) {
+        emailResult = { _id: userId };
+      }
+      let usernameResult: unknown = null;
+      if (usernameTaken) {
+        usernameResult = { _id: userId };
+      }
+      let countryResult: unknown = null;
+      if (countryExists) {
+        countryResult = { _id: countryId };
+      }
+      userModel.exists.mockReturnValueOnce(write(emailResult)).mockReturnValueOnce(write(usernameResult));
+      countryModel.exists.mockReturnValue(write(countryResult));
     };
     const givenCreateSucceeds = () =>
       userModel.create.mockImplementation(async (fields: Record<string, unknown>) => ({
@@ -501,7 +513,11 @@ describe('AuthService', () => {
       ['already verified', { isVerified: true }],
       ['suspended', { isVerified: false, status: UserActivityStatus.SUSPENDED }],
     ])('sends nothing for an %s account but answers the same', async (_label, overrides) => {
-      userModel.findOne.mockReturnValue(query(overrides ? userRecord(overrides) : null));
+      let existingUser: ReturnType<typeof userRecord> | null = null;
+      if (overrides) {
+        existingUser = userRecord(overrides);
+      }
+      userModel.findOne.mockReturnValue(query(existingUser));
 
       await expect(resend()).resolves.toEqual({ message: GENERIC });
       expect(mailService.send).not.toHaveBeenCalled();

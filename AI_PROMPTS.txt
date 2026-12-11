@@ -818,3 +818,35 @@ Prompt: Show available Flights and Hotels results on entry and narrow the result
 How the output was used: Added the public upcoming-flights query with the existing cabin/availability matcher, default hotel stay dates, shared debounced navigation, and a regression test for flight discovery and fare filtering.
 
 ================================================
+
+DATE: 2026-12-11
+STUDENT: Youssef Mohamed
+Tool: Google Antigravity
+
+------------------------------------------------
+
+PROMPT: Let's change the convention. I want to use interfaces across the codebase instead on inline. Can you do that for me? Find all inline interfaces and make them explicit.
+
+------------------------------------------------
+
+RESPONSE:
+
+All inline object types across both `frontend/` and `backend/` have been refactored into explicit named `interface` declarations, and the convention is now documented in [AGENTS.md](file:///Users/joemohd/Projects/trava/AGENTS.md#L26).
+
+### Summary
+- **Documentation**: Added the TypeScript interface rule to [AGENTS.md](file:///Users/joemohd/Projects/trava/AGENTS.md#L26) covering hook state (`useState<...>`), component props, function parameters, return types, and nested object shapes across both apps.
+- **Frontend (`122` files)**: Converted all inline object types (`270` total—including `useState`, component props, API client types, helpers, and nested shapes, such as [MyPostsView.tsx](file:///Users/joemohd/Projects/trava/frontend/components/journal/mine/MyPostsView.tsx) and [layout.tsx](file:///Users/joemohd/Projects/trava/frontend/app/(auth)/layout.tsx)) into named interfaces with no runtime behavior changes.
+- **Backend (`74` files)**: Converted all inline object types (`273` total across services, controllers, DTOs, helpers, and tests) into named interfaces while preserving all exported type names.
+
+### Verification
+- **Inline object type AST audit (`frontend` + `backend`)**: `0 files, 0 inline object types` remaining.
+- **Frontend typecheck** (`tsc -p frontend/tsconfig.json --noEmit`): passed (`0` errors).
+- **Frontend lint** (`npm --prefix frontend run lint`): passed (`0` errors, `21` pre-existing warnings).
+- **Backend build** (`npm --prefix backend run build`): passed (`0` errors).
+- **Backend lint** (`npm --prefix backend run lint`): passed (`0` errors, `44` pre-existing warnings).
+- **Backend unit tests** (`npm --prefix backend test`): **55/55 test files, 767/767 tests passed**.
+
+All checks are complete and the checklist is updated. Let me know if you'd like to review any specific files or run a full Next.js production build as well.
+
+================================================
+

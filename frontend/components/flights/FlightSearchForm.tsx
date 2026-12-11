@@ -5,6 +5,7 @@ import {
   useMemo,
   useState,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import {
   CABIN_TYPES,
@@ -72,8 +73,12 @@ export function FlightSearchForm({
   initial,
   draftPrefix,
 }: FlightSearchFormProps) {
-  // FLT-02/FLT-12: both entry points submit the same airport, date, and passenger criteria.
-  const draft = (key: string) => draftPrefix ? `${draftPrefix}:${key}` : undefined;
+  const draft = (key: string): string | undefined => {
+    if (draftPrefix) {
+      return `${draftPrefix}:${key}`;
+    }
+    return undefined;
+  };
   const [departureAirportId, setDepartureAirportId] = usePersistedState(draft("originId"), initial.departureAirportId);
   const [arrivalAirportId, setArrivalAirportId] = usePersistedState(draft("destinationId"), initial.arrivalAirportId);
   const [departureValue, setDepartureValue] = usePersistedState(draft("origin"), "");
@@ -93,7 +98,11 @@ export function FlightSearchForm({
   const arrivalAirport = airports.find((airport) => airport.id === arrivalAirportId);
   const departureDateMin = todayIso(departureAirport?.timeZone);
   const passengers = adults + children + infants;
-  const partySummary = `${passengers} ${passengers === 1 ? "traveler" : "travelers"} · ${cabin || "Any cabin"}`;
+  let travelerNoun = "travelers";
+  if (passengers === 1) {
+    travelerNoun = "traveler";
+  }
+  const partySummary = `${passengers} ${travelerNoun} · ${cabin || "Any cabin"}`;
   const getInstantSuggestions = useCallback(
     (query: string) => {
       const terms = query.trim().toLowerCase().split(/[\s·,]+/);
@@ -108,7 +117,12 @@ export function FlightSearchForm({
   );
 
   const loadSuggestions = useCallback(
-    async (query: string, signal: AbortSignal) => signal.aborted ? [] : getInstantSuggestions(query),
+    async (query: string, signal: AbortSignal) => {
+      if (signal.aborted) {
+        return [];
+      }
+      return getInstantSuggestions(query);
+    },
     [getInstantSuggestions],
   );
 
@@ -124,12 +138,18 @@ export function FlightSearchForm({
     setErrors((previous) => ({ ...previous, [key]: message }));
 
   const nextErrors: Record<string, string> = {};
-  if (!departureAirport) nextErrors.departureAirport = "Choose an airport from the list.";
-  if (!arrivalAirport) nextErrors.arrivalAirport = "Choose an airport from the list.";
+  if (!departureAirport) {
+    nextErrors.departureAirport = "Choose an airport from the list.";
+  }
+  if (!arrivalAirport) {
+    nextErrors.arrivalAirport = "Choose an airport from the list.";
+  }
   if (departureAirportId && departureAirportId === arrivalAirportId) {
     nextErrors.arrivalAirport = "Choose a different destination airport.";
   }
-  if (!departureDate) nextErrors.departureDate = "Choose a departure date.";
+  if (!departureDate) {
+    nextErrors.departureDate = "Choose a departure date.";
+  }
   else if (departureDate < departureDateMin) {
     nextErrors.departureDate = "Departure date cannot be in the past.";
   }
@@ -137,7 +157,9 @@ export function FlightSearchForm({
     nextErrors.returnDate = "Return date must be on or after departure.";
   }
 
-  if (adults < 1) nextErrors.adults = "At least one adult is required.";
+  if (adults < 1) {
+    nextErrors.adults = "At least one adult is required.";
+  }
   if (infants > adults) {
     nextErrors.infants = "Infants cannot outnumber adults.";
   }
@@ -168,19 +190,47 @@ export function FlightSearchForm({
   );
   const valid = !Object.keys(nextErrors).length;
   const canAutoSearch = valid && changed && !draftPrefix;
-  const { isPending, submit } = useLiveSearch(canAutoSearch ? href : null);
+  let autoSearchHref: string | null = null;
+  if (canAutoSearch) {
+    autoSearchHref = href;
+  }
+  const { isPending, submit } = useLiveSearch(autoSearchHref);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrors(nextErrors);
-    if (!valid || !arrivalAirport) return;
+    if (!valid || !arrivalAirport) {
+      return;
+    }
     saveRecentSearch("flights", airportSuggestion(arrivalAirport));
     setRecent(getRecentSearches("flights"));
     submit(href, Boolean(draftPrefix));
   };
 
+  let formId: string | undefined = "flight-search";
+  if (draftPrefix) {
+    formId = undefined;
+  }
+
+  let returnDateMin = departureDateMin;
+  if (departureDate >= departureDateMin) {
+    returnDateMin = departureDate;
+  }
+
+  let submitStatus: "pending" | "idle" = "idle";
+  if (isPending) {
+    submitStatus = "pending";
+  }
+
+  let statusMessage: ReactNode = null;
+  if (isPending) {
+    statusMessage = <p className="meta-text" role="status">Updating flights…</p>;
+  } else if (!draftPrefix && changed && !valid && airports.length > 0) {
+    statusMessage = <p className="meta-text" role="status">Previous results remain until you choose a valid route and dates.</p>;
+  }
+
   return (
-    <form id={draftPrefix ? undefined : "flight-search"} className="trip-search" role="search" aria-label="Search flights" onSubmit={handleSubmit} noValidate>
+    <form id={formId} className="trip-search" role="search" aria-label="Search flights" onSubmit={handleSubmit} noValidate>
       <div className="trip-search-fields is-flight">
         <SearchCombobox
           label="From"
@@ -261,7 +311,7 @@ export function FlightSearchForm({
             setReturnDate(value);
             setFieldError("returnDate", "");
           }}
-          min={departureDate >= departureDateMin ? departureDate : departureDateMin}
+          min={returnDateMin}
           rangeStart={departureDate}
           rangeEnd={returnDate}
           error={errors.returnDate}
@@ -327,18 +377,14 @@ export function FlightSearchForm({
           type="submit"
           className="trip-search-submit"
           disabled={airports.length === 0}
-          status={isPending ? "pending" : "idle"}
+          status={submitStatus}
           pendingLabel="Searching"
         >
           <SearchIcon size={15} />
           Search flights
         </Button>
       </div>
-      {isPending ? (
-        <p className="meta-text" role="status">Updating flights…</p>
-      ) : !draftPrefix && changed && !valid && airports.length > 0 && (
-        <p className="meta-text" role="status">Previous results remain until you choose a valid route and dates.</p>
-      )}
+      {statusMessage}
       {airports.length === 0 && (
         <p className="meta-text" role="status">Airport choices are unavailable right now.</p>
       )}

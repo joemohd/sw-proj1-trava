@@ -24,10 +24,6 @@ export interface CreateModeratorDialogProps {
   onCreated: () => void;
 }
 
-/**
- * Create Airline / Hotel Moderator Dialog (ACC-13).
- * Consumes canonical password & email rules from `@/lib/auth/validation`.
- */
 export function CreateModeratorDialog({
   open,
   onOpenChange,
@@ -46,13 +42,16 @@ export function CreateModeratorDialog({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
 
-  // Fetch providers only when the dialog opens
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      return;
+    }
     const controller = new AbortController();
     listAdminProviders({ page: 1 }, { signal: controller.signal })
       .then((res) => {
-        if (!controller.signal.aborted) setProviders(res.items);
+        if (!controller.signal.aborted) {
+          setProviders(res.items);
+        }
       })
       .catch(() => {});
     return () => controller.abort();
@@ -69,16 +68,22 @@ export function CreateModeratorDialog({
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen) resetForm();
+    if (!nextOpen) {
+      resetForm();
+    }
     onOpenChange(nextOpen);
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
-    if (!fullName.trim()) errs.fullName = "Full name is required.";
+    if (!fullName.trim()) {
+      errs.fullName = "Full name is required.";
+    }
     const emailErr = validateEmail(emailAddress);
-    if (emailErr) errs.emailAddress = emailErr;
+    if (emailErr) {
+      errs.emailAddress = emailErr;
+    }
 
     const trimmedUsername = username.trim();
     if (trimmedUsername) {
@@ -92,7 +97,9 @@ export function CreateModeratorDialog({
     }
 
     const pwdErr = newPasswordError(temporaryPassword);
-    if (pwdErr) errs.temporaryPassword = pwdErr;
+    if (pwdErr) {
+      errs.temporaryPassword = pwdErr;
+    }
 
     if (Object.keys(errs).length > 0) {
       setErrors(errs);
@@ -102,33 +109,46 @@ export function CreateModeratorDialog({
     setErrors({});
     setSubmitting(true);
     try {
-      await createModerator({
+      const payload: Parameters<typeof createModerator>[0] = {
         fullName: fullName.trim(),
         emailAddress: emailAddress.trim(),
         role,
         temporaryPassword,
-        ...(trimmedUsername ? { username: trimmedUsername } : {}),
-        ...(providerId ? { providerId } : {}),
-      });
+      };
+      if (trimmedUsername) {
+        payload.username = trimmedUsername;
+      }
+      if (providerId) {
+        payload.providerId = providerId;
+      }
+      await createModerator(payload);
       toast(
         "Moderator account created. They must change their password at first login.",
       );
       handleOpenChange(false);
       onCreated();
     } catch (err) {
-      toast(
-        err instanceof ApiError
-          ? err.message
-          : "Could not create moderator account.",
-      );
+      let message = "Could not create moderator account.";
+      if (err instanceof ApiError) {
+        message = err.message;
+      }
+      toast(message);
     } finally {
       setSubmitting(false);
     }
   };
 
-  const filteredProviders = providers.filter((p) =>
-    role === "airline moderator" ? p.type === "airline" : p.type === "hotel",
-  );
+  const filteredProviders = providers.filter((p) => {
+    if (role === "airline moderator") {
+      return p.type === "airline";
+    }
+    return p.type === "hotel";
+  });
+
+  let submitStatus: "pending" | "idle" = "idle";
+  if (submitting) {
+    submitStatus = "pending";
+  }
 
   return (
     <Dialog
@@ -188,10 +208,16 @@ export function CreateModeratorDialog({
             value={providerId}
             options={[
               { value: "", label: "Assign later" },
-              ...filteredProviders.map((p) => ({
-                value: p.id,
-                label: p.iataCode ? `${p.name} (${p.iataCode})` : p.name,
-              })),
+              ...filteredProviders.map((p) => {
+                let label = p.name;
+                if (p.iataCode) {
+                  label = `${p.name} (${p.iataCode})`;
+                }
+                return {
+                  value: p.id,
+                  label,
+                };
+              }),
             ]}
             onChange={setProviderId}
           />
@@ -218,7 +244,7 @@ export function CreateModeratorDialog({
           <Button
             type="submit"
             variant="primary"
-            status={submitting ? "pending" : "idle"}
+            status={submitStatus}
             pendingLabel="Creating…"
           >
             Create moderator

@@ -3,6 +3,10 @@ import { Types } from 'mongoose';
 import { NotificationType } from '../database/schemas/notification.schema.js';
 import { NotificationsService } from './notifications.service.js';
 
+interface MockMailService {
+  send: ReturnType<typeof vi.fn>;
+}
+
 const chainQuery = (result: unknown) => {
   const q: Record<string, ReturnType<typeof vi.fn>> = {
     exec: vi.fn().mockResolvedValue(result),
@@ -20,7 +24,7 @@ describe('NotificationsService (GEN-01, GEN-01-B)', () => {
 
   let notificationModel: Record<string, ReturnType<typeof vi.fn>>;
   let userModel: Record<string, ReturnType<typeof vi.fn>>;
-  let mailService: { send: ReturnType<typeof vi.fn> };
+  let mailService: MockMailService;
   let service: NotificationsService;
 
   const sampleRecord = {

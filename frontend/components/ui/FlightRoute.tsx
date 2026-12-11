@@ -2,11 +2,8 @@ import type { HTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
 interface FlightEndpoint {
-  /** Airport-local time string (e.g. "14:20", GEN-06). */
   time: string;
-  /** IATA airport code + timezone qualifier (e.g. "CPH · Local"). */
   label: string;
-  /** Optional day offset superscript (e.g. "+1"). */
   dayOffset?: string;
 }
 
@@ -14,14 +11,9 @@ export interface FlightRouteProps extends HTMLAttributes<HTMLDivElement> {
   departure: FlightEndpoint;
   arrival: FlightEndpoint;
   duration: string;
-  /** e.g. "Direct" or "1 stop · AMS" */
   stopsLabel?: string;
 }
 
-/**
- * Flight schedule strip displaying departure/arrival in airport-local time (`GEN-06`)
- * with tabular numeral alignment and a crisp hairline route indicator.
- */
 export function FlightRoute({
   departure,
   arrival,

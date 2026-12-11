@@ -18,9 +18,6 @@ export interface PostListProps {
   paginationLabel?: string;
 }
 
-/**
- * Reusable paginated post list aligned with SearchPresentation (BLG-02, GEN-04, GEN-05).
- */
 export function PostList({
   data,
   basePath,
@@ -44,16 +41,28 @@ export function PostList({
     );
   }
 
+  let labelledBy: string | undefined;
+  if (resultsHeading) {
+    labelledBy = "journal-results-heading";
+  }
+
+  let storyUnit: string;
+  if (data.total === 1) {
+    storyUnit = "story";
+  } else {
+    storyUnit = "stories";
+  }
+
   return (
     <section
       className="search-results-stack"
-      aria-labelledby={resultsHeading ? "journal-results-heading" : undefined}
+      aria-labelledby={labelledBy}
     >
       {resultsHeading && (
         <SearchResultsHeader
           id="journal-results-heading"
           title={resultsHeading}
-          count={`${data.total} ${data.total === 1 ? "story" : "stories"}`}
+          count={`${data.total} ${storyUnit}`}
         />
       )}
 

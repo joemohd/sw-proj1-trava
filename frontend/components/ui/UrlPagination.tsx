@@ -5,13 +5,9 @@ import { buildQueryHref, type QueryParams } from "@/lib/query";
 import { Pagination } from "./Pagination";
 
 export interface UrlPaginationProps {
-  /** Base pathname used when `buildHref` is not provided. */
   basePath?: string;
-  /** Query parameter name for the page number (defaults to `"page"`). */
   pageParam?: string;
-  /** Additional query parameters to preserve when building URLs from `basePath`. */
   preservedParams?: QueryParams;
-  /** Custom URL builder for pages with specialized query serializers. */
   buildHref?: (nextPage: number) => string;
   page: number;
   totalItems: number;
@@ -20,9 +16,6 @@ export interface UrlPaginationProps {
   className?: string;
 }
 
-/**
- * URL-driven pagination wrapper around `Pagination` (GEN-05).
- */
 export function UrlPagination({
   basePath = "",
   pageParam = "page",
@@ -37,12 +30,19 @@ export function UrlPagination({
   const router = useRouter();
 
   const handlePageChange = (nextPage: number) => {
-    const href = buildHref
-      ? buildHref(nextPage)
-      : buildQueryHref(basePath, {
-          ...preservedParams,
-          [pageParam]: nextPage > 1 ? nextPage : undefined,
-        });
+    let href: string;
+    if (buildHref) {
+      href = buildHref(nextPage);
+    } else {
+      let pageValue: number | undefined;
+      if (nextPage > 1) {
+        pageValue = nextPage;
+      }
+      href = buildQueryHref(basePath, {
+        ...preservedParams,
+        [pageParam]: pageValue,
+      });
+    }
     router.push(href);
   };
 

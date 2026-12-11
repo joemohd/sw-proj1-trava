@@ -23,38 +23,42 @@ import {
   statusTone,
 } from "./flight-booking-helpers";
 
-/**
- * One booking in My Flight Bookings (FLT-25): reference, status, every leg in
- * airport-local time (GEN-06), party size, cabin, total (PAY-04) and the
- * actions that apply to its status (FLT-23, PAY-01).
- */
+export interface FlightBookingCardProps {
+  booking: FlightBookingItem;
+  archived?: boolean;
+  now: number;
+}
+
 export function FlightBookingCard({
   booking,
   archived = false,
   now,
-}: {
-  booking: FlightBookingItem;
-  archived?: boolean;
-  /** Render-time clock, passed in so every card agrees. */
-  now: number;
-}) {
+}: FlightBookingCardProps) {
   const status = bookingStatus(booking);
   const titleId = `flight-booking-${booking.id}`;
   const outbound = booking.segments[0];
   const holdLeft = holdSecondsLeft(booking.holdExpiresAt, now);
   const canPay = status === "Pending Payment" && holdLeft !== null && holdLeft > 0;
+  let archivedAttr: "true" | undefined = undefined;
+  if (archived) {
+    archivedAttr = "true";
+  }
+  let tripKindLabel = "One way";
+  if (booking.segments.length > 1) {
+    tripKindLabel = "Round trip";
+  }
 
   return (
     <article
       className="booking-card"
-      data-archived={archived ? "true" : undefined}
+      data-archived={archivedAttr}
       aria-labelledby={titleId}
     >
       <div className="booking-card-top">
         <div className="booking-card-kicker">
           <span className="booking-kind-label">
             <PlaneIcon size={14} aria-hidden="true" />
-            {booking.segments.length > 1 ? "Round trip" : "One way"}
+            {tripKindLabel}
           </span>
           <span className="booking-ref">{referenceLabel(booking)}</span>
         </div>

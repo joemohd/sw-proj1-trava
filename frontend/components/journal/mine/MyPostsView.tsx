@@ -29,6 +29,12 @@ import { DeletePostDialog } from "./DeletePostDialog";
 import { MyPostRow } from "./MyPostRow";
 import { expirePostCache } from "../expire-cache";
 
+interface MyPostsFetchState {
+  key: string | null;
+  data: MyPostsPage | null;
+  errorMessage: string | null;
+}
+
 function MyPostsSkeleton() {
   return (
     <div
@@ -54,29 +60,33 @@ function MyPostsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { toast } = useToast();
-
   const page = parsePositivePage(searchParams.get("page"));
   const [reloadKey, setReloadKey] = useState(0);
   const requestKey = `${page}:${reloadKey}`;
-
-  const [fetchState, setFetchState] = useState<{
-    key: string | null;
-    data: MyPostsPage | null;
-    errorMessage: string | null;
-  }>({ key: null, data: null, errorMessage: null });
-
+  const [fetchState, setFetchState] = useState<MyPostsFetchState>({ key: null, data: null, errorMessage: null, });
   const loading = fetchState.key !== requestKey;
   const data = fetchState.data;
-  const errorMessage = loading ? null : fetchState.errorMessage;
-
+  let errorMessage: string | null;
+  if (loading) {
+    errorMessage = null;
+  } else {
+    errorMessage = fetchState.errorMessage;
+  }
   const [deleteTarget, setDeleteTarget] = useState<MyPostSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const navigateToPage = useCallback(
     (nextPage: number, replace = false) => {
+      let pageQuery: number | undefined;
+      if (nextPage > 1) {
+        pageQuery = nextPage;
+      } else {
+        pageQuery = undefined;
+      }
       const target = buildQueryHref(ROUTES.myJournal, {
-        page: nextPage > 1 ? nextPage : undefined,
+        page: pageQuery,
       });
+
       if (replace) {
         router.replace(target);
       } else {
@@ -86,27 +96,35 @@ function MyPostsContent() {
     [router],
   );
 
-  // BLG-03, GEN-04, GEN-05: load paginated list of the signed-in author's posts
   useEffect(() => {
     const controller = new AbortController();
 
     listMyPosts(page, { signal: controller.signal })
       .then((res) => {
-        if (controller.signal.aborted) return;
-        // If the requested page is beyond the last available page, step back cleanly
+        if (controller.signal.aborted) {
+          return;
+        }
+
         if (res.items.length === 0 && page > 1) {
           const fallbackPage = Math.max(1, Math.min(page - 1, res.totalPages || 1));
           navigateToPage(fallbackPage, true);
           return;
         }
+
         setFetchState({ key: requestKey, data: res, errorMessage: null });
       })
       .catch((err: unknown) => {
-        if (controller.signal.aborted) return;
-        const message =
-          err instanceof ApiError
-            ? err.messages[0]
-            : "We could not load your posts right now.";
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        let message: string;
+        if (err instanceof ApiError) {
+          message = err.messages[0];
+        } else {
+          message = "We could not load your posts right now.";
+        }
+
         setFetchState({ key: requestKey, data: null, errorMessage: message });
       });
 
@@ -115,10 +133,13 @@ function MyPostsContent() {
     };
   }, [navigateToPage, page, requestKey]);
 
-  // BLG-04, GEN-03, GEN-16: confirm and delete post, then refresh or step back a page
   const handleConfirmDelete = async () => {
-    if (!deleteTarget || deleting) return;
+    if (!deleteTarget || deleting) {
+      return;
+    }
+
     setDeleting(true);
+
     try {
       await deletePost(deleteTarget.id);
       expirePostCache(deleteTarget.id);
@@ -132,10 +153,12 @@ function MyPostsContent() {
         setReloadKey((k) => k + 1);
       }
     } catch (err: unknown) {
-      const message =
-        err instanceof ApiError
-          ? err.messages[0]
-          : "Could not delete this post. Please try again.";
+      let message: string;
+      if (err instanceof ApiError) {
+        message = err.messages[0];
+      } else {
+        message = "Could not delete this post. Please try again.";
+      }
       toast(message);
     } finally {
       setDeleting(false);
@@ -154,12 +177,7 @@ function MyPostsContent() {
           title="Could not load your posts"
           description={errorMessage}
           action={
-            <Button
-              variant="secondary"
-              onClick={() => setReloadKey((k) => k + 1)}
-            >
-              Try again
-            </Button>
+            <Button variant="secondary" onClick={() => setReloadKey((k) => k + 1)}>Try again</Button>
           }
         />
       </div>
@@ -211,7 +229,9 @@ function MyPostsContent() {
         postTitle={deleteTarget?.title ?? ""}
         deleting={deleting}
         onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null);
+          if (!open) {
+            setDeleteTarget(null);
+          }
         }}
         onConfirm={() => void handleConfirmDelete()}
       />
@@ -219,9 +239,6 @@ function MyPostsContent() {
   );
 }
 
-/**
- * Authenticated view for /journal/mine (ACC-10, BLG-03, BLG-04).
- */
 export function MyPostsView() {
   return (
     <AuthenticatedShell allowedRoles={["user"]} mainLabel="My journal posts">
@@ -233,9 +250,7 @@ export function MyPostsView() {
               <Heading as="h1">My posts</Heading>
             </div>
             <div className="je-header-actions">
-              <ButtonLink href={ROUTES.journal} variant="secondary" size="sm">
-                Explore journal
-              </ButtonLink>
+              <ButtonLink href={ROUTES.journal} variant="secondary" size="sm">Explore journal</ButtonLink>
               <ButtonLink href={ROUTES.newJournal} size="sm">
                 <PenLineIcon size={15} />
                 New post

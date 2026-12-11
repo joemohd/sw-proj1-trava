@@ -7,14 +7,15 @@ import {
   type HotelSearchCriteria,
 } from "@/lib/hotels/search-params";
 
-/** URL-driven pagination that keeps every search criterion (GEN-05, HTL-12). */
+export interface HotelResultsPaginationProps {
+  criteria: HotelSearchCriteria;
+  totalItems: number;
+}
+
 export function HotelResultsPagination({
   criteria,
   totalItems,
-}: {
-  criteria: HotelSearchCriteria;
-  totalItems: number;
-}) {
+}: HotelResultsPaginationProps) {
   return (
     <UrlPagination
       page={criteria.page}

@@ -1,20 +1,23 @@
 import { buildQueryHref, type QueryParams } from "@/lib/query";
 
-/**
- * Lightweight, SSR-safe URL query parameter sync for table filters and pagination.
- * Keeps browser URLs shareable and reload-resilient without requiring dynamic Suspense boundaries.
- */
-
 export function readUrlQueryParams(): URLSearchParams {
-  if (typeof window === "undefined") return new URLSearchParams();
+  if (typeof window === "undefined") {
+    return new URLSearchParams();
+  }
   return new URLSearchParams(window.location.search);
 }
 
 export function syncUrlQueryParams(params: QueryParams): void {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined") {
+    return;
+  }
+  let pageParam: QueryParams["page"] = params.page;
+  if (Number(params.page) <= 1) {
+    pageParam = undefined;
+  }
   const nextUrl = buildQueryHref(window.location.pathname, {
     ...params,
-    page: Number(params.page) <= 1 ? undefined : params.page,
+    page: pageParam,
   });
   if (nextUrl !== `${window.location.pathname}${window.location.search}`) {
     window.history.replaceState(null, "", nextUrl);

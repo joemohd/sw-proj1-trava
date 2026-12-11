@@ -39,7 +39,6 @@ import {
 export class AdminModerationController {
   constructor(private readonly moderationService: AdminModerationService) {}
 
-  // GET /api/admin/audit-logs (GEN-07)
   @Get('audit-logs')
   @ApiOperation({
     summary: 'List admin audit logs with optional filters, 10 per page (GEN-07)',
@@ -55,7 +54,6 @@ export class AdminModerationController {
     return this.moderationService.listAuditLogs(admin, query);
   }
 
-  // GET /api/admin/reports (GEN-09, GEN-10)
   @Get('reports')
   @ApiOperation({
     summary: 'List content reports (defaults to open reports), 10 per page (GEN-09, GEN-10)',
@@ -71,7 +69,6 @@ export class AdminModerationController {
     return this.moderationService.listReports(admin, query);
   }
 
-  // PATCH /api/admin/reports/:id (GEN-10)
   @Patch('reports/:id')
   @ApiOperation({
     summary: 'Resolve an open report by dismissing it, hiding the content or deleting it (GEN-10)',
@@ -103,7 +100,6 @@ export class AdminModerationController {
     return this.moderationService.previewContent(admin, params.type, params.id);
   }
 
-  // DELETE /api/admin/content/:type/:id (GEN-10)
   @Delete('content/:type/:id')
   @ApiOperation({
     summary: 'Delete any post, comment, review or itinerary directly (GEN-10)',

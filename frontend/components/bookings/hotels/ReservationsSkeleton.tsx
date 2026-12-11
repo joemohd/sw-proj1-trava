@@ -1,13 +1,14 @@
 import { SkeletonBlock, SkeletonLine } from "@/components/ui";
 
-/** Server-renderable placeholder while the reservations load. */
+export interface ReservationsSkeletonProps {
+  rows?: number;
+  inline?: boolean;
+}
+
 export function ReservationsSkeleton({
   rows = 3,
   inline = false,
-}: {
-  rows?: number;
-  inline?: boolean;
-}) {
+}: ReservationsSkeletonProps) {
   if (inline) {
     return (
       <div

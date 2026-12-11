@@ -16,18 +16,26 @@ import { StripeService } from '../src/payments/stripe.service.js';
 
 function loadEnvIfNeeded(): void {
   const envPath = path.resolve(import.meta.dirname, '../.env');
-  if (!fs.existsSync(envPath)) return;
+  if (!fs.existsSync(envPath)) {
+    return;
+  }
   for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
     const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
+    if (!trimmed || trimmed.startsWith('#')) {
+      continue;
+    }
     const eq = trimmed.indexOf('=');
-    if (eq === -1) continue;
+    if (eq === -1) {
+      continue;
+    }
     const key = trimmed.slice(0, eq).trim();
     let val = trimmed.slice(eq + 1).trim();
     if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
       val = val.slice(1, -1);
     }
-    if (!(key in process.env)) process.env[key] = val;
+    if (!(key in process.env)) {
+      process.env[key] = val;
+    }
   }
 }
 
@@ -41,49 +49,62 @@ interface CapturedEmail extends MailMessage {
   sentAt: Date;
 }
 
+interface FakeStripePaymentError {
+  message: string;
+}
+
+interface FakeStripePaymentIntent {
+  id: string;
+  client_secret: string;
+  amount: number;
+  amount_received: number;
+  currency: string;
+  status: string;
+  created: number;
+  metadata: Record<string, string>;
+  latest_charge: string;
+  last_payment_error: FakeStripePaymentError | null;
+}
+
+interface FakeStripeRefund {
+  id: string;
+  payment_intent: string;
+  amount: number;
+  amount_received?: number;
+  currency: string;
+  status: string;
+  created: number;
+  metadata: Record<string, string>;
+  failure_reason?: string;
+}
+
+interface FakeCreatePaymentIntentParams {
+  amount: number;
+  currency: string;
+  metadata?: Record<string, string>;
+}
+
+interface FakeConfirmPaymentIntentParams {
+  payment_method: string;
+}
+
+interface FakeCreateRefundParams {
+  payment_intent: string;
+  amount?: number;
+  metadata?: Record<string, string>;
+}
+
 class FakeStripeService {
   private seq = 1;
-  private intents = new Map<
-    string,
-    {
-      id: string;
-      client_secret: string;
-      amount: number;
-      amount_received: number;
-      currency: string;
-      status: string;
-      created: number;
-      metadata: Record<string, string>;
-      created: number;
-      latest_charge: string;
-      last_payment_error: { message: string } | null;
-    }
-  >();
-  private refunds = new Map<
-    string,
-    {
-      id: string;
-      payment_intent: string;
-      amount: number;
-      amount_received: number;
-      currency: string;
-      status: string;
-      created: number;
-      metadata: Record<string, string>;
-      failure_reason?: string;
-    }
-  >();
+  private intents = new Map<string, FakeStripePaymentIntent>();
+  private refunds = new Map<string, FakeStripeRefund>();
 
   readonly isTestMode = true;
   readonly webhookSecret = 'whsec_e2e_test_secret';
 
   readonly stripe = {
     paymentIntents: {
-      create: async (params: {
-        amount: number;
-        currency: string;
-        metadata?: Record<string, string>;
-      }) => {
+      create: async (params: FakeCreatePaymentIntentParams) => {
         const id = `pi_e2e_${this.seq++}_${Date.now()}`;
         const intent = {
           id,
@@ -100,9 +121,11 @@ class FakeStripeService {
         this.intents.set(id, intent);
         return intent;
       },
-      confirm: async (id: string, params: { payment_method: string }) => {
+      confirm: async (id: string, params: FakeConfirmPaymentIntentParams) => {
         const intent = this.intents.get(id);
-        if (!intent) throw new Error(`Unknown PaymentIntent ${id}`);
+        if (!intent) {
+          throw new Error(`Unknown PaymentIntent ${id}`);
+        }
         if (params.payment_method === 'pm_card_chargeDeclined') {
           intent.status = 'requires_payment_method';
           intent.amount_received = 0;
@@ -116,22 +139,22 @@ class FakeStripeService {
       },
       retrieve: async (id: string) => {
         const intent = this.intents.get(id);
-        if (!intent) throw new Error(`Unknown PaymentIntent ${id}`);
+        if (!intent) {
+          throw new Error(`Unknown PaymentIntent ${id}`);
+        }
         return intent;
       },
       cancel: async (id: string) => {
         const intent = this.intents.get(id);
-        if (!intent) return { id, status: 'canceled' };
+        if (!intent) {
+          return { id, status: 'canceled' };
+        }
         intent.status = 'canceled';
         return intent;
       },
     },
     refunds: {
-      create: async (params: {
-        payment_intent: string;
-        amount?: number;
-        metadata?: Record<string, string>;
-      }) => {
+      create: async (params: FakeCreateRefundParams) => {
         const intent = this.intents.get(params.payment_intent);
         const id = `re_e2e_${this.seq++}_${Date.now()}`;
         const refund = {
@@ -148,7 +171,9 @@ class FakeStripeService {
       },
       retrieve: async (id: string) => {
         const refund = this.refunds.get(id);
-        if (!refund) throw new Error(`Unknown Refund ${id}`);
+        if (!refund) {
+          throw new Error(`Unknown Refund ${id}`);
+        }
         return refund;
       },
     },
@@ -238,21 +263,25 @@ export async function bootE2eApp(): Promise<E2eContext> {
   };
 }
 
-export async function registerAndVerifyUser(
-  ctx: E2eContext,
-  opts: {
-    prefix: string;
-    fullName?: string;
-    countryId: string | Types.ObjectId;
-    password?: string;
-  },
-): Promise<{
+export interface RegisterAndVerifyUserOptions {
+  prefix: string;
+  fullName?: string;
+  countryId: string | Types.ObjectId;
+  password?: string;
+}
+
+export interface RegisteredE2eUser {
   id: string;
   email: string;
   username: string;
   password: string;
   cookies: string[];
-}> {
+}
+
+export async function registerAndVerifyUser(
+  ctx: E2eContext,
+  opts: RegisterAndVerifyUserOptions,
+): Promise<RegisteredE2eUser> {
   const suffix = `${Date.now()}_${Math.floor(Math.random() * 10_000)}`;
   const email = `${opts.prefix}.${suffix}@e2e.test`;
   const username = `${opts.prefix}_${suffix}`.toLowerCase().replace(/[^a-z0-9._]/g, '_').slice(0, 30);

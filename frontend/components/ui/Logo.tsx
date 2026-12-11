@@ -5,10 +5,6 @@ interface LogoMarkProps extends HTMLAttributes<HTMLSpanElement> {
   size?: number | string;
 }
 
-/**
- * Trava bird-and-wave geometric brand emblem rendered from `public/images/logo.svg`.
- * Inherits colour via `currentColor`.
- */
 function LogoMark({ size = 32, className, style, ...props }: LogoMarkProps) {
   return (
     <span
@@ -29,9 +25,6 @@ export interface WordmarkProps {
   className?: string;
 }
 
-/**
- * Trava editorial wordmark ("trava" in Betania Patmos) with optional bird emblem.
- */
 export function Wordmark({ showMark = false, markSize = 28, className }: WordmarkProps) {
   return (
     <span className={cn("app-wordmark", className)}>

@@ -13,9 +13,6 @@ export interface CommentFormProps {
   onCommentAdded: () => Promise<void> | void;
 }
 
-/**
- * Comment submission form for signed-in users, or login CTA for guests (BLG-05, GEN-02, ACC-10).
- */
 export function CommentForm({ postId, onCommentAdded }: CommentFormProps) {
   const router = useRouter();
   const user = useCachedAuthUser();
@@ -46,7 +43,9 @@ export function CommentForm({ postId, onCommentAdded }: CommentFormProps) {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting) {
+      return;
+    }
 
     const trimmed = text.trim();
     if (!trimmed) {
@@ -83,6 +82,13 @@ export function CommentForm({ postId, onCommentAdded }: CommentFormProps) {
     }
   };
 
+  let submitStatus: "pending" | "idle";
+  if (submitting) {
+    submitStatus = "pending";
+  } else {
+    submitStatus = "idle";
+  }
+
   return (
     <form
       onSubmit={handleSubmit}
@@ -100,7 +106,9 @@ export function CommentForm({ postId, onCommentAdded }: CommentFormProps) {
         value={text}
         onChange={(e) => {
           setText(e.target.value);
-          if (error) setError(undefined);
+          if (error) {
+            setError(undefined);
+          }
         }}
         error={error}
         disabled={submitting}
@@ -112,7 +120,7 @@ export function CommentForm({ postId, onCommentAdded }: CommentFormProps) {
           variant="primary"
           size="sm"
           disabled={submitting}
-          status={submitting ? "pending" : "idle"}
+          status={submitStatus}
           pendingLabel="Posting…"
         >
           Post comment

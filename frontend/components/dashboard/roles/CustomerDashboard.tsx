@@ -2,7 +2,17 @@
 
 import "@/styles/customer-dashboard.css";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { supportsAnchoredPopover, toAnchorName } from "@/lib/css-features";
 import {
   BellIcon,
   Button,
@@ -95,12 +105,14 @@ function buildDateContext(
   if (nextSegment) {
     const days = getDaysUntil(nextSegment.departure.timestamp, now.getTime());
     if (days !== null) {
-      const countdown =
-        days === 0
-          ? "Departing today"
-          : days === 1
-            ? "Departing tomorrow"
-            : `Next departure in ${days} days`;
+      let countdown: string;
+      if (days === 0) {
+        countdown = "Departing today";
+      } else if (days === 1) {
+        countdown = "Departing tomorrow";
+      } else {
+        countdown = `Next departure in ${days} days`;
+      }
       return `${countdown} · ${nextSegment.departure.iataCode} → ${nextSegment.arrival.iataCode}`;
     }
   }
@@ -128,31 +140,45 @@ function resolveNotificationHref(item: NotificationItem): string | null {
   return null;
 }
 
-async function fetchDashboardSnapshot(signal: AbortSignal): Promise<{
+interface ActiveFlightHold {
+  booking: FlightBookingItem;
+  remainingSeconds: number;
+}
+
+interface DashboardSnapshot {
   data: CustomerDashboardData;
-  activeHold: { booking: FlightBookingItem; remainingSeconds: number } | null;
+  activeHold: ActiveFlightHold | null;
   fetchedAt: Date;
-}> {
+}
+
+async function fetchDashboardSnapshot(
+  signal: AbortSignal,
+): Promise<DashboardSnapshot> {
   const profilePromise = getMyProfile({ signal });
   const itinerariesPromise = listMyItineraries(1, { signal });
 
-  // Start budget fetch as soon as profile + itineraries settle, without waiting
-  // on bookings, journal posts, or notifications.
   const budgetPromise: Promise<BudgetSummary | null> = Promise.allSettled([
     profilePromise,
     itinerariesPromise,
   ]).then(async ([profileRes, itinerariesRes]) => {
-    if (signal.aborted) return null;
-    const firstItinerary =
-      itinerariesRes.status === "fulfilled"
-        ? itinerariesRes.value.items[0]
-        : undefined;
-    if (!firstItinerary) return null;
+    if (signal.aborted) {
+      return null;
+    }
+    let firstItinerary: PublicItinerarySummary | undefined;
+    if (itinerariesRes.status === "fulfilled") {
+      firstItinerary = itinerariesRes.value.items[0];
+    }
+    if (!firstItinerary) {
+      return null;
+    }
 
-    const currency =
-      profileRes.status === "fulfilled" && profileRes.value.preferredCurrency
-        ? profileRes.value.preferredCurrency
-        : "USD";
+    let currency = "USD";
+    if (
+      profileRes.status === "fulfilled" &&
+      profileRes.value.preferredCurrency
+    ) {
+      currency = profileRes.value.preferredCurrency;
+    }
 
     try {
       return await getItineraryBudgetSummary(firstItinerary.id, currency, {
@@ -181,29 +207,40 @@ async function fetchDashboardSnapshot(signal: AbortSignal): Promise<{
     budgetPromise,
   ]);
 
-  const preferredCurrency =
-    profileRes.status === "fulfilled" && profileRes.value.preferredCurrency
-      ? profileRes.value.preferredCurrency
-      : "USD";
+  let preferredCurrency = "USD";
+  if (
+    profileRes.status === "fulfilled" &&
+    profileRes.value.preferredCurrency
+  ) {
+    preferredCurrency = profileRes.value.preferredCurrency;
+  }
 
-  const upcomingFlights =
-    flightsRes.status === "fulfilled" ? flightsRes.value.upcoming.items : [];
-  const upcomingHotels =
-    hotelsRes.status === "fulfilled" ? hotelsRes.value.upcoming : [];
-  const myItineraries =
-    myItinerariesRes.status === "fulfilled"
-      ? myItinerariesRes.value.items
-      : [];
-  const myPosts =
-    myPostsRes.status === "fulfilled" ? myPostsRes.value.items : [];
-  const unreadNotifications =
-    notificationsRes.status === "fulfilled" ? notificationsRes.value.items : [];
-  const unreadCount =
-    notificationsRes.status === "fulfilled"
-      ? notificationsRes.value.unreadCount
-      : 0;
-  const featuredBudget =
-    budgetRes.status === "fulfilled" ? budgetRes.value : null;
+  let upcomingFlights: FlightBookingItem[] = [];
+  if (flightsRes.status === "fulfilled") {
+    upcomingFlights = flightsRes.value.upcoming.items;
+  }
+  let upcomingHotels: HotelReservationSummary[] = [];
+  if (hotelsRes.status === "fulfilled") {
+    upcomingHotels = hotelsRes.value.upcoming;
+  }
+  let myItineraries: PublicItinerarySummary[] = [];
+  if (myItinerariesRes.status === "fulfilled") {
+    myItineraries = myItinerariesRes.value.items;
+  }
+  let myPosts: MyPostSummary[] = [];
+  if (myPostsRes.status === "fulfilled") {
+    myPosts = myPostsRes.value.items;
+  }
+  let unreadNotifications: NotificationItem[] = [];
+  let unreadCount = 0;
+  if (notificationsRes.status === "fulfilled") {
+    unreadNotifications = notificationsRes.value.items;
+    unreadCount = notificationsRes.value.unreadCount;
+  }
+  let featuredBudget: BudgetSummary | null = null;
+  if (budgetRes.status === "fulfilled") {
+    featuredBudget = budgetRes.value;
+  }
 
   const fetchedAt = new Date();
   const activeHold = computeActiveHold(upcomingFlights, fetchedAt.getTime());
@@ -233,14 +270,16 @@ async function fetchDashboardSnapshot(signal: AbortSignal): Promise<{
 function computeActiveHold(
   upcomingFlights: FlightBookingItem[],
   nowMs: number,
-): { booking: FlightBookingItem; remainingSeconds: number } | null {
+): ActiveFlightHold | null {
   const pendingBooking = upcomingFlights.find(
     (b) =>
       normalizeBookingStatus(b.status) === "Pending Payment" &&
       b.holdExpiresAt &&
       Date.parse(b.holdExpiresAt) > nowMs,
   );
-  if (!pendingBooking?.holdExpiresAt) return null;
+  if (!pendingBooking?.holdExpiresAt) {
+    return null;
+  }
   return {
     booking: pendingBooking,
     remainingSeconds: Math.max(
@@ -255,6 +294,13 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
   const { toast } = useToast();
   const abortControllerRef = useRef<AbortController | null>(null);
   const notificationsAnchorRef = useRef<HTMLDivElement>(null);
+  const notificationsPopoverRef = useRef<HTMLDivElement>(null);
+  const notificationsWasOpenRef = useRef(false);
+  const notificationsId = useId();
+  const notificationsPanelId = `${notificationsId}-panel`;
+  const notificationsAnchorStyle = {
+    "--popover-anchor": toAnchorName("dash-notif", notificationsId),
+  } as CSSProperties;
 
   const [initialCache] = useState(() =>
     readSessionCache<CustomerDashboardData>(cacheKey),
@@ -268,14 +314,12 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
   const [verificationCooldown, setVerificationCooldown] = useState(0);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [markingRead, setMarkingRead] = useState(false);
-  const [activeHold, setActiveHold] = useState<{
-    booking: FlightBookingItem;
-    remainingSeconds: number;
-  } | null>(() =>
-    initialCache
-      ? computeActiveHold(initialCache.upcomingFlights, Date.now())
-      : null,
-  );
+  const [activeHold, setActiveHold] = useState<ActiveFlightHold | null>(() => {
+    if (initialCache) {
+      return computeActiveHold(initialCache.upcomingFlights, Date.now());
+    }
+    return null;
+  });
   const [holdExpiredFlight, setHoldExpiredFlight] = useState<string | null>(
     null,
   );
@@ -285,7 +329,9 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
       writeSessionCache(cacheKey, snapshot.data);
       setNow(snapshot.fetchedAt);
       setActiveHold(snapshot.activeHold);
-      if (snapshot.activeHold) setHoldExpiredFlight(null);
+      if (snapshot.activeHold) {
+        setHoldExpiredFlight(null);
+      }
       setData(snapshot.data);
       setLoading(false);
     },
@@ -298,7 +344,9 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
     abortControllerRef.current = controller;
 
     const snapshot = await fetchDashboardSnapshot(controller.signal);
-    if (controller.signal.aborted) return;
+    if (controller.signal.aborted) {
+      return;
+    }
     applySnapshot(snapshot);
   }, [applySnapshot]);
 
@@ -307,7 +355,9 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
     abortControllerRef.current = controller;
 
     fetchDashboardSnapshot(controller.signal).then((snapshot) => {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {
+        return;
+      }
       applySnapshot(snapshot);
     });
 
@@ -316,18 +366,38 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
     };
   }, [applySnapshot]);
 
-  // Verification resend cooldown countdown
   useEffect(() => {
-    if (verificationCooldown <= 0) return;
+    if (verificationCooldown <= 0) {
+      return;
+    }
     const timer = window.setInterval(() => {
-      setVerificationCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+      setVerificationCooldown((prev) => {
+        if (prev <= 1) {
+          return 0;
+        }
+        return prev - 1;
+      });
     }, 1000);
     return () => window.clearInterval(timer);
   }, [verificationCooldown]);
 
-  // Dismiss anchored notifications popover on outside click or Escape
+  const nativeNotificationsPopover = notificationsOpen && supportsAnchoredPopover();
+
+  useLayoutEffect(() => {
+    const popover = notificationsPopoverRef.current;
+    if (!notificationsOpen || !popover || !nativeNotificationsPopover) {
+      return;
+    }
+    try {
+      popover.showPopover();
+    } catch {
+    }
+  }, [notificationsOpen, nativeNotificationsPopover]);
+
   useEffect(() => {
-    if (!notificationsOpen) return;
+    if (!notificationsOpen || nativeNotificationsPopover) {
+      return;
+    }
     const handlePointerDown = (event: PointerEvent) => {
       if (
         notificationsAnchorRef.current &&
@@ -337,7 +407,9 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setNotificationsOpen(false);
+      if (event.key === "Escape") {
+        setNotificationsOpen(false);
+      }
     };
     document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
@@ -345,7 +417,7 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [notificationsOpen]);
+  }, [notificationsOpen, nativeNotificationsPopover]);
 
   const handleRetry = useCallback(() => {
     setLoading(true);
@@ -360,7 +432,9 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
   }, [activeHold]);
 
   const handleResendVerification = async () => {
-    if (resendingVerification || verificationCooldown > 0) return;
+    if (resendingVerification || verificationCooldown > 0) {
+      return;
+    }
     setResendingVerification(true);
     try {
       await resendVerification(user.emailAddress);
@@ -374,7 +448,6 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
   };
 
   const handleMarkOneRead = async (item: NotificationItem) => {
-    // Optimistic removal (<50ms Doherty threshold)
     const prevNotifications = data.unreadNotifications;
     const prevCount = data.unreadCount;
     const nextNotifications = prevNotifications.filter((n) => n.id !== item.id);
@@ -385,7 +458,9 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
       unreadNotifications: nextNotifications,
       unreadCount: nextCount,
     }));
-    if (nextCount === 0) setNotificationsOpen(false);
+    if (nextCount === 0) {
+      setNotificationsOpen(false);
+    }
 
     try {
       await markNotificationRead(item.id);
@@ -400,7 +475,9 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
   };
 
   const handleMarkAllRead = async () => {
-    if (markingRead) return;
+    if (markingRead) {
+      return;
+    }
     setMarkingRead(true);
     try {
       await markAllNotificationsRead();
@@ -427,13 +504,49 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
     data.unreadCount - visibleNotifications.length,
   );
 
+  let verificationTone: "sent" | "warning" = "warning";
+  if (verificationCooldown > 0) {
+    verificationTone = "sent";
+  }
+
+  let verificationLabel = "Verify email to book";
+  if (resendingVerification) {
+    verificationLabel = "Sending link…";
+  } else if (verificationCooldown > 0) {
+    verificationLabel = `Link sent · Resend in ${verificationCooldown}s`;
+  }
+
+  let notificationsControlsId: string | undefined;
+  if (notificationsOpen) {
+    notificationsControlsId = notificationsPanelId;
+  }
+
+  let unreadCountLabel = "updates";
+  if (data.unreadCount === 1) {
+    unreadCountLabel = "update";
+  }
+
+  let popoverAttr: "auto" | undefined;
+  if (nativeNotificationsPopover) {
+    popoverAttr = "auto";
+  }
+
+  let markAllStatus: "pending" | "idle" = "idle";
+  if (markingRead) {
+    markAllStatus = "pending";
+  }
+
+  let hiddenNotificationLabel = "updates";
+  if (hiddenNotificationCount === 1) {
+    hiddenNotificationLabel = "update";
+  }
+
   return (
     <div
       className="dash-shell"
       role="region"
       aria-label={`Customer dashboard for ${user.username}`}
     >
-      {/* Masthead + Tabbed Search Desk */}
       <section className="dash-masthead" aria-labelledby="desk-heading">
         <div className="app-container">
           <div className="dash-masthead-top">
@@ -464,16 +577,12 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
                   <button
                     type="button"
                     className="dash-utility-btn"
-                    data-tone={verificationCooldown > 0 ? "sent" : "warning"}
+                    data-tone={verificationTone}
                     disabled={resendingVerification || verificationCooldown > 0}
                     onClick={handleResendVerification}
                   >
                     <MailIcon size={14} />
-                    {resendingVerification
-                      ? "Sending link…"
-                      : verificationCooldown > 0
-                        ? `Link sent · Resend in ${verificationCooldown}s`
-                        : "Verify email to book"}
+                    {verificationLabel}
                   </button>
                 )}
 
@@ -484,21 +593,41 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
                   >
                     <button
                       type="button"
-                      className="dash-utility-btn"
+                      className="dash-utility-btn dash-notifications-trigger"
+                      style={notificationsAnchorStyle}
                       aria-expanded={notificationsOpen}
                       aria-haspopup="dialog"
-                      onClick={() => setNotificationsOpen((open) => !open)}
+                      aria-controls={notificationsControlsId}
+                      onPointerDown={() => {
+                        notificationsWasOpenRef.current = notificationsOpen;
+                      }}
+                      onClick={() => {
+                        if (notificationsWasOpenRef.current) {
+                          notificationsWasOpenRef.current = false;
+                          setNotificationsOpen(false);
+                          return;
+                        }
+                        setNotificationsOpen((open) => !open);
+                      }}
                     >
                       <BellIcon size={14} />
-                      {data.unreadCount}{" "}
-                      {data.unreadCount === 1 ? "update" : "updates"}
+                      {data.unreadCount} {unreadCountLabel}
                       <span className="dash-unread-dot" aria-hidden="true" />
                     </button>
 
                     {notificationsOpen && visibleNotifications.length > 0 && (
                       <div
+                        ref={notificationsPopoverRef}
+                        id={notificationsPanelId}
                         role="dialog"
                         aria-label="Unread updates"
+                        popover={popoverAttr}
+                        style={notificationsAnchorStyle}
+                        onToggle={(event) => {
+                          if ((event.nativeEvent as ToggleEvent).newState === "closed") {
+                            setNotificationsOpen(false);
+                          }
+                        }}
                         className="dash-notifications-popover"
                       >
                         <div className="dash-notifications-head">
@@ -508,7 +637,7 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
                           <Button
                             variant="secondary"
                             size="sm"
-                            status={markingRead ? "pending" : "idle"}
+                            status={markAllStatus}
                             pendingLabel="Updating…"
                             onClick={handleMarkAllRead}
                           >
@@ -519,28 +648,34 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
                         <ul className="dash-notification-list">
                           {visibleNotifications.map((item) => {
                             const href = resolveNotificationHref(item);
+                            let titleContent: ReactNode;
+                            if (href) {
+                              titleContent = (
+                                <Link
+                                  href={href}
+                                  className="dash-notification-link"
+                                  onClick={() => {
+                                    setNotificationsOpen(false);
+                                    void handleMarkOneRead(item);
+                                  }}
+                                >
+                                  {item.title}
+                                </Link>
+                              );
+                            } else {
+                              titleContent = (
+                                <strong className="text-sm font-medium text-text-primary">
+                                  {item.title}
+                                </strong>
+                              );
+                            }
                             return (
                               <li
                                 key={item.id}
                                 className="dash-notification-item"
                               >
                                 <div className="min-w-0 flex-1">
-                                  {href ? (
-                                    <Link
-                                      href={href}
-                                      className="dash-notification-link"
-                                      onClick={() => {
-                                        setNotificationsOpen(false);
-                                        void handleMarkOneRead(item);
-                                      }}
-                                    >
-                                      {item.title}
-                                    </Link>
-                                  ) : (
-                                    <strong className="text-sm font-medium text-text-primary">
-                                      {item.title}
-                                    </strong>
-                                  )}
+                                  {titleContent}
                                   <p className="m-0 text-xs text-text-secondary">
                                     {item.message}
                                   </p>
@@ -568,9 +703,7 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
                           <div className="dash-notifications-foot">
                             <MetaText tabular>
                               +{hiddenNotificationCount} more unread{" "}
-                              {hiddenNotificationCount === 1
-                                ? "update"
-                                : "updates"}
+                              {hiddenNotificationLabel}
                             </MetaText>
                           </div>
                         )}
@@ -642,7 +775,6 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
         </div>
       </section>
 
-      {/* At-a-Glance 3-Card Row (User's own items + clear links to browse) */}
       <div className="dash-workspace">
         <div className="app-container">
           <div className="dash-trio-grid">

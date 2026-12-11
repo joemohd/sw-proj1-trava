@@ -1,7 +1,13 @@
 "use client";
 
 import "@/styles/role-workspace.css";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Button,
@@ -27,9 +33,6 @@ function toIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
-/**
- * Hotel Moderator Availability Overview (HTL-08, GEN-02, GEN-04).
- */
 export function HotelAvailabilityView() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -58,7 +61,9 @@ export function HotelAvailabilityView() {
 
   const loadAvailability = useCallback(
     async (signal?: AbortSignal) => {
-      if (!appliedStart || !appliedEnd) return;
+      if (!appliedStart || !appliedEnd) {
+        return;
+      }
       try {
         const myHotel = await getMyHotel({ signal });
         const res = await getHotelAvailability(
@@ -67,18 +72,24 @@ export function HotelAvailabilityView() {
           appliedEnd,
           { signal },
         );
-        if (signal?.aborted) return;
+        if (signal?.aborted) {
+          return;
+        }
         setAvailability(res);
         setError(null);
       } catch (err) {
-        if (signal?.aborted) return;
-        setError(
-          err instanceof ApiError
-            ? err.message
-            : "Could not load availability overview.",
-        );
+        if (signal?.aborted) {
+          return;
+        }
+        if (err instanceof ApiError) {
+          setError(err.message);
+        } else {
+          setError("Could not load availability overview.");
+        }
       } finally {
-        if (!signal?.aborted) setLoading(false);
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
       }
     },
     [appliedStart, appliedEnd],
@@ -138,12 +149,12 @@ export function HotelAvailabilityView() {
     {
       key: "reference",
       header: "Reservation Reference",
-      render: (r) =>
-        r.reservationReference ? (
-          <span className="code-mono">{r.reservationReference}</span>
-        ) : (
-          <span className="text-xs text-text-muted">—</span>
-        ),
+      render: (r) => {
+        if (r.reservationReference) {
+          return <span className="code-mono">{r.reservationReference}</span>;
+        }
+        return <span className="text-xs text-text-muted">—</span>;
+      },
     },
   ];
 
@@ -152,82 +163,100 @@ export function HotelAvailabilityView() {
       allowedRoles={["hotel moderator"]}
       mainLabel="Hotel availability overview"
     >
-      {() => (
-        <div className="role-shell">
-          <RolePageHeader
-            kicker="Hotel Operations · Availability"
-            title="Availability Overview"
-            subtitle="Inspect each room's status across a date range: Available, Booked (with reservation reference), or Blocked."
-          />
-
-          <div className="role-workspace">
-            <div className="app-container role-stack">
-              <form className="role-filter-bar" onSubmit={handleApply}>
-                <DatePicker
-                  label="Start date"
-                  value={startDate}
-                  rangeStart={startDate}
-                  rangeEnd={endDate}
-                  placeholder="Select start date"
-                  onChange={(val) => {
-                    setStartDate(val);
-                    if (dateError) setDateError(undefined);
-                  }}
-                  fieldClassName="role-filter-field-sm"
+      {() => {
+        let availabilityContent: ReactNode;
+        if (loading) {
+          availabilityContent = <SkeletonBlock className="role-skeleton-md" />;
+        } else if (error) {
+          availabilityContent = (
+            <ErrorPanel message={error} onRetry={handleRetry} />
+          );
+        } else {
+          availabilityContent = (
+            <DataTable
+              columns={columns}
+              rows={availability?.rooms ?? []}
+              getRowKey={(r) => r.id}
+              ariaLabel="Hotel room availability table"
+              emptyState={
+                <EmptyState
+                  title="No rooms found"
+                  description="Add rooms to your hotel to inspect their availability."
                 />
-                <DatePicker
-                  label="End date"
-                  value={endDate}
-                  min={startDate || undefined}
-                  rangeStart={startDate}
-                  rangeEnd={endDate}
-                  placeholder="Select end date"
-                  onChange={(val) => {
-                    setEndDate(val);
-                    if (dateError) setDateError(undefined);
-                  }}
-                  fieldClassName="role-filter-field-sm"
-                />
-                <Button type="submit" variant="primary" size="sm">
-                  Check range
-                </Button>
-              </form>
-              <FieldError message={dateError} />
+              }
+            />
+          );
+        }
 
-              <div className="availability-legend" role="group" aria-label="Status legend">
-                <span className="flex items-center gap-2">
-                  <StatusBadge status="available" /> Open for booking
-                </span>
-                <span className="flex items-center gap-2">
-                  <StatusBadge status="booked" /> Reserved by a guest
-                </span>
-                <span className="flex items-center gap-2">
-                  <StatusBadge status="blocked" /> Blocked or outside bookable window
-                </span>
+        return (
+          <div className="role-shell">
+            <RolePageHeader
+              kicker="Hotel Operations · Availability"
+              title="Availability Overview"
+              subtitle="Inspect each room's status across a date range: Available, Booked (with reservation reference), or Blocked."
+            />
+
+            <div className="role-workspace">
+              <div className="app-container role-stack">
+                <form className="role-filter-bar" onSubmit={handleApply}>
+                  <DatePicker
+                    label="Start date"
+                    value={startDate}
+                    rangeStart={startDate}
+                    rangeEnd={endDate}
+                    placeholder="Select start date"
+                    onChange={(val) => {
+                      setStartDate(val);
+                      if (dateError) {
+                        setDateError(undefined);
+                      }
+                    }}
+                    fieldClassName="role-filter-field-sm"
+                  />
+                  <DatePicker
+                    label="End date"
+                    value={endDate}
+                    min={startDate || undefined}
+                    rangeStart={startDate}
+                    rangeEnd={endDate}
+                    placeholder="Select end date"
+                    onChange={(val) => {
+                      setEndDate(val);
+                      if (dateError) {
+                        setDateError(undefined);
+                      }
+                    }}
+                    fieldClassName="role-filter-field-sm"
+                  />
+                  <Button type="submit" variant="primary" size="sm">
+                    Check range
+                  </Button>
+                </form>
+                <FieldError message={dateError} />
+
+                <div
+                  className="availability-legend"
+                  role="group"
+                  aria-label="Status legend"
+                >
+                  <span className="flex items-center gap-2">
+                    <StatusBadge status="available" /> Open for booking
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <StatusBadge status="booked" /> Reserved by a guest
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <StatusBadge status="blocked" /> Blocked or outside bookable
+                    window
+                  </span>
+                </div>
+
+                {availabilityContent}
               </div>
-
-              {loading ? (
-                <SkeletonBlock className="role-skeleton-md" />
-              ) : error ? (
-                <ErrorPanel message={error} onRetry={handleRetry} />
-              ) : (
-                <DataTable
-                  columns={columns}
-                  rows={availability?.rooms ?? []}
-                  getRowKey={(r) => r.id}
-                  ariaLabel="Hotel room availability table"
-                  emptyState={
-                    <EmptyState
-                      title="No rooms found"
-                      description="Add rooms to your hotel to inspect their availability."
-                    />
-                  }
-                />
-              )}
             </div>
           </div>
-        </div>
-      )}
+        );
+      }}
     </AuthenticatedShell>
   );
 }

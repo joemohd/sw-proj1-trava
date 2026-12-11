@@ -8,14 +8,17 @@ export interface HotelProfileProps {
   city: string | null;
   country: string | null;
   reviewCount: number;
-  /** Rendered beside the description and amenities (the policies panel). */
   aside?: ReactNode;
 }
 
 const MAX_PHOTOS = 5;
 
-/** Up to five photos: one lead image plus a quiet grid (HTL-02). */
-function HotelGallery({ name, imageUrls }: { name: string; imageUrls: string[] }) {
+interface HotelGalleryProps {
+  name: string;
+  imageUrls: string[];
+}
+
+function HotelGallery({ name, imageUrls }: HotelGalleryProps) {
   const photos = imageUrls.slice(0, MAX_PHOTOS);
   if (photos.length === 0) {
     return (
@@ -26,28 +29,51 @@ function HotelGallery({ name, imageUrls }: { name: string; imageUrls: string[] }
   }
   return (
     <div className={`hotel-gallery hotel-gallery-${photos.length}`}>
-      {photos.map((url, index) => (
-        <figure key={url} className="hotel-gallery-item">
-          {/* eslint-disable-next-line @next/next/no-img-element -- hotel photos are hosted by the backend/Cloudinary outside next/image remotePatterns */}
-          <img
-            src={url}
-            alt={index === 0 ? `${name}` : `${name}, photo ${index + 1}`}
-            loading={index === 0 ? "eager" : "lazy"}
-            decoding="async"
-          />
-        </figure>
-      ))}
+      {photos.map((url, index) => {
+        let altText = `${name}, photo ${index + 1}`;
+        let loadingMode: "eager" | "lazy" = "lazy";
+        if (index === 0) {
+          altText = `${name}`;
+          loadingMode = "eager";
+        }
+        return (
+          <figure key={url} className="hotel-gallery-item">
+            {/* eslint-disable-next-line @next/next/no-img-element -- hotel photos are hosted by the backend/Cloudinary outside next/image remotePatterns */}
+            <img
+              src={url}
+              alt={altText}
+              loading={loadingMode}
+              decoding="async"
+            />
+          </figure>
+        );
+      })}
     </div>
   );
 }
 
-/**
- * Hotel profile (HTL-02): name, star class, address, rating with review
- * count, description and amenities.
- */
 export function HotelProfile({ hotel, city, country, reviewCount, aside }: HotelProfileProps) {
   const location = [hotel.address, city, country].filter(Boolean).join(", ");
-  const rating = reviewCount > 0 ? formatRating(hotel.averageRating) : null;
+  let rating: string | null = null;
+  if (reviewCount > 0) {
+    rating = formatRating(hotel.averageRating);
+  }
+  let reviewWord = "reviews";
+  if (reviewCount === 1) {
+    reviewWord = "review";
+  }
+  let ratingContent: ReactNode = <span className="hotel-rating-scale">Not yet rated</span>;
+  if (rating) {
+    ratingContent = (
+      <>
+        <span className="hotel-rating-score">{rating}</span>
+        <span className="hotel-rating-scale">
+          {" "}
+          / 5{reviewCount > 0 && ` · ${reviewCount} ${reviewWord}`}
+        </span>
+      </>
+    );
+  }
 
   return (
     <section className="hotel-profile" aria-labelledby="hotel-name">
@@ -57,19 +83,7 @@ export function HotelProfile({ hotel, city, country, reviewCount, aside }: Hotel
           {hotel.name}
         </h1>
         <p className="hotel-profile-location">{location}</p>
-        <p className="hotel-profile-rating">
-          {rating ? (
-            <>
-              <span className="hotel-rating-score">{rating}</span>
-              <span className="hotel-rating-scale">
-                {" "}
-                / 5{reviewCount > 0 && ` · ${reviewCount} ${reviewCount === 1 ? "review" : "reviews"}`}
-              </span>
-            </>
-          ) : (
-            <span className="hotel-rating-scale">Not yet rated</span>
-          )}
-        </p>
+        <p className="hotel-profile-rating">{ratingContent}</p>
       </div>
 
       <HotelGallery name={hotel.name} imageUrls={hotel.imageUrls} />

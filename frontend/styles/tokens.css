@@ -1,16 +1,6 @@
-/* ==========================================================================
-   TRAVA DESIGN SYSTEM — TOKENS (frontend/styles/tokens.css)
-   Single canonical source of truth for all colour, typography, spacing,
-   geometry, elevation, z-index, and motion tokens.
-   All components and Tailwind utilities consume these semantic tokens.
-   ========================================================================== */
-
 :root {
   color-scheme: light;
 
-  /* ------------------------------------------------------------------------
-     1. PRIMITIVE PALETTE (Raw brand values — avoid using directly in UI)
-     ------------------------------------------------------------------------ */
   --color-paper: #fdfdfc;
   --color-linen: #f5f4ef;
   --color-white: #ffffff;
@@ -20,67 +10,51 @@
   --color-fjord-wash: #eef1f3;
   --color-fjord-mist: #c2ccd1;
 
-  /* ------------------------------------------------------------------------
-     2. SEMANTIC SURFACES (Paper-first layering; tonal shifts over shadows)
-     ------------------------------------------------------------------------ */
-  --bg-primary: var(--color-paper);           /* Main canvas */
-  --bg-secondary: var(--color-linen);         /* Recessed panels, summaries */
-  --bg-elevated: var(--color-white);          /* Cards, dialogs, popovers */
-  --bg-accent-tint: var(--color-fjord-wash);  /* Selection, active wash */
+  --bg-primary: var(--color-paper);
+  --bg-secondary: var(--color-linen);
+  --bg-elevated: var(--color-white);
+  --bg-accent-tint: var(--color-fjord-wash);
   --bg-frosted: color-mix(in oklab, var(--bg-primary) 76%, transparent);
   --blur-frosted: blur(12px);
   --blur-frosted-strong: blur(14px);
 
-  /* ------------------------------------------------------------------------
-     3. SEMANTIC INK & ACCENT (WCAG AA/AAA verified on Paper & Linen)
-     ------------------------------------------------------------------------ */
-  --text-primary: var(--color-ink);           /* 16.4:1 on paper */
-  --text-secondary: #52565d;                  /* 7.3:1 on paper (AAA) */
-  --text-muted: #666a71;                      /* 5.2:1 on paper (AA) */
-  --text-on-accent: var(--color-paper);       /* 7.0:1 on fjord */
+  --text-primary: var(--color-ink);
+  --text-secondary: #52565d;
+  --text-muted: #666a71;
+  --text-on-accent: var(--color-paper);
 
-  --accent: var(--color-fjord);               /* Primary CTAs, active nav */
+  --accent: var(--color-fjord);
   --accent-hover: var(--color-fjord-deep);
-  --accent-on-ink: var(--color-fjord-mist);   /* Undo links on dark toast */
+  --accent-on-ink: var(--color-fjord-mist);
 
-  /* ------------------------------------------------------------------------
-     4. SEMANTIC BORDERS (3-tier hairline hierarchy)
-     ------------------------------------------------------------------------ */
-  --border-subtle: #e4e2da;                   /* Section & card hairlines */
-  --border-default: #cdc9be;                  /* Secondary separators, dialogs */
-  --border-strong: #878983;                   /* Interactive inputs (>= 3:1 WCAG 1.4.11) */
+  --border-subtle: #e4e2da;
+  --border-default: #cdc9be;
+  --border-strong: #878983;
 
-  /* ------------------------------------------------------------------------
-     5. SEMANTIC STATUS (Restrained editorial ink + paper-tinted washes)
-     ------------------------------------------------------------------------ */
-  --status-success: #315a45;                  /* 7.6:1 on paper */
+  --status-success: #315a45;
   --status-success-bg: #eef4f0;
-  --status-warning: #875818;                  /* 6.1:1 on paper */
+  --status-warning: #875818;
   --status-warning-bg: #f8f2e6;
-  --status-error: #8f342e;                    /* 7.2:1 on paper */
+  --status-error: #8f342e;
   --status-error-bg: #f8eceb;
 
-  /* ------------------------------------------------------------------------
-     6. TYPOGRAPHY (Three-voice pairing + WCAG 1.4.4 fluid scale)
-     Max <= 2.5x min ensures 200% browser zoom always scales legibly.
-     ------------------------------------------------------------------------ */
   --font-display: var(--font-konkhmer, "Konkhmer Sleokchher"), Georgia, serif;
   --font-editorial: var(--font-betania, "Betania Patmos"), Georgia, cursive;
   --font-sans-fallback: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-sans: var(--font-inter, "Inter"), var(--font-sans-fallback);
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
 
-  --text-display: clamp(2.25rem, 1.45rem + 3.4vw, 4.5rem);       /* 36 -> 72px */
-  --text-h1: clamp(1.875rem, 1.35rem + 2.2vw, 3.25rem);          /* 30 -> 52px */
-  --text-h2: clamp(1.5rem, 1.15rem + 1.4vw, 2.375rem);           /* 24 -> 38px */
-  --text-h3: clamp(1.25rem, 1.05rem + 0.8vw, 1.75rem);           /* 20 -> 28px */
-  --text-editorial-lg: clamp(1.375rem, 1.12rem + 1vw, 2rem);     /* 22 -> 32px */
+  --text-display: clamp(2.25rem, 1.45rem + 3.4vw, 4.5rem);
+  --text-h1: clamp(1.875rem, 1.35rem + 2.2vw, 3.25rem);
+  --text-h2: clamp(1.5rem, 1.15rem + 1.4vw, 2.375rem);
+  --text-h3: clamp(1.25rem, 1.05rem + 0.8vw, 1.75rem);
+  --text-editorial-lg: clamp(1.375rem, 1.12rem + 1vw, 2rem);
   --text-editorial-sm: clamp(1.125rem, 1.02rem + 0.4vw, 1.375rem);
-  --text-lead: clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem);      /* 17 -> 20px */
-  --text-body: clamp(0.96875rem, 0.94rem + 0.15vw, 1.0625rem);   /* 15.5 -> 17px */
-  --text-small: 0.875rem;                                         /* 14px */
-  --text-caption: 0.8125rem;                                      /* 13px */
-  --text-micro: 0.75rem;                                          /* 12px */
+  --text-lead: clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem);
+  --text-body: clamp(0.96875rem, 0.94rem + 0.15vw, 1.0625rem);
+  --text-small: 0.875rem;
+  --text-caption: 0.8125rem;
+  --text-micro: 0.75rem;
 
   --leading-display: 1.08;
   --leading-heading: 1.16;
@@ -96,32 +70,24 @@
 
   --measure-prose: 62ch;
 
-  /* ------------------------------------------------------------------------
-     7. SPACING & LAYOUT RHYTHM (4px/8px base + fluid viewport tokens)
-     ------------------------------------------------------------------------ */
-  --space-1: 0.25rem;  /* 4px */
-  --space-2: 0.5rem;   /* 8px */
-  --space-3: 0.75rem;  /* 12px */
-  --space-4: 1rem;     /* 16px */
-  --space-5: 1.5rem;   /* 24px */
-  --space-6: 2rem;     /* 32px */
-  --space-8: 3rem;     /* 48px */
-  --space-10: 4rem;    /* 64px */
-  --space-12: 6rem;    /* 96px */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-8: 3rem;
+  --space-10: 4rem;
+  --space-12: 6rem;
 
   --page-gutter: clamp(1.125rem, 4vw, 4rem);
   --section-space: clamp(3.5rem, 7vw, 6.5rem);
   --card-padding: clamp(1.25rem, 2.2vw, 2rem);
   --grid-gap: clamp(1rem, 2.4vw, 2rem);
   --container-max: 78rem;
-  --nav-height: 4.25rem; /* 68px fixed navbar */
+  --nav-height: 4.25rem;
   --nav-offset: calc(var(--nav-height) + env(safe-area-inset-top, 0px));
 
-  /* ------------------------------------------------------------------------
-     8. GEOMETRY, ELEVATION, Z-INDEX & MOTION
-     Sharp editorial corners (--radius: 0) with Jakob's Law exceptions
-     (round radios, pill switches, circular spinners).
-     ------------------------------------------------------------------------ */
   --radius: 0px;
   --radius-round: 50%;
   --radius-pill: 999px;
@@ -156,15 +122,14 @@
   --z-skip: 100;
 
   --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
-  --duration-detent: 50ms;   /* Tactile click detent */
-  --duration-hover: 90ms;    /* Crisp hover feedback */
-  --duration-fast: 160ms;    /* Dialogs, popovers, states */
-  --duration-base: 220ms;    /* Surface & layout shifts */
-  --duration-slow: 280ms;    /* Editorial object & panel transitions */
-  --duration-page: 320ms;    /* Full route transitions */
+  --duration-detent: 50ms;
+  --duration-hover: 90ms;
+  --duration-fast: 160ms;
+  --duration-base: 220ms;
+  --duration-slow: 280ms;
+  --duration-page: 320ms;
 }
 
-/* High-contrast user preference */
 @media (prefers-contrast: more) {
   :root {
     --text-secondary: #2e3137;
@@ -174,7 +139,6 @@
   }
 }
 
-/* Windows High Contrast / Forced Colors preservation */
 @media (forced-colors: active) {
   :root {
     --bg-primary: Canvas;

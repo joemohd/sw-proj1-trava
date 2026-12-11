@@ -5,10 +5,19 @@ import { ProviderStatus } from '../database/schemas/provider.schema.js';
 import { generateSeats } from './cabin-seats.js';
 import { FlightsService } from './flights.service.js';
 
-/** Mimics a chainable mongoose query resolved by exec(). */
+interface MockAirlinesService {
+  findOwnedAirline: ReturnType<typeof vi.fn>;
+}
+
+interface MongoSetUpdate {
+  $set: Record<string, unknown>;
+}
+
 const query = (result: unknown) => {
   const q: Record<string, ReturnType<typeof vi.fn>> = { exec: vi.fn().mockResolvedValue(result) };
-  for (const method of ['select', 'lean']) q[method] = vi.fn().mockReturnValue(q);
+  for (const method of ['select', 'lean']) {
+    q[method] = vi.fn().mockReturnValue(q);
+  }
   return q;
 };
 
@@ -24,10 +33,11 @@ describe('FlightsService update and cancel (FLT-05, FLT-06)', () => {
   const jfk = { _id: new Types.ObjectId(), cityId: newYorkCity._id };
   const lhr = { _id: new Types.ObjectId(), cityId: londonCity._id };
 
-  // CAI 2026-12-01 10:00 local (08:00Z) -> JFK 14:30 local (19:30Z)
   const flight = (seatState?: SeatAvailability, overrides: Record<string, unknown> = {}) => {
     const seats = generateSeats(10, 11, 'AB-CD');
-    if (seatState) seats[0].availability = seatState;
+    if (seatState) {
+      seats[0].availability = seatState;
+    }
     return {
       _id: flightId,
       airlineId,
@@ -42,14 +52,14 @@ describe('FlightsService update and cancel (FLT-05, FLT-06)', () => {
   };
 
   let flightModel: Record<string, ReturnType<typeof vi.fn>>;
-  let airlinesService: { findOwnedAirline: ReturnType<typeof vi.fn> };
+  let airlinesService: MockAirlinesService;
   let service: FlightsService;
 
   beforeEach(() => {
     vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
     flightModel = {
       findById: vi.fn().mockReturnValue(query(flight())),
-      findOneAndUpdate: vi.fn((_filter: unknown, update: { $set: Record<string, unknown> }) =>
+      findOneAndUpdate: vi.fn((_filter: unknown, update: MongoSetUpdate) =>
         query({ ...flight(), ...update.$set, status: update.$set.status ?? FlightStatus.SCHEDULED }),
       ),
       exists: vi.fn().mockReturnValue(query(null)),
@@ -109,7 +119,6 @@ describe('FlightsService update and cancel (FLT-05, FLT-06)', () => {
     });
 
     it('rejects an arrival that is no longer after the departure', async () => {
-      // 20:00 in Cairo and 13:00 in New York are both 18:00 UTC: the same instant, so arrival is not after departure
       await expect(
         service.update(flightId.toString(), moderatorId, { departureLocalTime: '2026-12-01T20:00', arrivalLocalTime: '2026-12-01T13:00' }),
       ).rejects.toThrow(/Arrival must be after departure/);

@@ -20,9 +20,6 @@ export interface AddCabinDialogProps {
   onSaved: () => void;
 }
 
-/**
- * Add Cabin Dialog (FLT-04) with inline field-level validation.
- */
 export function AddCabinDialog({
   open,
   onOpenChange,
@@ -101,11 +98,20 @@ export function AddCabinDialog({
       onOpenChange(false);
       onSaved();
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : "Could not add cabin.");
+      if (err instanceof ApiError) {
+        toast(err.message);
+      } else {
+        toast("Could not add cabin.");
+      }
     } finally {
       setSubmitting(false);
     }
   };
+
+  let submitStatus: "pending" | "idle" = "idle";
+  if (submitting) {
+    submitStatus = "pending";
+  }
 
   return (
     <Dialog
@@ -198,7 +204,7 @@ export function AddCabinDialog({
           <Button
             type="submit"
             variant="primary"
-            status={submitting ? "pending" : "idle"}
+            status={submitStatus}
             pendingLabel="Adding…"
           >
             Add cabin
@@ -216,9 +222,6 @@ export interface EditCabinDialogProps {
   onSaved: () => void;
 }
 
-/**
- * Edit Cabin Price & Row Range Dialog (FLT-05) with inline field-level validation.
- */
 export function EditCabinDialog({
   cabin,
   flightId,
@@ -233,18 +236,30 @@ export function EditCabinDialog({
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!cabin) return;
+    if (!cabin) {
+      return;
+    }
     void Promise.resolve().then(() => {
       setPrice((cabin.seatPrice / 100).toFixed(2));
-      setFirstRow(cabin.firstRow !== null ? String(cabin.firstRow) : "");
-      setLastRow(cabin.lastRow !== null ? String(cabin.lastRow) : "");
+      if (cabin.firstRow !== null) {
+        setFirstRow(String(cabin.firstRow));
+      } else {
+        setFirstRow("");
+      }
+      if (cabin.lastRow !== null) {
+        setLastRow(String(cabin.lastRow));
+      } else {
+        setLastRow("");
+      }
       setErrors({});
     });
   }, [cabin]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!cabin) return;
+    if (!cabin) {
+      return;
+    }
 
     const errs: Record<string, string> = {};
     const priceCents = Math.round(Number(price) * 100);
@@ -271,25 +286,43 @@ export function EditCabinDialog({
     setErrors({});
     setSubmitting(true);
     try {
-      await updateFlightCabin(flightId, cabin.name, {
-        seatPrice: priceCents,
-        ...(firstRow.trim() && lastRow.trim() ? { firstRow: r1, lastRow: r2 } : {}),
-      });
+      if (firstRow.trim() && lastRow.trim()) {
+        await updateFlightCabin(flightId, cabin.name, {
+          seatPrice: priceCents,
+          firstRow: r1,
+          lastRow: r2,
+        });
+      } else {
+        await updateFlightCabin(flightId, cabin.name, {
+          seatPrice: priceCents,
+        });
+      }
       toast(`${cabin.name} cabin updated.`);
       onClose();
       onSaved();
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : "Could not update cabin.");
+      if (err instanceof ApiError) {
+        toast(err.message);
+      } else {
+        toast("Could not update cabin.");
+      }
     } finally {
       setSubmitting(false);
     }
   };
 
+  let submitStatus: "pending" | "idle" = "idle";
+  if (submitting) {
+    submitStatus = "pending";
+  }
+
   return (
     <Dialog
       open={Boolean(cabin)}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) {
+          onClose();
+        }
       }}
       label="Edit Cabin"
       title={`Edit ${cabin?.name ?? ""} Cabin`}
@@ -346,7 +379,7 @@ export function EditCabinDialog({
           <Button
             type="submit"
             variant="primary"
-            status={submitting ? "pending" : "idle"}
+            status={submitStatus}
             pendingLabel="Saving…"
           >
             Save cabin

@@ -19,17 +19,33 @@ import {
   stayTotal,
 } from './hotel-booking-rules.js';
 
-type HotelRecord = Pick<Hotel, 'name' | 'status' | 'cityId'> & { _id: Types.ObjectId };
-type RoomRecord = Room & { _id: Types.ObjectId };
-type HotelBookingRecord = HotelBooking & { _id: Types.ObjectId };
+interface HotelRecord extends Pick<Hotel, 'name' | 'status' | 'cityId'> {
+  _id: Types.ObjectId;
+}
+interface RoomRecord extends Room {
+  _id: Types.ObjectId;
+}
+interface HotelBookingRecord extends HotelBooking {
+  _id: Types.ObjectId;
+}
+interface CityTimeZoneRecord {
+  timeZone?: string;
+}
+interface IdOnlyRecord {
+  _id: Types.ObjectId;
+}
+interface RoomTypeNameRecord {
+  _id: Types.ObjectId;
+  name: string;
+}
+export interface ExpireOverdueHoldsScope {
+  roomIds?: Types.ObjectId[];
+  userId?: Types.ObjectId;
+}
 
 const HOTEL_NOT_FOUND = 'Hotel not found.';
 const MAX_NAME_LENGTH = 100;
 
-/**
- * HTL-16, HTL-18: creates hotel bookings. All selected rooms are held together for 10 minutes as one Pending Payment
- * booking, or nothing is held. Payment (PAY-01) and confirmation (HTL-17) are done by the payments module.
- */
 @Injectable()
 export class HotelBookingService {
   private readonly logger = new Logger(HotelBookingService.name);
@@ -44,23 +60,14 @@ export class HotelBookingService {
     private readonly stripeService: StripeService,
   ) {}
 
-  /**
-   * HTL-16, HTL-18: books one or more rooms of one hotel for the same dates. Guests are assigned per room (adults, and
-   * children aged 0-17) with at least one adult in the booking and no room over its maximum occupancy. The total is
-   * the sum over rooms of nights x that room's current price per night.
-   *
-   * Availability is checked and the hold is saved in one MongoDB transaction that first writes to every selected room.
-   * Two requests for the same room therefore conflict: MongoDB aborts one, Mongoose retries it, and the retry sees the
-   * other hold and is rejected. So a room is never held twice for overlapping dates, and when any room is not free the
-   * whole request is rejected and nothing is held.
-   */
   async create(userId: string, dto: CreateHotelBookingDto): Promise<HotelBookingResponseDto> {
     assertGuests(dto.rooms);
 
     const hotel = await this.hotelModel.findById(dto.hotelId).select('name status cityId').lean<HotelRecord>().exec();
-    if (!hotel || hotel.status !== ProviderStatus.ACTIVE) throw new NotFoundException(HOTEL_NOT_FOUND);
-    // HTL-18: "check-in not in the past" uses the hotel's local date
-    const city = await this.cityModel.findById(hotel.cityId).select('timeZone').lean<{ timeZone?: string }>().exec();
+    if (!hotel || hotel.status !== ProviderStatus.ACTIVE) {
+      throw new NotFoundException(HOTEL_NOT_FOUND);
+    }
+    const city = await this.cityModel.findById(hotel.cityId).select('timeZone').lean<CityTimeZoneRecord>().exec();
     const today = DateTime.now().setZone(city?.timeZone ?? 'UTC').toISODate() ?? DateTime.utc().toISODate()!;
     const stay = parseStay(dto.checkIn, dto.checkOut, today);
 
@@ -69,33 +76,39 @@ export class HotelBookingService {
     const roomById = new Map(rooms.map((room) => [room._id.toString(), room]));
     for (const guests of dto.rooms) {
       const room = roomById.get(guests.roomId);
-      if (!room) throw new NotFoundException(`Room ${guests.roomId} not found in this hotel.`);
-      if (room.status !== RoomStatus.ACTIVE) throw new ConflictException(`Room ${room.number} is not available for booking.`);
+      if (!room) {
+        throw new NotFoundException(`Room ${guests.roomId} not found in this hotel.`);
+      }
+      if (room.status !== RoomStatus.ACTIVE) {
+        throw new ConflictException(`Room ${room.number} is not available for booking.`);
+      }
       assertOccupancy(guests, room);
     }
 
-    // Holds that ran out no longer block these rooms
     await this.expireOverdueHolds({ roomIds });
 
     const prices = dto.rooms.map((guests) => roomById.get(guests.roomId)!.pricePerNight);
     const total = stayTotal(prices, stay.nights);
-    const name = `${hotel.name}, ${stay.nights} night${stay.nights === 1 ? '' : 's'}`.slice(0, MAX_NAME_LENGTH);
+    let nightSuffix = 's';
+    if (stay.nights === 1) {
+      nightSuffix = '';
+    }
+    const name = `${hotel.name}, ${stay.nights} night${nightSuffix}`.slice(0, MAX_NAME_LENGTH);
 
     const booking = await this.connection.transaction(async (session) => {
-      // Write to each room first: concurrent transactions on the same room now conflict (see above)
       const now = new Date();
       await this.roomModel.updateMany({ _id: { $in: roomIds } }, { $set: { updatedAt: now } }, { session, timestamps: false }).exec();
 
-      // Re-read inside the transaction: blocked dates or status may have changed since the first read
       const current = await this.roomModel.find({ _id: { $in: roomIds } }).session(session).lean<RoomRecord[]>().exec();
       for (const room of current) {
-        if (room.status !== RoomStatus.ACTIVE) throw new ConflictException(`Room ${room.number} is not available for booking.`);
+        if (room.status !== RoomStatus.ACTIVE) {
+          throw new ConflictException(`Room ${room.number} is not available for booking.`);
+        }
         if ((room.blockedDates ?? []).some((range) => rangesOverlap(range, stay))) {
           throw new ConflictException(`Room ${room.number} is blocked by the hotel for some of these dates. Nothing was held.`);
         }
       }
 
-      // HTL-18: a Confirmed booking or an unexpired hold on any of these rooms for overlapping dates rejects the request
       const candidates = await this.hotelBookingModel
         .find({
           'rooms.roomId': { $in: roomIds },
@@ -117,7 +130,11 @@ export class HotelBookingService {
       );
       const clashing = current.filter((room) => taken.has(room._id.toString())).map((room) => room.number);
       if (clashing.length) {
-        throw new ConflictException(`Room${clashing.length === 1 ? '' : 's'} ${clashing.join(', ')} already booked for these dates. Nothing was held.`);
+        let roomSuffix = 's';
+        if (clashing.length === 1) {
+          roomSuffix = '';
+        }
+        throw new ConflictException(`Room${roomSuffix} ${clashing.join(', ')} already booked for these dates. Nothing was held.`);
       }
 
       const [created] = await this.hotelBookingModel.create(
@@ -146,22 +163,20 @@ export class HotelBookingService {
     return this.toResponse(booking, hotel, roomById);
   }
 
-  /**
-   * HTL-18: Pending Payment bookings whose hold ran out become Expired, which releases their rooms, and their
-   * PaymentIntent is cancelled (PAY-01). The status change is guarded, so a booking confirmed by payment in the
-   * meantime is left alone and racing callers expire it once.
-   */
-  async expireOverdueHolds(scope: { roomIds?: Types.ObjectId[]; userId?: Types.ObjectId } = {}): Promise<number> {
+  async expireOverdueHolds(scope: ExpireOverdueHoldsScope = {}): Promise<number> {
     const overdue = { status: BookingStatus.PENDING_PAYMENT, holdExpiresAt: { $lte: new Date() } };
+    const filter: Record<string, unknown> = { ...overdue };
+    if (scope.roomIds) {
+      filter['rooms.roomId'] = { $in: scope.roomIds };
+    }
+    if (scope.userId) {
+      filter.userId = scope.userId;
+    }
     const candidates = await this.hotelBookingModel
-      .find({
-        ...overdue,
-        ...(scope.roomIds ? { 'rooms.roomId': { $in: scope.roomIds } } : {}),
-        ...(scope.userId ? { userId: scope.userId } : {}),
-      })
+      .find(filter)
       .select('_id')
       .limit(HOTEL_HOLD_SWEEP_BATCH_SIZE)
-      .lean<{ _id: Types.ObjectId }[]>()
+      .lean<IdOnlyRecord[]>()
       .exec();
 
     let expired = 0;
@@ -171,7 +186,9 @@ export class HotelBookingService {
         .select('payment')
         .lean<Pick<HotelBookingRecord, '_id' | 'payment'>>()
         .exec();
-      if (!booking) continue;
+      if (!booking) {
+        continue;
+      }
       if (booking.payment && booking.payment.status !== PaymentIntentStatus.SUCCEEDED) {
         await this.cancelPaymentIntent(booking.payment.paymentIntentId);
       }
@@ -180,34 +197,47 @@ export class HotelBookingService {
     return expired;
   }
 
-  /** PAY-01: best effort; a failure is logged (the hold is already gone, so a late payment is refunded by payments). */
   private async cancelPaymentIntent(paymentIntentId: string): Promise<void> {
     try {
       await this.stripeService.stripe.paymentIntents.cancel(paymentIntentId);
     } catch (error) {
-      this.logger.warn(`Could not cancel PaymentIntent ${paymentIntentId}: ${error instanceof Error ? error.message : String(error)}`);
+      let errorMessage: string;
+      if (error instanceof Error) {
+        errorMessage = error.message;
+      } else {
+        errorMessage = String(error);
+      }
+      this.logger.warn(`Could not cancel PaymentIntent ${paymentIntentId}: ${errorMessage}`);
     }
   }
 
   private async toResponse(booking: HotelBookingRecord, hotel: HotelRecord, roomById: Map<string, RoomRecord>): Promise<HotelBookingResponseDto> {
     const typeIds = [...new Set([...roomById.values()].map((room) => room.roomTypeId.toString()))];
-    const types = await this.roomTypeModel.find({ _id: { $in: typeIds } }).select('name').lean<{ _id: Types.ObjectId; name: string }[]>().exec();
+    const types = await this.roomTypeModel.find({ _id: { $in: typeIds } }).select('name').lean<RoomTypeNameRecord[]>().exec();
     const typeName = new Map(types.map((type) => [type._id.toString(), type.name]));
     const { startDate, endDate } = bookingRange(booking);
 
     const rooms = booking.rooms.map((booked) => {
       const room = roomById.get(booked.roomId.toString());
       const adults = booked.guestAges.filter((age) => age >= ADULT_AGE).length;
+      let roomType: string | null = null;
+      if (room) {
+        roomType = typeName.get(room.roomTypeId.toString()) ?? null;
+      }
       return {
         roomId: booked.roomId.toString(),
         number: room?.number ?? 0,
-        type: room ? (typeName.get(room.roomTypeId.toString()) ?? null) : null,
+        type: roomType,
         pricePerNight: booked.pricePerNight,
         adults,
         childAges: booked.guestAges.filter((age) => age < ADULT_AGE),
         price: booked.pricePerNight * booking.nightsCount,
       };
     });
+    let holdExpiresAt: string | null = null;
+    if (booking.holdExpiresAt) {
+      holdExpiresAt = booking.holdExpiresAt.toISOString();
+    }
     return {
       id: booking._id.toString(),
       status: booking.status,
@@ -219,7 +249,7 @@ export class HotelBookingService {
       adults: rooms.reduce((sum, room) => sum + room.adults, 0),
       children: rooms.reduce((sum, room) => sum + room.childAges.length, 0),
       total: booking.cost,
-      holdExpiresAt: booking.holdExpiresAt ? booking.holdExpiresAt.toISOString() : null,
+      holdExpiresAt,
     };
   }
 }

@@ -13,18 +13,20 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-interface CheckoutPageProps {
-  params: Promise<{ id: string }>;
+interface HotelBookingRouteParams {
+  id: string;
 }
 
-/**
- * Dynamic SSR with the user's session (HTL-16, HTL-17, HTL-18, PAY-01, PAY-02,
- * ACC-11). The hold, acceptance and payment are private and never cached.
- */
+interface CheckoutPageProps {
+  params: Promise<HotelBookingRouteParams>;
+}
+
 async function Checkout({ params }: CheckoutPageProps) {
   const { id } = await params;
   const { booking, policies, missing } = await loadReservationForPayment(id);
-  if (missing) notFound();
+  if (missing) {
+    notFound();
+  }
   if (booking && (isStatus(booking.status, "Confirmed") || isStatus(booking.status, "Completed"))) {
     redirect(ROUTES.hotelBookingConfirmation(id));
   }

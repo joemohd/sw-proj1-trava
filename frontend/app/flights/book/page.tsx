@@ -16,7 +16,10 @@ interface FlightBookPageProps {
 
 function countValue(value: string | string[] | undefined, fallback: number): number {
   const parsed = Number(queryStringValue(value));
-  return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback;
+  if (Number.isInteger(parsed) && parsed >= 0) {
+    return parsed;
+  }
+  return fallback;
 }
 
 async function FlightBookContent({ searchParams }: FlightBookPageProps) {
@@ -51,24 +54,30 @@ async function FlightBookContent({ searchParams }: FlightBookPageProps) {
     !allowedCabins.includes(outboundCabin) ||
     invalidReturnLeg ||
     legs.length === 0;
-  const selectionError = invalidLegs
-    ? "Select an available flight and cabin from search results before entering passenger details."
-    : undefined;
+  let selectionError: string | undefined;
+  if (invalidLegs) {
+    selectionError =
+      "Select an available flight and cabin from search results before entering passenger details.";
+  }
   const adults = countValue(query.adults, 1);
   const children = countValue(query.children, 0);
   const infants = countValue(query.infants, 0);
   const total = adults + children + infants;
   const search = serializeFlightSearchQuery(query);
-  const passengerCounts =
-    total > 0 && total <= MAX_PASSENGERS_PER_BOOKING
-      ? { adults, children, infants }
-      : { adults: 1, children: 0, infants: 0 };
+  let passengerCounts = { adults: 1, children: 0, infants: 0 };
+  if (total > 0 && total <= MAX_PASSENGERS_PER_BOOKING) {
+    passengerCounts = { adults, children, infants };
+  }
+  let loginNextPath: string = ROUTES.flightBook;
+  if (search) {
+    loginNextPath = `${ROUTES.flightBook}?${search}`;
+  }
 
   return (
     <FlightBookingScreen
       legs={legs}
       passengerCounts={passengerCounts}
-      loginNextPath={`${ROUTES.flightBook}${search ? `?${search}` : ""}`}
+      loginNextPath={loginNextPath}
       selectionError={selectionError}
     />
   );

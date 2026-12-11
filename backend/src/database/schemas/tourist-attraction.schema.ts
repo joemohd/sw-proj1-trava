@@ -18,7 +18,6 @@ export class TouristAttraction {
     })
     name: string;
 
-    // TODO: Perform referential integrity checks in the backend application
     @Prop({
         type: Types.ObjectId,
         ref: City.name,
@@ -27,7 +26,6 @@ export class TouristAttraction {
     })
     cityId: Types.ObjectId;
 
-    // TODO: Enforce security measures later to make sure that the image URLs only come from our account on whatever cloud storage service we will use
     @Prop({
         type: [String],
         default: [],

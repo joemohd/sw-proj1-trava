@@ -6,9 +6,6 @@ export interface PostListSkeletonProps {
   label?: string;
 }
 
-/**
- * Calm loading skeleton matching the card rhythm of `PostCard` (GEN-04).
- */
 export function PostListSkeleton({
   count = 4,
   label = "Loading journal stories",

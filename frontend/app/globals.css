@@ -3,19 +3,12 @@
 @import "../styles/base.css";
 @import "../styles/components.css";
 
-/* ==========================================================================
-   TAILWIND V4 THEME BRIDGE
-   Exposes canonical semantic tokens from styles/tokens.css to Tailwind
-   utilities without duplicating any values.
-   ========================================================================== */
 @theme inline {
-  /* Surfaces */
   --color-bg-primary: var(--bg-primary);
   --color-bg-secondary: var(--bg-secondary);
   --color-bg-elevated: var(--bg-elevated);
   --color-bg-accent-tint: var(--bg-accent-tint);
 
-  /* Ink & Accent */
   --color-text-primary: var(--text-primary);
   --color-text-secondary: var(--text-secondary);
   --color-text-muted: var(--text-muted);
@@ -23,12 +16,10 @@
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
 
-  /* Borders */
   --color-border-subtle: var(--border-subtle);
   --color-border-default: var(--border-default);
   --color-border-strong: var(--border-strong);
 
-  /* Status */
   --color-status-success: var(--status-success);
   --color-status-success-bg: var(--status-success-bg);
   --color-status-warning: var(--status-warning);
@@ -36,13 +27,11 @@
   --color-status-error: var(--status-error);
   --color-status-error-bg: var(--status-error-bg);
 
-  /* Typography */
   --font-display: var(--font-display);
   --font-editorial: var(--font-editorial);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
 
-  /* Shadows & Radius */
   --radius-sharp: var(--radius);
   --shadow-card: var(--shadow-card);
   --shadow-elevated: var(--shadow-elevated);

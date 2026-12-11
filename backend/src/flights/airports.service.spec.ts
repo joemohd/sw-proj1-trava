@@ -2,10 +2,11 @@ import { Types } from 'mongoose';
 import { AirportsService } from './airports.service.js';
 import { PAGE_SIZE } from './flights.constants.js';
 
-/** Mimics a chainable mongoose query resolved by exec(). */
 const query = (result: unknown) => {
   const q: Record<string, ReturnType<typeof vi.fn>> = { exec: vi.fn().mockResolvedValue(result) };
-  for (const method of ['select', 'sort', 'skip', 'limit', 'lean']) q[method] = vi.fn().mockReturnValue(q);
+  for (const method of ['select', 'sort', 'skip', 'limit', 'lean']) {
+    q[method] = vi.fn().mockReturnValue(q);
+  }
   return q;
 };
 
@@ -14,7 +15,7 @@ describe('AirportsService (FLT-02)', () => {
   const usa = { _id: new Types.ObjectId(), code: 'US', name: 'United States' };
   const cairo = { _id: new Types.ObjectId(), name: 'Cairo', countryId: egypt._id, timeZone: 'Africa/Cairo' };
   const newYork = { _id: new Types.ObjectId(), name: 'New York', countryId: usa._id, timeZone: 'America/New_York' };
-  const denver = { _id: new Types.ObjectId(), name: 'Denver', countryId: usa._id }; // no timeZone set
+  const denver = { _id: new Types.ObjectId(), name: 'Denver', countryId: usa._id };
   const cai = { _id: new Types.ObjectId(), iataCode: 'CAI', name: 'Cairo International Airport', cityId: cairo._id };
   const jfk = { _id: new Types.ObjectId(), iataCode: 'JFK', name: 'John F. Kennedy International Airport', cityId: newYork._id };
   const den = { _id: new Types.ObjectId(), iataCode: 'DEN', name: 'Denver International Airport', cityId: denver._id };

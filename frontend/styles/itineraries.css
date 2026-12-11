@@ -1,14 +1,4 @@
-/* ==========================================================================
-   TRAVA ITINERARIES (frontend/styles/itineraries.css)
-   Public search & read view, owner list, dossier and planner
-   (ITN-01..ITN-28). Consumes semantic tokens from styles/tokens.css only:
-   paper-first layering, hairline separators, tabular figures.
-   ========================================================================== */
-
 @layer components {
-  /* ------------------------------------------------------------------------
-     1. PAGE HEADERS
-     ------------------------------------------------------------------------ */
   .itn-page-header {
     padding-block: clamp(2.5rem, 5vw, 4rem) clamp(1.75rem, 3.5vw, 2.5rem);
     border-block-end: 1px solid var(--border-subtle);
@@ -110,9 +100,6 @@
     color: var(--text-secondary);
   }
 
-  /* ------------------------------------------------------------------------
-     2. PUBLIC SEARCH FORM (ITN-21)
-     ------------------------------------------------------------------------ */
   .itn-search {
     display: grid;
     gap: var(--space-4);
@@ -160,9 +147,6 @@
     padding: var(--card-padding);
   }
 
-  /* ------------------------------------------------------------------------
-     3. ITINERARY LISTS (public results and /itineraries/mine)
-     ------------------------------------------------------------------------ */
   .itn-list {
     list-style: none;
     margin: 0;
@@ -246,9 +230,6 @@
     margin-block-start: var(--space-6);
   }
 
-  /* ------------------------------------------------------------------------
-     4. STATES (GEN-04)
-     ------------------------------------------------------------------------ */
   .itn-state-panel {
     padding: clamp(2rem, 5vw, 3.5rem) var(--card-padding);
     border: 1px solid var(--border-subtle);
@@ -293,9 +274,6 @@
     block-size: 12rem;
   }
 
-  /* ------------------------------------------------------------------------
-     5. READ VIEW LAYOUT: timeline + sticky budget (ITN-09, ITN-18, ITN-21)
-     ------------------------------------------------------------------------ */
   .itn-layout {
     display: grid;
     gap: var(--space-8);
@@ -340,9 +318,6 @@
     color: var(--text-secondary);
   }
 
-  /* ------------------------------------------------------------------------
-     6. CITY GROUPS & DAY TIMELINE
-     ------------------------------------------------------------------------ */
   .itn-groups {
     display: grid;
     gap: var(--space-8);
@@ -402,7 +377,6 @@
     padding-inline-start: var(--space-6);
   }
 
-  /* Timeline spine and day node */
   .itn-day::before {
     content: "";
     position: absolute;
@@ -627,9 +601,6 @@
     color: var(--text-muted);
   }
 
-  /* ------------------------------------------------------------------------
-     7. BUDGET PANEL (ITN-14, ITN-18, ITN-27)
-     ------------------------------------------------------------------------ */
   .itn-budget {
     display: grid;
     gap: var(--space-5);
@@ -708,9 +679,6 @@
     transition: opacity var(--duration-fast) var(--ease-calm);
   }
 
-  /* ------------------------------------------------------------------------
-     8. FORMS & PLANNER PANELS (ITN-01, ITN-05, ITN-08, ITN-10, ITN-12, ITN-14, ITN-16)
-     ------------------------------------------------------------------------ */
   .itn-form {
     display: grid;
     gap: var(--space-4);
@@ -869,9 +837,6 @@
     border-block-start: 1px solid var(--border-subtle);
   }
 
-  /* ------------------------------------------------------------------------
-     9. DIALOG CONTENT (ITN-21 report, ITN-25, ITN-26, ITN-27)
-     ------------------------------------------------------------------------ */
   .itn-dialog-form {
     display: grid;
     gap: var(--space-4);

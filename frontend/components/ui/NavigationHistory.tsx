@@ -22,14 +22,8 @@ const MAX_SCROLL_ENTRIES = 50;
 const SCROLL_RESTORE_TIMEOUT_MS = 1200;
 
 interface NavigationHistoryContextValue {
-  /** Whether there is a previous in-app Trava route to return to. */
   canGoBack: boolean;
-  /** The previous in-app route (if any). */
   previousRoute: string | null;
-  /**
-   * Returns to the previous in-app page (syncing with browser history and
-   * restoring scroll position), or falls back safely to `fallbackHref`.
-   */
   goBack: (fallbackHref?: string) => void;
 }
 
@@ -37,52 +31,67 @@ const NavigationHistoryContext =
   createContext<NavigationHistoryContextValue | null>(null);
 
 function getCurrentRouteKey(pathname: string): string {
-  if (typeof window === "undefined") return pathname;
+  if (typeof window === "undefined") {
+    return pathname;
+  }
   return `${pathname}${window.location.search}`;
 }
 
 function readHistoryStack(): string[] {
-  if (typeof window === "undefined") return [];
+  if (typeof window === "undefined") {
+    return [];
+  }
   try {
     const raw = window.sessionStorage.getItem(HISTORY_STORAGE_KEY);
-    if (!raw) return [];
+    if (!raw) {
+      return [];
+    }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? parsed.filter((item): item is string => typeof item === "string")
-      : [];
+    if (Array.isArray(parsed)) {
+      return parsed.filter((item): item is string => typeof item === "string");
+    }
+    return [];
   } catch {
     return [];
   }
 }
 
 function writeHistoryStack(stack: string[]): void {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined") {
+    return;
+  }
   try {
     window.sessionStorage.setItem(
       HISTORY_STORAGE_KEY,
       JSON.stringify(stack.slice(-MAX_HISTORY_ENTRIES)),
     );
   } catch {
-    // Ignore storage quota / private-mode errors
   }
 }
 
 function readScrollMap(): Record<string, number> {
-  if (typeof window === "undefined") return {};
+  if (typeof window === "undefined") {
+    return {};
+  }
   try {
     const raw = window.sessionStorage.getItem(SCROLL_STORAGE_KEY);
-    if (!raw) return {};
+    if (!raw) {
+      return {};
+    }
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object"
-      ? (parsed as Record<string, number>)
-      : {};
+    if (parsed && typeof parsed === "object") {
+      return parsed as Record<string, number>;
+    }
+    return {};
   } catch {
     return {};
   }
 }
 
 function writeScrollPosition(routeKey: string, y: number): void {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined") {
+    return;
+  }
   try {
     const map = readScrollMap();
     map[routeKey] = Math.max(0, Math.round(y));
@@ -94,14 +103,16 @@ function writeScrollPosition(routeKey: string, y: number): void {
     }
     window.sessionStorage.setItem(SCROLL_STORAGE_KEY, JSON.stringify(map));
   } catch {
-    // Ignore storage quota / private-mode errors
   }
 }
 
 function readScrollPosition(routeKey: string): number | null {
   const map = readScrollMap();
   const value = map[routeKey];
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+  return null;
 }
 
 interface NavState {
@@ -109,10 +120,15 @@ interface NavState {
   previousRoute: string | null;
 }
 
-/**
- * Renders nothing; tracks route transitions (history stack + scroll restore)
- * for NavigationHistoryProvider. Isolated so the pathname read can sit in Suspense.
- */
+interface RouteTransitionTrackerProps {
+  stackRef: RefObject<string[]>;
+  currentKeyRef: RefObject<string>;
+  isPopNavRef: RefObject<boolean>;
+  initialMountRef: RefObject<boolean>;
+  isRestoringScrollRef: RefObject<boolean>;
+  setNavState: (state: NavState) => void;
+}
+
 function RouteTransitionTracker({
   stackRef,
   currentKeyRef,
@@ -120,17 +136,9 @@ function RouteTransitionTracker({
   initialMountRef,
   isRestoringScrollRef,
   setNavState,
-}: {
-  stackRef: RefObject<string[]>;
-  currentKeyRef: RefObject<string>;
-  isPopNavRef: RefObject<boolean>;
-  initialMountRef: RefObject<boolean>;
-  isRestoringScrollRef: RefObject<boolean>;
-  setNavState: (state: NavState) => void;
-}) {
+}: RouteTransitionTrackerProps) {
   const pathname = usePathname();
 
-  // Update history stack and restore scroll on route transitions
   useEffect(() => {
     const routeKey = getCurrentRouteKey(pathname);
     const isInitialHardBackForward =
@@ -140,8 +148,12 @@ function RouteTransitionTracker({
     const wasPop = isPopNavRef.current || isInitialHardBackForward;
     isPopNavRef.current = false;
 
-    const stack =
-      stackRef.current.length > 0 ? [...stackRef.current] : readHistoryStack();
+    let stack: string[];
+    if (stackRef.current.length > 0) {
+      stack = [...stackRef.current];
+    } else {
+      stack = readHistoryStack();
+    }
 
     if (wasPop && stack.length >= 2 && stack[stack.length - 2] === routeKey) {
       stack.pop();
@@ -153,8 +165,10 @@ function RouteTransitionTracker({
     currentKeyRef.current = routeKey;
     writeHistoryStack(stack);
 
-    const previousRoute =
-      stack.length >= 2 ? (stack[stack.length - 2] ?? null) : null;
+    let previousRoute: string | null = null;
+    if (stack.length >= 2) {
+      previousRoute = stack[stack.length - 2] ?? null;
+    }
 
     const stateTimer = window.setTimeout(() => {
       setNavState({
@@ -172,7 +186,6 @@ function RouteTransitionTracker({
       return () => window.clearTimeout(stateTimer);
     }
 
-    // Restore saved scroll position, retrying briefly as async content mounts
     let cancelled = false;
     isRestoringScrollRef.current = true;
     const deadline = Date.now() + SCROLL_RESTORE_TIMEOUT_MS;
@@ -183,7 +196,9 @@ function RouteTransitionTracker({
     };
 
     const tryRestore = () => {
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       window.scrollTo({ top: savedY, behavior: "instant" });
 
       const reachedTarget = Math.abs(window.scrollY - savedY) <= 4;
@@ -233,15 +248,6 @@ function RouteTransitionTracker({
   return null;
 }
 
-/**
- * App-wide navigation history & scroll restoration provider.
- *
- * - Tracks visited in-app routes in `sessionStorage` so `<BackButton>` knows
- *   whether to call `router.back()` or fall back to a safe internal route.
- * - Saves and restores `window.scrollY` per route on both browser Back/Forward
- *   (`popstate`) and in-app `goBack()`, retrying briefly while async pages
- *   (like `AuthenticatedShell` + dashboard data) finish expanding height.
- */
 function isHardBackForwardNavigation(): boolean {
   if (typeof window === "undefined" || typeof performance === "undefined") {
     return false;
@@ -251,15 +257,16 @@ function isHardBackForwardNavigation(): boolean {
   return nav?.type === "back_forward";
 }
 
+interface NavigationHistoryProviderProps {
+  children: ReactNode;
+}
+
 export function NavigationHistoryProvider({
   children,
-}: {
-  children: ReactNode;
-}) {
+}: NavigationHistoryProviderProps) {
   const router = useRouter();
 
   const stackRef = useRef<string[]>([]);
-  // Set by RouteTransitionTracker on mount and on every route change
   const currentKeyRef = useRef<string>("");
   const isPopNavRef = useRef(false);
   const initialMountRef = useRef(true);
@@ -270,7 +277,6 @@ export function NavigationHistoryProvider({
     previousRoute: null,
   });
 
-  // Detect browser Back/Forward navigations (soft popstate + bfcache pageshow)
   useEffect(() => {
     const handlePopState = () => {
       isPopNavRef.current = true;
@@ -288,18 +294,23 @@ export function NavigationHistoryProvider({
     };
   }, []);
 
-  // Continuously persist scroll position for the active route (throttled)
   useEffect(() => {
     let timer: number | null = null;
 
     const persistNow = () => {
-      if (isRestoringScrollRef.current) return;
+      if (isRestoringScrollRef.current) {
+        return;
+      }
       writeScrollPosition(currentKeyRef.current, window.scrollY);
     };
 
     const handleScroll = () => {
-      if (isRestoringScrollRef.current) return;
-      if (timer !== null) return;
+      if (isRestoringScrollRef.current) {
+        return;
+      }
+      if (timer !== null) {
+        return;
+      }
       timer = window.setTimeout(() => {
         timer = null;
         persistNow();
@@ -311,15 +322,20 @@ export function NavigationHistoryProvider({
     return () => {
       window.removeEventListener("scroll", handleScroll);
       window.removeEventListener("pagehide", persistNow);
-      if (timer !== null) window.clearTimeout(timer);
+      if (timer !== null) {
+        window.clearTimeout(timer);
+      }
     };
   }, []);
 
-
   const goBack = useCallback(
     (fallbackHref: string = ROUTES.home) => {
-      const stack =
-        stackRef.current.length > 0 ? stackRef.current : readHistoryStack();
+      let stack: string[];
+      if (stackRef.current.length > 0) {
+        stack = stackRef.current;
+      } else {
+        stack = readHistoryStack();
+      }
       const hasInAppPrevious = stack.length >= 2 && window.history.length > 1;
 
       if (hasInAppPrevious) {
@@ -344,8 +360,6 @@ export function NavigationHistoryProvider({
 
   return (
     <NavigationHistoryContext.Provider value={value}>
-      {/* usePathname() is request data under cacheComponents; reading it inside
-          Suspense keeps dynamic routes (e.g. /journal/[id]) prerenderable. */}
       <Suspense fallback={null}>
         <RouteTransitionTracker
           stackRef={stackRef}

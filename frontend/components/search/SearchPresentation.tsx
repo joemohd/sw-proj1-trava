@@ -2,6 +2,15 @@ import type { ReactNode } from "react";
 import { Card, Eyebrow, Heading, Prose } from "@/components/ui";
 import "./search-presentation.css";
 
+interface TripSearchHeaderProps {
+  eyebrow?: string;
+  title: string;
+  description: string;
+  headingId?: string;
+  action?: ReactNode;
+  bordered?: boolean;
+}
+
 export function TripSearchHeader({
   eyebrow,
   title,
@@ -9,17 +18,11 @@ export function TripSearchHeader({
   headingId,
   action,
   bordered = false,
-}: {
-  eyebrow?: string;
-  title: string;
-  description: string;
-  headingId?: string;
-  action?: ReactNode;
-  bordered?: boolean;
-}) {
-  const headerClass = bordered
-    ? "trip-search-header-band"
-    : "app-container trip-search-header";
+}: TripSearchHeaderProps) {
+  let headerClass = "app-container trip-search-header";
+  if (bordered) {
+    headerClass = "trip-search-header-band";
+  }
 
   if (bordered) {
     return (
@@ -50,19 +53,21 @@ export function TripSearchHeader({
   );
 }
 
+interface SearchResultsHeaderProps {
+  id: string;
+  title: string;
+  description?: string;
+  count?: string;
+  action?: ReactNode;
+}
+
 export function SearchResultsHeader({
   id,
   title,
   description,
   count,
   action,
-}: {
-  id: string;
-  title: string;
-  description?: string;
-  count?: string;
-  action?: ReactNode;
-}) {
+}: SearchResultsHeaderProps) {
   return (
     <header className="search-results-header">
       <div className="search-results-heading">
@@ -75,15 +80,17 @@ export function SearchResultsHeader({
   );
 }
 
+interface SearchErrorProps {
+  title: string;
+  description: string;
+  action: ReactNode;
+}
+
 export function SearchError({
   title,
   description,
   action,
-}: {
-  title: string;
-  description: string;
-  action: ReactNode;
-}) {
+}: SearchErrorProps) {
   return (
     <Card as="div" className="search-error" role="alert">
       <Heading as="h2" scale="h3">{title}</Heading>

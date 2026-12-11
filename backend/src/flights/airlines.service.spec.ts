@@ -5,10 +5,11 @@ import { Types } from 'mongoose';
 import { AirlinesService, toCancellationPolicies, toCancellationTiers } from './airlines.service.js';
 import { UpdateCancellationPolicyDto } from './dto/update-cancellation-policy.dto.js';
 
-/** Mimics a chainable mongoose query resolved by exec(). */
 const query = (result: unknown) => {
   const q: Record<string, ReturnType<typeof vi.fn>> = { exec: vi.fn().mockResolvedValue(result) };
-  for (const method of ['select', 'lean']) q[method] = vi.fn().mockReturnValue(q);
+  for (const method of ['select', 'lean']) {
+    q[method] = vi.fn().mockReturnValue(q);
+  }
   return q;
 };
 

@@ -1,10 +1,3 @@
-/**
- * Pure helpers for hotel room selection, validation, cancellation-tier wording
- * and reviewer names (HTL-10, HTL-15, HTL-16, HTL-24). Validation mirrors
- * backend/src/hotel-bookings/dto/create-hotel-booking.dto.ts and the service
- * checks so the user sees problems inline (GEN-02); the backend stays
- * authoritative.
- */
 import type {
   AvailableHotelRoomWithTotal,
   CreateHotelBookingPayload,
@@ -14,9 +7,10 @@ import type {
 import { formatPersonName } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
 
-/** HTL-18: re-check the same stay without assuming its previous rooms are still free. */
 export function hotelBookingRecheckHref(booking: HotelReservationSummary | null): string {
-  if (!booking?.hotel) return ROUTES.hotels;
+  if (!booking?.hotel) {
+    return ROUTES.hotels;
+  }
 
   return ROUTES.hotel(booking.hotel.id, {
     checkIn: booking.checkIn.slice(0, 10),
@@ -35,13 +29,10 @@ export interface RoomGuests {
   childAges: number[];
 }
 
-/** Selected rooms keyed by room id, in selection order. */
 export type RoomSelection = Record<string, RoomGuests>;
 
 export interface SelectionErrors {
-  /** Problems with the reservation as a whole. */
   form?: string;
-  /** Per-room problems keyed by room id. */
   rooms: Record<string, string>;
 }
 
@@ -49,11 +40,6 @@ export function guestsInRoom(guests: RoomGuests): number {
   return guests.adults + guests.childAges.length;
 }
 
-/**
- * HTL-15 / HTL-16 rules: 1–10 rooms, at least one adult across the
- * reservation, at least one guest per room, adults 0–20, child ages 0–17,
- * and adults + children ≤ the room's maximum occupancy.
- */
 export function validateSelection(
   selection: RoomSelection,
   rooms: AvailableHotelRoomWithTotal[],
@@ -116,24 +102,32 @@ export function toBookingPayload(
 export interface TierLine {
   label: string;
   percent: number;
-  /** The tier's start day; null for the implicit 0% "no tier applies" line. */
   startDay: number | null;
 }
 
-/**
- * Human wording for cancellation tiers (HTL-10). Each tier applies from its
- * start day until the next tier starts; with no tier the refund is 0%.
- */
 export function describeCancellationTiers(tiers: HotelDetailsCancellationTier[]): TierLine[] {
   const sorted = [...tiers].sort((a, b) => b.daysBeforeCheckIn - a.daysBeforeCheckIn);
   const lines: TierLine[] = sorted.map((tier, index) => {
     const start = tier.daysBeforeCheckIn;
-    const upper = index === 0 ? null : sorted[index - 1].daysBeforeCheckIn - 1;
+    let upper: number | null;
+    if (index === 0) {
+      upper = null;
+    } else {
+      upper = sorted[index - 1].daysBeforeCheckIn - 1;
+    }
     let label: string;
     if (upper === null) {
-      label = start === 0 ? "Any time before check-in" : `${start}+ days before check-in`;
+      if (start === 0) {
+        label = "Any time before check-in";
+      } else {
+        label = `${start}+ days before check-in`;
+      }
     } else if (start === upper) {
-      label = `${start} ${start === 1 ? "day" : "days"} before check-in`;
+      let dayUnit = "days";
+      if (start === 1) {
+        dayUnit = "day";
+      }
+      label = `${start} ${dayUnit} before check-in`;
     } else if (start === 0) {
       label = `Less than ${upper + 1} days before check-in`;
     } else {
@@ -146,24 +140,27 @@ export function describeCancellationTiers(tiers: HotelDetailsCancellationTier[])
     return [{ label: "Any time before check-in", percent: 0, startDay: null }];
   }
   if (lowest > 0) {
-    lines.push({ label: `Less than ${lowest} ${lowest === 1 ? "day" : "days"} before check-in`, percent: 0, startDay: null });
+    let dayUnit = "days";
+    if (lowest === 1) {
+      dayUnit = "day";
+    }
+    lines.push({ label: `Less than ${lowest} ${dayUnit} before check-in`, percent: 0, startDay: null });
   }
   return lines;
 }
 
-/** The reviewer's user id from the reviews endpoint's `user` field, if present. */
 export function reviewerId(user: unknown): string | null {
-  if (!user || typeof user !== "object") return null;
+  if (!user || typeof user !== "object") {
+    return null;
+  }
   const record = user as Record<string, unknown>;
   const id = record.id ?? record._id;
-  return typeof id === "string" ? id : null;
+  if (typeof id === "string") {
+    return id;
+  }
+  return null;
 }
 
-/**
- * Reviewer display name (ACC-12). The reviews endpoint currently returns only
- * `{ _id }` for the user (backend gap), so fall back to "Guest"; anonymised
- * accounts that do carry name fields still read "Deleted user".
- */
 export function reviewerName(user: unknown): string {
   if (user && typeof user === "object" && ("fullName" in user || "username" in user)) {
     return formatPersonName(user);

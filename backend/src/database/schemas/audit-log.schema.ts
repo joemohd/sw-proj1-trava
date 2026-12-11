@@ -25,7 +25,6 @@ export enum AuditTargetType {
     ITINERARY = 'itinerary'
 }
 
-// GEN-07: audit log of admin actions (suspensions, deletions, report resolutions, password resets).
 @Schema({
     collection: 'audit_logs',
     timestamps: true,

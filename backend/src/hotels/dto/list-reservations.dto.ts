@@ -3,7 +3,6 @@ import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
 import { BookingStatus } from '../../database/schemas/expense.schema.js';
 
-/** Query for GET /api/hotels/:id/reservations (HTL-22, hotel moderator). */
 export class ListReservationsDto {
   @ApiPropertyOptional({ enum: BookingStatus, description: 'Filter by reservation status.' })
   @IsOptional()

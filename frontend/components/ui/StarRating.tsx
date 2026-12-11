@@ -1,19 +1,12 @@
 import { cn } from "@/lib/cn";
 
 export interface StarRatingProps {
-  /** Number of filled stars (clamped to 0..max). */
   value: number;
-  /** Maximum star count (defaults to 5). */
   max?: number;
-  /** Accessible text equivalent (e.g. "4-star hotel" or "Rated 5 out of 5"). */
   label: string;
   className?: string;
 }
 
-/**
- * Accessible star-rating display (HTL-02 star class, HTL-23 guest reviews).
- * Uses `role="img"` so `aria-label` is announced reliably by screen readers.
- */
 export function StarRating({
   value,
   max = 5,

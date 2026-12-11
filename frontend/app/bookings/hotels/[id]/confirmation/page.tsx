@@ -13,15 +13,20 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-interface ConfirmationPageProps {
-  params: Promise<{ id: string }>;
+interface HotelBookingRouteParams {
+  id: string;
 }
 
-/** Dynamic SSR with the user's session (HTL-17, PAY-01, PAY-04, ACC-11). Never cached. */
+interface ConfirmationPageProps {
+  params: Promise<HotelBookingRouteParams>;
+}
+
 async function Confirmation({ params }: ConfirmationPageProps) {
   const { id } = await params;
   const { booking, policies, missing } = await loadReservationForPayment(id);
-  if (missing) notFound();
+  if (missing) {
+    notFound();
+  }
   return <HotelConfirmationView bookingId={id} initialBooking={booking} initialPolicies={policies} />;
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import "@/styles/role-workspace.css";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Button,
@@ -38,9 +38,11 @@ import {
 import { CreateAirlineDialog } from "./CreateAirlineDialog";
 import { CreateHotelDrawer } from "./CreateHotelDrawer";
 
-/**
- * Administrator Providers Management (FLT-01, HTL-01, ACC-15, GEN-08).
- */
+interface ProviderStatusTarget {
+  provider: AdminProviderItem;
+  action: "deactivate" | "reactivate";
+}
+
 export function AdminProvidersView() {
   const { toast } = useToast();
   const [providerType, setProviderType] = useState<AdminProviderType>("airline");
@@ -52,7 +54,6 @@ export function AdminProvidersView() {
   const [providers, setProviders] = useState<AdminProviderItem[]>([]);
   const [total, setTotal] = useState(0);
 
-  // Reference data for Create dialogs
   const [countries, setCountries] = useState<CountryOption[]>([]);
   const [cities, setCities] = useState<CityOption[]>([]);
   const [airlineModerators, setAirlineModerators] = useState<AdminAccount[]>([]);
@@ -60,15 +61,15 @@ export function AdminProvidersView() {
 
   const [airlineOpen, setAirlineOpen] = useState(false);
   const [hotelOpen, setHotelOpen] = useState(false);
-  const [statusTarget, setStatusTarget] = useState<{
-    provider: AdminProviderItem;
-    action: "deactivate" | "reactivate";
-  } | null>(null);
+  const [statusTarget, setStatusTarget] =
+    useState<ProviderStatusTarget | null>(null);
 
   useEffect(() => {
     const params = readUrlQueryParams();
-    const initialType =
-      params.get("type") === "hotel" ? "hotel" : "airline";
+    let initialType: AdminProviderType = "airline";
+    if (params.get("type") === "hotel") {
+      initialType = "hotel";
+    }
     const initialPage = Math.max(1, Number(params.get("page") ?? 1) || 1);
     void Promise.resolve().then(() => {
       setProviderType(initialType);
@@ -78,7 +79,9 @@ export function AdminProvidersView() {
   }, []);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated) {
+      return;
+    }
     syncUrlQueryParams({ type: providerType, page });
   }, [hydrated, providerType, page]);
 
@@ -89,26 +92,34 @@ export function AdminProvidersView() {
           { page, type: providerType },
           { signal },
         );
-        if (signal?.aborted) return;
+        if (signal?.aborted) {
+          return;
+        }
         setProviders(res.items);
         setTotal(res.total);
         setError(null);
       } catch (err) {
-        if (signal?.aborted) return;
-        setError(
-          err instanceof ApiError
-            ? err.message
-            : "Could not load providers right now.",
-        );
+        if (signal?.aborted) {
+          return;
+        }
+        let message = "Could not load providers right now.";
+        if (err instanceof ApiError) {
+          message = err.message;
+        }
+        setError(message);
       } finally {
-        if (!signal?.aborted) setLoading(false);
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
       }
     },
     [page, providerType],
   );
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated) {
+      return;
+    }
     const controller = new AbortController();
     void Promise.resolve().then(() => loadProviders(controller.signal));
     return () => controller.abort();
@@ -122,8 +133,12 @@ export function AdminProvidersView() {
         listAdminAccounts({ page: 1, role: "airline moderator", status: "active" }),
         listAdminAccounts({ page: 1, role: "hotel moderator", status: "active" }),
       ]);
-    if (countriesRes.status === "fulfilled") setCountries(countriesRes.value);
-    if (citiesRes.status === "fulfilled") setCities(citiesRes.value);
+    if (countriesRes.status === "fulfilled") {
+      setCountries(countriesRes.value);
+    }
+    if (citiesRes.status === "fulfilled") {
+      setCities(citiesRes.value);
+    }
     if (airModsRes.status === "fulfilled") {
       setAirlineModerators(airModsRes.value.items.filter((m) => !m.providerId));
     }
@@ -139,7 +154,9 @@ export function AdminProvidersView() {
   };
 
   const handleConfirmProviderStatus = async (reason: string) => {
-    if (!statusTarget) return;
+    if (!statusTarget) {
+      return;
+    }
     const { provider, action } = statusTarget;
     if (action === "deactivate") {
       await deactivateProvider(provider.type, provider.id, reason || undefined);
@@ -151,58 +168,68 @@ export function AdminProvidersView() {
     void loadProviders();
   };
 
+  let nameHeader = "Hotel";
+  if (providerType === "airline") {
+    nameHeader = "Airline";
+  }
+
+  const hotelColumns: DataTableColumn<AdminProviderItem>[] = [];
+  if (providerType === "hotel") {
+    hotelColumns.push({
+      key: "stars",
+      header: "Class / Rating",
+      tabular: true,
+      render: (p: AdminProviderItem) =>
+        `${p.starClass ?? "—"}★ · ${(p.averageRating ?? 0).toFixed(1)}`,
+    });
+  }
+
   const columns: DataTableColumn<AdminProviderItem>[] = [
     {
       key: "name",
-      header: providerType === "airline" ? "Airline" : "Hotel",
+      header: nameHeader,
       isRowHeader: true,
-      render: (p) => (
-        <div className="flex items-center gap-3">
-          {p.logoUrl && (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              src={p.logoUrl}
-              alt={p.name}
-              width={32}
-              height={32}
-              loading="lazy"
-              className="role-table-logo"
-            />
-          )}
-          <div>
-            <div className="font-medium text-text-primary">{p.name}</div>
-            <div className="text-xs text-text-muted">
-              {p.type === "airline"
-                ? `Code: ${p.iataCode ?? "—"}`
-                : p.address ?? "—"}
+      render: (p) => {
+        let subtitle = p.address ?? "—";
+        if (p.type === "airline") {
+          subtitle = `Code: ${p.iataCode ?? "—"}`;
+        }
+        return (
+          <div className="flex items-center gap-3">
+            {p.logoUrl && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={p.logoUrl}
+                alt={p.name}
+                width={32}
+                height={32}
+                loading="lazy"
+                className="role-table-logo"
+              />
+            )}
+            <div>
+              <div className="font-medium text-text-primary">{p.name}</div>
+              <div className="text-xs text-text-muted">{subtitle}</div>
             </div>
           </div>
-        </div>
-      ),
+        );
+      },
     },
-    ...(providerType === "hotel"
-      ? [
-          {
-            key: "stars",
-            header: "Class / Rating",
-            tabular: true,
-            render: (p: AdminProviderItem) =>
-              `${p.starClass ?? "—"}★ · ${(p.averageRating ?? 0).toFixed(1)}`,
-          },
-        ]
-      : []),
+    ...hotelColumns,
     {
       key: "moderator",
       header: "Assigned Moderator",
-      render: (p) =>
-        p.moderator ? (
-          <div>
-            <div className="text-sm text-text-primary">{p.moderator.fullName}</div>
-            <div className="text-xs text-text-muted">{p.moderator.emailAddress}</div>
-          </div>
-        ) : (
-          <span className="text-xs text-text-muted">Unassigned</span>
-        ),
+      render: (p) => {
+        if (p.moderator) {
+          return (
+            <div>
+              <div className="text-sm text-text-primary">{p.moderator.fullName}</div>
+              <div className="text-xs text-text-muted">{p.moderator.emailAddress}</div>
+            </div>
+          );
+        }
+        return <span className="text-xs text-text-muted">Unassigned</span>;
+      },
     },
     {
       key: "status",
@@ -213,18 +240,21 @@ export function AdminProvidersView() {
       key: "actions",
       header: "Actions",
       align: "actions",
-      render: (p) =>
-        p.status === "active" ? (
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={() =>
-              setStatusTarget({ provider: p, action: "deactivate" })
-            }
-          >
-            Deactivate
-          </Button>
-        ) : (
+      render: (p) => {
+        if (p.status === "active") {
+          return (
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() =>
+                setStatusTarget({ provider: p, action: "deactivate" })
+              }
+            >
+              Deactivate
+            </Button>
+          );
+        }
+        return (
           <Button
             variant="secondary"
             size="sm"
@@ -234,9 +264,54 @@ export function AdminProvidersView() {
           >
             Reactivate
           </Button>
-        ),
+        );
+      },
     },
   ];
+
+  let workspaceContent: ReactNode;
+  if (loading) {
+    workspaceContent = <SkeletonBlock className="role-skeleton-md" />;
+  } else if (error) {
+    workspaceContent = <ErrorPanel message={error} onRetry={handleRetry} />;
+  } else {
+    workspaceContent = (
+      <>
+        <DataTable
+          columns={columns}
+          rows={providers}
+          getRowKey={(p) => p.id}
+          ariaLabel={`Registered ${providerType}s table`}
+          emptyState={
+            <EmptyState
+              title={`No ${providerType}s registered`}
+              description={`Create a new ${providerType} profile to onboard a provider.`}
+            />
+          }
+        />
+        <Pagination
+          page={page}
+          totalItems={total}
+          onPageChange={(nextPage) => {
+            setLoading(true);
+            setPage(nextPage);
+          }}
+          ariaLabel="Providers pagination"
+        />
+      </>
+    );
+  }
+
+  let confirmTitle = `Reactivate ${statusTarget?.provider.name ?? "provider"}?`;
+  let confirmDescription =
+    "Reactivating restores this provider's listings in public search and allows new bookings again. The assigned moderator will be notified.";
+  let confirmLabel = "Reactivate provider";
+  if (statusTarget?.action === "deactivate") {
+    confirmTitle = `Deactivate ${statusTarget.provider.name}?`;
+    confirmDescription =
+      "Deactivating hides this provider's listings from public search and blocks new bookings. Existing Confirmed bookings remain valid, the assigned moderator is notified, and this action is logged.";
+    confirmLabel = "Deactivate provider";
+  }
 
   return (
     <AuthenticatedShell allowedRoles={["admin"]} mainLabel="Provider management">
@@ -291,35 +366,7 @@ export function AdminProvidersView() {
                 />
               </div>
 
-              {loading ? (
-                <SkeletonBlock className="role-skeleton-md" />
-              ) : error ? (
-                <ErrorPanel message={error} onRetry={handleRetry} />
-              ) : (
-                <>
-                  <DataTable
-                    columns={columns}
-                    rows={providers}
-                    getRowKey={(p) => p.id}
-                    ariaLabel={`Registered ${providerType}s table`}
-                    emptyState={
-                      <EmptyState
-                        title={`No ${providerType}s registered`}
-                        description={`Create a new ${providerType} profile to onboard a provider.`}
-                      />
-                    }
-                  />
-                  <Pagination
-                    page={page}
-                    totalItems={total}
-                    onPageChange={(nextPage) => {
-                      setLoading(true);
-                      setPage(nextPage);
-                    }}
-                    ariaLabel="Providers pagination"
-                  />
-                </>
-              )}
+              {workspaceContent}
             </div>
           </div>
 
@@ -350,24 +397,14 @@ export function AdminProvidersView() {
           <ConfirmActionDialog
             open={Boolean(statusTarget)}
             onOpenChange={(open) => {
-              if (!open) setStatusTarget(null);
+              if (!open) {
+                setStatusTarget(null);
+              }
             }}
             label="Provider Status"
-            title={
-              statusTarget?.action === "deactivate"
-                ? `Deactivate ${statusTarget.provider.name}?`
-                : `Reactivate ${statusTarget?.provider.name ?? "provider"}?`
-            }
-            description={
-              statusTarget?.action === "deactivate"
-                ? "Deactivating hides this provider's listings from public search and blocks new bookings. Existing Confirmed bookings remain valid, the assigned moderator is notified, and this action is logged."
-                : "Reactivating restores this provider's listings in public search and allows new bookings again. The assigned moderator will be notified."
-            }
-            confirmLabel={
-              statusTarget?.action === "deactivate"
-                ? "Deactivate provider"
-                : "Reactivate provider"
-            }
+            title={confirmTitle}
+            description={confirmDescription}
+            confirmLabel={confirmLabel}
             destructive={statusTarget?.action === "deactivate"}
             showReasonField
             onConfirm={handleConfirmProviderStatus}

@@ -19,13 +19,14 @@ import { ItineraryPageQueryDto } from './pagination-query.dto.js';
 import { TrimString, UpperCode } from './transforms.js';
 
 const normalizeCabinClass = (value: unknown): unknown => {
-  if (typeof value !== 'string') return value;
+  if (typeof value !== 'string') {
+    return value;
+  }
   const trimmed = value.trim();
   const match = Object.values(CabinType).find((c) => c.toLowerCase() === trimmed.toLowerCase());
   return match ?? trimmed;
 };
 
-// ITN-18: optional display currency; defaults to the user's preferred currency
 export class BudgetSummaryQueryDto {
   @ApiPropertyOptional({ example: 'EGP', description: "Defaults to your profile's preferred currency." })
   @IsOptional()
@@ -34,7 +35,6 @@ export class BudgetSummaryQueryDto {
   currency?: string;
 }
 
-// ITN-21: optional display currency on public itinerary view; defaults to USD
 export class PublicItineraryQueryDto {
   @ApiPropertyOptional({ example: 'EGP', description: 'Display currency (ISO 4217 code); defaults to USD.' })
   @IsOptional()
@@ -43,7 +43,6 @@ export class PublicItineraryQueryDto {
   currency?: string;
 }
 
-// ITN-21: keyword search over public itineraries with duration and place filters
 export class PublicSearchQueryDto extends ItineraryPageQueryDto {
   @ApiPropertyOptional({ description: 'Matches the title, a country name/code or a city name.', maxLength: SEARCH_MAX_LENGTH })
   @IsOptional()
@@ -80,7 +79,6 @@ export class PublicSearchQueryDto extends ItineraryPageQueryDto {
   maxDays?: number;
 }
 
-// ITN-25: hotels for one city group of the itinerary
 export class ItineraryHotelsQueryDto {
   @ApiProperty({ example: 0, minimum: 0, description: 'City group index from the itinerary details (cityGroups[].index).' })
   @Type(() => Number)
@@ -101,7 +99,6 @@ export class ItineraryHotelsQueryDto {
   rooms: number;
 }
 
-// ITN-26: flights from a chosen origin airport to the city of the first day
 export class ItineraryFlightsQueryDto {
   @ApiProperty({ example: 'CAI', description: 'Origin airport IATA code.' })
   @UpperCode()

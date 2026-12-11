@@ -1,8 +1,3 @@
-/**
- * Cached public hotel data for server components ('use cache', milestone-2).
- * Hotel profiles and the city list change rarely; availability is never
- * cached (fetched per request where it's used).
- */
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import {
@@ -19,7 +14,6 @@ const HOTEL_CACHE_TAGS = {
   hotel: (id: string) => `hotel-${id}`,
 };
 
-/** All cities with country names. Failures throw and are not cached. */
 export async function getCachedCities(): Promise<HotelCity[]> {
   "use cache";
   cacheLife("hours");
@@ -27,10 +21,6 @@ export async function getCachedCities(): Promise<HotelCity[]> {
   return listCities();
 }
 
-/**
- * Public hotel profile (HTL-02). Returns null for missing or deactivated
- * hotels (backend 404) so callers can notFound(); other errors throw.
- */
 export async function getCachedHotel(hotelId: string): Promise<HotelDetails | null> {
   "use cache";
   cacheLife("minutes");
@@ -45,9 +35,7 @@ export async function getCachedHotel(hotelId: string): Promise<HotelDetails | nu
   }
 }
 
-/** "Oia, Santorini, Greece"-style location line from address + cityId. */
 export async function getHotelLocation(hotel: HotelDetails) {
-  // Newer backends return the names directly (PR #52); older ones need the lookup.
   if (hotel.city !== undefined || hotel.country !== undefined) {
     return { city: hotel.city ?? null, country: hotel.country ?? null };
   }
@@ -56,20 +44,22 @@ export async function getHotelLocation(hotel: HotelDetails) {
   return { city: city?.name ?? null, country: city?.countryName ?? null };
 }
 
-/**
- * The signed-in user's reservation and its policies for checkout and
- * confirmation (PAY-02, HTL-17). Never cached. Either part is null when the
- * server couldn't load it (expired session, backend down): the client view
- * then loads it itself.
- */
 export async function loadReservationForPayment(bookingId: string) {
   const [booking, policies] = await Promise.all([
     getServerHotelBooking(bookingId).catch(() => null),
     getServerHotelBookingPolicies(bookingId).catch(() => null),
   ]);
+  let bookingData = null;
+  if (booking?.kind === "ok") {
+    bookingData = booking.data;
+  }
+  let policiesData = null;
+  if (policies?.kind === "ok") {
+    policiesData = policies.data;
+  }
   return {
     missing: booking?.kind === "not-found",
-    booking: booking?.kind === "ok" ? booking.data : null,
-    policies: policies?.kind === "ok" ? policies.data : null,
+    booking: bookingData,
+    policies: policiesData,
   };
 }

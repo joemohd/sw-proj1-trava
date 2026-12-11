@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type HTMLAttributes, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { supportsScrollTimeline } from "@/lib/css-features";
 import { ROUTES } from "@/lib/routes";
 import { Button, ButtonLink, LinkButton } from "./Button";
 import { Dialog } from "./Dialog";
@@ -39,35 +40,19 @@ interface NavbarUser {
 }
 
 export interface NavbarProps extends Omit<HTMLAttributes<HTMLElement>, "children"> {
-  /** Brand link destination (defaults to `/`). */
   brandHref?: string;
-  /** Accessible label for the brand link (defaults to `"Trava home"`). */
   brandLabel?: string;
-  /** Custom brand slot (defaults to Trava editorial `Wordmark` with mark). */
   brand?: ReactNode;
-  /** Top-level navigation links (text + route). Omit or pass `[]` for a minimal logo/actions bar. */
   links?: readonly NavLinkItem[];
-  /** Accessible label for the primary `<nav>` landmark. */
   navLabel?: string;
-  /** Signed-in user info; renders username link + Sign out action when provided. */
   user?: NavbarUser | null;
-  /** Whether auth state has finished loading (prevents guest/user flash when `false`). */
   authReady?: boolean;
-  /** Callback invoked when the user clicks Sign out. */
   onSignOut?: () => void;
-  /** Pending state for the Sign out button. */
   signingOut?: boolean;
-  /** Custom right-aligned actions (overrides default user/guest actions when provided). */
   actions?: ReactNode;
-  /** Whether to show guest Sign in / Create account links when `user` is null (defaults to `false`). */
   showGuestActions?: boolean;
 }
 
-/**
- * Shared frosted-glass application navbar with responsive mobile drawer.
- * Accepts arbitrary text/route items for different pages and roles, or can be
- * rendered with an empty `links` list for logo + user/actions only.
- */
 export function Navbar({
   brandHref = ROUTES.home,
   brandLabel = "Trava home",
@@ -87,6 +72,9 @@ export function Navbar({
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
+    if (supportsScrollTimeline()) {
+      return;
+    }
     const handleScroll = () => {
       setScrolled(window.scrollY > 24);
     };
@@ -101,15 +89,21 @@ export function Navbar({
   const showMobileDrawer = hasLinks;
 
   const renderUsername = (mobile = false) => {
-    if (!user) return null;
-    const usernameClass = mobile ? "app-navbar-drawer-username" : "app-navbar-username";
-    return user.profileHref ? (
-      <Link href={user.profileHref} className={usernameClass} onClick={() => setMenuOpen(false)}>
-        {user.username}
-      </Link>
-    ) : (
-      <span className={usernameClass}>{user.username}</span>
-    );
+    if (!user) {
+      return null;
+    }
+    let usernameClass = "app-navbar-username";
+    if (mobile) {
+      usernameClass = "app-navbar-drawer-username";
+    }
+    if (user.profileHref) {
+      return (
+        <Link href={user.profileHref} className={usernameClass} onClick={() => setMenuOpen(false)}>
+          {user.username}
+        </Link>
+      );
+    }
+    return <span className={usernameClass}>{user.username}</span>;
   };
 
   const renderDesktopAuth = () => {
@@ -126,6 +120,10 @@ export function Navbar({
     }
 
     if (user) {
+      let signOutLabel = "Sign out";
+      if (signingOut) {
+        signOutLabel = "Signing out…";
+      }
       return (
         <>
           {renderUsername()}
@@ -135,7 +133,7 @@ export function Navbar({
               disabled={signingOut}
               onClick={onSignOut}
             >
-              {signingOut ? "Signing out…" : "Sign out"}
+              {signOutLabel}
             </LinkButton>
           )}
         </>
@@ -158,6 +156,69 @@ export function Navbar({
     return null;
   };
 
+  let desktopActionsContent: ReactNode;
+  if (actions !== undefined) {
+    desktopActionsContent = actions;
+  } else {
+    desktopActionsContent = renderDesktopAuth();
+  }
+
+  let mobileDrawerFooter: ReactNode | undefined;
+  if (hasActions) {
+    let drawerActionsContent: ReactNode = null;
+    if (actions !== undefined) {
+      drawerActionsContent = actions;
+    } else if (user) {
+      let drawerSignOutStatus: "pending" | "idle" = "idle";
+      if (signingOut) {
+        drawerSignOutStatus = "pending";
+      }
+      drawerActionsContent = (
+        <>
+          {renderUsername(true)}
+          {onSignOut && (
+            <Button
+              variant="secondary"
+              fullWidth
+              status={drawerSignOutStatus}
+              onClick={() => {
+                setMenuOpen(false);
+                onSignOut();
+              }}
+              pendingLabel="Signing out…"
+            >
+              Sign out
+            </Button>
+          )}
+        </>
+      );
+    } else if (showGuestActions) {
+      drawerActionsContent = (
+        <>
+          <ButtonLink
+            href={ROUTES.register}
+            variant="primary"
+            fullWidth
+            onClick={() => setMenuOpen(false)}
+          >
+            Create account
+          </ButtonLink>
+          <ButtonLink
+            href={ROUTES.login}
+            variant="secondary"
+            fullWidth
+            onClick={() => setMenuOpen(false)}
+          >
+            Sign in
+          </ButtonLink>
+        </>
+      );
+    }
+    mobileDrawerFooter = (
+      <div className="app-navbar-drawer-actions">{drawerActionsContent}</div>
+    );
+  }
+
   return (
     <>
       <header
@@ -177,15 +238,21 @@ export function Navbar({
 
           {hasLinks && (
             <nav className="app-navbar-links" aria-label={navLabel}>
-              {links.map((item) => (
-                <Link
-                  key={`${item.href}-${item.label}`}
-                  href={item.href}
-                  aria-current={item.current ? "page" : undefined}
-                >
-                  {item.label}
-                </Link>
-              ))}
+              {links.map((item) => {
+                let ariaCurrent: "page" | undefined;
+                if (item.current) {
+                  ariaCurrent = "page";
+                }
+                return (
+                  <Link
+                    key={`${item.href}-${item.label}`}
+                    href={item.href}
+                    aria-current={ariaCurrent}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
             </nav>
           )}
 
@@ -196,7 +263,7 @@ export function Navbar({
                 !showMobileDrawer && "is-always-visible",
               )}
             >
-              {actions !== undefined ? actions : renderDesktopAuth()}
+              {desktopActionsContent}
             </div>
           )}
 
@@ -232,64 +299,25 @@ export function Navbar({
           }
           closeLabel="Close navigation menu"
           className="app-navbar-mobile-drawer"
-          footer={
-            hasActions ? (
-              <div className="app-navbar-drawer-actions">
-                {actions !== undefined ? (
-                  actions
-                ) : user ? (
-                  <>
-                    {renderUsername(true)}
-                    {onSignOut && (
-                      <Button
-                        variant="secondary"
-                        fullWidth
-                        status={signingOut ? "pending" : "idle"}
-                        onClick={() => {
-                          setMenuOpen(false);
-                          onSignOut();
-                        }}
-                        pendingLabel="Signing out…"
-                      >
-                        Sign out
-                      </Button>
-                    )}
-                  </>
-                ) : showGuestActions ? (
-                  <>
-                    <ButtonLink
-                      href={ROUTES.register}
-                      variant="primary"
-                      fullWidth
-                      onClick={() => setMenuOpen(false)}
-                    >
-                      Create account
-                    </ButtonLink>
-                    <ButtonLink
-                      href={ROUTES.login}
-                      variant="secondary"
-                      fullWidth
-                      onClick={() => setMenuOpen(false)}
-                    >
-                      Sign in
-                    </ButtonLink>
-                  </>
-                ) : null}
-              </div>
-            ) : undefined
-          }
+          footer={mobileDrawerFooter}
         >
           <nav className="app-navbar-mobile-nav" aria-label="Mobile navigation">
-            {links.map((item) => (
-              <Link
-                key={`${item.href}-${item.label}`}
-                href={item.href}
-                aria-current={item.current ? "page" : undefined}
-                onClick={() => setMenuOpen(false)}
-              >
-                {item.label}
-              </Link>
-            ))}
+            {links.map((item) => {
+              let ariaCurrent: "page" | undefined;
+              if (item.current) {
+                ariaCurrent = "page";
+              }
+              return (
+                <Link
+                  key={`${item.href}-${item.label}`}
+                  href={item.href}
+                  aria-current={ariaCurrent}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
           </nav>
         </Dialog>
       )}

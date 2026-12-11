@@ -4,24 +4,22 @@ import { useState } from "react";
 import { LinkButton, useToast } from "@/components/ui";
 
 export interface ShareLinkButtonProps {
-  /** Relative or absolute path to share (defaults to current window URL). */
   path?: string;
 }
 
-/**
- * Quiet copy-link action for the post-article utility dock.
- */
 export function ShareLinkButton({ path }: ShareLinkButtonProps) {
   const { toast } = useToast();
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
-    const url =
-      typeof window !== "undefined"
-        ? path
-          ? new URL(path, window.location.origin).toString()
-          : window.location.href
-        : "";
+    let url = "";
+    if (typeof window !== "undefined") {
+      if (path) {
+        url = new URL(path, window.location.origin).toString();
+      } else {
+        url = window.location.href;
+      }
+    }
 
     if (!url || !navigator.clipboard) {
       toast("Copy the link from your browser's address bar.");
@@ -38,9 +36,16 @@ export function ShareLinkButton({ path }: ShareLinkButtonProps) {
     }
   };
 
+  let buttonLabel: string;
+  if (copied) {
+    buttonLabel = "Copied";
+  } else {
+    buttonLabel = "Copy link";
+  }
+
   return (
     <LinkButton tone="quiet" onClick={() => void handleCopy()}>
-      {copied ? "Copied" : "Copy link"}
+      {buttonLabel}
     </LinkButton>
   );
 }

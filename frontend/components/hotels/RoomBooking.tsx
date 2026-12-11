@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   Button,
   ChoiceCard,
@@ -36,44 +36,65 @@ import {
 import { todayIsoUtc, validateStayDates, type StayErrors } from "@/lib/hotels/stay";
 import { loginWithNext, ROUTES } from "@/lib/routes";
 
+export interface StayDateRange {
+  checkIn: string;
+  checkOut: string;
+}
+
+export interface RequestedParty {
+  guests?: number;
+  rooms?: number;
+}
+
 export interface RoomBookingProps {
   hotelId: string;
   hotelName: string;
   checkInTime: string | null;
   checkOutTime: string | null;
-  /** Valid stay from the URL, or null when dates are missing/invalid. */
-  stay: { checkIn: string; checkOut: string } | null;
-  /** Raw URL dates (possibly invalid) to prefill the pickers. */
-  initialDates: { checkIn: string; checkOut: string };
+  stay: StayDateRange | null;
+  initialDates: StayDateRange;
   initialStayErrors: StayErrors;
-  /** Party size carried from search, shown as a hint only. */
-  requested: { guests?: number; rooms?: number };
+  requested: RequestedParty;
   availability: AvailableRoomsResponse | null;
   availabilityError: string | null;
 }
 
-type Banner =
-  | { kind: "verify"; message: string }
-  | { kind: "conflict"; message: string }
-  | { kind: "error"; message: string };
+type BannerKind = "verify" | "conflict" | "error";
 
-const CHILD_AGE_OPTIONS = Array.from({ length: MAX_CHILD_AGE + 1 }, (_, age) => ({
-  value: String(age),
-  label: age === 0 ? "Under 1" : `${age} ${age === 1 ? "year" : "years"}`,
-}));
+interface Banner {
+  kind: BannerKind;
+  message: string;
+}
 
-/** A child row whose age hasn't been chosen yet (fails validation until set). */
+function pluralize(count: number, singular: string, plural: string): string {
+  if (count === 1) {
+    return singular;
+  }
+  return plural;
+}
+
+const CHILD_AGE_OPTIONS = Array.from({ length: MAX_CHILD_AGE + 1 }, (_, age) => {
+  let label: string;
+  if (age === 0) {
+    label = "Under 1";
+  } else {
+    label = `${age} ${pluralize(age, "year", "years")}`;
+  }
+  return {
+    value: String(age),
+    label,
+  };
+});
+
 const UNSET_AGE = -1;
 
 function roomTitle(room: AvailableHotelRoomWithTotal) {
-  return room.type ? `${room.type} · Room ${room.number}` : `Room ${room.number}`;
+  if (room.type) {
+    return `${room.type} · Room ${room.number}`;
+  }
+  return `Room ${room.number}`;
 }
 
-/**
- * Stay dates, free rooms and multi-room selection with per-room guests
- * (HTL-15, HTL-16), a sticky summary, and the 10-minute hold via
- * POST /api/hotel-bookings (HTL-18). Guests go to login first (ACC-10).
- */
 export function RoomBooking({
   hotelId,
   hotelName,
@@ -103,7 +124,6 @@ export function RoomBooking({
 
   const rooms = availability?.rooms ?? [];
   const nights = availability?.nights ?? 0;
-  // After a refresh (e.g. a 409), rooms that are no longer free drop out.
   const selection: RoomSelection = Object.fromEntries(
     Object.entries(rawSelection).filter(([id]) => rooms.some((room) => room.id === id)),
   );
@@ -118,14 +138,19 @@ export function RoomBooking({
 
   const currentPath = () => {
     const query = searchParams.toString();
-    return `${pathname}${query ? `?${query}` : ""}`;
+    if (query) {
+      return `${pathname}?${query}`;
+    }
+    return pathname;
   };
 
   const handleDatesSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const nextErrors = validateStayDates(checkIn, checkOut, today);
     setDateErrors(nextErrors);
-    if (nextErrors.checkIn || nextErrors.checkOut) return;
+    if (nextErrors.checkIn || nextErrors.checkOut) {
+      return;
+    }
     router.replace(
       ROUTES.hotel(hotelId, {
         checkIn,
@@ -139,7 +164,12 @@ export function RoomBooking({
   };
 
   const updateRoom = (roomId: string, update: (guests: RoomGuests) => RoomGuests) => {
-    setRawSelection((prev) => (prev[roomId] ? { ...prev, [roomId]: update(prev[roomId]) } : prev));
+    setRawSelection((prev) => {
+      if (prev[roomId]) {
+        return { ...prev, [roomId]: update(prev[roomId]) };
+      }
+      return prev;
+    });
   };
 
   const toggleRoom = (roomId: string, checked: boolean) => {
@@ -158,11 +188,12 @@ export function RoomBooking({
   const handleReserve = async () => {
     setSubmitted(true);
     setBanner(null);
-    if (!stay || hasSelectionErrors(errors) || reserving) return;
+    if (!stay || hasSelectionErrors(errors) || reserving) {
+      return;
+    }
 
     setReserving(true);
     try {
-      // The cached session may not be loaded yet; confirm before redirecting.
       const user = cachedUser ?? (await getCurrentUser().catch(() => null));
       if (!user) {
         router.push(loginWithNext(currentPath()));
@@ -181,16 +212,14 @@ export function RoomBooking({
         }
         const message = error.messages.join(" ");
         if (error.status === 403) {
-          setBanner(
-            /verify/i.test(message)
-              ? { kind: "verify", message }
-              : { kind: "error", message: "Only traveller accounts can book rooms." },
-          );
+          if (/verify/i.test(message)) {
+            setBanner({ kind: "verify", message });
+          } else {
+            setBanner({ kind: "error", message: "Only traveller accounts can book rooms." });
+          }
           return;
         }
         if (error.status === 409 || error.status === 404) {
-          // The refreshed list drops rooms that are gone; the banner explains why,
-          // so don't also show "select a room" until the next attempt.
           setSubmitted(false);
           setBanner({
             kind: "conflict",
@@ -199,12 +228,14 @@ export function RoomBooking({
           router.refresh();
           return;
         }
+        let errorMessage = message;
+        if (error.status >= 500 || !message) {
+          errorMessage =
+            "We couldn't hold these rooms because of a problem on our side. Please try again.";
+        }
         setBanner({
           kind: "error",
-          message:
-            error.status >= 500 || !message
-              ? "We couldn't hold these rooms because of a problem on our side. Please try again."
-              : message,
+          message: errorMessage,
         });
         return;
       }
@@ -213,6 +244,158 @@ export function RoomBooking({
       setReserving(false);
     }
   };
+
+  let staySubmitLabel = "Check availability";
+  if (stay) {
+    staySubmitLabel = "Update dates";
+  }
+
+  let roomsContent: ReactNode;
+  if (!stay) {
+    roomsContent = (
+      <EmptyState
+        className="hotel-results-empty"
+        title="Choose your dates"
+        description="Pick check-in and check-out dates to see which rooms are free and what your stay costs."
+      />
+    );
+  } else if (availabilityError) {
+    roomsContent = (
+      <div className="hotel-error-panel" role="alert">
+        <p className="hotel-error-title">We couldn&apos;t load rooms</p>
+        <p className="hotel-error-copy">{availabilityError}</p>
+        <Button type="button" variant="secondary" size="sm" onClick={() => router.refresh()}>
+          Try again
+        </Button>
+      </div>
+    );
+  } else if (rooms.length === 0) {
+    roomsContent = (
+      <EmptyState
+        className="hotel-results-empty"
+        title="No rooms free for these dates"
+        description="Try other dates, or search for another hotel nearby."
+        action={
+          <Link href={ROUTES.hotels} className="hotel-text-link">
+            Back to search
+          </Link>
+        }
+      />
+    );
+  } else {
+    let requestedGuestsText = "";
+    if (requested.guests) {
+      requestedGuestsText = ` · you searched for ${requested.guests} ${pluralize(requested.guests, "guest", "guests")}`;
+    }
+
+    let requestedRoomsText = "";
+    if (requested.rooms && requested.rooms > 1) {
+      requestedRoomsText = ` in ${requested.rooms} rooms`;
+    }
+
+    roomsContent = (
+      <>
+        <p className="hotel-rooms-meta">
+          {formatShortDateUtc(stay.checkIn)} – {formatShortDateUtc(stay.checkOut)} · {nights}{" "}
+          {pluralize(nights, "night", "nights")}
+          {requestedGuestsText}
+          {requestedRoomsText}
+        </p>
+        <ul className="hotel-room-list" aria-label="Free rooms">
+          {rooms.map((room) => {
+            const guests = selection[room.id];
+            let roomError: string | undefined;
+            if (showErrors) {
+              roomError = errors.rooms[room.id];
+            }
+            let roomClassName = "hotel-room";
+            if (guests) {
+              roomClassName = "hotel-room is-selected";
+            }
+            return (
+              <li key={room.id} className={roomClassName}>
+                <ChoiceCard
+                  type="checkbox"
+                  containerClassName="hotel-room-choice"
+                  checked={Boolean(guests)}
+                  onChange={(event) => toggleRoom(room.id, event.target.checked)}
+                  title={roomTitle(room)}
+                  description={
+                    <>
+                      <span className="hotel-room-facts">
+                        {room.bedCount} {pluralize(room.bedCount, "bed", "beds")} · sleeps {room.maxOccupancy}
+                      </span>
+                      <span className="hotel-room-price">
+                        <span className="hotel-price-amount">{formatCents(room.pricePerNight)}</span>
+                        <span className="hotel-price-unit"> / night · </span>
+                        {formatCents(room.totalStayPrice)} for {nights}{" "}
+                        {pluralize(nights, "night", "nights")}
+                      </span>
+                    </>
+                  }
+                />
+                {guests && (
+                  <RoomGuestsEditor
+                    roomId={room.id}
+                    maxOccupancy={room.maxOccupancy}
+                    guests={guests}
+                    error={roomError}
+                    onChange={(update) => updateRoom(room.id, update)}
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </>
+    );
+  }
+
+  let selectedRoomsContent: ReactNode;
+  if (selectedRooms.length === 0) {
+    selectedRoomsContent = (
+      <p className="hotel-summary-empty">Select one or more rooms to see your total.</p>
+    );
+  } else {
+    selectedRoomsContent = (
+      <ul className="hotel-summary-rooms">
+        {selectedRooms.map((room) => {
+          const guests = selection[room.id];
+          let childrenSummary = "";
+          if (guests.childAges.length > 0) {
+            childrenSummary = `, ${guests.childAges.length} ${pluralize(guests.childAges.length, "child", "children")}`;
+          }
+          return (
+            <li key={room.id}>
+              <span>
+                Room {room.number}
+                <span className="hotel-summary-guests">
+                  {" "}
+                  · {guests.adults} {pluralize(guests.adults, "adult", "adults")}
+                  {childrenSummary}
+                </span>
+              </span>
+              <span className="hotel-summary-amount">{formatCents(room.totalStayPrice)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
+  let guestsSummary = "—";
+  if (selectedRooms.length > 0) {
+    let childrenTotalText = "";
+    if (totals.children > 0) {
+      childrenTotalText = `, ${totals.children} ${pluralize(totals.children, "child", "children")}`;
+    }
+    guestsSummary = `${totals.adults} ${pluralize(totals.adults, "adult", "adults")}${childrenTotalText}`;
+  }
+
+  let reserveStatus: "pending" | "idle" = "idle";
+  if (reserving) {
+    reserveStatus = "pending";
+  }
 
   return (
     <section className="hotel-booking" id="rooms" aria-labelledby="hotel-rooms-heading">
@@ -232,7 +415,9 @@ export function RoomBooking({
             onChange={(value) => {
               setCheckIn(value);
               setDateErrors((prev) => ({ ...prev, checkIn: undefined }));
-              if (checkOut && value && checkOut <= value) setCheckOut("");
+              if (checkOut && value && checkOut <= value) {
+                setCheckOut("");
+              }
             }}
             error={dateErrors.checkIn}
           />
@@ -251,114 +436,17 @@ export function RoomBooking({
             align="end"
           />
           <Button type="submit" variant="secondary" className="hotel-stay-submit">
-            {stay ? "Update dates" : "Check availability"}
+            {staySubmitLabel}
           </Button>
         </form>
 
-        {!stay ? (
-          <EmptyState
-            className="hotel-results-empty"
-            title="Choose your dates"
-            description="Pick check-in and check-out dates to see which rooms are free and what your stay costs."
-          />
-        ) : availabilityError ? (
-          <div className="hotel-error-panel" role="alert">
-            <p className="hotel-error-title">We couldn&apos;t load rooms</p>
-            <p className="hotel-error-copy">{availabilityError}</p>
-            <Button type="button" variant="secondary" size="sm" onClick={() => router.refresh()}>
-              Try again
-            </Button>
-          </div>
-        ) : rooms.length === 0 ? (
-          <EmptyState
-            className="hotel-results-empty"
-            title="No rooms free for these dates"
-            description="Try other dates, or search for another hotel nearby."
-            action={
-              <Link href={ROUTES.hotels} className="hotel-text-link">
-                Back to search
-              </Link>
-            }
-          />
-        ) : (
-          <>
-            <p className="hotel-rooms-meta">
-              {formatShortDateUtc(stay.checkIn)} – {formatShortDateUtc(stay.checkOut)} · {nights}{" "}
-              {nights === 1 ? "night" : "nights"}
-              {requested.guests
-                ? ` · you searched for ${requested.guests} ${requested.guests === 1 ? "guest" : "guests"}`
-                : ""}
-              {requested.rooms && requested.rooms > 1 ? ` in ${requested.rooms} rooms` : ""}
-            </p>
-            <ul className="hotel-room-list" aria-label="Free rooms">
-              {rooms.map((room) => {
-                const guests = selection[room.id];
-                const roomError = showErrors ? errors.rooms[room.id] : undefined;
-                return (
-                  <li key={room.id} className={guests ? "hotel-room is-selected" : "hotel-room"}>
-                    <ChoiceCard
-                      type="checkbox"
-                      containerClassName="hotel-room-choice"
-                      checked={Boolean(guests)}
-                      onChange={(event) => toggleRoom(room.id, event.target.checked)}
-                      title={roomTitle(room)}
-                      description={
-                        <>
-                          <span className="hotel-room-facts">
-                            {room.bedCount} {room.bedCount === 1 ? "bed" : "beds"} · sleeps {room.maxOccupancy}
-                          </span>
-                          <span className="hotel-room-price">
-                            <span className="hotel-price-amount">{formatCents(room.pricePerNight)}</span>
-                            <span className="hotel-price-unit"> / night · </span>
-                            {formatCents(room.totalStayPrice)} for {nights}{" "}
-                            {nights === 1 ? "night" : "nights"}
-                          </span>
-                        </>
-                      }
-                    />
-                    {guests && (
-                      <RoomGuestsEditor
-                        roomId={room.id}
-                        maxOccupancy={room.maxOccupancy}
-                        guests={guests}
-                        error={roomError}
-                        onChange={(update) => updateRoom(room.id, update)}
-                      />
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </>
-        )}
+        {roomsContent}
       </div>
 
       {stay && rooms.length > 0 && (
         <aside className="hotel-summary" aria-label="Reservation summary">
           <h2 className="hotel-section-label">Your reservation</h2>
-          {selectedRooms.length === 0 ? (
-            <p className="hotel-summary-empty">Select one or more rooms to see your total.</p>
-          ) : (
-            <ul className="hotel-summary-rooms">
-              {selectedRooms.map((room) => {
-                const guests = selection[room.id];
-                return (
-                  <li key={room.id}>
-                    <span>
-                      Room {room.number}
-                      <span className="hotel-summary-guests">
-                        {" "}
-                        · {guests.adults} {guests.adults === 1 ? "adult" : "adults"}
-                        {guests.childAges.length > 0 &&
-                          `, ${guests.childAges.length} ${guests.childAges.length === 1 ? "child" : "children"}`}
-                      </span>
-                    </span>
-                    <span className="hotel-summary-amount">{formatCents(room.totalStayPrice)}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          {selectedRoomsContent}
           <dl className="hotel-summary-facts">
             <div>
               <dt>Dates</dt>
@@ -378,13 +466,7 @@ export function RoomBooking({
             </div>
             <div>
               <dt>Guests</dt>
-              <dd>
-                {selectedRooms.length === 0
-                  ? "—"
-                  : `${totals.adults} ${totals.adults === 1 ? "adult" : "adults"}${
-                      totals.children > 0 ? `, ${totals.children} ${totals.children === 1 ? "child" : "children"}` : ""
-                    }`}
-              </dd>
+              <dd>{guestsSummary}</dd>
             </div>
           </dl>
           <p className="hotel-summary-total" aria-live="polite">
@@ -403,7 +485,7 @@ export function RoomBooking({
             variant="primary"
             className="hotel-reserve-button"
             onClick={handleReserve}
-            status={reserving ? "pending" : "idle"}
+            status={reserveStatus}
             pendingLabel="Holding rooms…"
           >
             Reserve &amp; proceed to payment
@@ -417,7 +499,11 @@ export function RoomBooking({
   );
 }
 
-function BookingBanner({ banner }: { banner: Banner }) {
+interface BookingBannerProps {
+  banner: Banner;
+}
+
+function BookingBanner({ banner }: BookingBannerProps) {
   return (
     <div className={`hotel-banner hotel-banner-${banner.kind}`} role="alert">
       <p className="hotel-banner-copy">{banner.message}</p>
@@ -436,7 +522,6 @@ interface RoomGuestsEditorProps {
   onChange: (update: (guests: RoomGuests) => RoomGuests) => void;
 }
 
-/** Adults and children (with individual ages 0–17) for one room (HTL-16). */
 function RoomGuestsEditor({ roomId, maxOccupancy, guests, error, onChange }: RoomGuestsEditorProps) {
   const [adultsText, setAdultsText] = useState(String(guests.adults));
   const errorId = `room-${roomId}-error`;
@@ -445,22 +530,31 @@ function RoomGuestsEditor({ roomId, maxOccupancy, guests, error, onChange }: Roo
   const childCount = guests.childAges.length;
   const prevChildCount = useRef(childCount);
 
-  // GEN-16: adding can disable "Add a child" and removing deletes the focused
-  // row, so move focus on: to the new child's age, or back to "Add a child".
   useEffect(() => {
     const previous = prevChildCount.current;
     prevChildCount.current = childCount;
-    if (childCount === previous) return;
-    const target =
-      childCount > previous ? ".hotel-child-row:last-child select" : "button[data-add-child]";
+    if (childCount === previous) {
+      return;
+    }
+    let target = "button[data-add-child]";
+    if (childCount > previous) {
+      target = ".hotel-child-row:last-child select";
+    }
     childrenRef.current?.querySelector<HTMLElement>(target)?.focus();
   }, [childCount]);
+
+  let errorDescribedBy: string | undefined;
+  let ariaInvalid: boolean | undefined;
+  if (error) {
+    errorDescribedBy = errorId;
+    ariaInvalid = true;
+  }
 
   return (
     <fieldset
       className="hotel-room-guests"
-      aria-describedby={error ? errorId : undefined}
-      aria-invalid={error ? true : undefined}
+      aria-describedby={errorDescribedBy}
+      aria-invalid={ariaInvalid}
     >
       <legend className="sr-only">Guests in this room</legend>
       <Input
@@ -473,7 +567,10 @@ function RoomGuestsEditor({ roomId, maxOccupancy, guests, error, onChange }: Roo
         onChange={(event) => {
           const text = event.target.value;
           setAdultsText(text);
-          const parsed = /^\d+$/.test(text.trim()) ? Number(text) : Number.NaN;
+          let parsed = Number.NaN;
+          if (/^\d+$/.test(text.trim())) {
+            parsed = Number(text);
+          }
           onChange((prev) => ({ ...prev, adults: parsed }));
         }}
         disableNativeValidation
@@ -484,35 +581,46 @@ function RoomGuestsEditor({ roomId, maxOccupancy, guests, error, onChange }: Roo
         <span className="field-label">Children</span>
         {guests.childAges.length === 0 && <p className="hotel-filters-note">No children in this room.</p>}
         <ul className="hotel-child-list">
-          {guests.childAges.map((age, index) => (
-            <li key={index} className="hotel-child-row">
-              <Select
-                label={`Child ${index + 1} age`}
-                options={CHILD_AGE_OPTIONS}
-                placeholder="Choose age"
-                value={age < 0 ? "" : String(age)}
-                invalid={Boolean(error) && age < 0}
-                onChange={(event) => {
-                  const nextAge = Number(event.target.value);
-                  onChange((prev) => ({
-                    ...prev,
-                    childAges: prev.childAges.map((value, i) => (i === index ? nextAge : value)),
-                  }));
-                }}
-              />
-              <LinkButton
-                onClick={() =>
-                  onChange((prev) => ({
-                    ...prev,
-                    childAges: prev.childAges.filter((_, i) => i !== index),
-                  }))
-                }
-                aria-label={`Remove child ${index + 1}`}
-              >
-                Remove
-              </LinkButton>
-            </li>
-          ))}
+          {guests.childAges.map((age, index) => {
+            let selectValue = String(age);
+            if (age < 0) {
+              selectValue = "";
+            }
+            return (
+              <li key={index} className="hotel-child-row">
+                <Select
+                  label={`Child ${index + 1} age`}
+                  options={CHILD_AGE_OPTIONS}
+                  placeholder="Choose age"
+                  value={selectValue}
+                  invalid={Boolean(error) && age < 0}
+                  onChange={(event) => {
+                    const nextAge = Number(event.target.value);
+                    onChange((prev) => ({
+                      ...prev,
+                      childAges: prev.childAges.map((value, i) => {
+                        if (i === index) {
+                          return nextAge;
+                        }
+                        return value;
+                      }),
+                    }));
+                  }}
+                />
+                <LinkButton
+                  onClick={() =>
+                    onChange((prev) => ({
+                      ...prev,
+                      childAges: prev.childAges.filter((_, i) => i !== index),
+                    }))
+                  }
+                  aria-label={`Remove child ${index + 1}`}
+                >
+                  Remove
+                </LinkButton>
+              </li>
+            );
+          })}
         </ul>
         <Button
           type="button"

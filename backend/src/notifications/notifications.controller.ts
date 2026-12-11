@@ -20,7 +20,6 @@ import {
 } from './dto/notifications.dto.js';
 import { NotificationsService } from './notifications.service.js';
 
-// GEN-01, GEN-01-B: in-app notifications (unread count, list, mark as read) paired with SMTP email delivery.
 @ApiTags('Notifications')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ description: 'Not logged in' })
@@ -28,7 +27,6 @@ import { NotificationsService } from './notifications.service.js';
 export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}
 
-  // GET /api/notifications (GEN-01, GEN-05)
   @Get()
   @ApiOperation({
     summary: 'List your in-app notifications, 10 per page (GEN-01, GEN-01-B)',
@@ -44,7 +42,6 @@ export class NotificationsController {
     return this.notificationsService.listForUser(userId, query);
   }
 
-  // GET /api/notifications/unread-count (GEN-01)
   @Get('unread-count')
   @ApiOperation({
     summary: 'Get your unread in-app notification count (GEN-01)',
@@ -54,7 +51,6 @@ export class NotificationsController {
     return this.notificationsService.getUnreadCount(userId);
   }
 
-  // PATCH /api/notifications/read-all (GEN-01)
   @Patch('read-all')
   @ApiOperation({
     summary: 'Mark all of your unread notifications as read (GEN-01)',
@@ -64,7 +60,6 @@ export class NotificationsController {
     return this.notificationsService.markAllAsRead(userId);
   }
 
-  // PATCH /api/notifications/:id/read (GEN-01)
   @Patch(':id/read')
   @ApiOperation({
     summary: 'Mark a notification as read (GEN-01)',

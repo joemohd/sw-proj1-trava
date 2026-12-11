@@ -9,17 +9,12 @@ export interface CitySelectProps {
   label: string;
   value: string;
   onChange: (cityId: string) => void;
-  /** ISO-2 codes of the itinerary; their cities are listed first. */
   preferredCountries: string[];
   error?: string;
   hint?: string;
   disabled?: boolean;
 }
 
-/**
- * ITN-05, ITN-16: a city from the shared city list (GEN-12), grouped by
- * country, with the itinerary's own countries first.
- */
 export function CitySelect({
   label,
   value,
@@ -50,13 +45,15 @@ export function CitySelect({
         preferred: preferredNames.has(countryName),
         cities: list.sort((a, b) => a.name.localeCompare(b.name)),
       }))
-      .sort((a, b) =>
-        a.preferred === b.preferred
-          ? a.countryName.localeCompare(b.countryName)
-          : a.preferred
-            ? -1
-            : 1,
-      );
+      .sort((a, b) => {
+        if (a.preferred === b.preferred) {
+          return a.countryName.localeCompare(b.countryName);
+        }
+        if (a.preferred) {
+          return -1;
+        }
+        return 1;
+      });
   }, [cities.data, countries.data, preferredCountries]);
 
   if (cities.error) {
@@ -70,12 +67,17 @@ export function CitySelect({
     );
   }
 
+  let placeholder = "Choose a city";
+  if (cities.loading) {
+    placeholder = "Loading cities…";
+  }
+
   return (
     <Select
       label={label}
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      placeholder={cities.loading ? "Loading cities…" : "Choose a city"}
+      placeholder={placeholder}
       hint={hint}
       error={error}
       disabled={disabled || cities.loading}

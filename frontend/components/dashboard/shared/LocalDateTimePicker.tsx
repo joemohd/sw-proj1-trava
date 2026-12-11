@@ -15,7 +15,6 @@ export interface LocalDateTimePickerProps {
   label: string;
   hint?: string;
   error?: string;
-  /** Local ISO value `YYYY-MM-DDTHH:mm` (or empty string). */
   value: string;
   onChange: (value: string) => void;
   minDate?: string;
@@ -23,10 +22,6 @@ export interface LocalDateTimePickerProps {
   fieldClassName?: string;
 }
 
-/**
- * Trava-branded local date + 24-hour time picker combining Trava's `DatePicker`
- * and `DropdownSelect` (replacing native OS `datetime-local` popups).
- */
 export function LocalDateTimePicker({
   label,
   hint,
@@ -41,10 +36,10 @@ export function LocalDateTimePicker({
   const [datePart = "", rawTime = ""] = value.split("T");
   const timePart = rawTime.slice(0, 5);
 
-  const timeOptions =
-    timePart && !TIME_OPTIONS.some((t) => t.value === timePart)
-      ? [{ value: timePart, label: timePart }, ...TIME_OPTIONS]
-      : TIME_OPTIONS;
+  let timeOptions = TIME_OPTIONS;
+  if (timePart && !TIME_OPTIONS.some((t) => t.value === timePart)) {
+    timeOptions = [{ value: timePart, label: timePart }, ...TIME_OPTIONS];
+  }
 
   const handleDateChange = (nextDate: string) => {
     if (!nextDate) {
@@ -55,7 +50,9 @@ export function LocalDateTimePicker({
   };
 
   const handleTimeChange = (nextTime: string) => {
-    if (!datePart) return;
+    if (!datePart) {
+      return;
+    }
     onChange(`${datePart}T${nextTime}`);
   };
 

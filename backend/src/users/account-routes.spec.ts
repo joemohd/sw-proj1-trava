@@ -122,7 +122,12 @@ describe('Account API routes', () => {
   });
 
   it.each(['patch', 'delete'] as const)('rejects a supplied identity in %s /users/me', async (method) => {
-    const body = method === 'patch' ? { fullName: 'Updated' } : { confirm: true };
+    let body: Record<string, unknown>;
+    if (method === 'patch') {
+      body = { fullName: 'Updated' };
+    } else {
+      body = { confirm: true };
+    }
     await request(app.getHttpServer())[method]('/api/users/me').set('Cookie', await cookieFor(userId))
       .send({ ...body, userId: otherUserId.toString() }).expect(400);
     expect(usersService.updateMe).not.toHaveBeenCalled();

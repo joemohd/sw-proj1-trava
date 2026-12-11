@@ -57,8 +57,6 @@ import { ItineraryPdfService } from './itinerary-pdf.service.js';
 import { TravelerOnly } from './itinerary.decorators.js';
 import { PublicItinerariesService } from './public-itineraries.service.js';
 
-// Static paths ("public/...") are declared before ":id", and "days/reorder" before "days/:dayId",
-// so they are not read as ids.
 @ApiTags('Itineraries')
 @Controller('itineraries')
 export class ItinerariesController {
@@ -70,9 +68,6 @@ export class ItinerariesController {
     private readonly pdfService: ItineraryPdfService,
   ) { }
 
-  // ---- public (guests allowed) ----
-
-  // GET /api/itineraries/currencies (ITN-14, ITN-16, ITN-18)
   @Public()
   @Get('currencies')
   @ApiOperation({
@@ -84,7 +79,6 @@ export class ItinerariesController {
     return this.publicService.currencies();
   }
 
-  // GET /api/itineraries/public/search (ITN-20, ITN-21)
   @Public()
   @Get('public/search')
   @ApiOperation({
@@ -98,7 +92,6 @@ export class ItinerariesController {
     return this.publicService.search(query);
   }
 
-  // GET /api/itineraries/public/:id (ITN-21)
   @Public()
   @Get('public/:id')
   @ApiOperation({
@@ -116,9 +109,6 @@ export class ItinerariesController {
     return this.publicService.view(itineraryId, await this.budgetSummaryService.resolveCurrency(query.currency));
   }
 
-  // ---- owner routes ----
-
-  // POST /api/itineraries (ITN-01)
   @Post()
   @TravelerOnly()
   @ApiOperation({ summary: 'Create an itinerary: title, countries, start date. Private by default (ITN-01)' })
@@ -128,7 +118,6 @@ export class ItinerariesController {
     return this.itinerariesService.create(userId, dto);
   }
 
-  // GET /api/itineraries (ITN-03)
   @Get()
   @TravelerOnly()
   @ApiOperation({ summary: 'List my itineraries, most recently updated first, 10 per page (ITN-03)' })
@@ -137,7 +126,6 @@ export class ItinerariesController {
     return this.itinerariesService.listMine(userId, query.page);
   }
 
-  // GET /api/itineraries/:id (ITN-03)
   @Get(':id')
   @TravelerOnly()
   @ApiOperation({ summary: 'Open one of my itineraries with days, activities, budgets, transport and city groups (ITN-03, ITN-09)' })
@@ -148,7 +136,6 @@ export class ItinerariesController {
     return this.itinerariesService.getMine(userId, itineraryId);
   }
 
-  // PATCH /api/itineraries/:id (ITN-01, ITN-20)
   @Patch(':id')
   @TravelerOnly()
   @ApiOperation({
@@ -167,7 +154,6 @@ export class ItinerariesController {
     return this.itinerariesService.update(userId, itineraryId, dto);
   }
 
-  // DELETE /api/itineraries/:id (ITN-01)
   @Delete(':id')
   @TravelerOnly()
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -182,7 +168,6 @@ export class ItinerariesController {
     return this.itinerariesService.remove(userId, itineraryId);
   }
 
-  // POST /api/itineraries/:id/clone (ITN-21)
   @Post(':id/clone')
   @TravelerOnly()
   @ApiOperation({
@@ -195,9 +180,6 @@ export class ItinerariesController {
     return this.publicService.clone(itineraryId, userId);
   }
 
-  // ---- days ----
-
-  // POST /api/itineraries/:id/days (ITN-05)
   @Post(':id/days')
   @TravelerOnly()
   @ApiOperation({ summary: 'Add a day at the end, with a city and notes. At most 60 days (ITN-05, ITN-09)' })
@@ -213,7 +195,6 @@ export class ItinerariesController {
     return this.itinerariesService.addDay(userId, itineraryId, dto);
   }
 
-  // PATCH /api/itineraries/:id/days/reorder (ITN-08)
   @Patch(':id/days/reorder')
   @TravelerOnly()
   @ApiOperation({ summary: 'Move a day to a new position; numbers, dates and city groups are recalculated (ITN-08)' })
@@ -229,7 +210,6 @@ export class ItinerariesController {
     return this.itinerariesService.reorderDays(userId, itineraryId, dto);
   }
 
-  // PATCH /api/itineraries/:id/days/:dayId (ITN-05)
   @Patch(':id/days/:dayId')
   @TravelerOnly()
   @ApiOperation({ summary: "Edit a day's city or notes (ITN-05)" })
@@ -246,7 +226,6 @@ export class ItinerariesController {
     return this.itinerariesService.updateDay(userId, itineraryId, dayId, dto);
   }
 
-  // DELETE /api/itineraries/:id/days/:dayId (ITN-07)
   @Delete(':id/days/:dayId')
   @TravelerOnly()
   @ApiOperation({
@@ -265,7 +244,6 @@ export class ItinerariesController {
     return this.itinerariesService.deleteDay(userId, itineraryId, dayId);
   }
 
-  // POST /api/itineraries/:id/days/:dayId/activities (ITN-10)
   @Post(':id/days/:dayId/activities')
   @TravelerOnly()
   @ApiOperation({ summary: 'Add an activity to a day: name, description, optional time and cost (ITN-10)' })
@@ -283,7 +261,6 @@ export class ItinerariesController {
     return this.itinerariesService.addActivity(userId, itineraryId, dayId, dto);
   }
 
-  // POST /api/itineraries/:id/days/:dayId/budgets (ITN-14)
   @Post(':id/days/:dayId/budgets')
   @TravelerOnly()
   @ApiOperation({ summary: 'Add a non-negative budget entry (food, accommodation, in-city transport, activities) to a day (ITN-14)' })
@@ -301,7 +278,6 @@ export class ItinerariesController {
     return this.itinerariesService.addBudget(userId, itineraryId, dayId, dto);
   }
 
-  // POST /api/itineraries/:id/transport-costs (ITN-16)
   @Post(':id/transport-costs')
   @TravelerOnly()
   @ApiOperation({ summary: 'Add an intercity transport cost: mode, from/to city, amount, currency, day (ITN-16)' })
@@ -317,7 +293,6 @@ export class ItinerariesController {
     return this.itinerariesService.addTransportCost(userId, itineraryId, dto);
   }
 
-  // POST /api/itineraries/:id/bookings (ITN-27)
   @Post(':id/bookings')
   @TravelerOnly()
   @ApiOperation({
@@ -338,7 +313,6 @@ export class ItinerariesController {
     return this.itinerariesService.linkBooking(userId, itineraryId, dto);
   }
 
-  // DELETE /api/itineraries/:id/bookings/:bookingId (ITN-27)
   @Delete(':id/bookings/:bookingId')
   @TravelerOnly()
   @ApiOperation({ summary: 'Unlink a booking from the itinerary; the booking itself is not changed (ITN-27)' })
@@ -354,7 +328,6 @@ export class ItinerariesController {
     return this.itinerariesService.unlinkBooking(userId, itineraryId, bookingId);
   }
 
-  // GET /api/itineraries/:id/budget-summary (ITN-14, ITN-18)
   @Get(':id/budget-summary')
   @TravelerOnly()
   @ApiOperation({
@@ -377,7 +350,6 @@ export class ItinerariesController {
     return this.budgetSummaryService.summarize(itinerary, currency);
   }
 
-  // GET /api/itineraries/:id/pdf (ITN-28)
   @Get(':id/pdf')
   @TravelerOnly()
   @ApiProduces('application/pdf')
@@ -393,7 +365,6 @@ export class ItinerariesController {
     return this.pdfService.export(userId, itineraryId);
   }
 
-  // GET /api/itineraries/:id/hotels (ITN-25)
   @Get(':id/hotels')
   @TravelerOnly()
   @ApiOperation({
@@ -412,7 +383,6 @@ export class ItinerariesController {
     return this.searchService.hotels(userId, itineraryId, query);
   }
 
-  // GET /api/itineraries/:id/flights (ITN-26)
   @Get(':id/flights')
   @TravelerOnly()
   @ApiOperation({

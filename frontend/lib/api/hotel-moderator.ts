@@ -89,18 +89,25 @@ export interface HotelAvailabilityResponse {
   rooms: RoomAvailabilityStatusItem[];
 }
 
+export interface ModeratorHotelReservationGuest {
+  _id?: string;
+  name?: string;
+  fullName?: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  emailAddress?: string;
+}
+
+export interface ModeratorHotelReservationRoom {
+  roomId: string;
+  guests: number;
+}
+
 export interface ModeratorHotelReservation {
   id: string;
-  guest: {
-    _id?: string;
-    name?: string;
-    fullName?: string;
-    firstName?: string;
-    lastName?: string;
-    email?: string;
-    emailAddress?: string;
-  } | null;
-  rooms: { roomId: string; guests: number }[];
+  guest: ModeratorHotelReservationGuest | null;
+  rooms: ModeratorHotelReservationRoom[];
   checkIn: string;
   checkOut: string;
   nights: number;
@@ -133,7 +140,6 @@ export interface UpdateHotelPoliciesPayload {
   cancellationTiers: HotelCancellationTier[];
 }
 
-// HTL-01, ACC-11
 export function getMyHotel(
   options?: Pick<ApiFetchOptions, "signal">,
 ): Promise<MyHotelProfile> {
@@ -142,18 +148,20 @@ export function getMyHotel(
   });
 }
 
-// HTL-01
 export function listReferenceCities(
   countryId?: string,
   options?: Pick<ApiFetchOptions, "signal">,
 ): Promise<CityOption[]> {
+  let params: ApiFetchOptions["params"];
+  if (countryId) {
+    params = { countryId };
+  }
   return apiFetch<CityOption[]>("/hotels/cities", {
-    params: countryId ? { countryId } : undefined,
+    params,
     signal: options?.signal,
   });
 }
 
-// HTL-01
 export function updateHotelProfile(
   hotelId: string,
   payload: UpdateHotelProfilePayload,
@@ -164,7 +172,6 @@ export function updateHotelProfile(
   });
 }
 
-// HTL-03..HTL-06, GEN-05
 export function listHotelRooms(
   hotelId: string,
   page = 1,
@@ -176,7 +183,6 @@ export function listHotelRooms(
   });
 }
 
-// HTL-03
 export function createHotelRoom(
   hotelId: string,
   payload: CreateRoomPayload,
@@ -187,7 +193,6 @@ export function createHotelRoom(
   });
 }
 
-// HTL-05, HTL-06
 export function updateHotelRoom(
   hotelId: string,
   roomId: string,
@@ -199,17 +204,36 @@ export function updateHotelRoom(
   });
 }
 
-// HTL-06
+export interface DeleteHotelRoomResponse {
+  message: string;
+}
+
+export interface UpdateRoomBlockedDatesPayload extends DateRange {
+  action: "block" | "unblock";
+}
+
+export interface ListHotelReservationsParams {
+  page?: number;
+  limit?: number;
+  status?: string;
+}
+
+export interface UpdateHotelPoliciesResponse {
+  hotelId: string;
+  checkInTime: string | null;
+  checkOutTime: string | null;
+  cancellationTiers: HotelCancellationTier[];
+}
+
 export function deleteHotelRoom(
   hotelId: string,
   roomId: string,
-): Promise<{ message: string }> {
-  return apiFetch<{ message: string }>(`/hotels/${hotelId}/rooms/${roomId}`, {
+): Promise<DeleteHotelRoomResponse> {
+  return apiFetch<DeleteHotelRoomResponse>(`/hotels/${hotelId}/rooms/${roomId}`, {
     method: "DELETE",
   });
 }
 
-// HTL-04
 export function addRoomAvailability(
   hotelId: string,
   roomId: string,
@@ -224,11 +248,10 @@ export function addRoomAvailability(
   );
 }
 
-// HTL-05, HTL-06
 export function updateRoomBlockedDates(
   hotelId: string,
   roomId: string,
-  payload: DateRange & { action: "block" | "unblock" },
+  payload: UpdateRoomBlockedDatesPayload,
 ): Promise<HotelRoomItem> {
   return apiFetch<HotelRoomItem>(
     `/hotels/${hotelId}/rooms/${roomId}/availability`,
@@ -239,7 +262,6 @@ export function updateRoomBlockedDates(
   );
 }
 
-// HTL-08
 export function getHotelAvailability(
   hotelId: string,
   startDate: string,
@@ -252,10 +274,9 @@ export function getHotelAvailability(
   });
 }
 
-// HTL-22
 export function listHotelReservations(
   hotelId: string,
-  params?: { page?: number; limit?: number; status?: string },
+  params?: ListHotelReservationsParams,
   options?: Pick<ApiFetchOptions, "signal">,
 ): Promise<ModeratorHotelReservationsPage> {
   return apiFetch<ModeratorHotelReservationsPage>(
@@ -267,7 +288,6 @@ export function listHotelReservations(
   );
 }
 
-// HTL-26
 export function replyToHotelReview(reviewId: string, text: string) {
   return apiFetch(`/reviews/${reviewId}/reply`, {
     method: "POST",
@@ -275,17 +295,11 @@ export function replyToHotelReview(reviewId: string, text: string) {
   });
 }
 
-// HTL-09, HTL-10
 export function updateHotelPolicies(
   hotelId: string,
   payload: UpdateHotelPoliciesPayload,
 ) {
-  return apiFetch<{
-    hotelId: string;
-    checkInTime: string | null;
-    checkOutTime: string | null;
-    cancellationTiers: HotelCancellationTier[];
-  }>(`/hotels/${hotelId}/policies`, {
+  return apiFetch<UpdateHotelPoliciesResponse>(`/hotels/${hotelId}/policies`, {
     method: "PUT",
     body: payload,
   });

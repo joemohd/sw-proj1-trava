@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Button, FieldError, Input } from "@/components/ui";
 
 export interface CancellationTierDraft {
@@ -13,10 +14,15 @@ export interface ValidatedCancellationTier {
   refundPercentage: number;
 }
 
+export interface CancellationTiersValidationResult {
+  tiers?: ValidatedCancellationTier[];
+  error?: string;
+}
+
 export function validateCancellationTiers(
   drafts: CancellationTierDraft[],
   daysLabel: string,
-): { tiers?: ValidatedCancellationTier[]; error?: string } {
+): CancellationTiersValidationResult {
   const seen = new Set<number>();
   const parsed: ValidatedCancellationTier[] = [];
 
@@ -67,10 +73,6 @@ export interface CancellationTiersEditorProps {
   maxTiers?: number;
 }
 
-/**
- * Shared dynamic refund tier editor used by both Airline Policies (FLT-09)
- * and Hotel Policies (HTL-10).
- */
 export function CancellationTiersEditor({
   tiers,
   onChange,
@@ -95,62 +97,74 @@ export function CancellationTiersEditor({
     value: string,
   ) => {
     onChange(
-      tiers.map((tier) => (tier.id === id ? { ...tier, [field]: value } : tier)),
+      tiers.map((tier) => {
+        if (tier.id === id) {
+          return { ...tier, [field]: value };
+        }
+        return tier;
+      }),
     );
   };
+
+  let tiersContent: ReactNode;
+  if (tiers.length === 0) {
+    tiersContent = (
+      <div className="role-panel-recessed text-sm text-text-secondary">
+        No refund tiers configured. Cancellations will receive a 0% refund.
+      </div>
+    );
+  } else {
+    tiersContent = (
+      <div className="tier-list">
+        {tiers.map((tier) => (
+          <div key={tier.id} className="tier-row">
+            <Input
+              type="number"
+              min={0}
+              step={1}
+              label={daysLabel}
+              placeholder="e.g. 7"
+              value={tier.daysBefore}
+              disabled={disabled}
+              disableNativeValidation
+              onChange={(e) =>
+                handleField(tier.id, "daysBefore", e.target.value)
+              }
+            />
+            <Input
+              type="number"
+              min={0}
+              max={100}
+              step={1}
+              label="Refund percentage (%)"
+              placeholder="e.g. 75"
+              value={tier.refundPercentage}
+              disabled={disabled}
+              disableNativeValidation
+              onChange={(e) =>
+                handleField(tier.id, "refundPercentage", e.target.value)
+              }
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={disabled}
+              onClick={() => handleRemove(tier.id)}
+            >
+              Remove
+            </Button>
+          </div>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="role-form-stack">
       <p className="m-0 text-sm text-text-secondary">{helperText}</p>
 
-      {tiers.length === 0 ? (
-        <div className="role-panel-recessed text-sm text-text-secondary">
-          No refund tiers configured. Cancellations will receive a 0% refund.
-        </div>
-      ) : (
-        <div className="tier-list">
-          {tiers.map((tier) => (
-            <div key={tier.id} className="tier-row">
-              <Input
-                type="number"
-                min={0}
-                step={1}
-                label={daysLabel}
-                placeholder="e.g. 7"
-                value={tier.daysBefore}
-                disabled={disabled}
-                disableNativeValidation
-                onChange={(e) =>
-                  handleField(tier.id, "daysBefore", e.target.value)
-                }
-              />
-              <Input
-                type="number"
-                min={0}
-                max={100}
-                step={1}
-                label="Refund percentage (%)"
-                placeholder="e.g. 75"
-                value={tier.refundPercentage}
-                disabled={disabled}
-                disableNativeValidation
-                onChange={(e) =>
-                  handleField(tier.id, "refundPercentage", e.target.value)
-                }
-              />
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={disabled}
-                onClick={() => handleRemove(tier.id)}
-              >
-                Remove
-              </Button>
-            </div>
-          ))}
-        </div>
-      )}
+      {tiersContent}
 
       <FieldError message={error} />
 

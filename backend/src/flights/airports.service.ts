@@ -8,11 +8,26 @@ import { AirportListResponseDto, AirportResponseDto } from './dto/airport-respon
 import { ListAirportsQueryDto } from './dto/list-airports.dto.js';
 import { PAGE_SIZE } from './flights.constants.js';
 
-type AirportRecord = { _id: Types.ObjectId; iataCode: string; name: string; cityId: Types.ObjectId };
-type CityRecord = { _id: Types.ObjectId; name: string; countryId: Types.ObjectId; timeZone?: string };
-type CountryRecord = { _id: Types.ObjectId; code: string; name: string };
+interface AirportRecord {
+  _id: Types.ObjectId;
+  iataCode: string;
+  name: string;
+  cityId: Types.ObjectId;
+}
 
-/** Escapes user input so it is matched literally inside a MongoDB $regex. */
+interface CityRecord {
+  _id: Types.ObjectId;
+  name: string;
+  countryId: Types.ObjectId;
+  timeZone?: string;
+}
+
+interface CountryRecord {
+  _id: Types.ObjectId;
+  code: string;
+  name: string;
+}
+
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 @Injectable()
@@ -23,10 +38,12 @@ export class AirportsService {
     @InjectModel(Country.name) private readonly countryModel: Model<Country>,
   ) {}
 
-  // FLT-02: predefined, read-only airport list (IATA code, name, city, country, IANA time zone)
   async list(query: ListAirportsQueryDto): Promise<AirportListResponseDto> {
     const page = query.page ?? 1;
-    const filter = query.search ? this.searchFilter(query.search) : {};
+    let filter: Record<string, unknown> = {};
+    if (query.search) {
+      filter = this.searchFilter(query.search);
+    }
 
     const [airports, total] = await Promise.all([
       this.airportModel
@@ -40,7 +57,6 @@ export class AirportsService {
       this.airportModel.countDocuments(filter).exec(),
     ]);
 
-    // Two batched lookups instead of one per airport
     const cities = await this.cityModel
       .find({ _id: { $in: airports.map((airport) => airport.cityId) } })
       .select('name countryId timeZone')
@@ -57,7 +73,10 @@ export class AirportsService {
 
     const items = airports.map((airport) => {
       const city = cityById.get(airport.cityId?.toString());
-      const country = city ? countryById.get(city.countryId?.toString()) : undefined;
+      let country: CountryRecord | undefined;
+      if (city) {
+        country = countryById.get(city.countryId?.toString());
+      }
       return this.toResponse(airport, city, country);
     });
 
@@ -75,13 +94,20 @@ export class AirportsService {
   }
 
   private toResponse(airport: AirportRecord, city?: CityRecord, country?: CountryRecord): AirportResponseDto {
+    let cityDto: AirportResponseDto['city'] = null;
+    if (city) {
+      cityDto = { id: city._id.toString(), name: city.name };
+    }
+    let countryDto: AirportResponseDto['country'] = null;
+    if (country) {
+      countryDto = { id: country._id.toString(), code: country.code, name: country.name };
+    }
     return {
       id: airport._id.toString(),
       iataCode: airport.iataCode,
       name: airport.name,
-      city: city ? { id: city._id.toString(), name: city.name } : null,
-      country: country ? { id: country._id.toString(), code: country.code, name: country.name } : null,
-      // An airport uses its city's IANA zone (City.timeZone is optional, so it may be unset)
+      city: cityDto,
+      country: countryDto,
       timeZone: city?.timeZone ?? null,
     };
   }

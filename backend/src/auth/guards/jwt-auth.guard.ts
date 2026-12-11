@@ -19,21 +19,15 @@ import type { AuthenticatedRequest, JwtPayload } from '../auth.types.js';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
 import { RefreshToken } from '../schemas/refresh-token.schema.js';
 
-type UserAuthFields = {
+interface UserAuthFields {
   _id: Types.ObjectId;
   role: UserRole;
   status: UserActivityStatus;
   isVerified: boolean;
   mustChangePassword?: boolean;
   sessionVersion?: number;
-};
+}
 
-/**
- * Authenticates every request using the httpOnly access-token cookie (ACC-19), unless the route is marked @Public().
- *
- * The user is re-loaded from the database on each request so that role changes,
- * suspensions and deactivations take effect immediately instead of when the token expires.
- */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(
@@ -49,11 +43,15 @@ export class JwtAuthGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    if (isPublic) return true;
+    if (isPublic) {
+      return true;
+    }
 
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const token = this.extractToken(request);
-    if (!token) throw new UnauthorizedException('Missing access token.');
+    if (!token) {
+      throw new UnauthorizedException('Missing access token.');
+    }
 
     let payload: JwtPayload;
     try {
@@ -62,7 +60,6 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Invalid or expired access token.');
     }
 
-    // Rejects other tokens signed with the same secret (e.g. email-verification tokens)
     if (payload?.type !== 'access' || !isValidObjectId(payload.sub)) {
       throw new UnauthorizedException('Invalid access token.');
     }
@@ -73,8 +70,12 @@ export class JwtAuthGuard implements CanActivate {
       .lean<UserAuthFields>()
       .exec();
 
-    if (!user) throw new UnauthorizedException('Account no longer exists.');
-    if (isBlocked(user.status)) throw new ForbiddenException(blockedStatusMessage(user.status));
+    if (!user) {
+      throw new UnauthorizedException('Account no longer exists.');
+    }
+    if (isBlocked(user.status)) {
+      throw new ForbiddenException(blockedStatusMessage(user.status));
+    }
     if ((payload.sessionVersion ?? 0) !== (user.sessionVersion ?? 0)) {
       throw new UnauthorizedException(MESSAGES.sessionExpired);
     }
@@ -82,7 +83,6 @@ export class JwtAuthGuard implements CanActivate {
       throw new ForbiddenException({ message: MESSAGES.passwordChangeRequired, mustChangePassword: true });
     }
 
-    // ACC-06: slide the session's idle expiry forward on every authenticated request.
     if (payload.sessionId && isValidObjectId(payload.sessionId) && this.refreshTokenModel) {
       const idleSeconds = this.config?.refreshTokenIdleSeconds ?? 1800;
       await this.refreshTokenModel
@@ -105,6 +105,9 @@ export class JwtAuthGuard implements CanActivate {
   private extractToken(request: AuthenticatedRequest): string | undefined {
     const cookies = request.cookies as Record<string, unknown> | undefined;
     const token = cookies?.[ACCESS_TOKEN_COOKIE];
-    return typeof token === 'string' && token ? token : undefined;
+    if (typeof token === 'string' && token) {
+      return token;
+    }
+    return undefined;
   }
 }

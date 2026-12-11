@@ -26,7 +26,7 @@ describe('booking rules (FLT-19, FLT-21)', () => {
       ['2000-06-15', '2026-06-14', 25],
       ['2000-06-15', '2026-06-15', 26],
       ['2000-06-15', '2026-12-31', 26],
-      ['2024-02-29', '2026-02-28', 1], // a 29 Feb birthday counts from 1 Mar in other years
+      ['2024-02-29', '2026-02-28', 1],
       ['2024-02-29', '2026-03-01', 2],
     ])('born %s, on %s -> %i', (dob, on, age) => {
       expect(ageOn(dob, on)).toBe(age);
@@ -37,11 +37,11 @@ describe('booking rules (FLT-19, FLT-21)', () => {
     const departure = '2026-12-01';
 
     it.each([
-      ['2014-12-01', ADULT], // 12th birthday on the departure date
-      ['2014-12-02', CHILD], // turns 12 the day after
-      ['2024-12-01', CHILD], // exactly 2
+      ['2014-12-01', ADULT],
+      ['2014-12-02', CHILD],
+      ['2024-12-01', CHILD],
       ['2024-12-02', INFANT],
-      ['2026-12-01', INFANT], // born on the departure date
+      ['2026-12-01', INFANT],
     ])('born %s -> %s', (dob, type) => {
       expect(passengerTypeOn(dob, departure, 'Passenger 1')).toBe(type);
     });
@@ -82,7 +82,7 @@ describe('booking rules (FLT-19, FLT-21)', () => {
   describe('pricing (integer cents)', () => {
     it('charges an infant 10% of the seat price, rounded', () => {
       expect(infantFare(45000)).toBe(4500);
-      expect(infantFare(45005)).toBe(4501); // 4500.5 rounds up
+      expect(infantFare(45005)).toBe(4501);
       expect(infantFare(45004)).toBe(4500);
     });
 
@@ -126,7 +126,7 @@ describe('booking rules (FLT-19, FLT-21)', () => {
   });
 
   describe('pickSeats', () => {
-    const seats = () => generateSeats(10, 12, 'ABC-DEF'); // rows 10-12, 6 seats each
+    const seats = () => generateSeats(10, 12, 'ABC-DEF');
 
     it('takes the first seats of the lowest row with enough room', () => {
       expect(pickSeats(seats(), 3)).toEqual([
@@ -138,7 +138,9 @@ describe('booking rules (FLT-19, FLT-21)', () => {
 
     it('skips rows without enough available seats to keep the group together', () => {
       const cabin = seats();
-      for (const seat of cabin.filter((s) => s.row === 10 && s.column !== 'F')) seat.availability = SeatAvailability.BOOKED;
+      for (const seat of cabin.filter((s) => s.row === 10 && s.column !== 'F')) {
+        seat.availability = SeatAvailability.BOOKED;
+      }
       expect(pickSeats(cabin, 2)).toEqual([
         { row: 11, column: 'A' },
         { row: 11, column: 'B' },
@@ -157,7 +159,9 @@ describe('booking rules (FLT-19, FLT-21)', () => {
 
     it('splits the group across rows when no row has enough seats', () => {
       const cabin = seats();
-      for (const seat of cabin.filter((s) => !['A', 'B'].includes(s.column))) seat.availability = SeatAvailability.BOOKED;
+      for (const seat of cabin.filter((s) => !['A', 'B'].includes(s.column))) {
+        seat.availability = SeatAvailability.BOOKED;
+      }
       expect(pickSeats(cabin, 3)).toEqual([
         { row: 10, column: 'A' },
         { row: 10, column: 'B' },
@@ -167,7 +171,6 @@ describe('booking rules (FLT-19, FLT-21)', () => {
 
     describe('random mode (retries)', () => {
       it('picks a random row with room and a random run of neighbouring seats in it', () => {
-        // rows with room: 10, 11, 12 -> index 1 = row 11; starts 0..3 -> 2 = C, D, E
         const answers = [1, 2];
         expect(pickSeats(seats(), 3, () => answers.shift() ?? 0)).toEqual([
           { row: 11, column: 'C' },
@@ -178,7 +181,9 @@ describe('booking rules (FLT-19, FLT-21)', () => {
 
       it('only picks rows that can keep the group together', () => {
         const cabin = seats();
-        for (const seat of cabin.filter((s) => s.row !== 12 && s.column !== 'A')) seat.availability = SeatAvailability.BOOKED;
+        for (const seat of cabin.filter((s) => s.row !== 12 && s.column !== 'A')) {
+          seat.availability = SeatAvailability.BOOKED;
+        }
         for (let run = 0; run < 20; run += 1) {
           const picked = pickSeats(cabin, 2, (max) => Math.floor(Math.random() * max));
           expect(picked?.every((seat) => seat.row === 12)).toBe(true);
@@ -187,7 +192,9 @@ describe('booking rules (FLT-19, FLT-21)', () => {
 
       it('picks random available seats when no row has room, never unavailable ones', () => {
         const cabin = seats();
-        for (const seat of cabin.filter((s) => !['A', 'F'].includes(s.column))) seat.availability = SeatAvailability.HELD;
+        for (const seat of cabin.filter((s) => !['A', 'F'].includes(s.column))) {
+          seat.availability = SeatAvailability.HELD;
+        }
         for (let run = 0; run < 20; run += 1) {
           const picked = pickSeats(cabin, 3, (max) => Math.floor(Math.random() * max)) ?? [];
           expect(picked).toHaveLength(3);
@@ -208,7 +215,9 @@ describe('booking rules (FLT-19, FLT-21)', () => {
 
     it('returns null when not enough seats are available', () => {
       const cabin = seats();
-      for (const seat of cabin.slice(2)) seat.availability = SeatAvailability.BOOKED;
+      for (const seat of cabin.slice(2)) {
+        seat.availability = SeatAvailability.BOOKED;
+      }
       expect(pickSeats(cabin, 3)).toBeNull();
     });
   });

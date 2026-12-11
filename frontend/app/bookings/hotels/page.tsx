@@ -12,18 +12,14 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-/**
- * Dynamic SSR with the user's session (ACC-11, milestone-2). If the server
- * can't authenticate (expired access token) the client view loads the list
- * itself, refreshing the session or redirecting to login.
- */
 async function Reservations() {
   let initialData: HotelReservationGroupsResponse | null = null;
   try {
     const result = await getServerHotelBookings();
-    if (result.kind === "ok") initialData = result.data;
+    if (result.kind === "ok") {
+      initialData = result.data;
+    }
   } catch {
-    // Backend unavailable: the client view shows its own error and retry.
   }
   return <HotelReservationsView initialData={initialData} />;
 }

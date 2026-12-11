@@ -13,26 +13,36 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
+interface FlightBookingRouteParams {
+  id: string;
+}
+
 interface FlightBookingPageProps {
-  params: Promise<{ id: string }>;
+  params: Promise<FlightBookingRouteParams>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 const NOTICES: readonly Exclude<FlightBookingNotice, null>[] = ["seats-saved", "flight-changed"];
 
-/**
- * Dynamic SSR (milestone-2, ACC-11, FLT-25): the signed-in user's booking.
- * Another user's booking is a 404 from the backend, rendered as not-found.
- */
 async function FlightBookingDetail({ params, searchParams }: FlightBookingPageProps) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const initialBooking = await loadFlightBooking(id);
 
   const refundParam = query.refund;
-  const refundIds = (Array.isArray(refundParam) ? refundParam : refundParam ? [refundParam] : [])
-    .filter(isObjectId)
-    .slice(0, 4);
-  const noticeParam = Array.isArray(query.notice) ? query.notice[0] : query.notice;
+  let rawRefunds: string[] = [];
+  if (Array.isArray(refundParam)) {
+    rawRefunds = refundParam;
+  } else if (refundParam) {
+    rawRefunds = [refundParam];
+  }
+  const refundIds = rawRefunds.filter(isObjectId).slice(0, 4);
+
+  let noticeParam: string | undefined;
+  if (Array.isArray(query.notice)) {
+    noticeParam = query.notice[0];
+  } else {
+    noticeParam = query.notice;
+  }
   const notice = NOTICES.find((n) => n === noticeParam) ?? null;
 
   return (

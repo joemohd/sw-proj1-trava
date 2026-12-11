@@ -11,9 +11,15 @@ export interface BookingLegSelection {
   cabinName: CabinType;
 }
 
+export interface PassengerCounts {
+  adults: number;
+  children: number;
+  infants: number;
+}
+
 interface FlightBookingScreenProps {
   legs: BookingLegSelection[];
-  passengerCounts: { adults: number; children: number; infants: number };
+  passengerCounts: PassengerCounts;
   loginNextPath: string;
   selectionError?: string;
 }

@@ -54,6 +54,12 @@ interface LandingStoryItem {
   readonly href: string;
 }
 
+interface FeaturedFlightCorridor {
+  from: string;
+  to: string;
+  daysAhead: number;
+}
+
 export interface LandingJournalShowcase {
   readonly featured: LandingStoryItem;
   readonly list: LandingStoryItem[];
@@ -251,14 +257,23 @@ function formatItineraryShowcase(
   });
 
   const cityNames = [...new Set(itinerary.cityGroups.map((group) => group.city.name))];
-  const placeLabel =
-    cityNames.length > 0
-      ? cityNames.slice(0, 2).join(" & ")
-      : itinerary.countries.join(", ");
+  let placeLabel: string;
+  if (cityNames.length > 0) {
+    placeLabel = cityNames.slice(0, 2).join(" & ");
+  } else {
+    placeLabel = itinerary.countries.join(", ");
+  }
+
+  let dayLabel: string;
+  if (itinerary.dayCount === 1) {
+    dayLabel = "day";
+  } else {
+    dayLabel = "days";
+  }
 
   return {
     id: itinerary.id,
-    headingMeta: `${placeLabel} · ${itinerary.dayCount} ${itinerary.dayCount === 1 ? "day" : "days"}`,
+    headingMeta: `${placeLabel} · ${itinerary.dayCount} ${dayLabel}`,
     currencyLabel: `Converted to ${budget.currency}`,
     title: itinerary.title,
     rows,
@@ -268,13 +283,25 @@ function formatItineraryShowcase(
 }
 
 function formatPostItem(post: PublicPostSummary): LandingStoryItem {
-  const primaryTag = post.tags[0]
-    ? post.tags[0].replace(/-/g, " ").replace(/^\w/, (c) => c.toUpperCase())
-    : "Journal";
-  const engagement =
-    post.likeCount > 0
-      ? `${post.likeCount} ${post.likeCount === 1 ? "like" : "likes"}`
-      : post.author.name;
+  let primaryTag: string;
+  if (post.tags[0]) {
+    primaryTag = post.tags[0].replace(/-/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+  } else {
+    primaryTag = "Journal";
+  }
+
+  let engagement: string;
+  if (post.likeCount > 0) {
+    let likeWord: string;
+    if (post.likeCount === 1) {
+      likeWord = "like";
+    } else {
+      likeWord = "likes";
+    }
+    engagement = `${post.likeCount} ${likeWord}`;
+  } else {
+    engagement = post.author.name;
+  }
 
   return {
     id: post.id,
@@ -285,10 +312,6 @@ function formatPostItem(post: PublicPostSummary): LandingStoryItem {
   };
 }
 
-/**
- * Featured upcoming flights across signature corridors, sorted by lowest fare.
- * Cached with Next.js `use cache` (`minutes` profile) so seat availability stays fresh.
- */
 export async function getLandingFlights(): Promise<LandingListingShowcase> {
   "use cache";
   cacheTag("landing-flights");
@@ -301,11 +324,7 @@ export async function getLandingFlights(): Promise<LandingListingShowcase> {
     const airports = [...page1.items, ...page2.items];
     const airportMap = new Map(airports.map((a) => [a.iataCode, a]));
 
-    const featuredCorridors: ReadonlyArray<{
-      from: string;
-      to: string;
-      daysAhead: number;
-    }> = [
+    const featuredCorridors: ReadonlyArray<FeaturedFlightCorridor> = [
       { from: "CPH", to: "LIS", daysAhead: 3 },
       { from: "NCE", to: "FCO", daysAhead: 4 },
       { from: "ATH", to: "JTR", daysAhead: 5 },
@@ -316,7 +335,9 @@ export async function getLandingFlights(): Promise<LandingListingShowcase> {
       featuredCorridors.map(async ({ from, to, daysAhead }) => {
         const dep = airportMap.get(from);
         const arr = airportMap.get(to);
-        if (!dep || !arr) return null;
+        if (!dep || !arr) {
+          return null;
+        }
         const result = await searchFlights({
           departureAirportId: dep.id,
           arrivalAirportId: arr.id,
@@ -348,10 +369,6 @@ export async function getLandingFlights(): Promise<LandingListingShowcase> {
   }
 }
 
-/**
- * Highest-rated available independent hotels for a 3-night stay next week.
- * Cached with `hours` profile since hotel ratings and catalogues change gradually.
- */
 export async function getLandingHotels(): Promise<LandingListingShowcase> {
   "use cache";
   cacheTag("landing-hotels");
@@ -384,10 +401,6 @@ export async function getLandingHotels(): Promise<LandingListingShowcase> {
   }
 }
 
-/**
- * Most recently updated public itinerary with live converted USD budget breakdown.
- * Cached with `hours` profile to protect FXRatesAPI quota while staying current.
- */
 export async function getLandingItinerary(): Promise<LandingItineraryShowcase> {
   "use cache";
   cacheTag("landing-itinerary");
@@ -409,11 +422,6 @@ export async function getLandingItinerary(): Promise<LandingItineraryShowcase> {
   }
 }
 
-/**
- * Most-engaged published story as the lead postcard feature, plus the next 3
- * stories for the editorial reading list.
- * Cached with `minutes` profile so new posts and likes surface promptly.
- */
 export async function getLandingJournal(): Promise<LandingJournalShowcase> {
   "use cache";
   cacheTag("landing-journal");

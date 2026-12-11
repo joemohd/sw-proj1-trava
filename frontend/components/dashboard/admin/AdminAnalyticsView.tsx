@@ -1,7 +1,13 @@
 "use client";
 
 import "@/styles/role-workspace.css";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Button,
@@ -22,9 +28,6 @@ import {
 import { formatCents } from "@/lib/format";
 import { ErrorPanel, RolePageHeader } from "../shared";
 
-/**
- * Administrator Provider Bookings & Revenue Analytics (BON-01).
- */
 export function AdminAnalyticsView() {
   const [fromInput, setFromInput] = useState("");
   const [toInput, setToInput] = useState("");
@@ -48,18 +51,24 @@ export function AdminAnalyticsView() {
           },
           { signal },
         );
-        if (signal?.aborted) return;
+        if (signal?.aborted) {
+          return;
+        }
         setAnalytics(res);
         setError(null);
       } catch (err) {
-        if (signal?.aborted) return;
-        setError(
-          err instanceof ApiError
-            ? err.message
-            : "Could not load analytics data.",
-        );
+        if (signal?.aborted) {
+          return;
+        }
+        let errorMessage = "Could not load analytics data.";
+        if (err instanceof ApiError) {
+          errorMessage = err.message;
+        }
+        setError(errorMessage);
       } finally {
-        if (!signal?.aborted) setLoading(false);
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
       }
     },
     [appliedFrom, appliedTo],
@@ -95,11 +104,18 @@ export function AdminAnalyticsView() {
       key: "name",
       header: "Provider",
       isRowHeader: true,
-      render: (r) => (
-        <span className="font-medium text-text-primary">
-          {r.name} {r.iataCode ? `(${r.iataCode})` : ""}
-        </span>
-      ),
+      render: (r) => {
+        let iataSuffix = "";
+        if (r.iataCode) {
+          iataSuffix = ` (${r.iataCode})`;
+        }
+        return (
+          <span className="font-medium text-text-primary">
+            {r.name}
+            {iataSuffix}
+          </span>
+        );
+      },
     },
     {
       key: "bookingsCount",
@@ -117,7 +133,10 @@ export function AdminAnalyticsView() {
       key: "share",
       header: "Revenue Share",
       render: (r) => {
-        const pct = maxRevenue > 0 ? Math.round((r.revenue / maxRevenue) * 100) : 0;
+        let pct = 0;
+        if (maxRevenue > 0) {
+          pct = Math.round((r.revenue / maxRevenue) * 100);
+        }
         return (
           <div
             className="analytics-bar-track"
@@ -143,6 +162,84 @@ export function AdminAnalyticsView() {
     ...(analytics?.hotels.map((h) => h.revenue) ?? [0]),
   );
 
+  let analyticsContent: ReactNode = null;
+  if (loading) {
+    analyticsContent = <SkeletonBlock className="role-skeleton-lg" />;
+  } else if (error) {
+    analyticsContent = <ErrorPanel message={error} onRetry={handleRetry} />;
+  } else if (analytics) {
+    analyticsContent = (
+      <>
+        <KpiDeck
+          ariaLabel="Platform revenue summary"
+          items={[
+            {
+              label: "Total Revenue",
+              value: formatCents(analytics.summary.totalRevenue),
+              delta: `${analytics.summary.totalBookings} paid bookings`,
+            },
+            {
+              label: "Flight Revenue",
+              value: formatCents(analytics.summary.flightRevenue),
+              delta: `${analytics.summary.flightBookings} flight bookings`,
+            },
+            {
+              label: "Hotel Revenue",
+              value: formatCents(analytics.summary.hotelRevenue),
+              delta: `${analytics.summary.hotelBookings} hotel reservations`,
+            },
+          ]}
+        />
+
+        <section className="role-panel">
+          <div className="role-panel-head">
+            <div>
+              <h2 className="role-panel-title">Airlines</h2>
+              <p className="role-panel-desc">
+                Confirmed and completed flight bookings ranked by revenue.
+              </p>
+            </div>
+          </div>
+          <DataTable
+            columns={makeColumns(maxAirlineRev)}
+            rows={analytics.airlines}
+            getRowKey={(r) => r.providerId}
+            ariaLabel="Airline analytics table"
+            emptyState={
+              <EmptyState
+                title="No airline data"
+                description="No airlines registered for this period."
+              />
+            }
+          />
+        </section>
+
+        <section className="role-panel">
+          <div className="role-panel-head">
+            <div>
+              <h2 className="role-panel-title">Hotels</h2>
+              <p className="role-panel-desc">
+                Confirmed and completed hotel reservations ranked by revenue.
+              </p>
+            </div>
+          </div>
+          <DataTable
+            columns={makeColumns(maxHotelRev)}
+            rows={analytics.hotels}
+            getRowKey={(r) => r.providerId}
+            ariaLabel="Hotel analytics table"
+            emptyState={
+              <EmptyState
+                title="No hotel data"
+                description="No hotels registered for this period."
+              />
+            }
+          />
+        </section>
+      </>
+    );
+  }
+
   return (
     <AuthenticatedShell allowedRoles={["admin"]} mainLabel="Platform analytics">
       {() => (
@@ -165,7 +262,9 @@ export function AdminAnalyticsView() {
                   placeholder="Start date"
                   onChange={(val) => {
                     setFromInput(val);
-                    if (dateError) setDateError(undefined);
+                    if (dateError) {
+                      setDateError(undefined);
+                    }
                   }}
                   fieldClassName="role-filter-field-sm"
                 />
@@ -179,7 +278,9 @@ export function AdminAnalyticsView() {
                   placeholder="End date"
                   onChange={(val) => {
                     setToInput(val);
-                    if (dateError) setDateError(undefined);
+                    if (dateError) {
+                      setDateError(undefined);
+                    }
                   }}
                   fieldClassName="role-filter-field-sm"
                 />
@@ -205,80 +306,7 @@ export function AdminAnalyticsView() {
               </form>
               <FieldError message={dateError} />
 
-              {loading ? (
-                <SkeletonBlock className="role-skeleton-lg" />
-              ) : error ? (
-                <ErrorPanel message={error} onRetry={handleRetry} />
-              ) : analytics ? (
-                <>
-                  <KpiDeck
-                    ariaLabel="Platform revenue summary"
-                    items={[
-                      {
-                        label: "Total Revenue",
-                        value: formatCents(analytics.summary.totalRevenue),
-                        delta: `${analytics.summary.totalBookings} paid bookings`,
-                      },
-                      {
-                        label: "Flight Revenue",
-                        value: formatCents(analytics.summary.flightRevenue),
-                        delta: `${analytics.summary.flightBookings} flight bookings`,
-                      },
-                      {
-                        label: "Hotel Revenue",
-                        value: formatCents(analytics.summary.hotelRevenue),
-                        delta: `${analytics.summary.hotelBookings} hotel reservations`,
-                      },
-                    ]}
-                  />
-
-                  <section className="role-panel">
-                    <div className="role-panel-head">
-                      <div>
-                        <h2 className="role-panel-title">Airlines</h2>
-                        <p className="role-panel-desc">
-                          Confirmed and completed flight bookings ranked by revenue.
-                        </p>
-                      </div>
-                    </div>
-                    <DataTable
-                      columns={makeColumns(maxAirlineRev)}
-                      rows={analytics.airlines}
-                      getRowKey={(r) => r.providerId}
-                      ariaLabel="Airline analytics table"
-                      emptyState={
-                        <EmptyState
-                          title="No airline data"
-                          description="No airlines registered for this period."
-                        />
-                      }
-                    />
-                  </section>
-
-                  <section className="role-panel">
-                    <div className="role-panel-head">
-                      <div>
-                        <h2 className="role-panel-title">Hotels</h2>
-                        <p className="role-panel-desc">
-                          Confirmed and completed hotel reservations ranked by revenue.
-                        </p>
-                      </div>
-                    </div>
-                    <DataTable
-                      columns={makeColumns(maxHotelRev)}
-                      rows={analytics.hotels}
-                      getRowKey={(r) => r.providerId}
-                      ariaLabel="Hotel analytics table"
-                      emptyState={
-                        <EmptyState
-                          title="No hotel data"
-                          description="No hotels registered for this period."
-                        />
-                      }
-                    />
-                  </section>
-                </>
-              ) : null}
+              {analyticsContent}
             </div>
           </div>
         </div>

@@ -27,7 +27,6 @@ export enum AdminProviderType {
   HOTEL = 'hotel',
 }
 
-// ACC-13: body for POST /api/admin/moderators
 export class CreateModeratorDto {
   @ApiProperty({ maxLength: 100, example: 'Karim Nabil' })
   @Trim()
@@ -92,7 +91,6 @@ export class CreateModeratorDto {
   countryOfOriginId?: string;
 }
 
-// ACC-14: query for GET /api/admin/accounts
 export class ListAccountsQueryDto {
   @ApiPropertyOptional({ description: 'Page number (10 items per page)', default: 1, minimum: 1 })
   @IsOptional()
@@ -119,7 +117,6 @@ export class ListAccountsQueryDto {
   status?: UserActivityStatus;
 }
 
-// ACC-15, ACC-16: optional reason body for suspend/reactivate/deactivate actions
 export class AdminReasonDto {
   @ApiPropertyOptional({ description: 'Optional reason recorded in the audit log', maxLength: 1000 })
   @IsOptional()
@@ -129,10 +126,14 @@ export class AdminReasonDto {
   reason?: string;
 }
 
-// ACC-15: path params for PATCH /api/admin/providers/:type/:id/deactivate and /reactivate
 export class ProviderParamDto {
   @ApiProperty({ enum: AdminProviderType, description: 'Provider type: airline or hotel' })
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase().replace(/s$/, '') : value))
+  @Transform(({ value }) => {
+    if (typeof value === 'string') {
+      return value.trim().toLowerCase().replace(/s$/, '');
+    }
+    return value;
+  })
   @IsEnum(AdminProviderType, { message: 'type must be "airline" or "hotel".' })
   type: AdminProviderType;
 
@@ -141,7 +142,6 @@ export class ProviderParamDto {
   id: string;
 }
 
-// ACC-13, ACC-14, ACC-15, ACC-16: admin view of an account
 export class AdminAccountDto {
   @ApiProperty({ example: '665f1c2e9b1e8a0012345671' })
   id: string;
@@ -177,7 +177,6 @@ export class AdminAccountDto {
   message?: string;
 }
 
-// ACC-14, GEN-05: paginated list of accounts (10 per page)
 export class AccountsPageDto {
   @ApiProperty({ type: [AdminAccountDto] })
   items: AdminAccountDto[];
@@ -195,7 +194,6 @@ export class AccountsPageDto {
   totalPages: number;
 }
 
-// ACC-15: response for provider deactivate / reactivate
 export class AdminProviderStatusResponseDto {
   @ApiProperty({ example: '665f1c2e9b1e8a0012345678' })
   id: string;

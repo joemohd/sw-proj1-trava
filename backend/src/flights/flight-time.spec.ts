@@ -6,8 +6,8 @@ describe('flight time conversion (FLT-03)', () => {
     const cairo = localToUtc('2026-12-01T10:00', 'Africa/Cairo', 'Departure time');
     const newYork = localToUtc('2026-12-01T14:30', 'America/New_York', 'Arrival time');
 
-    expect(cairo.toISOString()).toBe('2026-12-01T08:00:00.000Z'); // UTC+2
-    expect(newYork.toISOString()).toBe('2026-12-01T19:30:00.000Z'); // UTC-5 in winter
+    expect(cairo.toISOString()).toBe('2026-12-01T08:00:00.000Z');
+    expect(newYork.toISOString()).toBe('2026-12-01T19:30:00.000Z');
     expect(utcToLocal(newYork, 'America/New_York')).toBe('2026-12-01T14:30');
   });
 
@@ -26,7 +26,7 @@ describe('flight time conversion (FLT-03)', () => {
   });
 
   it('gives the UTC bounds of the local day, including 23-hour DST days', () => {
-    const cairoDay = localDayBoundsUtc(new Date('2026-11-30T22:30:00Z'), 'Africa/Cairo'); // 00:30 on 1 Dec in Cairo
+    const cairoDay = localDayBoundsUtc(new Date('2026-11-30T22:30:00Z'), 'Africa/Cairo');
     expect([cairoDay.start.toISOString(), cairoDay.end.toISOString()]).toEqual([
       '2026-11-30T22:00:00.000Z',
       '2026-12-01T22:00:00.000Z',

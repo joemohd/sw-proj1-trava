@@ -6,9 +6,11 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
 } from "react";
 import { cn } from "@/lib/cn";
+import { supportsAnchoredPopover, toAnchorName } from "@/lib/css-features";
 import { FormField } from "./FormField";
 import { CalendarIcon } from "./Icons";
 
@@ -17,16 +19,11 @@ export interface DatePickerProps {
   label?: string;
   hint?: string;
   error?: string;
-  /** Selected date in ISO `YYYY-MM-DD` format (or empty string). */
   value: string;
   onChange: (value: string) => void;
-  /** Earliest selectable ISO date (`YYYY-MM-DD`). */
   min?: string;
-  /** Latest selectable ISO date (`YYYY-MM-DD`). */
   max?: string;
-  /** Optional range start (`YYYY-MM-DD`) to visually tint in-range days. */
   rangeStart?: string;
-  /** Optional range end (`YYYY-MM-DD`) to visually tint in-range days. */
   rangeEnd?: string;
   placeholder?: string;
   align?: "start" | "end";
@@ -64,17 +61,34 @@ function toIsoDate(year: number, monthIndex: number, day: number): string {
   return `${year}-${m}-${d}`;
 }
 
+interface ParsedIsoDate {
+  year: number;
+  month: number;
+  day: number;
+}
+
+interface CalendarDayCell {
+  iso: string;
+  day: number;
+}
+
 function parseIsoDate(
   iso: string | undefined,
-): { year: number; month: number; day: number } | null {
-  if (!iso) return null;
+): ParsedIsoDate | null {
+  if (!iso) {
+    return null;
+  }
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.slice(0, 10));
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   const year = Number(match[1]);
   const month = Number(match[2]) - 1;
   const day = Number(match[3]);
   const date = new Date(Date.UTC(year, month, day));
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month || date.getUTCDate() !== day) return null;
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month || date.getUTCDate() !== day) {
+    return null;
+  }
   return { year, month, day };
 }
 
@@ -85,29 +99,42 @@ function getTodayIso(): string {
 
 function addDaysIso(iso: string, delta: number): string {
   const parsed = parseIsoDate(iso);
-  if (!parsed) return iso;
+  if (!parsed) {
+    return iso;
+  }
   const dt = new Date(Date.UTC(parsed.year, parsed.month, parsed.day + delta));
   return toIsoDate(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate());
 }
 
 function formatTriggerValue(iso: string, currentYear: number): string {
   const parsed = parseIsoDate(iso);
-  if (!parsed) return iso;
+  if (!parsed) {
+    return iso;
+  }
   const dt = new Date(Date.UTC(parsed.year, parsed.month, parsed.day));
-  return parsed.year === currentYear
-    ? DISPLAY_SAME_YEAR_FMT.format(dt)
-    : DISPLAY_OTHER_YEAR_FMT.format(dt);
+  if (parsed.year === currentYear) {
+    return DISPLAY_SAME_YEAR_FMT.format(dt);
+  }
+  return DISPLAY_OTHER_YEAR_FMT.format(dt);
 }
 
 function isOutOfBounds(iso: string, min?: string, max?: string): boolean {
-  if (min && iso < min) return true;
-  if (max && iso > max) return true;
+  if (min && iso < min) {
+    return true;
+  }
+  if (max && iso > max) {
+    return true;
+  }
   return false;
 }
 
 function boundDate(iso: string, min?: string, max?: string): string {
-  if (min && iso < min) return min;
-  if (max && iso > max) return max;
+  if (min && iso < min) {
+    return min;
+  }
+  if (max && iso > max) {
+    return max;
+  }
   return iso;
 }
 
@@ -120,11 +147,6 @@ function shiftMonth(iso: string, delta: number): string {
   return toIsoDate(targetYear, targetMonth, Math.min(day, lastDay));
 }
 
-/**
- * Reusable editorial date picker styled with Trava's canonical design tokens.
- * Accepts and emits standard `YYYY-MM-DD` strings as a drop-in replacement for
- * native `<input type="date">`, with keyboard grid navigation and range tinting.
- */
 export function DatePicker({
   id: providedId,
   label,
@@ -143,25 +165,40 @@ export function DatePicker({
   className,
   fieldClassName,
 }: DatePickerProps) {
-  const min = parseIsoDate(earliest) ? earliest?.slice(0, 10) : undefined;
-  const max = parseIsoDate(latest) ? latest?.slice(0, 10) : undefined;
+  let min: string | undefined;
+  if (parseIsoDate(earliest)) {
+    min = earliest?.slice(0, 10);
+  }
+  let max: string | undefined;
+  if (parseIsoDate(latest)) {
+    max = latest?.slice(0, 10);
+  }
   const generatedId = useId();
   const id = providedId ?? generatedId;
   const dialogId = `${id}-calendar`;
-  const hintId = hint ? `${id}-hint` : undefined;
+  const anchorStyle = { "--popover-anchor": toAnchorName("dp", id) } as CSSProperties;
+  let hintId: string | undefined;
+  if (hint) {
+    hintId = `${id}-hint`;
+  }
   const errorId = `${id}-error`;
 
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  const wasOpenOnPointerDownRef = useRef(false);
 
   const [todayIso] = useState(getTodayIso);
   const currentYear = Number(todayIso.slice(0, 4));
   const [open, setOpen] = useState(false);
-  const [cursor, setFocusedIso] = useState(() =>
-    boundDate(parseIsoDate(value) ? value.slice(0, 10) : todayIso, min, max),
-  );
+  const [cursor, setFocusedIso] = useState(() => {
+    let initialIso = todayIso;
+    if (parseIsoDate(value)) {
+      initialIso = value.slice(0, 10);
+    }
+    return boundDate(initialIso, min, max);
+  });
   const focusedIso = boundDate(cursor, min, max);
   const view = parseIsoDate(focusedIso)!;
 
@@ -173,15 +210,35 @@ export function DatePicker({
   };
 
   const openCalendar = () => {
-    if (disabled) return;
-    const nextFocus = boundDate(parseIsoDate(value) ? value.slice(0, 10) : todayIso, min, max);
+    if (disabled) {
+      return;
+    }
+    let targetIso = todayIso;
+    if (parseIsoDate(value)) {
+      targetIso = value.slice(0, 10);
+    }
+    const nextFocus = boundDate(targetIso, min, max);
     setFocusedIso(nextFocus);
     setOpen(true);
   };
 
-  // Outside click and Escape dismissal
+  const nativePopover = open && supportsAnchoredPopover();
+
+  useLayoutEffect(() => {
+    const popover = popoverRef.current;
+    if (!open || !popover || !nativePopover) {
+      return;
+    }
+    try {
+      popover.showPopover();
+    } catch {
+    }
+  }, [open, nativePopover]);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open || nativePopover) {
+      return;
+    }
     const handlePointerDown = (event: PointerEvent) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
         setOpen(false);
@@ -200,15 +257,19 @@ export function DatePicker({
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [open]);
+  }, [open, nativePopover]);
 
   useLayoutEffect(() => {
-    if (open) gridRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
+    if (open) {
+      gridRef.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
+    }
   }, [open, focusedIso]);
 
   useLayoutEffect(() => {
     const popover = popoverRef.current;
-    if (!open || !popover) return;
+    if (!open || !popover || nativePopover) {
+      return;
+    }
     const fitViewport = () => {
       popover.style.removeProperty("--datepicker-shift");
       const { left, right } = popover.getBoundingClientRect();
@@ -219,24 +280,34 @@ export function DatePicker({
     fitViewport();
     window.addEventListener("resize", fitViewport);
     return () => window.removeEventListener("resize", fitViewport);
-  }, [open]);
+  }, [open, nativePopover]);
 
   const stepMonth = (delta: number) => {
     setFocusedIso(boundDate(shiftMonth(focusedIso, delta), min, max));
   };
 
   const selectDate = (iso: string) => {
-    if (isOutOfBounds(iso, min, max)) return;
+    if (isOutOfBounds(iso, min, max)) {
+      return;
+    }
     onChange(iso);
     closeCalendar(true);
   };
 
   const handleGridKeyDown = (event: KeyboardEvent<HTMLButtonElement>, iso: string) => {
     let nextIso: string | null = null;
-    if (event.key === "ArrowRight") nextIso = addDaysIso(iso, 1);
-    else if (event.key === "ArrowLeft") nextIso = addDaysIso(iso, -1);
-    else if (event.key === "ArrowDown") nextIso = addDaysIso(iso, 7);
-    else if (event.key === "ArrowUp") nextIso = addDaysIso(iso, -7);
+    if (event.key === "ArrowRight") {
+      nextIso = addDaysIso(iso, 1);
+    }
+    else if (event.key === "ArrowLeft") {
+      nextIso = addDaysIso(iso, -1);
+    }
+    else if (event.key === "ArrowDown") {
+      nextIso = addDaysIso(iso, 7);
+    }
+    else if (event.key === "ArrowUp") {
+      nextIso = addDaysIso(iso, -7);
+    }
     else if (event.key === "Home") {
       const parsed = parseIsoDate(iso);
       if (parsed) {
@@ -250,8 +321,15 @@ export function DatePicker({
         nextIso = addDaysIso(iso, 6 - dow);
       }
     } else if (event.key === "PageDown" || event.key === "PageUp") {
-      const direction = event.key === "PageDown" ? 1 : -1;
-      nextIso = shiftMonth(iso, direction * (event.shiftKey ? 12 : 1));
+      let direction = -1;
+      if (event.key === "PageDown") {
+        direction = 1;
+      }
+      let monthStep = 1;
+      if (event.shiftKey) {
+        monthStep = 12;
+      }
+      nextIso = shiftMonth(iso, direction * monthStep);
     }
 
     if (nextIso) {
@@ -260,32 +338,62 @@ export function DatePicker({
     }
   };
 
-  // Build calendar cells for the current month
   const firstDayOfMonth = new Date(Date.UTC(view.year, view.month, 1));
   const startOffset = firstDayOfMonth.getUTCDay();
   const daysInMonth = new Date(Date.UTC(view.year, view.month + 1, 0)).getUTCDate();
   const monthLabel = MONTH_YEAR_FMT.format(firstDayOfMonth);
 
-  const cells: Array<{ iso: string; day: number } | null> = [];
-  for (let i = 0; i < startOffset; i += 1) cells.push(null);
+  const cells: Array<CalendarDayCell | null> = [];
+  for (let i = 0; i < startOffset; i += 1) {
+    cells.push(null);
+  }
   for (let day = 1; day <= daysInMonth; day += 1) {
     cells.push({ iso: toIsoDate(view.year, view.month, day), day });
   }
 
-  const effectiveRangeStart =
-    rangeStart && rangeEnd && rangeStart <= rangeEnd ? rangeStart : undefined;
-  const effectiveRangeEnd =
-    rangeStart && rangeEnd && rangeStart <= rangeEnd ? rangeEnd : undefined;
+  let effectiveRangeStart: string | undefined;
+  let effectiveRangeEnd: string | undefined;
+  if (rangeStart && rangeEnd && rangeStart <= rangeEnd) {
+    effectiveRangeStart = rangeStart;
+    effectiveRangeEnd = rangeEnd;
+  }
 
   const isInvalid = Boolean(error);
-  const describedBy = cn(hintId, isInvalid ? errorId : undefined) || undefined;
+  let errorDescribedBy: string | undefined;
+  if (isInvalid) {
+    errorDescribedBy = errorId;
+  }
+  const describedBy = cn(hintId, errorDescribedBy) || undefined;
   const todayDisabled = isOutOfBounds(todayIso, min, max);
+
+  let triggerAriaControls: string | undefined;
+  if (open) {
+    triggerAriaControls = dialogId;
+  }
+
+  let triggerDisplayText = placeholder;
+  if (value) {
+    triggerDisplayText = formatTriggerValue(value, currentYear);
+  }
+
+  let popoverAriaLabel = "Choose date";
+  if (label) {
+    popoverAriaLabel = `Choose ${label.toLowerCase()}`;
+  }
+
+  let popoverAttr: "auto" | undefined;
+  if (nativePopover) {
+    popoverAttr = "auto";
+  }
 
   const control = (
     <div
       ref={rootRef}
       className="datepicker-root"
       onBlur={(event) => {
+        if (nativePopover) {
+          return;
+        }
         if (open && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
           closeCalendar();
         }
@@ -296,11 +404,27 @@ export function DatePicker({
         id={id}
         type="button"
         disabled={disabled}
+        style={anchorStyle}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-controls={open ? dialogId : undefined}
+        aria-controls={triggerAriaControls}
         aria-describedby={describedBy}
-        onClick={() => (open ? closeCalendar(false) : openCalendar())}
+        onPointerDown={() => {
+          wasOpenOnPointerDownRef.current = open;
+        }}
+        onClick={() => {
+          if (wasOpenOnPointerDownRef.current) {
+            wasOpenOnPointerDownRef.current = false;
+            closeCalendar(false);
+            return;
+          }
+          if (open) {
+            closeCalendar(false);
+          }
+          else {
+            openCalendar();
+          }
+        }}
         className={cn(
           "input datepicker-trigger",
           !value && "is-placeholder",
@@ -309,7 +433,7 @@ export function DatePicker({
         )}
       >
         <span className="datepicker-trigger-text tabular-val">
-          {value ? formatTriggerValue(value, currentYear) : placeholder}
+          {triggerDisplayText}
         </span>
         <CalendarIcon size={15} className="datepicker-trigger-icon" />
       </button>
@@ -319,7 +443,14 @@ export function DatePicker({
           ref={popoverRef}
           id={dialogId}
           role="dialog"
-          aria-label={label ? `Choose ${label.toLowerCase()}` : "Choose date"}
+          aria-label={popoverAriaLabel}
+          popover={popoverAttr}
+          style={anchorStyle}
+          onToggle={(event) => {
+            if ((event.nativeEvent as ToggleEvent).newState === "closed") {
+              setOpen(false);
+            }
+          }}
           className={cn(
             "datepicker-popover",
             align === "end" && "is-align-end",
@@ -376,6 +507,14 @@ export function DatePicker({
                 cell.iso === effectiveRangeStart ||
                 cell.iso === effectiveRangeEnd;
               const isFocusable = cell.iso === focusedIso;
+              let tabIndex = -1;
+              if (isFocusable) {
+                tabIndex = 0;
+              }
+              let ariaCurrent: "date" | undefined;
+              if (isToday) {
+                ariaCurrent = "date";
+              }
 
               return (
                 <button
@@ -383,9 +522,9 @@ export function DatePicker({
                   type="button"
                   data-iso={cell.iso}
                   disabled={isDisabled}
-                  tabIndex={isFocusable ? 0 : -1}
+                  tabIndex={tabIndex}
                   aria-pressed={isSelected}
-                  aria-current={isToday ? "date" : undefined}
+                  aria-current={ariaCurrent}
                   aria-label={formatTriggerValue(cell.iso, currentYear)}
                   onClick={() => selectDate(cell.iso)}
                   onKeyDown={(e) => handleGridKeyDown(e, cell.iso)}
@@ -431,7 +570,9 @@ export function DatePicker({
     </div>
   );
 
-  if (!label) return control;
+  if (!label) {
+    return control;
+  }
 
   return (
     <FormField

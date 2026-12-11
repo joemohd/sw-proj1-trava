@@ -14,7 +14,6 @@ import {
 import { IsStrongPassword } from './password.rules.js';
 import { Trim } from './trim.transform.js';
 
-// ACC-01
 export class RegisterDto {
   @ApiProperty({ maxLength: 100 })
   @Trim()

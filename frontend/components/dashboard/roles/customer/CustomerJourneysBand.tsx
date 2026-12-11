@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowRightIcon,
@@ -41,8 +42,12 @@ function shouldShowFlightFirst(
   nextFlight: FlightBookingItem | null,
   nextStay: HotelReservationSummary | null,
 ): boolean {
-  if (nextFlight && !nextStay) return true;
-  if (!nextFlight || !nextStay) return false;
+  if (nextFlight && !nextStay) {
+    return true;
+  }
+  if (!nextFlight || !nextStay) {
+    return false;
+  }
 
   const flightTime = Date.parse(
     nextFlight.segments[0]?.departure.timestamp ?? "",
@@ -54,20 +59,41 @@ function shouldShowFlightFirst(
   return true;
 }
 
+interface FlightBookingSummaryProps {
+  booking: FlightBookingItem;
+  totalUpcoming: number;
+}
+
 function FlightBookingSummary({
   booking,
   totalUpcoming,
-}: {
-  booking: FlightBookingItem;
-  totalUpcoming: number;
-}) {
+}: FlightBookingSummaryProps) {
   const outbound = booking.segments[0];
-  if (!outbound) return null;
+  if (!outbound) {
+    return null;
+  }
 
   const dep = parseLocalTime(outbound.departure.localTime);
   const arr = parseLocalTime(outbound.arrival.localTime);
-  const dayOffset =
-    dep.date && arr.date && arr.date > dep.date ? "+1" : undefined;
+  let dayOffset: string | undefined;
+  if (dep.date && arr.date && arr.date > dep.date) {
+    dayOffset = "+1";
+  }
+
+  let stopsLabel = "One way";
+  if (booking.segments.length > 1) {
+    stopsLabel = "Round trip";
+  }
+
+  let referencePrefix = "";
+  if (booking.reference) {
+    referencePrefix = `Ref ${booking.reference} · `;
+  }
+
+  let moreUpcomingLabel = "";
+  if (totalUpcoming > 1) {
+    moreUpcomingLabel = ` · +${totalUpcoming - 1} more`;
+  }
 
   return (
     <>
@@ -103,26 +129,43 @@ function FlightBookingSummary({
             outbound.departure.timestamp,
             outbound.arrival.timestamp,
           )}
-          stopsLabel={booking.segments.length > 1 ? "Round trip" : "One way"}
+          stopsLabel={stopsLabel}
         />
       </Link>
 
       <MetaText tabular>
-        {booking.reference ? `Ref ${booking.reference} · ` : ""}
+        {referencePrefix}
         {outbound.cabinName} · {formatCents(booking.total)}
-        {totalUpcoming > 1 ? ` · +${totalUpcoming - 1} more` : ""}
+        {moreUpcomingLabel}
       </MetaText>
     </>
   );
 }
 
+interface HotelBookingSummaryProps {
+  reservation: HotelReservationSummary;
+  totalUpcoming: number;
+}
+
 function HotelBookingSummary({
   reservation,
   totalUpcoming,
-}: {
-  reservation: HotelReservationSummary;
-  totalUpcoming: number;
-}) {
+}: HotelBookingSummaryProps) {
+  let nightLabel = "nights";
+  if (reservation.nights === 1) {
+    nightLabel = "night";
+  }
+
+  let roomLabel = "rooms";
+  if (reservation.rooms.length === 1) {
+    roomLabel = "room";
+  }
+
+  let moreUpcomingLabel = "";
+  if (totalUpcoming > 1) {
+    moreUpcomingLabel = ` · +${totalUpcoming - 1} more`;
+  }
+
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
@@ -144,14 +187,13 @@ function HotelBookingSummary({
       <MetaText tabular>
         {formatShortDateUtc(reservation.checkIn)} –{" "}
         {formatShortDateUtc(reservation.checkOut)} · {reservation.nights}{" "}
-        {reservation.nights === 1 ? "night" : "nights"}
+        {nightLabel}
       </MetaText>
 
       <MetaText tabular>
-        Ref {reservation.reference} · {reservation.rooms.length}{" "}
-        {reservation.rooms.length === 1 ? "room" : "rooms"} ·{" "}
+        Ref {reservation.reference} · {reservation.rooms.length} {roomLabel} ·{" "}
         {formatCents(reservation.total)}
-        {totalUpcoming > 1 ? ` · +${totalUpcoming - 1} more` : ""}
+        {moreUpcomingLabel}
       </MetaText>
     </>
   );
@@ -172,38 +214,64 @@ export function CustomerJourneysBand({
     Boolean(nextFlight?.segments[0]);
 
   const nextFlightStatus = normalizeBookingStatus(nextFlight?.status);
-  const footer =
-    showFlight && nextFlight ? (
-      <>
-        {nextFlightStatus === "Pending Payment" ? (
-          <ButtonLink
-            href={ROUTES.paymentCheckout("flight", nextFlight.id)}
-            variant="primary"
-            size="sm"
-          >
-            Complete payment
-          </ButtonLink>
-        ) : nextFlightStatus === "Confirmed" ? (
-          <a
-            href={getFlightETicketUrl(nextFlight.id)}
-            className="dash-card-link"
-            download
-          >
-            <DownloadIcon size={14} />
-            Download e-ticket
-          </a>
-        ) : (
-          <Link href={ROUTES.flightBookingDetails(nextFlight.id)} className="dash-card-link">
-            View booking
-            <ArrowRightIcon size={14} />
-          </Link>
-        )}
+  let footer: ReactNode;
+  let content: ReactNode;
+  if (showFlight && nextFlight) {
+    let primaryFlightAction: ReactNode;
+    if (nextFlightStatus === "Pending Payment") {
+      primaryFlightAction = (
+        <ButtonLink
+          href={ROUTES.paymentCheckout("flight", nextFlight.id)}
+          variant="primary"
+          size="sm"
+        >
+          Complete payment
+        </ButtonLink>
+      );
+    } else if (nextFlightStatus === "Confirmed") {
+      primaryFlightAction = (
+        <a
+          href={getFlightETicketUrl(nextFlight.id)}
+          className="dash-card-link"
+          download
+        >
+          <DownloadIcon size={14} />
+          Download e-ticket
+        </a>
+      );
+    } else {
+      primaryFlightAction = (
+        <Link
+          href={ROUTES.flightBookingDetails(nextFlight.id)}
+          className="dash-card-link"
+        >
+          View booking
+          <ArrowRightIcon size={14} />
+        </Link>
+      );
+    }
 
-        <Link href={ROUTES.flightBookingDetails(nextFlight.id)} className="dash-card-link-quiet">
+    footer = (
+      <>
+        {primaryFlightAction}
+
+        <Link
+          href={ROUTES.flightBookingDetails(nextFlight.id)}
+          className="dash-card-link-quiet"
+        >
           Manage booking
         </Link>
       </>
-    ) : nextStay ? (
+    );
+
+    content = (
+      <FlightBookingSummary
+        booking={nextFlight}
+        totalUpcoming={totalUpcoming}
+      />
+    );
+  } else if (nextStay) {
+    footer = (
       <>
         <Link href={ROUTES.hotelBooking(nextStay.id)} className="dash-card-link">
           View reservation
@@ -213,7 +281,16 @@ export function CustomerJourneysBand({
           All bookings
         </Link>
       </>
-    ) : (
+    );
+
+    content = (
+      <HotelBookingSummary
+        reservation={nextStay}
+        totalUpcoming={totalUpcoming}
+      />
+    );
+  } else {
+    footer = (
       <>
         <ButtonLink href={ROUTES.flights} variant="secondary" size="sm">
           <PlaneIcon size={14} />
@@ -225,6 +302,17 @@ export function CustomerJourneysBand({
       </>
     );
 
+    content = (
+      <>
+        <h2 className="dash-card-title">No upcoming bookings</h2>
+        <p className="dash-card-copy">
+          Your booked flights and hotel reservations will appear here once
+          confirmed.
+        </p>
+      </>
+    );
+  }
+
   return (
     <DashboardCard
       kicker="Bookings"
@@ -235,25 +323,7 @@ export function CustomerJourneysBand({
       onRetry={onRetry}
       footer={footer}
     >
-      {showFlight && nextFlight ? (
-        <FlightBookingSummary
-          booking={nextFlight}
-          totalUpcoming={totalUpcoming}
-        />
-      ) : nextStay ? (
-        <HotelBookingSummary
-          reservation={nextStay}
-          totalUpcoming={totalUpcoming}
-        />
-      ) : (
-        <>
-          <h2 className="dash-card-title">No upcoming bookings</h2>
-          <p className="dash-card-copy">
-            Your booked flights and hotel reservations will appear here once
-            confirmed.
-          </p>
-        </>
-      )}
+      {content}
     </DashboardCard>
   );
 }

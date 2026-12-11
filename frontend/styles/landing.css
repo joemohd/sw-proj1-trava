@@ -1,20 +1,10 @@
-/* ==========================================================================
-   TRAVA LANDING PAGE — RESTRAINED EDITORIAL & ANALOGUE STYLES
-   Consumes canonical tokens from styles/tokens.css.
-   4px spacing scale, sentence-case hierarchy, quiet chrome, zero visual noise.
-   ========================================================================== */
-
 @layer components {
-  /* ------------------------------------------------------------------------
-     0. PAGE SHELL & CUTOUT OBJECTS
-     ------------------------------------------------------------------------ */
   .landing-shell {
     background-color: var(--bg-primary);
     color: var(--text-primary);
     overflow-x: clip;
   }
 
-  /* Crisp multi-layer directional shadow + tactile hover lift for cutout objects */
   .object-shadow {
     display: block;
     inline-size: 100%;
@@ -55,11 +45,6 @@
     filter: var(--shadow-object-hover);
   }
 
-  /* ------------------------------------------------------------------------
-     2. SPLIT MAGAZINE COVER HERO
-     Mobile: natural 4:3/compact diving photo under nav/notch -> editorial block.
-     Desktop: diving photo (left, under nav) beside editorial block (right).
-     ------------------------------------------------------------------------ */
   .magazine-hero {
     display: grid;
     grid-template-columns: 1fr;
@@ -200,9 +185,6 @@
     margin: 0;
   }
 
-  /* ------------------------------------------------------------------------
-     3. QUIET EDITORIAL BANDS & SPREADS
-     ------------------------------------------------------------------------ */
   .editorial-band {
     padding-block: clamp(4rem, 8vw, 7rem);
     border-block-end: 1px solid var(--border-subtle);
@@ -259,7 +241,6 @@
     margin: 0;
   }
 
-  /* Asymmetric Editorial Spreads */
   .spread-split {
     display: grid;
     grid-template-columns: 1fr;
@@ -294,7 +275,6 @@
     margin: 0;
   }
 
-  /* Curated Route / Stay List */
   .route-list {
     list-style: none;
     margin: clamp(3rem, 6vw, 4.5rem) 0 0;
@@ -362,7 +342,6 @@
     transform: translateX(3px);
   }
 
-  /* Quiet Budget Summary (wraps existing LedgerList component) */
   .budget-ledger {
     margin-block-start: 2rem;
     padding-block-start: 1.25rem;
@@ -381,9 +360,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* ------------------------------------------------------------------------
-     4. JOURNAL SPREAD
-     ------------------------------------------------------------------------ */
   .journal-head {
     display: flex;
     flex-wrap: wrap;
@@ -479,9 +455,6 @@
     transition: color var(--duration-hover) var(--ease-calm);
   }
 
-  /* ------------------------------------------------------------------------
-     5. CLOSING INVITATION & FOOTER
-     ------------------------------------------------------------------------ */
   .closing-band {
     padding-block: clamp(4rem, 8vw, 6.5rem);
     background-color: var(--bg-secondary);

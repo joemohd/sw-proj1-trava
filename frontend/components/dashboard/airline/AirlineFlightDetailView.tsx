@@ -1,7 +1,13 @@
 "use client";
 
 import "@/styles/role-workspace.css";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Breadcrumbs,
@@ -47,10 +53,13 @@ import {
 } from "../shared";
 import { AddCabinDialog, EditCabinDialog } from "./FlightCabinDialogs";
 
-/**
- * Airline Moderator Single Flight Detail, Cabins, Schedule Editor & Manifest (FLT-04, FLT-05, FLT-06, FLT-29, FLT-30).
- */
-export function AirlineFlightDetailView({ flightId }: { flightId: string }) {
+export interface AirlineFlightDetailViewProps {
+  flightId: string;
+}
+
+export function AirlineFlightDetailView({
+  flightId,
+}: AirlineFlightDetailViewProps) {
   const { toast } = useToast();
   const [airline, setAirline] = useState<MyAirlineProfile | null>(null);
   const [flight, setFlight] = useState<ModeratorFlightItem | null>(null);
@@ -61,7 +70,6 @@ export function AirlineFlightDetailView({ flightId }: { flightId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Schedule editor form state
   const [depAirportId, setDepAirportId] = useState("");
   const [arrAirportId, setArrAirportId] = useState("");
   const [depLocalTime, setDepLocalTime] = useState("");
@@ -85,7 +93,9 @@ export function AirlineFlightDetailView({ flightId }: { flightId: string }) {
           getMyFlightById(flightId, { signal }),
           listFlightBookings(flightId, manifestPage, { signal }),
         ]);
-        if (signal?.aborted) return;
+        if (signal?.aborted) {
+          return;
+        }
         setAirline(airlineRes);
         setFlight(flightRes);
         setManifest(manifestRes);
@@ -95,14 +105,18 @@ export function AirlineFlightDetailView({ flightId }: { flightId: string }) {
         setArrLocalTime(flightRes.arrival.localTime.slice(0, 16));
         setError(null);
       } catch (err) {
-        if (signal?.aborted) return;
-        setError(
-          err instanceof ApiError
-            ? err.message
-            : "Could not load flight details.",
-        );
+        if (signal?.aborted) {
+          return;
+        }
+        let message = "Could not load flight details.";
+        if (err instanceof ApiError) {
+          message = err.message;
+        }
+        setError(message);
       } finally {
-        if (!signal?.aborted) setLoading(false);
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
       }
     },
     [flightId, manifestPage],
@@ -118,7 +132,9 @@ export function AirlineFlightDetailView({ flightId }: { flightId: string }) {
     const controller = new AbortController();
     listAllAirports({ signal: controller.signal })
       .then((all) => {
-        if (!controller.signal.aborted) setAirports(all);
+        if (!controller.signal.aborted) {
+          setAirports(all);
+        }
       })
       .catch(() => {});
     return () => controller.abort();
@@ -131,16 +147,22 @@ export function AirlineFlightDetailView({ flightId }: { flightId: string }) {
   };
 
   const isScheduled = flight?.status === "scheduled";
-  const hasBookedOrHeldSeats = flight
-    ? flight.cabins.some((c) => c.availableSeats < c.seatCount)
-    : false;
-  const unusedCabinTypes = flight
-    ? CABIN_TYPES.filter((t) => !flight.cabins.some((c) => c.name === t))
-    : [];
+  let hasBookedOrHeldSeats = false;
+  let unusedCabinTypes: (typeof CABIN_TYPES)[number][] = [];
+  if (flight) {
+    hasBookedOrHeldSeats = flight.cabins.some(
+      (c) => c.availableSeats < c.seatCount,
+    );
+    unusedCabinTypes = CABIN_TYPES.filter(
+      (t) => !flight.cabins.some((c) => c.name === t),
+    );
+  }
 
   const handleSaveSchedule = async (e: FormEvent) => {
     e.preventDefault();
-    if (!flight || !isScheduled) return;
+    if (!flight || !isScheduled) {
+      return;
+    }
     if (depAirportId === arrAirportId) {
       setScheduleError("Departure and arrival airports must be different.");
       return;
@@ -179,18 +201,20 @@ export function AirlineFlightDetailView({ flightId }: { flightId: string }) {
       );
       void loadFlight();
     } catch (err) {
-      setScheduleError(
-        err instanceof ApiError
-          ? err.message
-          : "Could not update flight schedule.",
-      );
+      let message = "Could not update flight schedule.";
+      if (err instanceof ApiError) {
+        message = err.message;
+      }
+      setScheduleError(message);
     } finally {
       setScheduleSaving(false);
     }
   };
 
   const handleConfirmCancelFlight = async () => {
-    if (!flight) return;
+    if (!flight) {
+      return;
+    }
     await cancelFlight(flight.id);
     toast(
       "Flight cancelled. Confirmed bookings refunded 100% via Stripe and passengers notified.",
@@ -215,15 +239,21 @@ export function AirlineFlightDetailView({ flightId }: { flightId: string }) {
       header: "Passengers & Seats",
       render: (b) => (
         <ul className="m-0 list-none p-0 text-sm">
-          {b.passengers.map((p, idx) => (
-            <li key={`${b.id}-${idx}`}>
-              {p.fullName}{" "}
-              <span className="text-xs text-text-muted">
-                ({p.type}
-                {p.seat ? ` · Seat ${p.seat}` : ""})
-              </span>
-            </li>
-          ))}
+          {b.passengers.map((p, idx) => {
+            let seatText = "";
+            if (p.seat) {
+              seatText = ` · Seat ${p.seat}`;
+            }
+            return (
+              <li key={`${b.id}-${idx}`}>
+                {p.fullName}{" "}
+                <span className="text-xs text-text-muted">
+                  ({p.type}
+                  {seatText})
+                </span>
+              </li>
+            );
+          })}
         </ul>
       ),
     },
@@ -234,8 +264,284 @@ export function AirlineFlightDetailView({ flightId }: { flightId: string }) {
     },
   ];
 
-  const depParsed = flight ? parseLocalTime(flight.departure.localTime) : null;
-  const arrParsed = flight ? parseLocalTime(flight.arrival.localTime) : null;
+  let depParsed: ReturnType<typeof parseLocalTime> | null = null;
+  let arrParsed: ReturnType<typeof parseLocalTime> | null = null;
+  if (flight) {
+    depParsed = parseLocalTime(flight.departure.localTime);
+    arrParsed = parseLocalTime(flight.arrival.localTime);
+  }
+
+  let pageTitle = "Flight Details";
+  let pageSubtitle: string | undefined;
+  let headerStatusBadge: ReactNode = null;
+  let headerActions: ReactNode = null;
+  let breadcrumbLabel = "Flight";
+  if (flight) {
+    const flightCode = `${airline?.iataCode ?? ""}${flight.number}`;
+    pageTitle = `${flightCode} · ${flight.departure.iataCode} → ${flight.arrival.iataCode}`;
+    breadcrumbLabel = flightCode;
+    headerStatusBadge = <StatusBadge status={flight.status} />;
+    headerActions = (
+      <>
+        <ButtonLink
+          href={getFlightPassengersExportUrl(flight.id)}
+          variant="secondary"
+          size="sm"
+          native
+        >
+          <DownloadIcon size={14} />
+          Export passengers CSV
+        </ButtonLink>
+        {isScheduled && (
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => setCancelOpen(true)}
+          >
+            Cancel flight
+          </Button>
+        )}
+      </>
+    );
+    if (depParsed && arrParsed) {
+      pageSubtitle = `${formatShortDateUtc(flight.departure.localTime)} ${depParsed.time} (${flight.departure.timeZone}) → ${arrParsed.time} (${flight.arrival.timeZone})`;
+    }
+  }
+
+  let scheduleDesc = "Schedule edits are disabled for Cancelled or Departed flights.";
+  if (isScheduled) {
+    scheduleDesc =
+      "Updating departure or arrival times sends in-app and email notifications to all Confirmed passengers.";
+  }
+
+  let depAirportHint: string | undefined;
+  if (hasBookedOrHeldSeats) {
+    depAirportHint = "Locked once a seat is held or booked.";
+  }
+
+  const airportOptions = airports.map((a) => ({
+    value: a.id,
+    label: `${a.iataCode} — ${a.city?.name ?? a.name}`,
+  }));
+  let depAirportOptions = airportOptions;
+  let arrAirportOptions = airportOptions;
+  if (airportOptions.length === 0 && flight) {
+    depAirportOptions = [
+      {
+        value: flight.departure.airportId,
+        label: `${flight.departure.iataCode} — ${flight.departure.airportName}`,
+      },
+    ];
+    arrAirportOptions = [
+      {
+        value: flight.arrival.airportId,
+        label: `${flight.arrival.iataCode} — ${flight.arrival.airportName}`,
+      },
+    ];
+  }
+
+  let scheduleSaveStatus: "pending" | "idle" = "idle";
+  if (scheduleSaving) {
+    scheduleSaveStatus = "pending";
+  }
+
+  let workspaceContent: ReactNode;
+  if (loading) {
+    workspaceContent = <SkeletonBlock className="role-skeleton-lg" />;
+  } else if (error || !flight) {
+    workspaceContent = (
+      <ErrorPanel
+        message={error ?? "Flight not found."}
+        onRetry={handleRetry}
+      />
+    );
+  } else {
+    workspaceContent = (
+      <>
+        <KpiDeck
+          ariaLabel="Flight seat inventory"
+          items={flight.cabins.map((c) => ({
+            label: c.name,
+            value: `${c.availableSeats} / ${c.seatCount}`,
+            delta: `${formatCents(c.seatPrice)} · ${c.freeBagCount ?? 1} bag (${c.freeBagWeight} kg)`,
+          }))}
+        />
+
+        <div className="role-split-asymmetric">
+          <section className="role-panel">
+            <div className="role-panel-head">
+              <div>
+                <h2 className="role-panel-title">Schedule Editor</h2>
+                <p className="role-panel-desc">{scheduleDesc}</p>
+              </div>
+            </div>
+            <form
+              className="role-form-stack"
+              onSubmit={(e) => void handleSaveSchedule(e)}
+            >
+              <div className="role-form-grid-2">
+                <DropdownSelect
+                  label="Departure airport"
+                  value={depAirportId}
+                  disabled={!isScheduled || hasBookedOrHeldSeats}
+                  hint={depAirportHint}
+                  options={depAirportOptions}
+                  onChange={(val) => {
+                    setDepAirportId(val);
+                    if (scheduleError) {
+                      setScheduleError(undefined);
+                    }
+                  }}
+                />
+                <DropdownSelect
+                  label="Arrival airport"
+                  value={arrAirportId}
+                  disabled={!isScheduled || hasBookedOrHeldSeats}
+                  options={arrAirportOptions}
+                  onChange={(val) => {
+                    setArrAirportId(val);
+                    if (scheduleError) {
+                      setScheduleError(undefined);
+                    }
+                  }}
+                />
+              </div>
+              <div className="role-form-grid-2">
+                <LocalDateTimePicker
+                  label="Departure local time"
+                  hint={`Time zone: ${flight.departure.timeZone}`}
+                  value={depLocalTime}
+                  disabled={!isScheduled}
+                  onChange={(val) => {
+                    setDepLocalTime(val);
+                    if (scheduleError) {
+                      setScheduleError(undefined);
+                    }
+                  }}
+                />
+                <LocalDateTimePicker
+                  label="Arrival local time"
+                  hint={`Time zone: ${flight.arrival.timeZone}`}
+                  value={arrLocalTime}
+                  disabled={!isScheduled}
+                  onChange={(val) => {
+                    setArrLocalTime(val);
+                    if (scheduleError) {
+                      setScheduleError(undefined);
+                    }
+                  }}
+                />
+              </div>
+              <FieldError message={scheduleError} />
+              {isScheduled && (
+                <div>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    status={scheduleSaveStatus}
+                    pendingLabel="Saving…"
+                  >
+                    Save schedule changes
+                  </Button>
+                </div>
+              )}
+            </form>
+          </section>
+
+          <section className="role-panel">
+            <div className="role-panel-head">
+              <div>
+                <h2 className="role-panel-title">Cabins</h2>
+                <p className="role-panel-desc">
+                  Add an unused cabin class or adjust seat price and row range.
+                </p>
+              </div>
+              {isScheduled && unusedCabinTypes.length > 0 && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setAddCabinOpen(true)}
+                >
+                  Add cabin
+                </Button>
+              )}
+            </div>
+            <ul className="role-mini-list">
+              {flight.cabins.map((cabin) => (
+                <li key={cabin.name} className="role-mini-item">
+                  <div>
+                    <div className="role-mini-primary">
+                      {cabin.name} · {formatCents(cabin.seatPrice)}
+                    </div>
+                    <div className="role-mini-meta">
+                      Rows {cabin.firstRow ?? "—"}–
+                      {cabin.lastRow ?? "—"} · Layout {cabin.layout ?? "—"} ·{" "}
+                      {cabin.availableSeats}/{cabin.seatCount} open
+                    </div>
+                  </div>
+                  {isScheduled && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setEditCabin(cabin)}
+                    >
+                      Edit
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+
+        <section className="role-panel">
+          <div className="role-panel-head">
+            <div>
+              <h2 className="role-panel-title">
+                Passenger Manifest & Bookings
+              </h2>
+              <p className="role-panel-desc">
+                Confirmed and Cancelled bookings on this flight (passport
+                numbers omitted).
+              </p>
+            </div>
+            <ButtonLink
+              href={getFlightPassengersExportUrl(flight.id)}
+              variant="secondary"
+              size="sm"
+              native
+            >
+              <DownloadIcon size={14} />
+              Export CSV
+            </ButtonLink>
+          </div>
+          <DataTable
+            columns={manifestColumns}
+            rows={manifest?.items ?? []}
+            getRowKey={(b) => b.id}
+            ariaLabel="Flight passenger manifest table"
+            emptyState={
+              <EmptyState
+                title="No bookings on this flight yet"
+                description="Confirmed and cancelled bookings will appear here once travellers reserve seats."
+              />
+            }
+          />
+          {manifest && manifest.total > 0 && (
+            <div className="mt-4">
+              <Pagination
+                page={manifestPage}
+                totalItems={manifest.total}
+                onPageChange={setManifestPage}
+                ariaLabel="Manifest pagination"
+              />
+            </div>
+          )}
+        </section>
+      </>
+    );
+  }
 
   return (
     <AuthenticatedShell
@@ -246,41 +552,10 @@ export function AirlineFlightDetailView({ flightId }: { flightId: string }) {
         <div className="role-shell">
           <RolePageHeader
             kicker="Airline Operations · Flight Management"
-            title={
-              flight
-                ? `${airline?.iataCode ?? ""}${flight.number} · ${flight.departure.iataCode} → ${flight.arrival.iataCode}`
-                : "Flight Details"
-            }
-            subtitle={
-              flight && depParsed && arrParsed
-                ? `${formatShortDateUtc(flight.departure.localTime)} ${depParsed.time} (${flight.departure.timeZone}) → ${arrParsed.time} (${flight.arrival.timeZone})`
-                : undefined
-            }
-            statusBadge={flight ? <StatusBadge status={flight.status} /> : null}
-            actions={
-              flight ? (
-                <>
-                  <ButtonLink
-                    href={getFlightPassengersExportUrl(flight.id)}
-                    variant="secondary"
-                    size="sm"
-                    native
-                  >
-                    <DownloadIcon size={14} />
-                    Export passengers CSV
-                  </ButtonLink>
-                  {isScheduled && (
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => setCancelOpen(true)}
-                    >
-                      Cancel flight
-                    </Button>
-                  )}
-                </>
-              ) : null
-            }
+            title={pageTitle}
+            subtitle={pageSubtitle}
+            statusBadge={headerStatusBadge}
+            actions={headerActions}
           />
 
           <div className="role-workspace">
@@ -289,232 +564,11 @@ export function AirlineFlightDetailView({ flightId }: { flightId: string }) {
                 items={[
                   { label: "Dashboard", href: ROUTES.dashboard },
                   { label: "Flights", href: ROUTES.airlineFlights },
-                  {
-                    label: flight
-                      ? `${airline?.iataCode ?? ""}${flight.number}`
-                      : "Flight",
-                  },
+                  { label: breadcrumbLabel },
                 ]}
               />
 
-              {loading ? (
-                <SkeletonBlock className="role-skeleton-lg" />
-              ) : error || !flight ? (
-                <ErrorPanel
-                  message={error ?? "Flight not found."}
-                  onRetry={handleRetry}
-                />
-              ) : (
-                <>
-                  <KpiDeck
-                    ariaLabel="Flight seat inventory"
-                    items={flight.cabins.map((c) => ({
-                      label: c.name,
-                      value: `${c.availableSeats} / ${c.seatCount}`,
-                      delta: `${formatCents(c.seatPrice)} · ${c.freeBagCount ?? 1} bag (${c.freeBagWeight} kg)`,
-                    }))}
-                  />
-
-                  <div className="role-split-asymmetric">
-                    <section className="role-panel">
-                      <div className="role-panel-head">
-                        <div>
-                          <h2 className="role-panel-title">Schedule Editor</h2>
-                          <p className="role-panel-desc">
-                            {isScheduled
-                              ? "Updating departure or arrival times sends in-app and email notifications to all Confirmed passengers."
-                              : "Schedule edits are disabled for Cancelled or Departed flights."}
-                          </p>
-                        </div>
-                      </div>
-                      <form
-                        className="role-form-stack"
-                        onSubmit={(e) => void handleSaveSchedule(e)}
-                      >
-                        <div className="role-form-grid-2">
-                          <DropdownSelect
-                            label="Departure airport"
-                            value={depAirportId}
-                            disabled={!isScheduled || hasBookedOrHeldSeats}
-                            hint={
-                              hasBookedOrHeldSeats
-                                ? "Locked once a seat is held or booked."
-                                : undefined
-                            }
-                            options={
-                              airports.length > 0
-                                ? airports.map((a) => ({
-                                    value: a.id,
-                                    label: `${a.iataCode} — ${a.city?.name ?? a.name}`,
-                                  }))
-                                : [
-                                    {
-                                      value: flight.departure.airportId,
-                                      label: `${flight.departure.iataCode} — ${flight.departure.airportName}`,
-                                    },
-                                  ]
-                            }
-                            onChange={(val) => {
-                              setDepAirportId(val);
-                              if (scheduleError) setScheduleError(undefined);
-                            }}
-                          />
-                          <DropdownSelect
-                            label="Arrival airport"
-                            value={arrAirportId}
-                            disabled={!isScheduled || hasBookedOrHeldSeats}
-                            options={
-                              airports.length > 0
-                                ? airports.map((a) => ({
-                                    value: a.id,
-                                    label: `${a.iataCode} — ${a.city?.name ?? a.name}`,
-                                  }))
-                                : [
-                                    {
-                                      value: flight.arrival.airportId,
-                                      label: `${flight.arrival.iataCode} — ${flight.arrival.airportName}`,
-                                    },
-                                  ]
-                            }
-                            onChange={(val) => {
-                              setArrAirportId(val);
-                              if (scheduleError) setScheduleError(undefined);
-                            }}
-                          />
-                        </div>
-                        <div className="role-form-grid-2">
-                          <LocalDateTimePicker
-                            label="Departure local time"
-                            hint={`Time zone: ${flight.departure.timeZone}`}
-                            value={depLocalTime}
-                            disabled={!isScheduled}
-                            onChange={(val) => {
-                              setDepLocalTime(val);
-                              if (scheduleError) setScheduleError(undefined);
-                            }}
-                          />
-                          <LocalDateTimePicker
-                            label="Arrival local time"
-                            hint={`Time zone: ${flight.arrival.timeZone}`}
-                            value={arrLocalTime}
-                            disabled={!isScheduled}
-                            onChange={(val) => {
-                              setArrLocalTime(val);
-                              if (scheduleError) setScheduleError(undefined);
-                            }}
-                          />
-                        </div>
-                        <FieldError message={scheduleError} />
-                        {isScheduled && (
-                          <div>
-                            <Button
-                              type="submit"
-                              variant="primary"
-                              size="sm"
-                              status={scheduleSaving ? "pending" : "idle"}
-                              pendingLabel="Saving…"
-                            >
-                              Save schedule changes
-                            </Button>
-                          </div>
-                        )}
-                      </form>
-                    </section>
-
-                    <section className="role-panel">
-                      <div className="role-panel-head">
-                        <div>
-                          <h2 className="role-panel-title">Cabins</h2>
-                          <p className="role-panel-desc">
-                            Add an unused cabin class or adjust seat price and
-                            row range.
-                          </p>
-                        </div>
-                        {isScheduled && unusedCabinTypes.length > 0 && (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => setAddCabinOpen(true)}
-                          >
-                            Add cabin
-                          </Button>
-                        )}
-                      </div>
-                      <ul className="role-mini-list">
-                        {flight.cabins.map((cabin) => (
-                          <li key={cabin.name} className="role-mini-item">
-                            <div>
-                              <div className="role-mini-primary">
-                                {cabin.name} · {formatCents(cabin.seatPrice)}
-                              </div>
-                              <div className="role-mini-meta">
-                                Rows {cabin.firstRow ?? "—"}–
-                                {cabin.lastRow ?? "—"} · Layout{" "}
-                                {cabin.layout ?? "—"} · {cabin.availableSeats}/
-                                {cabin.seatCount} open
-                              </div>
-                            </div>
-                            {isScheduled && (
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => setEditCabin(cabin)}
-                              >
-                                Edit
-                              </Button>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
-                  </div>
-
-                  <section className="role-panel">
-                    <div className="role-panel-head">
-                      <div>
-                        <h2 className="role-panel-title">
-                          Passenger Manifest & Bookings
-                        </h2>
-                        <p className="role-panel-desc">
-                          Confirmed and Cancelled bookings on this flight
-                          (passport numbers omitted).
-                        </p>
-                      </div>
-                      <ButtonLink
-                        href={getFlightPassengersExportUrl(flight.id)}
-                        variant="secondary"
-                        size="sm"
-                        native
-                      >
-                        <DownloadIcon size={14} />
-                        Export CSV
-                      </ButtonLink>
-                    </div>
-                    <DataTable
-                      columns={manifestColumns}
-                      rows={manifest?.items ?? []}
-                      getRowKey={(b) => b.id}
-                      ariaLabel="Flight passenger manifest table"
-                      emptyState={
-                        <EmptyState
-                          title="No bookings on this flight yet"
-                          description="Confirmed and cancelled bookings will appear here once travellers reserve seats."
-                        />
-                      }
-                    />
-                    {manifest && manifest.total > 0 && (
-                      <div className="mt-4">
-                        <Pagination
-                          page={manifestPage}
-                          totalItems={manifest.total}
-                          onPageChange={setManifestPage}
-                          ariaLabel="Manifest pagination"
-                        />
-                      </div>
-                    )}
-                  </section>
-                </>
-              )}
+              {workspaceContent}
             </div>
           </div>
 

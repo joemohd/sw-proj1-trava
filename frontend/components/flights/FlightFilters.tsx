@@ -14,12 +14,13 @@ const SORT_OPTIONS = [
   { value: "duration-desc", label: "Duration: longest first" },
 ];
 
-export function FlightFilters({ search, initialPriceError }: {
+export interface FlightFiltersProps {
   search: FlightSearchValues;
   initialPriceError?: string;
-}) {
+}
+
+export function FlightFilters({ search, initialPriceError }: FlightFiltersProps) {
   const href = ({ minPrice, maxPrice, sortBy, sortOrder }: Pick<FlightSearchValues, "minPrice" | "maxPrice" | "sortBy" | "sortOrder">) => {
-    // The selected outbound was found on a page of the old result set.
     const query = serializeFlightSearchValues({
       ...search,
       minPrice,
@@ -34,6 +35,11 @@ export function FlightFilters({ search, initialPriceError }: {
     return `${ROUTES.flights}?${query}`;
   };
 
+  let note: string | undefined;
+  if (search.selectedOutboundId) {
+    note = "Changing filters restarts outbound selection.";
+  }
+
   return (
     <RefineFilters
       initial={{ ...search, sort: `${search.sortBy}-${search.sortOrder}` }}
@@ -41,7 +47,7 @@ export function FlightFilters({ search, initialPriceError }: {
       priceLabel="Cabin fare per passenger (USD)"
       sortOptions={SORT_OPTIONS}
       sortActive={search.sortBy !== defaults.sortBy || search.sortOrder !== defaults.sortOrder}
-      note={search.selectedOutboundId ? "Changing filters restarts outbound selection." : undefined}
+      note={note}
       clearHref={href(defaults)}
       getHref={({ minPrice, maxPrice, sort }) => {
         const [sortBy, sortOrder] = sort.split("-") as [FlightSearchValues["sortBy"], FlightSearchValues["sortOrder"]];

@@ -43,15 +43,31 @@ export function AppFooter({ role }: AppFooterProps) {
   const navHeading = ROLE_FOOTER_HEADING[navRole];
   const standards = ROLE_STANDARDS[navRole];
 
+  let brandHref: string;
+  let brandAriaLabel: string;
+  let accountHref: string;
+  let accountLabel: string;
+  if (role) {
+    brandHref = ROUTES.dashboard;
+    brandAriaLabel = "Trava dashboard";
+    accountHref = ROUTES.dashboard;
+    accountLabel = "Dashboard";
+  } else {
+    brandHref = ROUTES.home;
+    brandAriaLabel = "Trava home";
+    accountHref = ROUTES.login;
+    accountLabel = "Sign in";
+  }
+
   return (
     <footer className="app-footer" aria-label="Site footer">
       <div className="app-container">
         <div className="app-footer-grid">
           <div>
             <Link
-              href={role ? ROUTES.dashboard : ROUTES.home}
+              href={brandHref}
               className="no-underline"
-              aria-label={role ? "Trava dashboard" : "Trava home"}
+              aria-label={brandAriaLabel}
             >
               <Wordmark showMark markSize={22} />
             </Link>
@@ -78,8 +94,8 @@ export function AppFooter({ role }: AppFooterProps) {
             <h2 className="app-footer-heading">Account</h2>
             <ul className="app-footer-links">
               <li>
-                <Link href={role ? ROUTES.dashboard : ROUTES.login}>
-                  {role ? "Dashboard" : "Sign in"}
+                <Link href={accountHref}>
+                  {accountLabel}
                 </Link>
               </li>
             </ul>

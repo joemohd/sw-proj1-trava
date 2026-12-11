@@ -55,9 +55,6 @@ export interface CreateFlightDrawerProps {
   onCreated: () => void;
 }
 
-/**
- * Create Scheduled Flight Drawer (FLT-02, FLT-03, FLT-04, GEN-06).
- */
 export function CreateFlightDrawer({
   open,
   onOpenChange,
@@ -77,11 +74,15 @@ export function CreateFlightDrawer({
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!open || airports.length > 0) return;
+    if (!open || airports.length > 0) {
+      return;
+    }
     const controller = new AbortController();
     listAllAirports({ signal: controller.signal })
       .then((all) => {
-        if (!controller.signal.aborted) setAirports(all);
+        if (!controller.signal.aborted) {
+          setAirports(all);
+        }
       })
       .catch(() => {});
     return () => controller.abort();
@@ -93,13 +94,19 @@ export function CreateFlightDrawer({
   const handleAddCabin = () => {
     const used = new Set(cabins.map((c) => c.name));
     const nextType = CABIN_TYPES.find((t) => !used.has(t));
-    if (!nextType) return;
+    if (!nextType) {
+      return;
+    }
+    let defaultSeatPrice = "400";
+    if (nextType === "Business") {
+      defaultSeatPrice = "650";
+    }
     setCabins((prev) => [
       ...prev,
       {
         id: `cabin-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
         name: nextType,
-        seatPriceDollars: nextType === "Business" ? "650" : "400",
+        seatPriceDollars: defaultSeatPrice,
         firstRow: "1",
         lastRow: "5",
         layout: "AB-CD",
@@ -115,25 +122,40 @@ export function CreateFlightDrawer({
     value: string,
   ) => {
     setCabins((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, [field]: value } : c)),
+      prev.map((c) => {
+        if (c.id === id) {
+          return { ...c, [field]: value };
+        }
+        return c;
+      }),
     );
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!airline) return;
+    if (!airline) {
+      return;
+    }
 
     const errs: Record<string, string> = {};
     if (!/^\d{1,4}$/.test(flightNumber.trim())) {
       errs.number = "Flight number must be 1 to 4 digits (e.g. 123).";
     }
-    if (!depAirportId) errs.depAirport = "Select a departure airport.";
-    if (!arrAirportId) errs.arrAirport = "Select an arrival airport.";
+    if (!depAirportId) {
+      errs.depAirport = "Select a departure airport.";
+    }
+    if (!arrAirportId) {
+      errs.arrAirport = "Select an arrival airport.";
+    }
     if (depAirportId && arrAirportId && depAirportId === arrAirportId) {
       errs.arrAirport = "Departure and arrival airports must be different.";
     }
-    if (!depLocalTime) errs.depTime = "Enter departure local date and time.";
-    if (!arrLocalTime) errs.arrTime = "Enter arrival local date and time.";
+    if (!depLocalTime) {
+      errs.depTime = "Enter departure local date and time.";
+    }
+    if (!arrLocalTime) {
+      errs.arrTime = "Enter arrival local date and time.";
+    }
     const maxBag = Number(maxBagWeight);
     if (!Number.isInteger(maxBag) || maxBag < 1 || maxBag > 50) {
       errs.maxBagWeight = "Max bag weight must be a whole number (1–50 kg).";
@@ -226,11 +248,30 @@ export function CreateFlightDrawer({
       onOpenChange(false);
       onCreated();
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : "Could not create flight.");
+      if (err instanceof ApiError) {
+        toast(err.message);
+      } else {
+        toast("Could not create flight.");
+      }
     } finally {
       setSubmitting(false);
     }
   };
+
+  let depTimeHint = "Select departure airport first";
+  if (depAirport) {
+    depTimeHint = `Time zone: ${depAirport.timeZone ?? "Airport local"}`;
+  }
+
+  let arrTimeHint = "Select arrival airport first";
+  if (arrAirport) {
+    arrTimeHint = `Time zone: ${arrAirport.timeZone ?? "Airport local"}`;
+  }
+
+  let submitStatus: "pending" | "idle" = "idle";
+  if (submitting) {
+    submitStatus = "pending";
+  }
 
   return (
     <Dialog
@@ -295,22 +336,14 @@ export function CreateFlightDrawer({
         <div className="role-form-grid-2">
           <LocalDateTimePicker
             label="Departure local time"
-            hint={
-              depAirport
-                ? `Time zone: ${depAirport.timeZone ?? "Airport local"}`
-                : "Select departure airport first"
-            }
+            hint={depTimeHint}
             value={depLocalTime}
             onChange={setDepLocalTime}
             error={formErrors.depTime}
           />
           <LocalDateTimePicker
             label="Arrival local time"
-            hint={
-              arrAirport
-                ? `Time zone: ${arrAirport.timeZone ?? "Airport local"}`
-                : "Select arrival airport first"
-            }
+            hint={arrTimeHint}
             value={arrLocalTime}
             onChange={setArrLocalTime}
             error={formErrors.arrTime}
@@ -454,7 +487,7 @@ export function CreateFlightDrawer({
           <Button
             type="submit"
             variant="primary"
-            status={submitting ? "pending" : "idle"}
+            status={submitStatus}
             pendingLabel="Creating…"
           >
             Create flight

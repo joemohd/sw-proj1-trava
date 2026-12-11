@@ -29,17 +29,27 @@ import type {
 } from './dto/post-response.dto.js';
 import type { UpdatePostDto } from './dto/update-post.dto.js';
 
-/** A blog post read with .lean() and its tags populated with their names. */
-type PostRecord = Omit<BlogPost, 'tagIds'> & {
+interface TagRecord {
   _id: Types.ObjectId;
-  tagIds: { _id: Types.ObjectId; name: string }[];
+  name: string;
+}
+
+interface PostRecord extends Omit<BlogPost, 'tagIds'> {
+  _id: Types.ObjectId;
+  tagIds: TagRecord[];
   createdAt: Date;
   updatedAt: Date;
-};
+}
 
-type CountRow = { _id: Types.ObjectId; count: number };
+interface CountRow {
+  _id: Types.ObjectId;
+  count: number;
+}
 
-/** What the author does with their own posts: BLG-01, BLG-03, BLG-04, BLG-08, BLG-10, BLG-13. */
+interface ItineraryIdRecord {
+  _id: Types.ObjectId;
+}
+
 @Injectable()
 export class BlogService {
   constructor(
@@ -52,7 +62,6 @@ export class BlogService {
     private readonly uploadService: UploadService,
   ) {}
 
-  // BLG-01: create a post as Draft (default) or Published
   async createPost(
     authorId: string,
     dto: CreatePostDto,
@@ -68,7 +77,6 @@ export class BlogService {
     return this.getOwnPost(created._id.toString(), authorId);
   }
 
-  // BLG-03: the author's own posts, drafts included, newest first
   async listMyPosts(authorId: string, page: number): Promise<MyPostsPageDto> {
     const filter = { userId: new Types.ObjectId(authorId) };
     const [total, posts] = await Promise.all([
@@ -104,7 +112,6 @@ export class BlogService {
     };
   }
 
-  // BLG-03, BLG-04: the author opens one of their own posts (drafts included) to edit it
   async getOwnPost(postId: string, authorId: string): Promise<PostResponseDto> {
     const id = toObjectIdOr404(postId, 'Post');
     const post = await this.postModel
@@ -112,14 +119,15 @@ export class BlogService {
       .populate('tagIds', 'name')
       .lean<PostRecord>()
       .exec();
-    if (!post) throw new NotFoundException('Post not found.');
+    if (!post) {
+      throw new NotFoundException('Post not found.');
+    }
     if (post.userId.toString() !== authorId) {
       throw new ForbiddenException('You can only open your own posts here.');
     }
     return toPostResponse(post);
   }
 
-  // BLG-04, BLG-08: the author edits their own post (title, body, tags, status)
   async updatePost(
     postId: string,
     authorId: string,
@@ -127,17 +135,23 @@ export class BlogService {
   ): Promise<PostResponseDto> {
     const post = await this.findOwnedPost(postId, authorId);
 
-    if (dto.title !== undefined) post.title = dto.title;
-    if (dto.body !== undefined) post.body = dto.body;
-    if (dto.status !== undefined) post.status = dto.status;
-    if (dto.tags !== undefined)
+    if (dto.title !== undefined) {
+      post.title = dto.title;
+    }
+    if (dto.body !== undefined) {
+      post.body = dto.body;
+    }
+    if (dto.status !== undefined) {
+      post.status = dto.status;
+    }
+    if (dto.tags !== undefined) {
       post.tagIds = await this.resolveTagIds(dto.tags);
+    }
 
     await post.save();
     return this.getOwnPost(postId, authorId);
   }
 
-  // BLG-04: the author deletes their own post; its likes and comments go with it
   async deletePost(postId: string, authorId: string): Promise<void> {
     const post = await this.findOwnedPost(postId, authorId);
     await Promise.all([
@@ -147,14 +161,12 @@ export class BlogService {
     await post.deleteOne();
   }
 
-  // BLG-10, GEN-08: attach one JPG/PNG image (max 5 MB, max 5 per post)
   async addImage(
     postId: string,
     authorId: string,
     file: Express.Multer.File,
   ): Promise<PostResponseDto> {
     const post = await this.findOwnedPost(postId, authorId);
-    // Checked before uploading so a full post doesn't leave an unused file in storage
     if (post.imageUrls.length >= POST_MAX_IMAGES) {
       throw new BadRequestException(
         `A post can have at most ${POST_MAX_IMAGES} images.`,
@@ -167,7 +179,6 @@ export class BlogService {
     return this.getOwnPost(postId, authorId);
   }
 
-  // BLG-10: remove an image from the post
   async removeImage(
     postId: string,
     authorId: string,
@@ -186,7 +197,6 @@ export class BlogService {
     return this.getOwnPost(postId, authorId);
   }
 
-  // BLG-13: attach one of the author's own itineraries, or detach it with null
   async attachItinerary(
     postId: string,
     authorId: string,
@@ -203,10 +213,11 @@ export class BlogService {
           userId: new Types.ObjectId(authorId),
         })
         .select('_id')
-        .lean<{ _id: Types.ObjectId }>()
+        .lean<ItineraryIdRecord>()
         .exec();
-      // Another user's itinerary answers 404 too, so private itineraries are not revealed
-      if (!itinerary) throw new NotFoundException('Itinerary not found.');
+      if (!itinerary) {
+        throw new NotFoundException('Itinerary not found.');
+      }
       post.itineraryId = itinerary._id;
     }
 
@@ -214,26 +225,25 @@ export class BlogService {
     return this.getOwnPost(postId, authorId);
   }
 
-  /** Loads a post for writing; 404 if it doesn't exist, 403 if the caller isn't its author. */
   private async findOwnedPost(postId: string, authorId: string) {
     const id = toObjectIdOr404(postId, 'Post');
     const post = await this.postModel.findById(id).exec();
-    if (!post) throw new NotFoundException('Post not found.');
+    if (!post) {
+      throw new NotFoundException('Post not found.');
+    }
     if (post.userId.toString() !== authorId) {
       throw new ForbiddenException('You can only change your own posts.');
     }
     return post;
   }
 
-  /**
-   * BLG-08: turns tag names into Tag ids, creating tags that don't exist yet.
-   * Names are lowercased and de-duplicated, and the order the author gave is kept.
-   */
   private async resolveTagIds(rawNames: string[]): Promise<Types.ObjectId[]> {
     const names = [
       ...new Set(rawNames.map((name) => name.trim().toLowerCase())),
     ];
-    if (names.length === 0) return [];
+    if (names.length === 0) {
+      return [];
+    }
 
     await this.tagModel.bulkWrite(
       names.map((name) => ({
@@ -246,18 +256,19 @@ export class BlogService {
     );
     const tags = await this.tagModel
       .find({ name: { $in: names } })
-      .lean<{ _id: Types.ObjectId; name: string }[]>()
+      .lean<TagRecord[]>()
       .exec();
     const idByName = new Map(tags.map((tag) => [tag.name, tag._id]));
     return names.map((name) => idByName.get(name)!);
   }
 
-  /** Counts likes or comments per post in one query. */
   private async countByPost(
     model: Model<PostLike> | Model<Comment>,
     postIds: Types.ObjectId[],
   ): Promise<Map<string, number>> {
-    if (postIds.length === 0) return new Map();
+    if (postIds.length === 0) {
+      return new Map();
+    }
     const rows = await (model as Model<PostLike>)
       .aggregate<CountRow>([
         { $match: { postId: { $in: postIds } } },
@@ -269,6 +280,10 @@ export class BlogService {
 }
 
 function toPostResponse(post: PostRecord): PostResponseDto {
+  let itineraryId: string | null = null;
+  if (post.itineraryId) {
+    itineraryId = post.itineraryId.toString();
+  }
   return {
     id: post._id.toString(),
     title: post.title,
@@ -277,7 +292,7 @@ function toPostResponse(post: PostRecord): PostResponseDto {
     tags: post.tagIds.map((tag) => tag.name),
     images: toImages(post.imageUrls),
     authorId: post.userId.toString(),
-    itineraryId: post.itineraryId ? post.itineraryId.toString() : null,
+    itineraryId,
     createdAt: post.createdAt,
     updatedAt: post.updatedAt,
   };

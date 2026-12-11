@@ -10,8 +10,12 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
+interface EditJournalPostRouteParams {
+  id: string;
+}
+
 interface EditJournalPostPageProps {
-  params: Promise<{ id: string }>;
+  params: Promise<EditJournalPostRouteParams>;
 }
 
 function EditPostPageFallback() {

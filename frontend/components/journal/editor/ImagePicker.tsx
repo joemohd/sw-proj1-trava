@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ChangeEvent } from "react";
+import { useId, useState, type ChangeEvent, type ReactNode } from "react";
 import { FieldError, FormField, Spinner, useToast } from "@/components/ui";
 import {
   ALLOWED_IMAGE_MIME_TYPES,
@@ -31,30 +31,25 @@ interface BaseImagePickerProps {
   disabled?: boolean;
 }
 
-export type ImagePickerProps = BaseImagePickerProps &
-  (
-    | {
-        mode: "create";
-        stagedImages: StagedImage[];
-        onStageFiles: (files: File[]) => void;
-        onRemoveStaged: (stagedId: string) => void;
-      }
-    | {
-        mode: "edit";
-        postId: string;
-        images: PostImage[];
-        onImagesChange: (nextImages: PostImage[]) => void;
-      }
-  );
+export interface CreateImagePickerProps extends BaseImagePickerProps {
+  mode: "create";
+  stagedImages: StagedImage[];
+  onStageFiles: (files: File[]) => void;
+  onRemoveStaged: (stagedId: string) => void;
+}
+
+export interface EditImagePickerProps extends BaseImagePickerProps {
+  mode: "edit";
+  postId: string;
+  images: PostImage[];
+  onImagesChange: (nextImages: PostImage[]) => void;
+}
+
+export type ImagePickerProps = CreateImagePickerProps | EditImagePickerProps;
 
 const ACCEPT_IMAGE_TYPES = Array.from(ALLOWED_IMAGE_MIME_TYPES).join(",");
 const MAX_IMAGE_MB = Math.round(MAX_IMAGE_BYTES / (1024 * 1024));
 
-/**
- * Photo picker for journal posts (BLG-10, GEN-08).
- * Pre-validates JPG/PNG type, 5 MB limit, and 5-image cap client-side, while
- * surfacing any server-side validation errors (GEN-13).
- */
 export function ImagePicker(props: ImagePickerProps) {
   const { disabled = false } = props;
   const inputId = useId();
@@ -68,20 +63,23 @@ export function ImagePicker(props: ImagePickerProps) {
     () => new Set(),
   );
 
-  const currentCount =
-    props.mode === "create"
-      ? props.stagedImages.length
-      : props.images.length + pendingUploads.length;
+  let currentCount: number;
+  if (props.mode === "create") {
+    currentCount = props.stagedImages.length;
+  } else {
+    currentCount = props.images.length + pendingUploads.length;
+  }
 
   const atCap = currentCount >= POST_MAX_IMAGES;
   const pickerDisabled = disabled || atCap;
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const fileList = event.target.files;
-    if (!fileList || fileList.length === 0) return;
+    if (!fileList || fileList.length === 0) {
+      return;
+    }
 
     const selected = Array.from(fileList);
-    // Reset input so choosing the same file again triggers onChange
     event.target.value = "";
 
     const errors: string[] = [];
@@ -105,14 +103,15 @@ export function ImagePicker(props: ImagePickerProps) {
     }
 
     setInlineErrors(errors);
-    if (accepted.length === 0) return;
+    if (accepted.length === 0) {
+      return;
+    }
 
     if (props.mode === "create") {
       props.onStageFiles(accepted);
       return;
     }
 
-    // Edit mode: upload each valid file immediately (BLG-10)
     const uploadErrors = [...errors];
     for (const file of accepted) {
       const pendingId = `upload-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -128,10 +127,12 @@ export function ImagePicker(props: ImagePickerProps) {
         expirePostCache(props.postId);
         props.onImagesChange(updated.images);
       } catch (err: unknown) {
-        const msg =
-          err instanceof ApiError
-            ? err.messages[0]
-            : "Could not upload this image.";
+        let msg: string;
+        if (err instanceof ApiError) {
+          msg = err.messages[0];
+        } else {
+          msg = "Could not upload this image.";
+        }
         uploadErrors.push(`${file.name}: ${msg}`);
         toast(`Could not upload ${file.name}: ${msg}`);
       } finally {
@@ -144,7 +145,9 @@ export function ImagePicker(props: ImagePickerProps) {
   };
 
   const handleDeleteExisting = async (image: PostImage) => {
-    if (props.mode !== "edit" || disabled || deletingIds.has(image.id)) return;
+    if (props.mode !== "edit" || disabled || deletingIds.has(image.id)) {
+      return;
+    }
 
     setDeletingIds((prev) => new Set(prev).add(image.id));
     setInlineErrors([]);
@@ -154,10 +157,12 @@ export function ImagePicker(props: ImagePickerProps) {
       props.onImagesChange(updated.images);
       toast("Image removed");
     } catch (err: unknown) {
-      const msg =
-        err instanceof ApiError
-          ? err.messages[0]
-          : "Could not remove this image.";
+      let msg: string;
+      if (err instanceof ApiError) {
+        msg = err.messages[0];
+      } else {
+        msg = "Could not remove this image.";
+      }
       setInlineErrors([msg]);
       toast(msg);
     } finally {
@@ -169,9 +174,31 @@ export function ImagePicker(props: ImagePickerProps) {
     }
   };
 
-  const hint = atCap
-    ? `Maximum of ${POST_MAX_IMAGES} images reached.`
-    : `JPG or PNG, up to ${MAX_IMAGE_MB} MB each. Up to ${POST_MAX_IMAGES} photos.`;
+  let hint: string;
+  if (atCap) {
+    hint = `Maximum of ${POST_MAX_IMAGES} images reached.`;
+  } else {
+    hint = `JPG or PNG, up to ${MAX_IMAGE_MB} MB each. Up to ${POST_MAX_IMAGES} photos.`;
+  }
+
+  let errorDescribedById: string | undefined;
+  if (inlineErrors.length > 0) {
+    errorDescribedById = errorId;
+  }
+
+  let uploadLabel: string;
+  if (atCap) {
+    uploadLabel = "Photo limit reached";
+  } else {
+    uploadLabel = "Choose photos to attach";
+  }
+
+  let uploadSub: string;
+  if (props.mode === "create") {
+    uploadSub = "Uploaded automatically when you save or publish";
+  } else {
+    uploadSub = "Uploaded immediately to this post";
+  }
 
   return (
     <FormField
@@ -196,19 +223,14 @@ export function ImagePicker(props: ImagePickerProps) {
             accept={ACCEPT_IMAGE_TYPES}
             multiple
             disabled={pickerDisabled}
-            aria-describedby={
-              cn(hintId, inlineErrors.length > 0 ? errorId : undefined) ||
-              undefined
-            }
+            aria-describedby={cn(hintId, errorDescribedById) || undefined}
             onChange={(e) => void handleFileChange(e)}
           />
           <span className="je-upload-label">
-            {atCap ? "Photo limit reached" : "Choose photos to attach"}
+            {uploadLabel}
           </span>
           <span className="je-upload-sub">
-            {props.mode === "create"
-              ? "Uploaded automatically when you save or publish"
-              : "Uploaded immediately to this post"}
+            {uploadSub}
           </span>
         </label>
 
@@ -241,6 +263,26 @@ export function ImagePicker(props: ImagePickerProps) {
             <ul className="je-thumb-grid" aria-label="Attached post photos">
               {props.images.map((image, index) => {
                 const isDeleting = deletingIds.has(image.id);
+                let actionContent: ReactNode;
+                if (isDeleting) {
+                  actionContent = (
+                    <div className="je-thumb-overlay" aria-live="polite">
+                      <Spinner />
+                    </div>
+                  );
+                } else {
+                  actionContent = (
+                    <button
+                      type="button"
+                      className="je-thumb-remove"
+                      disabled={disabled}
+                      aria-label={`Remove photo ${index + 1}`}
+                      onClick={() => void handleDeleteExisting(image)}
+                    >
+                      ✕
+                    </button>
+                  );
+                }
                 return (
                   <li
                     key={image.id}
@@ -252,21 +294,7 @@ export function ImagePicker(props: ImagePickerProps) {
                       alt={`Post photo ${index + 1}`}
                       className="je-thumb-img"
                     />
-                    {isDeleting ? (
-                      <div className="je-thumb-overlay" aria-live="polite">
-                        <Spinner />
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        className="je-thumb-remove"
-                        disabled={disabled}
-                        aria-label={`Remove photo ${index + 1}`}
-                        onClick={() => void handleDeleteExisting(image)}
-                      >
-                        ✕
-                      </button>
-                    )}
+                    {actionContent}
                   </li>
                 );
               })}

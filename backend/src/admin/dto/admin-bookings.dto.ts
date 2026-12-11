@@ -11,7 +11,6 @@ export enum AdminBookingType {
   HOTEL = 'hotel',
 }
 
-// ACC-17: query for GET /api/admin/bookings
 export class ListAdminBookingsQueryDto {
   @ApiPropertyOptional({ description: 'Page number (10 items per page)', default: 1, minimum: 1 })
   @IsOptional()
@@ -22,9 +21,12 @@ export class ListAdminBookingsQueryDto {
 
   @ApiPropertyOptional({ enum: AdminBookingType, description: 'Filter by booking type (flight or hotel)' })
   @IsOptional()
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim().toLowerCase().replace(/_booking$/, '').replace(/s$/, '') : value,
-  )
+  @Transform(({ value }) => {
+    if (typeof value === 'string') {
+      return value.trim().toLowerCase().replace(/_booking$/, '').replace(/s$/, '');
+    }
+    return value;
+  })
   @IsEnum(AdminBookingType, { message: 'type must be "flight" or "hotel".' })
   type?: AdminBookingType;
 
@@ -76,7 +78,6 @@ export class AdminBookingDatesDto {
   endDate: Date | null;
 }
 
-// ACC-17: one booking item in the admin read-only list
 export class AdminBookingItemDto {
   @ApiProperty({ example: '665f1c2e9b1e8a0012345699' })
   id: string;
@@ -109,7 +110,6 @@ export class AdminBookingItemDto {
   createdAt: Date;
 }
 
-// ACC-17, GEN-05: paginated list of bookings (10 per page)
 export class AdminBookingsPageDto {
   @ApiProperty({ type: [AdminBookingItemDto] })
   items: AdminBookingItemDto[];

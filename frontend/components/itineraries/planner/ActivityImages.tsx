@@ -18,10 +18,6 @@ export interface ActivityImagesProps {
   onRequestRemove: (activity: ItineraryActivity, image: ItineraryImage, index: number) => void;
 }
 
-/**
- * ITN-12, GEN-08: up to 5 JPG/PNG photos of at most 5 MB per activity. The
- * file is checked here first; the backend checks type, size and count again.
- */
 export function ActivityImages({ activity, run, onRequestRemove }: ActivityImagesProps) {
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -32,7 +28,9 @@ export function ActivityImages({ activity, run, onRequestRemove }: ActivityImage
   const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file || uploading) return;
+    if (!file || uploading) {
+      return;
+    }
 
     const invalid = validateImageFile(file);
     if (invalid) {
@@ -49,6 +47,16 @@ export function ActivityImages({ activity, run, onRequestRemove }: ActivityImage
       setUploading(false);
     }
   };
+
+  let uploadStatus: "pending" | "idle" = "idle";
+  if (uploading) {
+    uploadStatus = "pending";
+  }
+
+  let hintText = `${ACTIVITY_MAX_IMAGES} of ${ACTIVITY_MAX_IMAGES} photos added`;
+  if (remaining > 0) {
+    hintText = `JPG or PNG, up to 5 MB · ${remaining} of ${ACTIVITY_MAX_IMAGES} left`;
+  }
 
   return (
     <div className="grid gap-2">
@@ -94,16 +102,14 @@ export function ActivityImages({ activity, run, onRequestRemove }: ActivityImage
           size="sm"
           onClick={() => inputRef.current?.click()}
           disabled={uploading || remaining <= 0}
-          status={uploading ? "pending" : "idle"}
+          status={uploadStatus}
           pendingLabel="Uploading…"
           aria-describedby={`${inputId}-hint`}
         >
           Add photo
         </Button>
         <span id={`${inputId}-hint`} className="itn-entry-sub">
-          {remaining > 0
-            ? `JPG or PNG, up to 5 MB · ${remaining} of ${ACTIVITY_MAX_IMAGES} left`
-            : `${ACTIVITY_MAX_IMAGES} of ${ACTIVITY_MAX_IMAGES} photos added`}
+          {hintText}
         </span>
       </div>
       {error && (

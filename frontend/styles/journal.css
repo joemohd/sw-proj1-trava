@@ -1,13 +1,4 @@
-/* ==========================================================================
-   TRAVA JOURNAL — PUBLIC EDITORIAL STYLES (frontend/styles/journal.css)
-   Consumes canonical tokens from styles/tokens.css.
-   Paper-first layering, hairline separators, quiet chrome, tabular figures.
-   ========================================================================== */
-
 @layer components {
-  /* ------------------------------------------------------------------------
-     1. PAGE HEADER & EDITORIAL BANDS
-     ------------------------------------------------------------------------ */
   .journal-page-header {
     padding-block: clamp(2.5rem, 5vw, 4rem) clamp(1.75rem, 3.5vw, 2.5rem);
     border-block-end: 1px solid var(--border-subtle);
@@ -47,9 +38,6 @@
     border-block-start: 1px solid var(--border-subtle);
   }
 
-  /* ------------------------------------------------------------------------
-     2. SEARCH BAR & ACTIVE FILTER CHIPS (BLG-09)
-     ------------------------------------------------------------------------ */
   .journal-search-bar {
     display: grid;
     gap: var(--space-3);
@@ -129,9 +117,6 @@
     margin: 0;
   }
 
-  /* ------------------------------------------------------------------------
-     3. POST LIST & EDITORIAL POST CARD (BLG-02, BLG-08, BLG-12)
-     ------------------------------------------------------------------------ */
   .journal-post-list {
     list-style: none;
     margin: 0;
@@ -260,9 +245,6 @@
     margin-block-start: var(--space-6);
   }
 
-  /* ------------------------------------------------------------------------
-     4. ERROR PANEL & SKELETONS (GEN-04)
-     ------------------------------------------------------------------------ */
   .journal-error-panel {
     padding: var(--card-padding);
     border: 1px solid var(--border-subtle);
@@ -298,9 +280,6 @@
     block-size: 16rem;
   }
 
-  /* ------------------------------------------------------------------------
-     5. ARTICLE DETAIL PAGE (/journal/[id])
-     ------------------------------------------------------------------------ */
   .journal-article-shell {
     padding-block: clamp(2rem, 4vw, 3.25rem) clamp(3.5rem, 6vw, 5.5rem);
   }
@@ -341,7 +320,6 @@
     overflow-wrap: anywhere;
   }
 
-  /* Photo Gallery (BLG-10, up to 5 images) */
   .journal-gallery {
     container-type: inline-size;
     display: grid;
@@ -389,7 +367,6 @@
     object-fit: cover;
   }
 
-  /* Attached Itinerary Callout (BLG-13) */
   .journal-itinerary-callout {
     display: flex;
     flex-wrap: wrap;
@@ -415,7 +392,6 @@
     color: var(--text-primary);
   }
 
-  /* Engagement Bar (Like + Report) */
   .journal-engagement-bar {
     display: flex;
     flex-wrap: wrap;
@@ -452,9 +428,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* ------------------------------------------------------------------------
-     6. COMMENTS SECTION (BLG-05, BLG-07, GEN-09)
-     ------------------------------------------------------------------------ */
   .journal-comments {
     display: grid;
     gap: var(--space-6);
@@ -548,9 +521,6 @@
     margin-block-start: var(--space-2);
   }
 
-  /* ------------------------------------------------------------------------
-     7. AUTHOR PROFILE PAGE (/authors/[id], BLG-12, ITN-20)
-     ------------------------------------------------------------------------ */
   .author-header-meta {
     display: flex;
     flex-wrap: wrap;
@@ -633,9 +603,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* ------------------------------------------------------------------------
-     8. DIALOG FORM SPACING
-     ------------------------------------------------------------------------ */
   .journal-dialog-form {
     display: grid;
     gap: var(--space-4);

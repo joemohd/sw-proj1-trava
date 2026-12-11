@@ -1,16 +1,14 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { DESIGN_TOKENS } from "@/lib/design-tokens";
 
 export interface PaginationProps {
-  /** 1-indexed current page. */
   page: number;
   totalItems: number;
-  /** Defaults to 10 items per page (GEN-05). */
   pageSize?: number;
   onPageChange: (nextPage: number) => void;
-  /** Maximum numeric page buttons shown before collapsing around the active page. */
   maxVisiblePages?: number;
   ariaLabel?: string;
   className?: string;
@@ -27,9 +25,6 @@ function getVisiblePages(current: number, total: number, maxVisible: number): nu
   return Array.from({ length: end - start + 1 }, (_, i) => start + i);
 }
 
-/**
- * Results pagination defaulting to 10 items/page (`GEN-05`) with explicit tabular range summary.
- */
 export function Pagination({
   page,
   totalItems,
@@ -41,25 +36,31 @@ export function Pagination({
 }: PaginationProps) {
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const safePage = Math.min(Math.max(1, page), totalPages);
-  const startItem = totalItems === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  let startItem = 0;
+  if (totalItems !== 0) {
+    startItem = (safePage - 1) * pageSize + 1;
+  }
   const endItem = Math.min(safePage * pageSize, totalItems);
   const pages = getVisiblePages(safePage, totalPages, maxVisiblePages);
 
+  let summaryContent: ReactNode;
+  if (totalItems === 0) {
+    summaryContent = "No results";
+  } else {
+    summaryContent = (
+      <>
+        Showing{" "}
+        <strong className="tabular-val">
+          {startItem}–{endItem}
+        </strong>{" "}
+        of <strong className="tabular-val">{totalItems}</strong> results
+      </>
+    );
+  }
+
   return (
     <nav className={cn("pagination", className)} aria-label={ariaLabel}>
-      <span>
-        {totalItems === 0 ? (
-          "No results"
-        ) : (
-          <>
-            Showing{" "}
-            <strong className="tabular-val">
-              {startItem}–{endItem}
-            </strong>{" "}
-            of <strong className="tabular-val">{totalItems}</strong> results
-          </>
-        )}
-      </span>
+      <span>{summaryContent}</span>
 
       <div className="pagination-controls">
         <button
@@ -71,17 +72,23 @@ export function Pagination({
           Prev
         </button>
 
-        {pages.map((p) => (
-          <button
-            key={p}
-            type="button"
-            className="page-btn"
-            aria-current={p === safePage ? "page" : undefined}
-            onClick={() => onPageChange(p)}
-          >
-            {p}
-          </button>
-        ))}
+        {pages.map((p) => {
+          let ariaCurrent: "page" | undefined;
+          if (p === safePage) {
+            ariaCurrent = "page";
+          }
+          return (
+            <button
+              key={p}
+              type="button"
+              className="page-btn"
+              aria-current={ariaCurrent}
+              onClick={() => onPageChange(p)}
+            >
+              {p}
+            </button>
+          );
+        })}
 
         <button
           type="button"

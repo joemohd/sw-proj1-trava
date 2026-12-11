@@ -21,76 +21,80 @@ import {
   transportCostsByDay,
 } from "./itinerary-helpers";
 
-/*
- * Read-only building blocks for an itinerary (ITN-09, ITN-10, ITN-12, ITN-14,
- * ITN-16, ITN-27). Entry amounts are shown in the currency they were entered
- * in; converted totals come from the budget summary (ITN-18). Hook-free, so
- * server and client components can both render them.
- */
+export interface ActivityListProps {
+  activities: ItineraryActivity[];
+  renderTools?: (activity: ItineraryActivity) => ReactNode;
+  renderImages?: (activity: ItineraryActivity) => ReactNode;
+}
 
 export function ActivityList({
   activities,
   renderTools,
   renderImages,
-}: {
-  activities: ItineraryActivity[];
-  renderTools?: (activity: ItineraryActivity) => ReactNode;
-  renderImages?: (activity: ItineraryActivity) => ReactNode;
-}) {
+}: ActivityListProps) {
   return (
     <ul className="itn-entries">
-      {activities.map((activity) => (
-        <li key={activity.id} className="itn-entry">
-          <div className="itn-entry-main">
-            <span className="itn-entry-label">
-              {activity.time && (
-                <time className="itn-time" dateTime={activity.time}>
-                  {activity.time}
-                </time>
-              )}
-              {activity.name}
-            </span>
-            {activity.description && (
-              <p className="itn-entry-desc">{activity.description}</p>
-            )}
-            {renderImages
-              ? renderImages(activity)
-              : activity.images.length > 0 && (
-                  <ul className="itn-thumbs" aria-label={`Photos of ${activity.name}`}>
-                    {activity.images.map((image, index) => (
-                      <li key={image.id} className="itn-thumb">
-                        {/* eslint-disable-next-line @next/next/no-img-element -- external Cloudinary URLs are not allowlisted in next.config.ts */}
-                        <img
-                          src={image.url}
-                          alt={`${activity.name}, photo ${index + 1}`}
-                          className="itn-thumb-img"
-                          loading="lazy"
-                          decoding="async"
-                        />
-                      </li>
-                    ))}
-                  </ul>
+      {activities.map((activity) => {
+        let imagesContent: ReactNode = null;
+        if (renderImages) {
+          imagesContent = renderImages(activity);
+        } else if (activity.images.length > 0) {
+          imagesContent = (
+            <ul className="itn-thumbs" aria-label={`Photos of ${activity.name}`}>
+              {activity.images.map((image, index) => (
+                <li key={image.id} className="itn-thumb">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- external Cloudinary URLs are not allowlisted in next.config.ts */}
+                  <img
+                    src={image.url}
+                    alt={`${activity.name}, photo ${index + 1}`}
+                    className="itn-thumb-img"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </li>
+              ))}
+            </ul>
+          );
+        }
+
+        return (
+          <li key={activity.id} className="itn-entry">
+            <div className="itn-entry-main">
+              <span className="itn-entry-label">
+                {activity.time && (
+                  <time className="itn-time" dateTime={activity.time}>
+                    {activity.time}
+                  </time>
                 )}
-          </div>
-          <div className="itn-entry-side">
-            {activity.cost !== null && activity.currency && (
-              <span className="itn-amount">{formatAmount(activity.cost, activity.currency)}</span>
-            )}
-            {renderTools?.(activity)}
-          </div>
-        </li>
-      ))}
+                {activity.name}
+              </span>
+              {activity.description && (
+                <p className="itn-entry-desc">{activity.description}</p>
+              )}
+              {imagesContent}
+            </div>
+            <div className="itn-entry-side">
+              {activity.cost !== null && activity.currency && (
+                <span className="itn-amount">{formatAmount(activity.cost, activity.currency)}</span>
+              )}
+              {renderTools?.(activity)}
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
+}
+
+export interface BudgetEntryListProps {
+  entries: ItineraryBudgetEntry[];
+  renderTools?: (entry: ItineraryBudgetEntry) => ReactNode;
 }
 
 export function BudgetEntryList({
   entries,
   renderTools,
-}: {
-  entries: ItineraryBudgetEntry[];
-  renderTools?: (entry: ItineraryBudgetEntry) => ReactNode;
-}) {
+}: BudgetEntryListProps) {
   return (
     <ul className="itn-entries">
       {entries.map((entry) => (
@@ -109,13 +113,15 @@ export function BudgetEntryList({
   );
 }
 
+export interface TransportCostListProps {
+  costs: ItineraryTransportCost[];
+  renderTools?: (cost: ItineraryTransportCost) => ReactNode;
+}
+
 export function TransportCostList({
   costs,
   renderTools,
-}: {
-  costs: ItineraryTransportCost[];
-  renderTools?: (cost: ItineraryTransportCost) => ReactNode;
-}) {
+}: TransportCostListProps) {
   return (
     <ul className="itn-entries">
       {costs.map((cost) => (
@@ -139,21 +145,31 @@ export function TransportCostList({
 function describeBooking(booking: LinkedBooking): string {
   if (booking.type === "hotel") {
     const parts = ["Hotel"];
-    if (booking.checkIn) parts.push(`check-in ${formatDateWithYear(booking.checkIn)}`);
-    if (booking.nights) parts.push(`${booking.nights} ${booking.nights === 1 ? "night" : "nights"}`);
+    if (booking.checkIn) {
+      parts.push(`check-in ${formatDateWithYear(booking.checkIn)}`);
+    }
+    if (booking.nights) {
+      let nightUnit = "nights";
+      if (booking.nights === 1) {
+        nightUnit = "night";
+      }
+      parts.push(`${booking.nights} ${nightUnit}`);
+    }
     parts.push(booking.status);
     return parts.join(" · ");
   }
   return ["Flight", booking.reference, booking.status].filter(Boolean).join(" · ");
 }
 
+export interface LinkedBookingListProps {
+  bookings: LinkedBooking[];
+  renderTools?: (booking: LinkedBooking) => ReactNode;
+}
+
 export function LinkedBookingList({
   bookings,
   renderTools,
-}: {
-  bookings: LinkedBooking[];
-  renderTools?: (booking: LinkedBooking) => ReactNode;
-}) {
+}: LinkedBookingListProps) {
   return (
     <ul className="itn-entries">
       {bookings.map((booking) => (
@@ -172,15 +188,17 @@ export function LinkedBookingList({
   );
 }
 
+export interface TimelineBlockProps {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}
+
 export function TimelineBlock({
   title,
   action,
   children,
-}: {
-  title: string;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
+}: TimelineBlockProps) {
   return (
     <div className="itn-block">
       <div className="itn-block-head">
@@ -192,18 +210,19 @@ export function TimelineBlock({
   );
 }
 
-/** Day heading shared by the read views and the planner. */
+export interface DayHeadingProps {
+  day: ItineraryDay;
+  dayTotal: number | null;
+  currency: string | null;
+  extra?: ReactNode;
+}
+
 export function DayHeading({
   day,
   dayTotal,
   currency,
   extra,
-}: {
-  day: ItineraryDay;
-  dayTotal: number | null;
-  currency: string | null;
-  extra?: ReactNode;
-}) {
+}: DayHeadingProps) {
   return (
     <div className="itn-day-head">
       <h3 className="itn-day-title">
@@ -221,22 +240,23 @@ export function DayHeading({
   );
 }
 
-/** City group header (ITN-09) with its converted subtotal when known. */
+export interface CityGroupHeadingProps {
+  group: ItineraryCityGroup;
+  subtotal: number | null;
+  currency: string | null;
+  actions?: ReactNode;
+}
+
 export function CityGroupHeading({
   group,
   subtotal,
   currency,
   actions,
-}: {
-  group: ItineraryCityGroup;
-  subtotal: number | null;
-  currency: string | null;
-  actions?: ReactNode;
-}) {
-  const dayRange =
-    group.firstDayNumber === group.lastDayNumber
-      ? `Day ${group.firstDayNumber}`
-      : `Days ${group.firstDayNumber}–${group.lastDayNumber}`;
+}: CityGroupHeadingProps) {
+  let dayRange = `Days ${group.firstDayNumber}–${group.lastDayNumber}`;
+  if (group.firstDayNumber === group.lastDayNumber) {
+    dayRange = `Day ${group.firstDayNumber}`;
+  }
 
   return (
     <header className="itn-group-head">
@@ -267,12 +287,10 @@ export function CityGroupHeading({
 export interface ItineraryTimelineProps {
   detail: ItineraryDetail;
   budget: BudgetSummary | null;
-  /** ITN-27: owner views only; the public view never includes bookings. */
   showBookings?: boolean;
   renderGroupActions?: (group: ItineraryCityGroup) => ReactNode;
 }
 
-/** ITN-09: the itinerary as city groups of consecutive days on a timeline. */
 export function ItineraryTimeline({
   detail,
   budget,
@@ -302,12 +320,45 @@ export function ItineraryTimeline({
           <ol className="itn-days">
             {days.map((day) => {
               const costs = transport.get(day.id) ?? [];
-              const bookings = showBookings ? day.bookings : [];
+              let bookings = day.bookings;
+              if (!showBookings) {
+                bookings = [];
+              }
               const hasContent =
                 day.activities.length > 0 ||
                 day.budgets.length > 0 ||
                 costs.length > 0 ||
                 bookings.length > 0;
+
+              let dayBody: ReactNode = null;
+              if (hasContent) {
+                dayBody = (
+                  <div className="itn-day-card">
+                    {day.activities.length > 0 && (
+                      <TimelineBlock title="Activities">
+                        <ActivityList activities={day.activities} />
+                      </TimelineBlock>
+                    )}
+                    {day.budgets.length > 0 && (
+                      <TimelineBlock title="Budget">
+                        <BudgetEntryList entries={day.budgets} />
+                      </TimelineBlock>
+                    )}
+                    {costs.length > 0 && (
+                      <TimelineBlock title="Intercity transport">
+                        <TransportCostList costs={costs} />
+                      </TimelineBlock>
+                    )}
+                    {bookings.length > 0 && (
+                      <TimelineBlock title="Linked bookings">
+                        <LinkedBookingList bookings={bookings} />
+                      </TimelineBlock>
+                    )}
+                  </div>
+                );
+              } else if (!day.notes) {
+                dayBody = <p className="itn-empty-line">Nothing planned for this day yet.</p>;
+              }
 
               return (
                 <li key={day.id} className="itn-day">
@@ -317,32 +368,7 @@ export function ItineraryTimeline({
                     currency={currency}
                   />
                   {day.notes && <p className="itn-day-notes">{day.notes}</p>}
-                  {hasContent ? (
-                    <div className="itn-day-card">
-                      {day.activities.length > 0 && (
-                        <TimelineBlock title="Activities">
-                          <ActivityList activities={day.activities} />
-                        </TimelineBlock>
-                      )}
-                      {day.budgets.length > 0 && (
-                        <TimelineBlock title="Budget">
-                          <BudgetEntryList entries={day.budgets} />
-                        </TimelineBlock>
-                      )}
-                      {costs.length > 0 && (
-                        <TimelineBlock title="Intercity transport">
-                          <TransportCostList costs={costs} />
-                        </TimelineBlock>
-                      )}
-                      {bookings.length > 0 && (
-                        <TimelineBlock title="Linked bookings">
-                          <LinkedBookingList bookings={bookings} />
-                        </TimelineBlock>
-                      )}
-                    </div>
-                  ) : (
-                    !day.notes && <p className="itn-empty-line">Nothing planned for this day yet.</p>
-                  )}
+                  {dayBody}
                 </li>
               );
             })}

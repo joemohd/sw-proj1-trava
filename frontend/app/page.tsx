@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AppFooter } from "@/components/layout/AppFooter";
@@ -44,21 +45,24 @@ const PRINCIPLES = [
   },
 ] as const;
 
-function ListingRows({
-  rows,
-  label,
-  isSample,
-}: {
+interface ListingRowsProps {
   rows: readonly LandingListingRow[];
   label: string;
   isSample?: boolean;
-}) {
+}
+
+function ListingRows({ rows, label, isSample }: ListingRowsProps) {
+  let listLabel = label;
+  if (isSample) {
+    listLabel = "Illustrative examples";
+  }
+
   return (
     <>
       {isSample && (
         <MetaText className="mb-3 block">Illustrative examples, not live offers.</MetaText>
       )}
-      <ul className="route-list" aria-label={isSample ? "Illustrative examples" : label}>
+      <ul className="route-list" aria-label={listLabel}>
         {rows.map((row) => {
           const details = (
             <>
@@ -67,18 +71,18 @@ function ListingRows({
               <MetaText tabular className="route-meta">{row.meta}</MetaText>
             </>
           );
-          return (
-            <li key={row.id}>
-              {isSample ? (
-                <div className="route-row">{details}</div>
-              ) : (
-                <Link href={row.href} className="route-row">
-                  {details}
-                  <span className="route-arrow" aria-hidden="true">→</span>
-                </Link>
-              )}
-            </li>
-          );
+          let rowContent: ReactNode;
+          if (isSample) {
+            rowContent = <div className="route-row">{details}</div>;
+          } else {
+            rowContent = (
+              <Link href={row.href} className="route-row">
+                {details}
+                <span className="route-arrow" aria-hidden="true">→</span>
+              </Link>
+            );
+          }
+          return <li key={row.id}>{rowContent}</li>;
         })}
       </ul>
     </>
@@ -93,6 +97,11 @@ export default async function HomePage() {
     getLandingJournal(),
   ]);
 
+  let itineraryCtaLabel = "View this itinerary";
+  if (itinerary.isSample) {
+    itineraryCtaLabel = "Browse public itineraries";
+  }
+
   return (
     <div className="landing-shell flex min-h-dvh flex-col">
       <SkipToMain />
@@ -100,7 +109,6 @@ export default async function HomePage() {
       <LandingHeader />
 
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1">
-        {/* Split magazine cover hero */}
         <section className="magazine-hero" aria-labelledby="hero-heading">
           <div className="hero-photo-panel">
             <Image
@@ -143,7 +151,6 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Flights spread */}
         <section
           id="flights"
           className="editorial-band"
@@ -191,7 +198,6 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Hotels spread */}
         <section
           id="hotels"
           className="editorial-band editorial-band-linen"
@@ -239,7 +245,6 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Itineraries spread */}
         <section
           id="itineraries"
           className="editorial-band"
@@ -294,7 +299,7 @@ export default async function HomePage() {
 
                 <div className="mt-6">
                   <LinkButton href={itinerary.href} className="px-0">
-                    {itinerary.isSample ? "Browse public itineraries" : "View this itinerary"}
+                    {itineraryCtaLabel}
                   </LinkButton>
                 </div>
               </div>
@@ -302,7 +307,6 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Journal spread */}
         <section
           id="journal"
           className="editorial-band editorial-band-linen"
@@ -375,7 +379,6 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Principles band */}
         <section
           id="principles"
           className="editorial-band"
@@ -403,7 +406,6 @@ export default async function HomePage() {
           </div>
         </section>
 
-        {/* Closing invitation */}
         <section className="closing-band" aria-labelledby="closing-heading">
           <div className="app-container closing-inner">
             <div>

@@ -14,9 +14,19 @@ import {
 
 export function parseWholeNumber(value: string, min: number): number | null {
   const trimmed = value.trim();
-  if (!/^\d+$/.test(trimmed)) return null;
+  if (!/^\d+$/.test(trimmed)) {
+    return null;
+  }
   const parsed = Number.parseInt(trimmed, 10);
-  return parsed >= min ? parsed : null;
+  if (parsed >= min) {
+    return parsed;
+  }
+  return null;
+}
+
+interface HotelSearchFormErrors {
+  guests?: string;
+  rooms?: string;
 }
 
 export interface HotelSearchDialogProps {
@@ -26,22 +36,19 @@ export interface HotelSearchDialogProps {
   group: ItineraryCityGroup | null;
 }
 
-/**
- * ITN-25: hotels for one city group. The backend works out check-in (first
- * day) and check-out (the day after the last day) and returns the hotel
- * search to run, which opens on the hotels page.
- */
 export function HotelSearchDialog({ open, onOpenChange, itineraryId, group }: HotelSearchDialogProps) {
   const router = useRouter();
   const [guests, setGuests] = useState("2");
   const [rooms, setRooms] = useState("1");
-  const [errors, setErrors] = useState<{ guests?: string; rooms?: string }>({});
+  const [errors, setErrors] = useState<HotelSearchFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const formId = "itn-hotel-search-form";
 
   const handleOpenChange = (next: boolean) => {
-    if (pending && !next) return;
+    if (pending && !next) {
+      return;
+    }
     if (!next) {
       setErrors({});
       setFormError(null);
@@ -51,15 +58,22 @@ export function HotelSearchDialog({ open, onOpenChange, itineraryId, group }: Ho
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!group || pending) return;
+    if (!group || pending) {
+      return;
+    }
     const guestCount = parseWholeNumber(guests, 1);
     const roomCount = parseWholeNumber(rooms, 1);
-    const nextErrors = {
-      guests: guestCount === null ? "Enter at least 1 guest." : undefined,
-      rooms: roomCount === null ? "Enter at least 1 room." : undefined,
-    };
+    const nextErrors: HotelSearchFormErrors = {};
+    if (guestCount === null) {
+      nextErrors.guests = "Enter at least 1 guest.";
+    }
+    if (roomCount === null) {
+      nextErrors.rooms = "Enter at least 1 room.";
+    }
     setErrors(nextErrors);
-    if (guestCount === null || roomCount === null) return;
+    if (guestCount === null || roomCount === null) {
+      return;
+    }
 
     setFormError(null);
     setPending(true);
@@ -76,12 +90,25 @@ export function HotelSearchDialog({ open, onOpenChange, itineraryId, group }: Ho
     }
   };
 
+  let dialogTitle = "Hotels";
+  let nightUnit = "nights";
+  if (group) {
+    dialogTitle = `Hotels in ${group.city.name}`;
+    if (group.dayCount === 1) {
+      nightUnit = "night";
+    }
+  }
+  let submitStatus: "pending" | "idle" = "idle";
+  if (pending) {
+    submitStatus = "pending";
+  }
+
   return (
     <Dialog
       open={open && group !== null}
       onOpenChange={handleOpenChange}
       label="Find hotels"
-      title={group ? `Hotels in ${group.city.name}` : "Hotels"}
+      title={dialogTitle}
       lightDismiss={!pending}
       footer={
         <>
@@ -93,7 +120,7 @@ export function HotelSearchDialog({ open, onOpenChange, itineraryId, group }: Ho
             form={formId}
             size="sm"
             disabled={pending}
-            status={pending ? "pending" : "idle"}
+            status={submitStatus}
             pendingLabel="Preparing…"
           >
             Search hotels
@@ -105,8 +132,8 @@ export function HotelSearchDialog({ open, onOpenChange, itineraryId, group }: Ho
         <form id={formId} className="itn-dialog-form" onSubmit={handleSubmit} noValidate>
           <p className="itn-dialog-copy">
             Check-in {formatDayDate(group.startDate)}, check-out{" "}
-            {formatDayDate(addDaysIso(group.endDate, 1))} ({group.dayCount}{" "}
-            {group.dayCount === 1 ? "night" : "nights"}), matching days {group.firstDayNumber}
+            {formatDayDate(addDaysIso(group.endDate, 1))} ({group.dayCount} {nightUnit}), matching days{" "}
+            {group.firstDayNumber}
             {group.lastDayNumber !== group.firstDayNumber && `–${group.lastDayNumber}`} of your
             plan.
           </p>

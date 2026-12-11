@@ -1,7 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsInt, Max, Min } from 'class-validator';
 
-// FLT-08: body for PUT /api/airlines/:id/baggage-policy (replaces the whole policy)
 export class UpdateBaggagePolicyDto {
   @ApiProperty({ description: 'Price per extra bag in cents (must be > 0)', example: 2500, minimum: 1 })
   @IsInt()
@@ -16,7 +15,6 @@ export class UpdateBaggagePolicyDto {
   maxExtraBagCount: number;
 }
 
-// FLT-08: the stored policy, as returned after an update
 export class BaggagePolicyResponseDto {
   @ApiProperty({ example: '665f1c2e9b1e8a0012345678' })
   airlineId: string;

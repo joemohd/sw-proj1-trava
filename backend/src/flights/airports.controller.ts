@@ -10,7 +10,6 @@ import { ListAirportsQueryDto } from './dto/list-airports.dto.js';
 export class AirportsController {
   constructor(private readonly airportsService: AirportsService) {}
 
-  // GET /api/airports (FLT-02)
   @Public()
   @Get()
   @ApiOperation({ summary: 'List the predefined airports (read-only), 10 per page' })

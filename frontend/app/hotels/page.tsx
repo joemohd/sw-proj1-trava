@@ -52,43 +52,62 @@ async function resolveSearchDestination(criteria: HotelSearchCriteria) {
       country: criteria.country || undefined,
     };
   }
-  if (!criteria.q) return {};
+  if (!criteria.q) {
+    return {};
+  }
   const cities = await getCachedCities().catch(() => [] as HotelCity[]);
   return resolveDestination(criteria.q, cities);
 }
 
 function stayOf(criteria: HotelSearchCriteria) {
+  let rooms: number | undefined;
+  if (criteria.rooms > 1) {
+    rooms = criteria.rooms;
+  }
   return {
     checkIn: criteria.checkIn,
     checkOut: criteria.checkOut,
     guests: criteria.guests,
-    rooms: criteria.rooms > 1 ? criteria.rooms : undefined,
+    rooms,
   };
 }
 
-function ResultsSummary({
-  criteria,
-  total,
-}: {
+function pluralize(count: number, singular: string, plural: string): string {
+  if (count === 1) {
+    return `${count} ${singular}`;
+  }
+  return `${count} ${plural}`;
+}
+
+interface ResultsSummaryProps {
   criteria: HotelSearchCriteria;
   total: number;
-}) {
+}
+
+function ResultsSummary({ criteria, total }: ResultsSummaryProps) {
   const place = destinationLabel(criteria);
-  const stays = `${total} ${total === 1 ? "stay" : "stays"}`;
-  const guests = `${criteria.guests} ${criteria.guests === 1 ? "guest" : "guests"}`;
-  const rooms = `${criteria.rooms} ${criteria.rooms === 1 ? "room" : "rooms"}`;
+  const stays = pluralize(total, "stay", "stays");
+  const guests = pluralize(criteria.guests, "guest", "guests");
+  const rooms = pluralize(criteria.rooms, "room", "rooms");
+  let title = "Hotel results";
+  if (place) {
+    title = `Stays in ${place}`;
+  }
   return (
     <SearchResultsHeader
       id="hotel-results-heading"
-      title={place ? `Stays in ${place}` : "Hotel results"}
+      title={title}
       count={stays}
       description={`${formatShortDateUtc(criteria.checkIn)} – ${formatShortDateUtc(criteria.checkOut)} · ${guests} · ${rooms}`}
     />
   );
 }
 
-/** Dynamic SSR: one uncached search per request (HTL-11, HTL-12, milestone-2). */
-async function HotelResults({ criteria }: { criteria: HotelSearchCriteria }) {
+interface HotelResultsProps {
+  criteria: HotelSearchCriteria;
+}
+
+async function HotelResults({ criteria }: HotelResultsProps) {
   const problems = checkCriteria(criteria);
 
   if (problems.needsDates) {
@@ -116,9 +135,11 @@ async function HotelResults({ criteria }: { criteria: HotelSearchCriteria }) {
   let errorMessage: string | null = null;
   try {
     const destination = await resolveSearchDestination(criteria);
-    const [sortBy, sortOrder] = criteria.sort
-      ? (criteria.sort.split("-") as ["price" | "rating", "asc" | "desc"])
-      : [undefined, undefined];
+    let sortBy: "price" | "rating" | undefined;
+    let sortOrder: "asc" | "desc" | undefined;
+    if (criteria.sort) {
+      [sortBy, sortOrder] = criteria.sort.split("-") as ["price" | "rating", "asc" | "desc"];
+    }
     data = await searchHotels({
       ...destination,
       checkIn: criteria.checkIn,
@@ -134,10 +155,11 @@ async function HotelResults({ criteria }: { criteria: HotelSearchCriteria }) {
       limit: HOTEL_PAGE_SIZE,
     });
   } catch (error) {
-    errorMessage =
-      error instanceof ApiError && error.status < 500
-        ? (error.messages[0] ?? null)
-        : null;
+    if (error instanceof ApiError && error.status < 500) {
+      errorMessage = error.messages[0] ?? null;
+    } else {
+      errorMessage = null;
+    }
   }
 
   if (!data) {
@@ -152,15 +174,19 @@ async function HotelResults({ criteria }: { criteria: HotelSearchCriteria }) {
 
   if (data.items.length === 0) {
     const filtered = hasActiveFilters(criteria);
+    let emptyTitle = "No stays match your search";
+    if (criteria.page > 1) {
+      emptyTitle = "No more stays on this page";
+    }
+    let emptyDescription = "Try different dates, fewer rooms, or a nearby city.";
+    if (filtered) {
+      emptyDescription = "Try widening the price range, lowering the rating, or changing your dates.";
+    }
     return (
       <EmptyState
         className="search-results-empty"
-        title={criteria.page > 1 ? "No more stays on this page" : "No stays match your search"}
-        description={
-          filtered
-            ? "Try widening the price range, lowering the rating, or changing your dates."
-            : "Try different dates, fewer rooms, or a nearby city."
-        }
+        title={emptyTitle}
+        description={emptyDescription}
         action={
           <div className="hotel-empty-actions">
             {filtered && (
@@ -199,12 +225,8 @@ async function HotelResults({ criteria }: { criteria: HotelSearchCriteria }) {
   );
 }
 
-/** Reads searchParams inside <Suspense> as cacheComponents requires. */
 async function HotelSearchSection({ searchParams }: HotelsPageProps) {
   const requested = parseHotelSearchParams(await searchParams);
-  // Date validation reads "today", which must be request time. With
-  // partialPrefetching, searchParams alone doesn't mark that, so opt in
-  // explicitly (next/dist/docs/messages/next-prerender-runtime-current-time.md).
   await connection();
   const browsing = !requested.checkIn && !requested.checkOut;
   const tomorrow = new Date();
@@ -212,9 +234,10 @@ async function HotelSearchSection({ searchParams }: HotelsPageProps) {
   const checkIn = todayIsoUtc(tomorrow);
   const checkOut = new Date(tomorrow);
   checkOut.setUTCDate(checkOut.getUTCDate() + 2);
-  const criteria = browsing
-    ? { ...requested, checkIn, checkOut: todayIsoUtc(checkOut) }
-    : requested;
+  let criteria = requested;
+  if (browsing) {
+    criteria = { ...requested, checkIn, checkOut: todayIsoUtc(checkOut) };
+  }
   const cities = await getCachedCities().catch(() => []);
   const destinationNames = [...new Set(cities.flatMap((city) => [city.name, city.countryName]))];
   const problems = checkCriteria(criteria);
