@@ -87,6 +87,7 @@ export function ActivityImages({ activity, run, onRequestRemove }: ActivityImage
           onChange={(event) => void handleFile(event)}
           disabled={uploading || remaining <= 0}
           tabIndex={-1}
+          aria-hidden="true"
         />
         <Button
           variant="ghost"

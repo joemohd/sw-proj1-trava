@@ -49,7 +49,7 @@ export interface CreateModeratorPayload {
   countryOfOriginId?: string;
 }
 
-export interface AdminProviderModerator {
+interface AdminProviderModerator {
   id: string;
   fullName: string;
   emailAddress: string;
@@ -143,7 +143,7 @@ export interface ListAdminBookingsParams {
   to?: string;
 }
 
-export interface AuditActor {
+interface AuditActor {
   id: string;
   fullName: string;
   email: string;
@@ -382,13 +382,24 @@ export function resolveAdminReport(
   });
 }
 
+export type AdminContentPreview = AdminReportEntry["target"] & { author: AuditActor | null };
+
+function adminContentPath(type: ModeratedContentType, id: string) {
+  return `/admin/content/${type}/${encodeURIComponent(id)}`;
+}
+
+// GEN-10: resolve the exact item before presenting an irreversible action.
+export function previewAdminContent(type: ModeratedContentType, id: string) {
+  return apiFetch<AdminContentPreview>(adminContentPath(type, id), { cache: "no-store" });
+}
+
 // GEN-10
 export function deleteAdminContent(
   type: ModeratedContentType,
   id: string,
   reason?: string,
 ): Promise<{ deleted: boolean; type: ModeratedContentType; id: string; message: string }> {
-  return apiFetch(`/admin/content/${type}/${id}`, {
+  return apiFetch(adminContentPath(type, id), {
     method: "DELETE",
     params: reason ? { reason } : undefined,
   });

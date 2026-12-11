@@ -6,6 +6,7 @@ import { Airport } from '../database/schemas/airport.schema.js';
 import { City } from '../database/schemas/city.schema.js';
 import { CabinType, Flight, FlightStatus, SeatAvailability } from '../database/schemas/flight.schema.js';
 import { Airline, CancellationPolicy, ProviderStatus } from '../database/schemas/provider.schema.js';
+import { MAX_PASSENGERS_PER_BOOKING } from '../flight-bookings/flight-bookings.constants.js';
 import { segmentFare } from '../flight-bookings/booking-rules.js';
 import { FlightBookingsService } from '../flight-bookings/flight-bookings.service.js';
 import { toCancellationTiers } from './airlines.service.js';
@@ -18,6 +19,7 @@ import {
   SearchFlightsQueryDto,
   SearchFlightsResponseDto,
   SortOrder,
+  UpcomingFlightsQueryDto,
 } from './dto/search-flights.dto.js';
 import { utcToLocal } from './flight-time.js';
 import { PAGE_SIZE } from './flights.constants.js';
@@ -34,6 +36,18 @@ type AirlineRecord = {
   cancellationPolicies?: CancellationPolicy[];
 };
 type FlightRecord = Flight & { _id: Types.ObjectId };
+type MatchOptions = {
+  seatsRequired: number;
+  infants: number;
+  cabin?: CabinType;
+  minPrice?: number;
+  maxPrice?: number;
+  sortBy?: FlightSortBy;
+  sortOrder: SortOrder;
+  airportMap: Map<string, AirportRecord>;
+  zoneByAirportId: Map<string, string>;
+  airlineMap: Map<string, AirlineRecord>;
+};
 
 export interface MultiAirportFlightSearchOptions {
   departureAirportIds: string[];
@@ -263,22 +277,68 @@ export class FlightSearchService {
     };
   }
 
+  /** FLT-11, FLT-15: live discovery for users who have not chosen a route and date. */
+  async upcoming(dto: UpcomingFlightsQueryDto): Promise<SearchFlightsResponseDto> {
+    const adults = dto.adults ?? 1;
+    const children = dto.children ?? 0;
+    const infants = dto.infants ?? 0;
+    const seatsRequired = adults + children;
+    if (infants > adults || seatsRequired + infants > MAX_PASSENGERS_PER_BOOKING) {
+      throw new BadRequestException('Check passenger counts: up to nine travelers, with no more infants than adults.');
+    }
+    if (dto.minPrice !== undefined && dto.maxPrice !== undefined && dto.minPrice > dto.maxPrice) {
+      throw new BadRequestException('minPrice cannot be greater than maxPrice.');
+    }
+    await this.flightBookingsService?.expireOverdueHolds();
+
+    const now = DateTime.utc();
+    const airlines = await this.airlineModel.find({ status: ProviderStatus.ACTIVE })
+      .select('name iataCode logoUrl status').lean<AirlineRecord[]>().exec();
+    const flights = await this.flightModel.find({
+      status: FlightStatus.SCHEDULED,
+      airlineId: { $in: airlines.map((airline) => airline._id) },
+      'departure.timestamp': { $gt: now.toJSDate(), $lt: now.plus({ days: 30 }).toJSDate() },
+    }).lean<FlightRecord[]>().exec();
+
+    const airportIds = [...new Set(flights.flatMap((flight) => [
+      flight.departure.airportId.toString(), flight.arrival.airportId.toString(),
+    ]))];
+    const airports = airportIds.length ? await this.airportModel
+      .find({ _id: { $in: airportIds.map((id) => new Types.ObjectId(id)) } })
+      .select('iataCode name cityId').lean<AirportRecord[]>().exec() : [];
+    const cities = airports.length ? await this.cityModel
+      .find({ _id: { $in: airports.map((airport) => airport.cityId) } })
+      .select('timeZone').lean<CityRecord[]>().exec() : [];
+    const zones = new Map(cities.map((city) => [city._id.toString(), city.timeZone]));
+    const zoneByAirportId = new Map<string, string>();
+    for (const airport of airports) {
+      const zone = zones.get(airport.cityId.toString());
+      if (zone) zoneByAirportId.set(airport._id.toString(), zone);
+    }
+    const matches = this.buildMatches(flights, {
+      ...dto,
+      sortOrder: dto.sortOrder ?? 'asc',
+      seatsRequired,
+      infants,
+      zoneByAirportId,
+      airportMap: new Map(airports.map((airport) => [airport._id.toString(), airport])),
+      airlineMap: new Map(airlines.map((airline) => [airline._id.toString(), airline])),
+    });
+    return {
+      tripType: 'one-way',
+      passengers: { adults, children, infants, seatsRequired },
+      outbound: this.paginate(matches, dto.page ?? 1),
+      return: null,
+      message: matches.length ? null : 'No flights found.',
+    };
+  }
+
   private async findMatchingFlights(params: {
     departureAirportIds: string[];
     arrivalAirportIds: string[];
     localDate: string;
     minDepartureAfterUtc?: Date;
-    seatsRequired: number;
-    infants: number;
-    cabin?: CabinType;
-    minPrice?: number;
-    maxPrice?: number;
-    sortBy?: FlightSortBy;
-    sortOrder: SortOrder;
-    airportMap: Map<string, AirportRecord>;
-    zoneByAirportId: Map<string, string>;
-    airlineMap: Map<string, AirlineRecord>;
-  }): Promise<FlightSearchItemDto[]> {
+  } & MatchOptions): Promise<FlightSearchItemDto[]> {
     if (params.airlineMap.size === 0) return [];
 
     const now = new Date();
@@ -319,6 +379,10 @@ export class FlightSearchService {
       .lean<FlightRecord[]>()
       .exec();
 
+    return this.buildMatches(flights, params);
+  }
+
+  private buildMatches(flights: FlightRecord[], params: MatchOptions): FlightSearchItemDto[] {
     const results: FlightSearchItemDto[] = [];
     for (const flight of flights) {
       const airline = params.airlineMap.get(flight.airlineId.toString());

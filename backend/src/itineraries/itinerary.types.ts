@@ -7,7 +7,7 @@ import type {
 
 // Plain (lean / toObject) shapes of an itinerary and its embedded parts
 
-export interface ActivityRecord {
+interface ActivityRecord {
   _id: Types.ObjectId;
   name: string;
   description: string;
@@ -17,7 +17,7 @@ export interface ActivityRecord {
   imageUrls: string[];
 }
 
-export interface BudgetRecord {
+interface BudgetRecord {
   _id: Types.ObjectId;
   category: BudgetCategory;
   amount: number;
@@ -25,7 +25,7 @@ export interface BudgetRecord {
   note: string;
 }
 
-export interface DayRecord {
+interface DayRecord {
   _id: Types.ObjectId;
   cityId: Types.ObjectId;
   notes: string;
@@ -34,7 +34,7 @@ export interface DayRecord {
   bookingIds: Types.ObjectId[];
 }
 
-export interface TransportRecord {
+interface TransportRecord {
   _id: Types.ObjectId;
   mode: string;
   fromCityId: Types.ObjectId;

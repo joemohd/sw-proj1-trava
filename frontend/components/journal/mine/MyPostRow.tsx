@@ -64,7 +64,7 @@ export function MyPostRow({ post, onRequestDelete }: MyPostRowProps) {
         </div>
 
         {post.tags.length > 0 && (
-          <div className="jm-row-tags" aria-label="Post tags">
+          <div className="jm-row-tags" role="group" aria-label="Post tags">
             {post.tags.map((tag) => (
               <Tag key={tag} variant="muted">
                 {tag}

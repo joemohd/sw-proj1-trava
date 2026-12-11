@@ -14,6 +14,7 @@ export function FlightBookingsSkeleton({ rows = 3 }: { rows?: number }) {
   return (
     <div
       className="app-container bookings-page fb-page"
+      role="status"
       aria-busy="true"
       aria-label="Loading flight bookings"
     >

@@ -25,7 +25,7 @@ export class ExchangeRate {
   rates: Map<string, number>;
 }
 
-export type ExchangeRateDocument = HydratedDocument<ExchangeRate>;
+type ExchangeRateDocument = HydratedDocument<ExchangeRate>;
 export const ExchangeRateSchema = SchemaFactory.createForClass(ExchangeRate);
 
 ExchangeRateSchema.index({ base: 1, fetchedOn: 1 }, { unique: true });

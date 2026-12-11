@@ -2,12 +2,12 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Equals, IsBoolean, IsIn, IsMongoId, IsOptional, Matches } from 'class-validator';
 import { BookingStatus, PaymentIntentStatus } from '../../database/schemas/expense.schema.js';
 
-export const BOOKING_TYPES = ['flight', 'hotel'] as const;
+const BOOKING_TYPES = ['flight', 'hotel'] as const;
 export type BookingType = (typeof BOOKING_TYPES)[number];
 
 // Stripe test-mode payment methods, so the whole flow can be tried from Swagger without a frontend.
 // These are Stripe's public test tokens, not card numbers: card details never reach the backend (PAY-01).
-export const TEST_PAYMENT_METHODS = ['pm_card_visa', 'pm_card_mastercard', 'pm_card_chargeDeclined', 'pm_card_chargeDeclinedInsufficientFunds'] as const;
+const TEST_PAYMENT_METHODS = ['pm_card_visa', 'pm_card_mastercard', 'pm_card_chargeDeclined', 'pm_card_chargeDeclinedInsufficientFunds'] as const;
 export type TestPaymentMethod = (typeof TEST_PAYMENT_METHODS)[number];
 
 // :type/:id in /api/bookings/:type/:id/...

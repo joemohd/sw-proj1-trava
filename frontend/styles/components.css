@@ -27,11 +27,11 @@
     cursor: pointer;
     border: 1px solid transparent;
     border-radius: var(--radius);
-    transition: background-color var(--duration-hover) ease-out,
-      color var(--duration-hover) ease-out,
-      border-color var(--duration-hover) ease-out,
-      box-shadow var(--duration-hover) ease-out,
-      transform var(--duration-detent) ease-out;
+    transition: background-color var(--duration-hover) var(--ease-calm),
+      color var(--duration-hover) var(--ease-calm),
+      border-color var(--duration-hover) var(--ease-calm),
+      box-shadow var(--duration-hover) var(--ease-calm),
+      transform var(--duration-detent) var(--ease-calm);
   }
 
   /* Compact visual height with invisible 44px hit-target expansion (Fitts's Law) */
@@ -62,8 +62,8 @@
 
   .btn-primary:hover:not(:disabled):not([aria-disabled="true"]),
   .btn-primary.is-hover {
-    background-color: color-mix(in oklab, var(--accent) 92%, #000000);
-    border-color: color-mix(in oklab, var(--accent) 92%, #000000);
+    background-color: var(--accent-hover);
+    border-color: var(--accent-hover);
   }
 
   /* Secondary */
@@ -104,8 +104,8 @@
 
   .btn-destructive:hover:not(:disabled):not([aria-disabled="true"]),
   .btn-destructive.is-hover {
-    background-color: color-mix(in oklab, var(--status-error) 92%, #000000);
-    border-color: color-mix(in oklab, var(--status-error) 92%, #000000);
+    background-color: color-mix(in oklab, var(--status-error) 92%, var(--text-primary));
+    border-color: color-mix(in oklab, var(--status-error) 92%, var(--text-primary));
   }
 
   .btn-destructive:focus-visible,
@@ -197,11 +197,11 @@
   .btn.btn-stateful {
     display: inline-grid;
     place-items: center;
-    transition: background-color 180ms var(--ease-calm),
-      color 180ms var(--ease-calm),
-      border-color 180ms var(--ease-calm),
-      box-shadow 120ms var(--ease-calm),
-      transform var(--duration-detent) ease-out;
+    transition: background-color var(--duration-fast) var(--ease-calm),
+      color var(--duration-fast) var(--ease-calm),
+      border-color var(--duration-fast) var(--ease-calm),
+      box-shadow var(--duration-fast) var(--ease-calm),
+      transform var(--duration-detent) var(--ease-calm);
   }
 
   .btn-layer {
@@ -214,9 +214,9 @@
     transform: translateY(2px);
     visibility: hidden;
     pointer-events: none;
-    transition: opacity 150ms var(--ease-calm),
-      transform 150ms var(--ease-calm),
-      visibility 0s linear 150ms;
+    transition: opacity var(--duration-fast) var(--ease-calm),
+      transform var(--duration-fast) var(--ease-calm),
+      visibility 0s linear var(--duration-fast);
   }
 
   .btn-stateful[data-state="idle"] .btn-layer.is-idle,
@@ -225,8 +225,8 @@
     opacity: 1;
     transform: translateY(0);
     visibility: visible;
-    transition: opacity 160ms var(--ease-calm) 20ms,
-      transform 160ms var(--ease-calm) 20ms,
+    transition: opacity var(--duration-fast) var(--ease-calm) var(--duration-hover),
+      transform var(--duration-fast) var(--ease-calm) var(--duration-hover),
       visibility 0s linear 0s;
   }
 
@@ -294,8 +294,8 @@
     align-items: center;
     gap: 0.5rem;
     cursor: pointer;
-    transition: color var(--duration-hover) ease-out,
-      transform var(--duration-detent) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm),
+      transform var(--duration-detent) var(--ease-calm);
   }
 
   .link-btn:hover {
@@ -405,9 +405,9 @@
     background-color: color-mix(in oklab, var(--bg-primary) 97%, var(--bg-secondary));
     border: 1px solid var(--border-strong);
     border-radius: var(--radius);
-    transition: border-color var(--duration-hover) ease-out,
-      background-color var(--duration-hover) ease-out,
-      box-shadow var(--duration-hover) ease-out;
+    transition: border-color var(--duration-hover) var(--ease-calm),
+      background-color var(--duration-hover) var(--ease-calm),
+      box-shadow var(--duration-hover) var(--ease-calm);
   }
 
   .input::placeholder {
@@ -512,9 +512,9 @@
     color: var(--text-secondary);
     cursor: pointer;
     user-select: none;
-    transition: background-color var(--duration-hover) ease-out,
-      color var(--duration-hover) ease-out,
-      box-shadow var(--duration-hover) ease-out;
+    transition: background-color var(--duration-hover) var(--ease-calm),
+      color var(--duration-hover) var(--ease-calm),
+      box-shadow var(--duration-hover) var(--ease-calm);
   }
 
   .form-segment + .form-segment {
@@ -563,9 +563,9 @@
     background-color: var(--bg-primary);
     cursor: pointer;
     user-select: none;
-    transition: border-color var(--duration-hover) ease-out,
-      background-color var(--duration-hover) ease-out,
-      box-shadow var(--duration-hover) ease-out;
+    transition: border-color var(--duration-hover) var(--ease-calm),
+      background-color var(--duration-hover) var(--ease-calm),
+      box-shadow var(--duration-hover) var(--ease-calm);
   }
 
   .choice-item:hover {
@@ -615,8 +615,8 @@
     display: grid;
     place-items: center;
     cursor: pointer;
-    transition: border-color var(--duration-hover) ease-out,
-      background-color var(--duration-hover) ease-out;
+    transition: border-color var(--duration-hover) var(--ease-calm),
+      background-color var(--duration-hover) var(--ease-calm);
   }
 
   /* Strictly round radio (Jakob's Law) */
@@ -631,7 +631,7 @@
     border-radius: var(--radius-round);
     background-color: var(--accent);
     transform: scale(0);
-    transition: transform 110ms var(--ease-calm);
+    transition: transform var(--duration-hover) var(--ease-calm);
   }
 
   .choice-radio:checked {
@@ -654,7 +654,7 @@
     border-inline-start: 1.75px solid var(--text-on-accent);
     border-block-end: 1.75px solid var(--text-on-accent);
     transform: translateY(-1px) rotate(-45deg) scale(0);
-    transition: transform 110ms var(--ease-calm);
+    transition: transform var(--duration-hover) var(--ease-calm);
   }
 
   .choice-check:checked {
@@ -678,7 +678,7 @@
     border: 1px solid var(--border-subtle);
     cursor: pointer;
     user-select: none;
-    transition: border-color var(--duration-hover) ease-out;
+    transition: border-color var(--duration-hover) var(--ease-calm);
   }
 
   .switch-row:hover {
@@ -697,8 +697,8 @@
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-pill);
     cursor: pointer;
-    transition: background-color 140ms var(--ease-calm),
-      border-color 140ms var(--ease-calm);
+    transition: background-color var(--duration-fast) var(--ease-calm),
+      border-color var(--duration-fast) var(--ease-calm);
   }
 
   .toggle-switch::after {
@@ -710,8 +710,8 @@
     block-size: 18px;
     border-radius: var(--radius-round);
     background-color: var(--bg-elevated);
-    box-shadow: 0 1px 2px color-mix(in oklab, var(--text-primary) 22%, transparent);
-    transition: transform 140ms var(--ease-calm);
+    box-shadow: var(--shadow-thumb);
+    transition: transform var(--duration-fast) var(--ease-calm);
   }
 
   .toggle-switch:checked {
@@ -767,6 +767,12 @@
     background-color: var(--bg-accent-tint);
     border-color: color-mix(in oklab, var(--accent) 30%, transparent);
     color: var(--accent);
+  }
+
+  .badge-neutral {
+    background-color: var(--bg-secondary);
+    border-color: var(--border-default);
+    color: var(--text-secondary);
   }
 
   .tag {
@@ -866,15 +872,21 @@
   .ui-card-interactive {
     position: relative;
     cursor: pointer;
-    transition: transform 150ms var(--ease-calm),
-      border-color 150ms var(--ease-calm),
-      box-shadow 150ms var(--ease-calm);
+    transition: transform var(--duration-fast) var(--ease-calm),
+      border-color var(--duration-fast) var(--ease-calm),
+      box-shadow var(--duration-fast) var(--ease-calm);
   }
 
   .ui-card-interactive:hover {
     transform: translateY(-2px);
     border-color: var(--border-strong);
-    box-shadow: 0 4px 12px color-mix(in oklab, var(--text-primary) 5%, transparent);
+    box-shadow: var(--shadow-card-hover);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ui-card-interactive:hover {
+      transform: none;
+    }
   }
 
   .ui-card-interactive:active {
@@ -944,9 +956,9 @@
     color: var(--text-muted);
     border: 1px solid transparent;
     cursor: pointer;
-    transition: color var(--duration-hover) ease-out,
-      background-color var(--duration-hover) ease-out,
-      border-color var(--duration-hover) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm),
+      background-color var(--duration-hover) var(--ease-calm),
+      border-color var(--duration-hover) var(--ease-calm);
   }
 
   .card-nested-action::after {
@@ -972,7 +984,7 @@
   .card-arrow {
     font-size: var(--text-small);
     color: var(--text-muted);
-    transition: transform 150ms var(--ease-calm), color 150ms var(--ease-calm);
+    transition: transform var(--duration-fast) var(--ease-calm), color var(--duration-fast) var(--ease-calm);
   }
 
   .ui-card-interactive:hover .card-arrow {
@@ -984,7 +996,6 @@
      5. NAVIGATION & WAYFINDING
      ======================================================================== */
   .app-navbar {
-    --app-navbar-height: 68px;
     position: fixed;
     inset-block-start: 0;
     inset-inline: 0;
@@ -1008,11 +1019,11 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-5);
-    block-size: var(--app-navbar-height);
+    block-size: var(--nav-height);
   }
 
   .app-main-offset {
-    padding-block-start: calc(68px + env(safe-area-inset-top, 0px));
+    padding-block-start: var(--nav-offset);
   }
 
   .app-wordmark {
@@ -1042,7 +1053,7 @@
     color: var(--text-secondary);
     text-decoration: none;
     text-underline-offset: 0.28em;
-    transition: color var(--duration-hover) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm);
   }
 
   .app-navbar-username {
@@ -1178,8 +1189,8 @@
     text-decoration: none;
     border-block-end: 2px solid transparent;
     margin-block-end: -1px;
-    transition: color var(--duration-hover) ease-out,
-      border-color var(--duration-hover) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm),
+      border-color var(--duration-hover) var(--ease-calm);
   }
 
   .subnav-link:hover {
@@ -1256,9 +1267,9 @@
     font-size: var(--text-caption);
     font-variant-numeric: tabular-nums;
     color: var(--text-secondary);
-    transition: border-color var(--duration-hover) ease-out,
-      background-color var(--duration-hover) ease-out,
-      color var(--duration-hover) ease-out;
+    transition: border-color var(--duration-hover) var(--ease-calm),
+      background-color var(--duration-hover) var(--ease-calm),
+      color var(--duration-hover) var(--ease-calm);
   }
 
   .page-btn::after {
@@ -1307,8 +1318,8 @@
     box-shadow: var(--shadow-elevated);
     opacity: 0;
     transform: translateY(-4px);
-    transition: opacity 140ms var(--ease-calm),
-      transform 140ms var(--ease-calm);
+    transition: opacity var(--duration-fast) var(--ease-calm),
+      transform var(--duration-fast) var(--ease-calm);
   }
 
   .ui-popover-menu.is-align-end {
@@ -1349,7 +1360,7 @@
     color: var(--text-primary);
     text-align: start;
     cursor: pointer;
-    transition: background-color 80ms ease-out, color 80ms ease-out;
+    transition: background-color var(--duration-hover) var(--ease-calm), color var(--duration-hover) var(--ease-calm);
   }
 
   .popover-menu-item:hover {
@@ -1409,7 +1420,7 @@
     visibility: hidden;
     transform: translateX(-50%) translateY(3px);
     pointer-events: none;
-    transition: opacity 90ms ease-out, transform 90ms ease-out, visibility 0s linear 90ms;
+    transition: opacity var(--duration-hover) var(--ease-calm), transform var(--duration-hover) var(--ease-calm), visibility 0s linear var(--duration-hover);
   }
 
   .ui-tooltip::after {
@@ -1468,7 +1479,7 @@
     visibility: visible;
     transform: translateX(-50%) translateY(0);
     pointer-events: auto;
-    transition: opacity 130ms var(--ease-calm), transform 130ms var(--ease-calm), visibility 0s linear 0s;
+    transition: opacity var(--duration-fast) var(--ease-calm), transform var(--duration-fast) var(--ease-calm), visibility 0s linear 0s;
   }
 
   .ui-tooltip[data-visible="true"][data-align="start"],
@@ -1605,7 +1616,7 @@
     display: grid;
     gap: var(--space-3);
     align-content: center;
-    transition: opacity 180ms var(--ease-calm), visibility 0s linear 180ms;
+    transition: opacity var(--duration-fast) var(--ease-calm), visibility 0s linear var(--duration-fast);
   }
 
   [data-loaded="false"] .is-loaded-layer,
@@ -1619,7 +1630,7 @@
   [data-loaded="true"] .is-loaded-layer {
     opacity: 1;
     visibility: visible;
-    transition: opacity 180ms var(--ease-calm), visibility 0s linear 0s;
+    transition: opacity var(--duration-fast) var(--ease-calm), visibility 0s linear 0s;
   }
 
   .skeleton-line,
@@ -1741,7 +1752,7 @@
     color: var(--accent-on-ink);
     font-size: var(--text-micro);
     flex-shrink: 0;
-    transition: color var(--duration-hover) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm);
   }
 
   .toast-dismiss-btn::after {
@@ -1811,6 +1822,45 @@
   .data-table .is-actions {
     text-align: end;
     white-space: nowrap;
+  }
+
+  .table-mobile-label {
+    display: none;
+  }
+
+  @media (max-width: 40rem) {
+    .table-wrapper-stacked .data-table,
+    .table-wrapper-stacked tbody,
+    .table-wrapper-stacked tbody tr {
+      display: block;
+    }
+
+    .table-wrapper-stacked thead {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .table-wrapper-stacked tbody tr + tr {
+      border-block-start: 1px solid var(--border-default);
+    }
+
+    .table-wrapper-stacked tbody :is(th, td) {
+      display: block;
+      padding-block: var(--space-2);
+      border: 0;
+      text-align: start;
+      overflow-wrap: anywhere;
+      white-space: normal;
+    }
+
+    .table-wrapper-stacked .table-mobile-label {
+      display: block;
+      color: var(--text-secondary);
+      font-size: var(--text-caption);
+    }
   }
 
   /* 10-Minute Inventory Hold Banner */
@@ -2011,7 +2061,7 @@
     color: var(--text-secondary);
     text-decoration: none;
     text-underline-offset: 0.28em;
-    transition: color var(--duration-hover) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm);
   }
 
   .app-footer-links a:hover {
@@ -2080,7 +2130,7 @@
     text-align: start;
     color: var(--text-primary);
     cursor: pointer;
-    transition: background-color var(--duration-hover) ease-out;
+    transition: background-color var(--duration-hover) var(--ease-calm);
   }
 
   .combobox-option:hover,
@@ -2170,7 +2220,7 @@
   .datepicker-trigger-icon {
     color: var(--text-muted);
     flex-shrink: 0;
-    transition: color var(--duration-hover) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm);
   }
 
   .datepicker-trigger:hover:not(:disabled) .datepicker-trigger-icon,
@@ -2179,6 +2229,7 @@
   }
 
   .datepicker-popover {
+    translate: var(--datepicker-shift, 0px);
     position: absolute;
     inset-inline-start: 0;
     inset-block-start: calc(100% + var(--space-1));
@@ -2225,9 +2276,9 @@
     font-size: var(--text-lead);
     line-height: 1;
     cursor: pointer;
-    transition: border-color var(--duration-hover) ease-out,
-      color var(--duration-hover) ease-out,
-      background-color var(--duration-hover) ease-out;
+    transition: border-color var(--duration-hover) var(--ease-calm),
+      color var(--duration-hover) var(--ease-calm),
+      background-color var(--duration-hover) var(--ease-calm);
   }
 
   .datepicker-nav-btn:hover {
@@ -2271,10 +2322,10 @@
     font-weight: 500;
     color: var(--text-primary);
     cursor: pointer;
-    transition: background-color var(--duration-hover) ease-out,
-      border-color var(--duration-hover) ease-out,
-      color var(--duration-hover) ease-out,
-      transform var(--duration-detent) ease-out;
+    transition: background-color var(--duration-hover) var(--ease-calm),
+      border-color var(--duration-hover) var(--ease-calm),
+      color var(--duration-hover) var(--ease-calm),
+      transform var(--duration-detent) var(--ease-calm);
   }
 
   .datepicker-day:hover:not(:disabled):not(.is-selected) {
@@ -2340,7 +2391,7 @@
     font-weight: 500;
     color: var(--accent);
     cursor: pointer;
-    transition: color var(--duration-hover) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm);
   }
 
   .datepicker-foot-btn:hover:not(:disabled) {
@@ -2375,6 +2426,194 @@
     -webkit-mask-size: contain;
     mask-size: contain;
     vertical-align: middle;
+  }
+
+  /* ========================================================================
+     SHARED LAYOUT & COMPONENT UTILITIES
+     ======================================================================== */
+  .hold-banner-note {
+    margin-block-start: var(--space-2);
+    color: var(--text-primary);
+  }
+
+  .text-end {
+    text-align: end;
+  }
+
+  .skeleton-block-sm {
+    block-size: 4.5rem;
+  }
+
+  .skeleton-block-md {
+    block-size: 7.5rem;
+  }
+
+  .measure-narrow {
+    max-inline-size: 28rem;
+  }
+
+  .measure-compact {
+    max-inline-size: 30rem;
+  }
+
+  .measure-medium {
+    max-inline-size: 32rem;
+  }
+
+  .measure-caption {
+    max-inline-size: 30ch;
+  }
+
+  .ui-logo-mark {
+    display: block;
+    flex-shrink: 0;
+    aspect-ratio: 120 / 82;
+    -webkit-mask-image: url("/images/logo.svg");
+    mask-image: url("/images/logo.svg");
+  }
+
+  .ui-star-rating {
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+    letter-spacing: 0.04em;
+    color: var(--text-primary);
+    line-height: 1;
+  }
+
+  .ui-star-rating-empty {
+    color: var(--border-default);
+  }
+
+  /* ------------------------------------------------------------------------
+     SHARED DASHBOARD CARDS (Customer, Admin, Airline & Hotel Workspaces)
+     ------------------------------------------------------------------------ */
+  .dash-card {
+    justify-content: space-between;
+    gap: var(--space-5);
+    padding: clamp(1.25rem, 2.2vw, 1.5rem);
+    transition: border-color var(--duration-hover) var(--ease-calm);
+  }
+
+  .dash-card:hover {
+    border-color: var(--border-default);
+  }
+
+  .dash-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .dash-card-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    letter-spacing: var(--tracking-eyebrow);
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  .dash-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    flex: 1 1 auto;
+  }
+
+  .dash-card-title {
+    font-family: var(--font-display);
+    font-size: var(--text-editorial-sm);
+    line-height: 1.2;
+    font-weight: 400;
+    color: var(--text-primary);
+    margin: 0;
+  }
+
+  .dash-card-title-link {
+    color: inherit;
+    text-decoration: none;
+    transition: color var(--duration-hover) var(--ease-calm);
+  }
+
+  .dash-card-title-link:hover {
+    color: var(--accent);
+  }
+
+  .dash-card-copy {
+    font-size: var(--text-small);
+    line-height: 1.55;
+    color: var(--text-secondary);
+    margin: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .dash-inline-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-small);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dash-inline-meta strong {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  .dash-inline-meta .ui-icon {
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .dash-card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--border-subtle);
+  }
+
+  .dash-card-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-small);
+    font-weight: 500;
+    color: var(--accent);
+    text-decoration: none;
+    text-underline-offset: 0.25em;
+    transition: color var(--duration-hover) var(--ease-calm);
+  }
+
+  .dash-card-link:hover {
+    color: var(--accent-hover);
+    text-decoration: underline;
+  }
+
+  .dash-card-link-quiet {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-caption);
+    font-weight: 400;
+    color: var(--text-secondary);
+    text-decoration: none;
+    text-underline-offset: 0.25em;
+    transition: color var(--duration-hover) var(--ease-calm);
+  }
+
+  .dash-card-link-quiet:hover {
+    color: var(--text-primary);
+    text-decoration: underline;
   }
 }
 

@@ -31,7 +31,7 @@ export function SkeletonBlock({
   return <div aria-hidden="true" className={cn("skeleton-block", className)} {...props} />;
 }
 
-export function SkeletonFooter({
+function SkeletonFooter({
   className,
   children,
   ...props
@@ -43,7 +43,7 @@ export function SkeletonFooter({
   );
 }
 
-export interface SkeletonStageProps extends HTMLAttributes<HTMLDivElement> {
+interface SkeletonStageProps extends HTMLAttributes<HTMLDivElement> {
   /** When true, crossfades to the loaded children with 0px layout shift (`grid-area: 1 / 1`). */
   loaded: boolean;
   /** Skeleton placeholder layer (defaults to a standard 3-line + footer card skeleton). */
@@ -56,7 +56,7 @@ export interface SkeletonStageProps extends HTMLAttributes<HTMLDivElement> {
  * Zero-CLS Skeleton Parity container stacking skeleton and loaded content in the
  * exact same `grid-area: 1 / 1` cell.
  */
-export function SkeletonStage({
+function SkeletonStage({
   loaded,
   skeleton,
   loadingLabel = "Loading content",
@@ -72,6 +72,7 @@ export function SkeletonStage({
     >
       <div
         className="skeleton-card is-skeleton-layer"
+        role={!loaded ? "status" : undefined}
         aria-busy={!loaded ? "true" : undefined}
         aria-label={!loaded ? loadingLabel : undefined}
         aria-hidden={loaded ? "true" : undefined}

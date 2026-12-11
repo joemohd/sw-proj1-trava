@@ -361,7 +361,7 @@
     block-size: var(--seat);
     padding: 0;
     border: 1px solid var(--border-strong);
-    border-radius: 4px 4px 2px 2px;
+    border-radius: var(--radius);
     background-color: var(--bg-elevated);
     color: var(--text-primary);
     font: 600 var(--text-caption) / 1 var(--font-sans);
@@ -513,22 +513,6 @@
 
   .fb-diff[data-sign="1"] {
     color: var(--status-warning);
-  }
-
-  /* Stripe Elements form from components/payments (styled in flights.css on /flights). */
-  .fb-change-result .stripe-payment-form {
-    display: grid;
-    gap: var(--space-4);
-  }
-
-  .fb-change-result .stripe-payment-form p {
-    margin: 0;
-  }
-
-  .fb-change-result .flight-error-inline {
-    margin: 0;
-    color: var(--status-error);
-    font-size: var(--text-small);
   }
 
   .fb-change-result {

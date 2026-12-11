@@ -132,7 +132,7 @@ export function LoginForm() {
     <>
       <header className="auth-header">
         <Heading as="h1" scale="h2">
-          Log in
+          Sign in
         </Heading>
       </header>
 

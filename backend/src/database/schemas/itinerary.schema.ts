@@ -257,8 +257,8 @@ export class ClonebaseItinerary {
     derivedItineraryId: Types.ObjectId;
 }
 
-export type ItineraryDocument = HydratedDocument<Itinerary>;
-export type ClonebaseItineraryDocument = HydratedDocument<ClonebaseItinerary>;
+type ItineraryDocument = HydratedDocument<Itinerary>;
+type ClonebaseItineraryDocument = HydratedDocument<ClonebaseItinerary>;
 export const ItinerarySchema = SchemaFactory.createForClass(Itinerary);
 export const ClonebaseItinerarySchema = SchemaFactory.createForClass(ClonebaseItinerary);
 

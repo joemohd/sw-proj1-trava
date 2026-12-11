@@ -1,10 +1,32 @@
 import { SkeletonBlock, SkeletonLine } from "@/components/ui";
 
-export function BookingsSkeleton({ rows = 3 }: { rows?: number }) {
+export function BookingsSkeleton({
+  rows = 3,
+  inline = false,
+}: {
+  rows?: number;
+  inline?: boolean;
+}) {
+  if (inline) {
+    return (
+      <div
+        className="bookings-list"
+        role="status"
+        aria-busy="true"
+        aria-label="Loading bookings"
+      >
+        {Array.from({ length: rows }).map((_, index) => (
+          <SkeletonBlock key={index} className="bookings-skeleton-card" />
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div
       className="app-container bookings-page"
       role="status"
+      aria-busy="true"
       aria-label="Loading bookings"
     >
       <div className="bookings-masthead">

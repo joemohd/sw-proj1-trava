@@ -5,9 +5,9 @@ import { useState, type FormEvent } from "react";
 import { Button, Dialog, Input } from "@/components/ui";
 import { getItineraryHotelSearch, type ItineraryCityGroup } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
+import { buildQueryHref } from "@/lib/query";
 import {
   addDaysIso,
-  buildItineraryQueryHref,
   describeApiError,
   formatDayDate,
 } from "../itinerary-helpers";
@@ -69,7 +69,7 @@ export function HotelSearchDialog({ open, onOpenChange, itineraryId, group }: Ho
         guests: guestCount,
         rooms: roomCount,
       });
-      router.push(buildItineraryQueryHref(ROUTES.hotels, result.search.query));
+      router.push(buildQueryHref(ROUTES.hotels, result.search.query));
     } catch (err) {
       setFormError(describeApiError(err, "The hotel search could not be prepared. Try again."));
       setPending(false);

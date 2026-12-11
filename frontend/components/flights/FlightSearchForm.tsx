@@ -4,41 +4,41 @@ import {
   useCallback,
   useMemo,
   useState,
-  useTransition,
   type FormEvent,
 } from "react";
-import { useRouter } from "next/navigation";
 import {
   CABIN_TYPES,
   MAX_PASSENGERS_PER_BOOKING,
   type AirportItem,
   type CabinType,
-  type FlightSortBy,
-  type SortOrder,
 } from "@/lib/api";
 import {
   Button,
   DatePicker,
-  FormField,
-  Heading,
   SearchCombobox,
-  SegmentedControl,
-  Select,
+  SearchIcon,
+  SwapIcon,
 } from "@/components/ui";
-import type { SearchSuggestion } from "@/lib/search-suggestions";
+import { getRecentSearches, saveRecentSearch, type SearchSuggestion } from "@/lib/search-suggestions";
+import { useLiveSearch } from "@/lib/use-live-search";
+import { usePersistedState } from "@/lib/use-persisted-state";
+import { PartyPopover, PartyStepper } from "@/components/search/PartyPopover";
+import "@/components/search/trip-search.css";
 import { ROUTES } from "@/lib/routes";
 import {
-  formatAirportChoice,
+  readFlightSearchValues,
+  serializeFlightSearchValues,
   type FlightSearchValues,
 } from "./flight-search-helpers";
 
 interface FlightSearchFormProps {
   airports: AirportItem[];
   initial: FlightSearchValues;
-  airportError?: string | null;
+  draftPrefix?: string;
 }
 
-type TripType = "one-way" | "round-trip";
+const SEARCH_DEFAULTS = readFlightSearchValues({});
+const CABIN_OPTIONS = ["", ...CABIN_TYPES] as const;
 
 function airportSuggestion(airport: AirportItem): SearchSuggestion {
   return {
@@ -67,189 +67,124 @@ function todayIso(timeZone?: string | null): string {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
-function centsToDollars(cents: number | undefined): string {
-  return cents === undefined ? "" : (cents / 100).toFixed(2).replace(/\.00$/, "");
-}
-
-function validPriceCents(value: string): number | undefined | null {
-  if (!value.trim()) return undefined;
-  const amount = Number(value);
-  if (!Number.isFinite(amount) || amount < 0 || !/^\d+(\.\d{1,2})?$/.test(value.trim())) {
-    return null;
-  }
-  return Math.round(amount * 100);
-}
-
-const COUNT_OPTIONS = (min: number, max: number) =>
-  Array.from({ length: max - min + 1 }, (_, index) => {
-    const value = min + index;
-    return { value: String(value), label: String(value) };
-  });
-
 export function FlightSearchForm({
   airports,
   initial,
-  airportError,
+  draftPrefix,
 }: FlightSearchFormProps) {
-  // FLT-02/FLT-12/FLT-15: airport IDs, passenger mix, round trips, and cents-based filters stay in URL search state.
-  const router = useRouter();
-  const [tripType, setTripType] = useState<TripType>(
-    initial.returnDate ? "round-trip" : "one-way",
-  );
-  const [departureAirportId, setDepartureAirportId] = useState(
-    initial.departureAirportId,
-  );
-  const [arrivalAirportId, setArrivalAirportId] = useState(
-    initial.arrivalAirportId,
-  );
-  const [departureValue, setDepartureValue] = useState(() => {
-    const airport = airports.find((item) => item.id === initial.departureAirportId);
-    return airport ? formatAirportChoice(airport) : "";
-  });
-  const [arrivalValue, setArrivalValue] = useState(() => {
-    const airport = airports.find((item) => item.id === initial.arrivalAirportId);
-    return airport ? formatAirportChoice(airport) : "";
-  });
-  const [departureDate, setDepartureDate] = useState(initial.departureDate);
-  const [returnDate, setReturnDate] = useState(initial.returnDate);
-  const [adults, setAdults] = useState(String(initial.adults));
-  const [children, setChildren] = useState(String(initial.children));
-  const [infants, setInfants] = useState(String(initial.infants));
-  const [cabin, setCabin] = useState<CabinType | "">(initial.cabin);
-  const [minPrice, setMinPrice] = useState(centsToDollars(initial.minPrice));
-  const [maxPrice, setMaxPrice] = useState(centsToDollars(initial.maxPrice));
-  const [sortBy, setSortBy] = useState<FlightSortBy>(initial.sortBy);
-  const [sortOrder, setSortOrder] = useState<SortOrder>(initial.sortOrder);
+  // FLT-02/FLT-12: both entry points submit the same airport, date, and passenger criteria.
+  const draft = (key: string) => draftPrefix ? `${draftPrefix}:${key}` : undefined;
+  const [departureAirportId, setDepartureAirportId] = usePersistedState(draft("originId"), initial.departureAirportId);
+  const [arrivalAirportId, setArrivalAirportId] = usePersistedState(draft("destinationId"), initial.arrivalAirportId);
+  const [departureValue, setDepartureValue] = usePersistedState(draft("origin"), "");
+  const [arrivalValue, setArrivalValue] = usePersistedState(draft("destination"), "");
+  const [departureDate, setDepartureDate] = usePersistedState(draft("flightDate"), initial.departureDate);
+  const [returnDate, setReturnDate] = usePersistedState(draft("returnDate"), initial.returnDate);
+  const [adults, setAdults] = usePersistedState(draft("adults"), initial.adults);
+  const [children, setChildren] = usePersistedState(draft("children"), initial.children);
+  const [infants, setInfants] = usePersistedState(draft("infants"), initial.infants);
+  const [cabin, setCabin] = usePersistedState<CabinType | "">(draft("cabin"), initial.cabin);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [isPending, startTransition] = useTransition();
 
+  const [recent, setRecent] = useState(() => getRecentSearches("flights"));
   const suggestions = useMemo(() => airports.map(airportSuggestion), [airports]);
-  const departureTimeZone = airports.find(
-    (airport) => airport.id === departureAirportId,
-  )?.timeZone;
-  const departureDateMin = todayIso(departureTimeZone);
-  const loadSuggestions = useCallback(
-    async (query: string, signal: AbortSignal) => {
-      if (signal.aborted) return [];
-      const needle = query.trim().toLowerCase();
-      return suggestions
-        .filter((item) =>
-          `${item.code ?? ""} ${item.label} ${item.sublabel ?? ""}`
-            .toLowerCase()
-            .includes(needle),
-        )
-        .slice(0, 7);
-    },
-    [suggestions],
-  );
+  const recentAirports = recent.filter((item) => airports.some((airport) => airport.id === item.entityId));
+  const departureAirport = airports.find((airport) => airport.id === departureAirportId);
+  const arrivalAirport = airports.find((airport) => airport.id === arrivalAirportId);
+  const departureDateMin = todayIso(departureAirport?.timeZone);
+  const passengers = adults + children + infants;
+  const partySummary = `${passengers} ${passengers === 1 ? "traveler" : "travelers"} · ${cabin || "Any cabin"}`;
   const getInstantSuggestions = useCallback(
     (query: string) => {
-      const needle = query.trim().toLowerCase();
+      const terms = query.trim().toLowerCase().split(/[\s·,]+/);
       return suggestions
-        .filter((item) =>
-          `${item.code ?? ""} ${item.label} ${item.sublabel ?? ""}`
-            .toLowerCase()
-            .includes(needle),
-        )
+        .filter((item) => {
+          const text = `${item.code ?? ""} ${item.label} ${item.sublabel ?? ""}`.toLowerCase();
+          return terms.every((term) => text.includes(term));
+        })
         .slice(0, 7);
     },
     [suggestions],
   );
+
+  const loadSuggestions = useCallback(
+    async (query: string, signal: AbortSignal) => signal.aborted ? [] : getInstantSuggestions(query),
+    [getInstantSuggestions],
+  );
+
+  const handleSwapAirports = () => {
+    setDepartureAirportId(arrivalAirportId);
+    setArrivalAirportId(departureAirportId);
+    setDepartureValue(arrivalValue);
+    setArrivalValue(departureValue);
+    setErrors((previous) => ({ ...previous, departureAirport: "", arrivalAirport: "", departureDate: "" }));
+  };
 
   const setFieldError = (key: string, message: string) =>
     setErrors((previous) => ({ ...previous, [key]: message }));
 
+  const nextErrors: Record<string, string> = {};
+  if (!departureAirport) nextErrors.departureAirport = "Choose an airport from the list.";
+  if (!arrivalAirport) nextErrors.arrivalAirport = "Choose an airport from the list.";
+  if (departureAirportId && departureAirportId === arrivalAirportId) {
+    nextErrors.arrivalAirport = "Choose a different destination airport.";
+  }
+  if (!departureDate) nextErrors.departureDate = "Choose a departure date.";
+  else if (departureDate < departureDateMin) {
+    nextErrors.departureDate = "Departure date cannot be in the past.";
+  }
+  if (returnDate && returnDate < departureDate) {
+    nextErrors.returnDate = "Return date must be on or after departure.";
+  }
+
+  if (adults < 1) nextErrors.adults = "At least one adult is required.";
+  if (infants > adults) {
+    nextErrors.infants = "Infants cannot outnumber adults.";
+  }
+  if (passengers > MAX_PASSENGERS_PER_BOOKING) {
+    nextErrors.passengers = `A booking can include up to ${MAX_PASSENGERS_PER_BOOKING} passengers.`;
+  }
+
+  const params = serializeFlightSearchValues({
+    ...SEARCH_DEFAULTS,
+    minPrice: initial.minPrice,
+    maxPrice: initial.maxPrice,
+    sortBy: initial.sortBy,
+    sortOrder: initial.sortOrder,
+    departureAirportId,
+    arrivalAirportId,
+    departureDate,
+    returnDate,
+    adults,
+    children,
+    infants,
+    cabin,
+  });
+  const href = `${ROUTES.flights}?${params}`;
+  const changed = (
+    departureAirportId !== initial.departureAirportId || arrivalAirportId !== initial.arrivalAirportId ||
+    departureDate !== initial.departureDate || returnDate !== initial.returnDate ||
+    adults !== initial.adults || children !== initial.children || infants !== initial.infants || cabin !== initial.cabin
+  );
+  const valid = !Object.keys(nextErrors).length;
+  const canAutoSearch = valid && changed && !draftPrefix;
+  const { isPending, submit } = useLiveSearch(canAutoSearch ? href : null);
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const nextErrors: Record<string, string> = {};
-    if (!departureAirportId) nextErrors.departureAirport = "Choose an airport from the list.";
-    if (!arrivalAirportId) nextErrors.arrivalAirport = "Choose an airport from the list.";
-    if (departureAirportId && departureAirportId === arrivalAirportId) {
-      nextErrors.arrivalAirport = "Choose a different destination airport.";
-    }
-    if (!departureDate) nextErrors.departureDate = "Choose a departure date.";
-    else if (departureDate < departureDateMin) {
-      nextErrors.departureDate = "Departure date cannot be in the past.";
-    }
-    if (tripType === "round-trip" && !returnDate) {
-      nextErrors.returnDate = "Choose a return date.";
-    } else if (tripType === "round-trip" && returnDate < departureDate) {
-      nextErrors.returnDate = "Return date must be on or after departure.";
-    }
-
-    const adultCount = Number(adults);
-    const childCount = Number(children);
-    const infantCount = Number(infants);
-    if (adultCount < 1) nextErrors.adults = "At least one adult is required.";
-    if (infantCount > adultCount) {
-      nextErrors.infants = "Infants cannot outnumber adults.";
-    }
-    if (adultCount + childCount + infantCount > MAX_PASSENGERS_PER_BOOKING) {
-      nextErrors.passengers = `A booking can include up to ${MAX_PASSENGERS_PER_BOOKING} passengers.`;
-    }
-
-    const minCents = validPriceCents(minPrice);
-    const maxCents = validPriceCents(maxPrice);
-    if (minCents === null) nextErrors.minPrice = "Enter a valid USD amount.";
-    if (maxCents === null) nextErrors.maxPrice = "Enter a valid USD amount.";
-    if (
-      typeof minCents === "number" &&
-      typeof maxCents === "number" &&
-      minCents > maxCents
-    ) {
-      nextErrors.priceRange = "Minimum price must not exceed maximum price.";
-    }
-
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
-
-    const params = new URLSearchParams({
-      departureAirportId,
-      arrivalAirportId,
-      departureDate,
-      adults,
-      children,
-      infants,
-      sortBy,
-      sortOrder,
-      page: "1",
-    });
-    if (tripType === "round-trip" && returnDate) {
-      params.set("returnDate", returnDate);
-    }
-    if (cabin) params.set("cabin", cabin);
-    if (minCents !== undefined) params.set("minPrice", String(minCents));
-    if (maxCents !== undefined) params.set("maxPrice", String(maxCents));
-    startTransition(() => {
-      router.push(`${ROUTES.flights}?${params.toString()}`);
-    });
+    if (!valid || !arrivalAirport) return;
+    saveRecentSearch("flights", airportSuggestion(arrivalAirport));
+    setRecent(getRecentSearches("flights"));
+    submit(href, Boolean(draftPrefix));
   };
 
   return (
-    <form className="flight-search-form" onSubmit={handleSubmit} noValidate>
-      <div className="flight-search-heading">
-        <div>
-          <p className="eyebrow">Plan the route</p>
-          <Heading as="h2" scale="h3">Flight search</Heading>
-        </div>
-        {airportError && (
-          <p className="flight-error-inline" role="alert">{airportError}</p>
-        )}
-        <SegmentedControl
-          label="Trip type"
-          value={tripType}
-          onChange={setTripType}
-          options={[
-            { value: "one-way", label: "One-way" },
-            { value: "round-trip", label: "Round-trip" },
-          ]}
-        />
-      </div>
-
-      <div className="flight-route-fields">
+    <form id={draftPrefix ? undefined : "flight-search"} className="trip-search" role="search" aria-label="Search flights" onSubmit={handleSubmit} noValidate>
+      <div className="trip-search-fields is-flight">
         <SearchCombobox
           label="From"
-          value={departureValue}
+          value={departureAirport?.iataCode ?? departureValue}
           onValueChange={(value) => {
             setDepartureValue(value);
             setDepartureAirportId("");
@@ -257,22 +192,30 @@ export function FlightSearchForm({
           }}
           onSelectSuggestion={(item) => {
             setDepartureAirportId(item.entityId ?? "");
-            const airport = airports.find((candidate) => candidate.id === item.entityId);
-            if (airport) setDepartureValue(formatAirportChoice(airport));
             setFieldError("departureAirport", "");
           }}
           loadSuggestions={loadSuggestions}
           getInstantSuggestions={getInstantSuggestions}
-          placeholder="Search airport or city"
-          className={errors.departureAirport ? "is-invalid" : undefined}
+          placeholder="City or IATA (e.g. CAI)"
+          recentSuggestions={recentAirports}
+          error={errors.departureAirport}
+          requireSelection
         />
-        {errors.departureAirport && (
-          <p className="flight-field-error" role="alert">{errors.departureAirport}</p>
-        )}
+
+        <Button
+          variant="icon"
+          className="trip-search-swap"
+          aria-label="Swap departure and arrival airports"
+          title="Swap departure and arrival airports"
+          onClick={handleSwapAirports}
+          disabled={!departureValue && !arrivalValue && !departureAirport && !arrivalAirport}
+        >
+          <SwapIcon size={16} />
+        </Button>
 
         <SearchCombobox
           label="To"
-          value={arrivalValue}
+          value={arrivalAirport?.iataCode ?? arrivalValue}
           onValueChange={(value) => {
             setArrivalValue(value);
             setArrivalAirportId("");
@@ -280,148 +223,125 @@ export function FlightSearchForm({
           }}
           onSelectSuggestion={(item) => {
             setArrivalAirportId(item.entityId ?? "");
-            const airport = airports.find((candidate) => candidate.id === item.entityId);
-            if (airport) setArrivalValue(formatAirportChoice(airport));
             setFieldError("arrivalAirport", "");
           }}
           loadSuggestions={loadSuggestions}
           getInstantSuggestions={getInstantSuggestions}
-          placeholder="Search airport or city"
-          className={errors.arrivalAirport ? "is-invalid" : undefined}
+          placeholder="City or IATA (e.g. LIS)"
+          recentSuggestions={recentAirports}
+          error={errors.arrivalAirport}
+          requireSelection
         />
-        {errors.arrivalAirport && (
-          <p className="flight-field-error" role="alert">{errors.arrivalAirport}</p>
-        )}
-      </div>
 
-      <div className="flight-search-fields">
         <DatePicker
           label="Departure"
+          placeholder="Departure date"
+          fieldClassName="trip-search-departure"
           value={departureDate}
           onChange={(value) => {
             setDepartureDate(value);
             setFieldError("departureDate", "");
+            if (returnDate && returnDate < value) {
+              setReturnDate("");
+              setFieldError("returnDate", "");
+            }
           }}
           min={departureDateMin}
+          rangeStart={departureDate}
+          rangeEnd={returnDate}
           error={errors.departureDate}
           clearable={false}
         />
-        {tripType === "round-trip" && (
-          <DatePicker
-            label="Return"
-            value={returnDate}
-            onChange={(value) => {
-              setReturnDate(value);
-              setFieldError("returnDate", "");
+
+        <DatePicker
+          label="Return (optional)"
+          placeholder="One-way"
+          value={returnDate}
+          onChange={(value) => {
+            setReturnDate(value);
+            setFieldError("returnDate", "");
+          }}
+          min={departureDate >= departureDateMin ? departureDate : departureDateMin}
+          rangeStart={departureDate}
+          rangeEnd={returnDate}
+          error={errors.returnDate}
+        />
+
+        <PartyPopover
+          label="Travelers & cabin"
+          summary={partySummary}
+          error={errors.adults || errors.infants || errors.passengers}
+        >
+          <PartyStepper
+            label="Adults"
+            hint="Age 12+"
+            value={adults}
+            min={Math.max(1, infants)}
+            max={MAX_PASSENGERS_PER_BOOKING - children - infants}
+            onChange={(count) => {
+              setAdults(count);
+              setErrors((previous) => ({ ...previous, adults: "", infants: "", passengers: "" }));
             }}
-            min={departureDate || departureDateMin}
-            error={errors.returnDate}
-            clearable={false}
           />
-        )}
-        <Select
-          label="Adults"
-          value={adults}
-          onChange={(event) => setAdults(event.target.value)}
-          options={COUNT_OPTIONS(1, MAX_PASSENGERS_PER_BOOKING)}
-        />
-        <Select
-          label="Children"
-          value={children}
-          onChange={(event) => setChildren(event.target.value)}
-          options={COUNT_OPTIONS(0, MAX_PASSENGERS_PER_BOOKING - 1)}
-        />
-        <Select
-          label="Infants"
-          value={infants}
-          onChange={(event) => setInfants(event.target.value)}
-          options={COUNT_OPTIONS(0, MAX_PASSENGERS_PER_BOOKING)}
-          error={errors.infants}
-        />
-        <Select
-          label="Cabin class"
-          value={cabin}
-          onChange={(event) => setCabin(event.target.value as CabinType | "")}
-          options={[
-            { value: "", label: "Any cabin" },
-            ...CABIN_TYPES.map((value) => ({ value, label: value })),
-          ]}
-        />
-      </div>
-      {errors.passengers && (
-        <p className="flight-field-error" role="alert">{errors.passengers}</p>
-      )}
-
-      <div className="flight-filter-row">
-        <div className="flight-price-filters">
-          <FormField
-            label="Minimum cabin seat fare per passenger (USD)"
-            htmlFor="flight-min-price"
-            error={errors.minPrice}
-          >
-            <input
-              id="flight-min-price"
-              className="input tabular-val"
-              type="number"
-              min="0"
-              step="0.01"
-              inputMode="decimal"
-              value={minPrice}
-              onChange={(event) => setMinPrice(event.target.value)}
-            />
-          </FormField>
-          <FormField
-            label="Maximum cabin seat fare per passenger (USD)"
-            htmlFor="flight-max-price"
-            error={errors.maxPrice}
-          >
-            <input
-              id="flight-max-price"
-              className="input tabular-val"
-              type="number"
-              min="0"
-              step="0.01"
-              inputMode="decimal"
-              value={maxPrice}
-              onChange={(event) => setMaxPrice(event.target.value)}
-            />
-          </FormField>
-        </div>
-        <div className="flight-sort-fields">
-          <Select
-            label="Sort by"
-            value={sortBy}
-            onChange={(event) => setSortBy(event.target.value as FlightSortBy)}
-            options={[
-              { value: "departureTime", label: "Departure time" },
-              { value: "price", label: "Price" },
-              { value: "duration", label: "Duration" },
-            ]}
+          <PartyStepper
+            label="Children"
+            hint="Ages 2–11"
+            value={children}
+            min={0}
+            max={MAX_PASSENGERS_PER_BOOKING - adults - infants}
+            onChange={(count) => {
+              setChildren(count);
+              setFieldError("passengers", "");
+            }}
           />
-          <FormField label="Direction">
-            <button
-              type="button"
-              className="flight-sort-order"
-              aria-label={`Sort ${sortOrder === "asc" ? "ascending" : "descending"}`}
-              onClick={() => setSortOrder(sortOrder === "asc" ? "desc" : "asc")}
-            >
-              {sortOrder === "asc" ? "Ascending ↑" : "Descending ↓"}
-            </button>
-          </FormField>
-        </div>
-      </div>
-      {errors.priceRange && (
-        <p className="flight-field-error" role="alert">{errors.priceRange}</p>
-      )}
+          <PartyStepper
+            label="Infants"
+            hint="Under 2"
+            value={infants}
+            min={0}
+            max={Math.min(adults, MAX_PASSENGERS_PER_BOOKING - adults - children)}
+            onChange={(count) => {
+              setInfants(count);
+              setErrors((previous) => ({ ...previous, infants: "", passengers: "" }));
+            }}
+          />
+          <div className="trip-cabin-group" role="group" aria-label="Cabin class">
+            <span className="trip-stepper-label">Cabin class</span>
+            <div className="trip-cabin-pills">
+              {CABIN_OPTIONS.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  className="trip-cabin-pill"
+                  aria-pressed={cabin === option}
+                  onClick={() => setCabin(option)}
+                >
+                  {option || "Any cabin"}
+                </button>
+              ))}
+            </div>
+          </div>
+        </PartyPopover>
 
-      <div className="flight-search-submit">
-        <Button type="submit" disabled={isPending || airports.length === 0}>
-          {isPending ? "Searching" : "Search flights"}
+        <Button
+          type="submit"
+          className="trip-search-submit"
+          disabled={airports.length === 0}
+          status={isPending ? "pending" : "idle"}
+          pendingLabel="Searching"
+        >
+          <SearchIcon size={15} />
+          Search flights
         </Button>
-        {airports.length === 0 && (
-          <p className="meta-text">Airport choices are unavailable right now</p>
-        )}
       </div>
+      {isPending ? (
+        <p className="meta-text" role="status">Updating flights…</p>
+      ) : !draftPrefix && changed && !valid && airports.length > 0 && (
+        <p className="meta-text" role="status">Previous results remain until you choose a valid route and dates.</p>
+      )}
+      {airports.length === 0 && (
+        <p className="meta-text" role="status">Airport choices are unavailable right now.</p>
+      )}
     </form>
   );
 }

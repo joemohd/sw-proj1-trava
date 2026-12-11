@@ -128,7 +128,7 @@ export function readFlightSearchValues(
   };
 }
 
-export function formatAirportChoice(
+function formatAirportChoice(
   airport: {
     name: string;
     city: { name: string } | null;

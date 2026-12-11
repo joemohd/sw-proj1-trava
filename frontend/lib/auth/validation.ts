@@ -1,7 +1,7 @@
 import type { LoginPayload, RegisterPayload } from "@/lib/api";
 import { compactPhone } from "@/lib/phone";
 
-export { compactPhone };
+;
 
 export const AUTH_VALIDATION_MESSAGES = {
   fullNameRequired: "Enter your full name.",
@@ -12,10 +12,10 @@ export const AUTH_VALIDATION_MESSAGES = {
   termsRequired: "You must accept the Terms of Service and Privacy Policy.",
 } as const;
 
-export const PASSWORD_MIN = 8;
-export const PASSWORD_MAX = 72; // bcrypt only uses the first 72 bytes
-export const EMAIL_MAX = 254;
-export const FULL_NAME_MAX = 100;
+const PASSWORD_MIN = 8;
+const PASSWORD_MAX = 72; // bcrypt only uses the first 72 bytes
+const EMAIL_MAX = 254;
+const FULL_NAME_MAX = 100;
 export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 30;
 

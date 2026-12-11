@@ -3,7 +3,7 @@ import type { AnchorHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 export type CardSurface = "elevated" | "linen" | "frosted";
-export type CardElement = "article" | "section" | "aside" | "div";
+type CardElement = "article" | "section" | "aside" | "div";
 
 export interface CardProps extends HTMLAttributes<HTMLElement> {
   as?: CardElement;
@@ -45,7 +45,7 @@ export function Card({
   );
 }
 
-export interface CardHeaderProps extends Omit<HTMLAttributes<HTMLElement>, "title"> {
+interface CardHeaderProps extends Omit<HTMLAttributes<HTMLElement>, "title"> {
   /** Optional small label displayed above the title. */
   label?: ReactNode;
   /** Optional display title inside the header. */
@@ -55,7 +55,7 @@ export interface CardHeaderProps extends Omit<HTMLAttributes<HTMLElement>, "titl
   children?: ReactNode;
 }
 
-export function CardHeader({
+function CardHeader({
   label,
   title,
   accessory,
@@ -78,13 +78,13 @@ export function CardHeader({
   );
 }
 
-export interface CardMediaProps extends HTMLAttributes<HTMLDivElement> {
+interface CardMediaProps extends HTMLAttributes<HTMLDivElement> {
   /** Removes internal padding when rendering full-bleed photography (`<img>` / `<Image>`). */
   bleed?: boolean;
   children?: ReactNode;
 }
 
-export function CardMedia({
+function CardMedia({
   bleed = false,
   className,
   children,
@@ -97,7 +97,7 @@ export function CardMedia({
   );
 }
 
-export function CardBody({
+function CardBody({
   className,
   children,
   ...props
@@ -109,7 +109,7 @@ export function CardBody({
   );
 }
 
-export function CardTitle({
+function CardTitle({
   className,
   children,
   ...props
@@ -121,7 +121,7 @@ export function CardTitle({
   );
 }
 
-export function CardFooter({
+function CardFooter({
   className,
   children,
   ...props
@@ -155,7 +155,7 @@ export function CardStretchedLink({
   );
 }
 
-export function CardArrow({ className }: { className?: string }) {
+function CardArrow({ className }: { className?: string }) {
   return (
     <span className={cn("card-arrow", className)} aria-hidden="true">
       →

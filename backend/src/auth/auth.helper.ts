@@ -18,8 +18,8 @@ import type { UserProfileDto } from './dto/auth-response.dto.js';
 /* Constants                                                          */
 /* ------------------------------------------------------------------ */
 
-export const BCRYPT_ROUNDS = 12;
-export const MAX_LOGIN_ATTEMPTS = 5; // ACC-05
+const BCRYPT_ROUNDS = 12;
+const MAX_LOGIN_ATTEMPTS = 5; // ACC-05
 export const LOCKOUT_MS = 15 * 60_000; // ACC-05: 15 minutes
 export const PASSWORD_RESET_TTL_MS = 30 * 60_000; // ACC-07: 30 minutes
 export const EMAIL_VERIFICATION_TTL_SECONDS = 24 * 60 * 60; // ACC-02: 24 hours
@@ -147,7 +147,7 @@ export const failedLoginUpdate = (user: LockoutFields, now = Date.now()): LoginA
 /** Fields to save after a successful login or a password reset. */
 export const clearedLoginAttempts = (): LoginAttemptsUpdate => ({ loginAttempts: 0, loginAttemptsResetAt: null });
 
-export const lockedMessage = (remainingMs: number): string => {
+const lockedMessage = (remainingMs: number): string => {
   const minutes = Math.ceil(remainingMs / 60_000);
   return `Too many failed login attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`;
 };

@@ -1,7 +1,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-export interface KpiItem {
+interface KpiItem {
   label: string;
   value: ReactNode;
   delta?: ReactNode;
@@ -31,6 +31,7 @@ export function KpiDeck({
   return (
     <div
       className={cn("kpi-deck", className)}
+      role={ariaLabel ? "region" : undefined}
       aria-label={ariaLabel}
       {...props}
     >

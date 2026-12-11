@@ -13,7 +13,6 @@ import {
   Heading,
   MapIcon,
   Pagination,
-  Tag,
   useToast,
 } from "@/components/ui";
 import {
@@ -24,14 +23,13 @@ import {
   type ItinerarySummary,
 } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
+import { buildQueryHref, parsePositivePage } from "@/lib/query";
 import {
   buildCountryNames,
-  buildItineraryQueryHref,
   describeApiError,
   formatCountries,
   formatDateWithYear,
   formatDayCount,
-  parsePageParam,
 } from "../itinerary-helpers";
 import { expirePublicItinerary } from "../expire-cache";
 import { ItineraryListSkeleton } from "../search/ItineraryListSkeleton";
@@ -57,7 +55,9 @@ function MyItineraryRow({
     <li className="itn-row">
       <article className="itn-row-main" aria-labelledby={`itn-mine-${itinerary.id}`}>
         <div className="itn-title-row">
-          {isPublic ? <Badge tone="accent">Public</Badge> : <Tag variant="muted">Private</Tag>}
+          <Badge tone={isPublic ? "accent" : "neutral"}>
+            {isPublic ? "Public" : "Private"}
+          </Badge>
           <span className="itn-meta">{formatCountries(itinerary.countries, countryNames)}</span>
         </div>
         <h2 className="itn-row-title" id={`itn-mine-${itinerary.id}`}>
@@ -79,7 +79,7 @@ function MyItineraryRow({
       </article>
 
       <div className="itn-row-actions" role="group" aria-label={`Actions for ${itinerary.title}`}>
-        <ButtonLink href={ROUTES.myItinerary(itinerary.id)} variant="secondary" size="sm">
+        <ButtonLink href={ROUTES.myItinerary(itinerary.id)} variant="ghost" size="sm">
           View
         </ButtonLink>
         <ButtonLink href={ROUTES.editItinerary(itinerary.id)} variant="secondary" size="sm">
@@ -95,7 +95,12 @@ function MyItineraryRow({
         >
           {isPublic ? "Make private" : "Make public"}
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => onRequestDelete(itinerary)}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={`Delete ${itinerary.title}`}
+          onClick={() => onRequestDelete(itinerary)}
+        >
           Delete
         </Button>
       </div>
@@ -110,7 +115,7 @@ function MyItinerariesContent() {
   const countries = useCountries();
   const countryNames = countries.data ? buildCountryNames(countries.data) : undefined;
 
-  const page = parsePageParam(searchParams.get("page"));
+  const page = parsePositivePage(searchParams.get("page"));
   const [reloadKey, setReloadKey] = useState(0);
   const requestKey = `${page}:${reloadKey}`;
   const [fetchState, setFetchState] = useState<{
@@ -127,7 +132,7 @@ function MyItinerariesContent() {
 
   const navigateToPage = useCallback(
     (nextPage: number, replace = false) => {
-      const target = buildItineraryQueryHref(ROUTES.myItineraries, {
+      const target = buildQueryHref(ROUTES.myItineraries, {
         page: nextPage > 1 ? nextPage : undefined,
       });
       if (replace) router.replace(target);

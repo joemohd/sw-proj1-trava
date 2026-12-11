@@ -19,7 +19,6 @@ import {
   PlaneIcon,
   Prose,
   SegmentedControl,
-  type BadgeTone,
 } from "@/components/ui";
 import {
   ApiError,
@@ -33,18 +32,20 @@ import {
   type HotelReservationGroupsResponse,
   type HotelReservationSummary,
 } from "@/lib/api";
+import { DESIGN_TOKENS } from "@/lib/design-tokens";
 import {
+  bookingStatusTone,
   formatCents,
   formatDuration,
   formatShortDateUtc,
   parseLocalTime,
+  plural,
 } from "@/lib/format";
-import { hotelCheckoutHref } from "@/lib/hotels/booking";
-import { formatTime, guestsLabel, plural } from "@/lib/hotels/reservations";
+import { formatTime, guestsLabel } from "@/lib/hotels/reservations";
 import { ROUTES } from "@/lib/routes";
 import { BookingsSkeleton } from "./BookingsSkeleton";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = DESIGN_TOKENS.DEFAULT_PAGE_SIZE;
 
 type TypeFilter = "all" | "flights" | "hotels";
 
@@ -69,20 +70,6 @@ type UnifiedBooking =
 export interface MyBookingsViewProps {
   initialFlights: FlightBookingListResponse | null;
   initialHotels: HotelReservationGroupsResponse | null;
-}
-
-function statusBadgeTone(status: BookingStatus): BadgeTone {
-  switch (status) {
-    case "Confirmed":
-      return "success";
-    case "Pending Payment":
-      return "warning";
-    case "Cancelled":
-    case "Expired":
-      return "error";
-    default:
-      return "accent";
-  }
 }
 
 function toSafeStatus(raw: string): BookingStatus {
@@ -153,7 +140,7 @@ function FlightLedgerCard({
             <span className="booking-ref">Ref. {booking.reference}</span>
           )}
         </div>
-        <Badge tone={statusBadgeTone(status)} dot>
+        <Badge tone={bookingStatusTone(status)} dot>
           {status}
         </Badge>
       </div>
@@ -277,7 +264,7 @@ function HotelLedgerCard({
             <span className="booking-ref">Ref. {reservation.reference}</span>
           )}
         </div>
-        <Badge tone={statusBadgeTone(status)} dot>
+        <Badge tone={bookingStatusTone(status)} dot>
           {status}
         </Badge>
       </div>
@@ -318,7 +305,7 @@ function HotelLedgerCard({
           {pending && (
             <>
               <ButtonLink
-                href={hotelCheckoutHref(reservation.id)}
+                href={ROUTES.hotelBookingPay(reservation.id)}
                 variant="primary"
                 size="sm"
               >
@@ -579,7 +566,7 @@ export function MyBookingsView({
             </div>
 
             {!loading && !error && (
-              <div className="bookings-masthead-stats" aria-label="Booking counts">
+              <div className="bookings-masthead-stats" role="group" aria-label="Booking counts">
                 <span>
                   {plural(counts.allActive, "upcoming booking", "upcoming bookings")}
                 </span>
@@ -596,7 +583,7 @@ export function MyBookingsView({
           </header>
 
           {loading ? (
-            <BookingsSkeleton rows={3} />
+            <BookingsSkeleton rows={3} inline />
           ) : error ? (
             <div className="bookings-error-panel" role="alert">
               <p className="bookings-error-title">Bookings unavailable</p>

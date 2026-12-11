@@ -50,6 +50,7 @@ export function CancelReservationDialog({
     : null;
 
   const handleOpenChange = (next: boolean) => {
+    if (submitting && !next) return;
     if (!next) setError(null);
     onOpenChange(next);
   };

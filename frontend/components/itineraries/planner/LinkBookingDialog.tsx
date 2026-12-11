@@ -179,7 +179,7 @@ export function LinkBookingDialog({ open, onOpenChange, itinerary, day, run }: L
             </Button>
           </div>
         ) : !settled ? (
-          <div className="itn-skeleton-stack" aria-label="Loading your bookings">
+          <div className="itn-skeleton-stack" role="status" aria-busy="true" aria-label="Loading your bookings">
             <SkeletonLine />
             <SkeletonLine />
             <SkeletonLine variant="short" />

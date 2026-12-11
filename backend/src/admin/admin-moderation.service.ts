@@ -28,6 +28,7 @@ import {
   ListAuditLogsQueryDto,
 } from './dto/list-audit-logs.dto.js';
 import {
+  AdminContentPreviewDto,
   CreateReportDto,
   DeleteContentResponseDto,
   ListReportsQueryDto,
@@ -151,20 +152,7 @@ export class AdminModerationService {
 
     const targetObjectId = new Types.ObjectId(dto.targetId);
     const reporterObjectId = new Types.ObjectId(user.id);
-    const dummyReport: ReportRecord = {
-      _id: new Types.ObjectId(),
-      reporterId: reporterObjectId,
-      targetType: dto.targetType,
-      targetId: targetObjectId,
-      reason: dto.reason,
-      status: ReportStatus.OPEN,
-      resolvedBy: null,
-      resolvedAt: null,
-      resolutionNote: null,
-      createdAt: new Date(),
-    };
-    const previews = await this.loadTargetPreviews([dummyReport]);
-    const preview = previews.get(`${dto.targetType}:${dto.targetId}`);
+    const preview = await this.findContentPreview(dto.targetType, targetObjectId);
     if (!preview || !preview.exists) {
       throw new NotFoundException(`${CONTENT_LABELS[dto.targetType]} not found.`);
     }
@@ -636,7 +624,22 @@ export class AdminModerationService {
     );
   }
 
-  private async loadTargetPreviews(reports: ReportRecord[]): Promise<Map<string, ReportedContentPreviewDto>> {
+  async previewContent(admin: AuthenticatedUser, type: ModeratedContentType, id: string): Promise<AdminContentPreviewDto> {
+    this.assertAdmin(admin);
+    if (!isValidObjectId(id)) throw new BadRequestException('Invalid content ID.');
+    const preview = await this.findContentPreview(type, new Types.ObjectId(id));
+    if (!preview?.exists) throw new NotFoundException(`${CONTENT_LABELS[type]} not found.`);
+    const authorId = preview.authorId;
+    const actors = await this.loadActors(authorId ? [new Types.ObjectId(authorId)] : []);
+    return { ...preview, author: authorId ? actors.get(authorId) ?? null : null };
+  }
+
+  private async findContentPreview(type: ModeratedContentType, targetId: Types.ObjectId) {
+    const previews = await this.loadTargetPreviews([{ targetType: type, targetId }]);
+    return previews.get(`${type}:${targetId.toString()}`);
+  }
+
+  private async loadTargetPreviews(reports: Pick<ReportRecord, 'targetType' | 'targetId'>[]): Promise<Map<string, ReportedContentPreviewDto>> {
     const byType: Record<ModeratedContentType, Types.ObjectId[]> = {
       [ModeratedContentType.POST]: [],
       [ModeratedContentType.COMMENT]: [],

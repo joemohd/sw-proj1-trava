@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import "@/styles/hotels.css";
-import "@/styles/hotel-bookings.css";
 import "@/styles/payments.css";
-import { HotelCheckoutView } from "@/components/bookings/hotels/HotelCheckoutView";
+import { PaymentCheckoutView } from "@/components/payments/PaymentCheckoutView";
 import { PaymentPageFallback } from "@/components/payments/PaymentPageFallback";
 import { isStatus } from "@/lib/hotels/reservations";
 import { loadReservationForPayment } from "@/lib/hotels/server-data";
@@ -30,7 +28,14 @@ async function Checkout({ params }: CheckoutPageProps) {
   if (booking && (isStatus(booking.status, "Confirmed") || isStatus(booking.status, "Completed"))) {
     redirect(ROUTES.hotelBookingConfirmation(id));
   }
-  return <HotelCheckoutView bookingId={id} initialBooking={booking} initialPolicies={policies} />;
+  return (
+    <PaymentCheckoutView
+      type="hotel"
+      bookingId={id}
+      initialHotel={booking}
+      initialPolicies={policies}
+    />
+  );
 }
 
 export default function HotelCheckoutPage({ params }: CheckoutPageProps) {

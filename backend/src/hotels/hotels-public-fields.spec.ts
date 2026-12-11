@@ -80,6 +80,7 @@ describe('GET /api/hotels/:id/reviews — reviewer names and hidden reviews (HTL
     expect(bookingModel.countDocuments).toHaveBeenCalledWith(visibleFilter);
     expect(page.total).toBe(0);
     expect(page.ratingsCount).toBe(0);
+    expect(page.averageRating).toBe(0);
   });
 
   it('populates the fields that exist on User (fullName, status), not firstName/lastName', async () => {

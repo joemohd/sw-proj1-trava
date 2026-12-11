@@ -1,24 +1,28 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { getCurrentUser, logout } from "@/lib/api";
-import { Navbar, useToast, type NavLinkItem } from "@/components/ui";
+import { usePathname } from "next/navigation";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { getCurrentUser, logout, type UserRole } from "@/lib/api";
+import { Navbar, useToast, type NavbarProps } from "@/components/ui";
 import {
   setAuthCacheSnapshot,
   useCachedAuthUser,
 } from "@/lib/auth/session-store";
 import { getNavLinksForRole, ROUTES } from "@/lib/routes";
 import { AppFooter } from "./AppFooter";
+import { MAIN_CONTENT_ID, SkipToMain } from "./SkipToMain";
 
 export interface PublicShellProps {
   /** Accessible label for the `<main>` landmark. */
   mainLabel?: string;
   /** Optional className appended to `<main>`. */
   mainClassName?: string;
-  /** Primary nav item to mark as current. Passed explicitly (not read via
-   * usePathname) so dynamic routes stay prerenderable under cacheComponents. */
-  activeHref?: string;
   children: ReactNode;
+}
+
+function PublicNavbar({ role, ...props }: NavbarProps & { role: UserRole }) {
+  const pathname = usePathname();
+  return <Navbar {...props} links={getNavLinksForRole(role, pathname)} />;
 }
 
 /**
@@ -28,7 +32,6 @@ export interface PublicShellProps {
 export function PublicShell({
   mainLabel,
   mainClassName,
-  activeHref = ROUTES.journal,
   children,
 }: PublicShellProps) {
   const user = useCachedAuthUser();
@@ -69,30 +72,28 @@ export function PublicShell({
     }
   };
 
-  const navLinks: NavLinkItem[] = getNavLinksForRole(
-    user?.role ?? "user",
-    activeHref,
-  );
+  const role = user?.role ?? "user";
+  const navbarProps = {
+    brandHref: user ? ROUTES.dashboard : ROUTES.home,
+    brandLabel: user ? "Trava dashboard" : "Trava home",
+    user,
+    authReady,
+    signingOut,
+    onSignOut: handleSignOut,
+    showGuestActions: true,
+  };
 
   return (
     <div className="flex min-h-dvh flex-col bg-bg-primary text-text-primary">
-      <a href="#main-content" className="skip-link">
-        Skip to main content
-      </a>
+      <SkipToMain />
 
-      <Navbar
-        brandHref={user ? ROUTES.dashboard : ROUTES.home}
-        brandLabel={user ? "Trava dashboard" : "Trava home"}
-        links={navLinks}
-        user={user}
-        authReady={authReady}
-        signingOut={signingOut}
-        onSignOut={handleSignOut}
-        showGuestActions
-      />
+      <Suspense fallback={<Navbar {...navbarProps} links={getNavLinksForRole(role)} />}>
+        <PublicNavbar {...navbarProps} role={role} />
+      </Suspense>
 
       <main
-        id="main-content"
+        id={MAIN_CONTENT_ID}
+        tabIndex={-1}
         className={
           mainClassName
             ? `app-main-offset flex-1 ${mainClassName}`
@@ -103,7 +104,7 @@ export function PublicShell({
         {children}
       </main>
 
-      <AppFooter role={user?.role ?? "user"} />
+      <AppFooter role={user?.role} />
     </div>
   );
 }

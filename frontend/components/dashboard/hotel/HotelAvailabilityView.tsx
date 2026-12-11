@@ -194,7 +194,7 @@ export function HotelAvailabilityView() {
               </form>
               <FieldError message={dateError} />
 
-              <div className="availability-legend" aria-label="Status legend">
+              <div className="availability-legend" role="group" aria-label="Status legend">
                 <span className="flex items-center gap-2">
                   <StatusBadge status="available" /> Open for booking
                 </span>

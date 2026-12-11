@@ -12,7 +12,7 @@ import {
   UnreadNotificationCountDto,
 } from './dto/notifications.dto.js';
 
-export const NOTIFICATIONS_PAGE_SIZE = 10;
+const NOTIFICATIONS_PAGE_SIZE = 10;
 
 type NotificationRecord = Notification & { _id: Types.ObjectId; createdAt?: Date };
 
@@ -159,7 +159,7 @@ function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-export function toNotificationDto(record: NotificationRecord): NotificationItemDto {
+function toNotificationDto(record: NotificationRecord): NotificationItemDto {
   return {
     id: record._id.toString(),
     userId: record.userId.toString(),

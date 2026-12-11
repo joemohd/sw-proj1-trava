@@ -430,6 +430,7 @@ export function CustomerDashboard({ user }: RoleDashboardProps) {
   return (
     <div
       className="dash-shell"
+      role="region"
       aria-label={`Customer dashboard for ${user.username}`}
     >
       {/* Masthead + Tabbed Search Desk */}

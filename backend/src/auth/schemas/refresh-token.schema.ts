@@ -40,7 +40,7 @@ export class RefreshToken {
   expiresAt: Date;
 }
 
-export type RefreshTokenDocument = HydratedDocument<RefreshToken>;
+type RefreshTokenDocument = HydratedDocument<RefreshToken>;
 export const RefreshTokenSchema = SchemaFactory.createForClass(RefreshToken);
 
 // Cleanup only: MongoDB's TTL monitor is not instant, so queries must still check expiresAt

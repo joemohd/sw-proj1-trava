@@ -193,7 +193,7 @@ export class Flight {
     maxBagWeight: number;
 }
 
-export type FlightDocument = HydratedDocument<Flight>;
+type FlightDocument = HydratedDocument<Flight>;
 export const FlightSchema = SchemaFactory.createForClass(Flight);
 
 FlightSchema.index(

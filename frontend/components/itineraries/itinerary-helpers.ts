@@ -13,6 +13,13 @@ import {
   type ItineraryDetail,
   type ItineraryTransportCost,
 } from "@/lib/api";
+import {
+  formatMoney,
+  formatShortDateUtc,
+  formatShortDateWithYearUtc,
+  parseDateOnlyUtc,
+  plural,
+} from "@/lib/format";
 
 /** Single source of truth for Next.js `'use cache'` / `updateTag` keys. */
 export const ITINERARY_CACHE_TAGS = {
@@ -45,17 +52,7 @@ export const CATEGORY_TOTAL_ROWS: { key: keyof CategoryTotals; label: string }[]
  * present (itinerary amounts allow 2 decimals, ITN-14).
  */
 export function formatAmount(amount: number, currency: string): string {
-  const fractionDigits = Number.isInteger(amount) ? 0 : 2;
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      minimumFractionDigits: fractionDigits,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return `${amount.toFixed(fractionDigits)} ${currency}`;
-  }
+  return formatMoney(amount, currency, { allowCents: true });
 }
 
 const DAY_DATE_UTC = new Intl.DateTimeFormat("en-US", {
@@ -65,62 +62,42 @@ const DAY_DATE_UTC = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-const SHORT_DATE_UTC = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
-
-const SHORT_DATE_YEAR_UTC = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
-function parseDateOnly(iso: string): Date | null {
-  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
-  if (!y || !m || !d) return null;
-  return new Date(Date.UTC(y, m - 1, d));
-}
-
 /** "Sun, Dec 20" for a YYYY-MM-DD day date (UTC, never shifts with the viewer's zone). */
 export function formatDayDate(iso: string): string {
-  const date = parseDateOnly(iso);
+  const date = parseDateOnlyUtc(iso);
   return date ? DAY_DATE_UTC.format(date) : iso;
 }
 
 /** "Dec 20, 2026" for a YYYY-MM-DD date or ISO timestamp. */
 export function formatDateWithYear(iso: string): string {
-  const date = parseDateOnly(iso);
-  return date ? SHORT_DATE_YEAR_UTC.format(date) : iso;
+  return formatShortDateWithYearUtc(iso);
 }
 
 /** "Dec 20 – Dec 27, 2026", or a single date when the span is one day. */
 export function formatDateSpan(start: string, end: string | null): string {
-  const startDate = parseDateOnly(start);
-  const endDate = end ? parseDateOnly(end) : null;
+  const startDate = parseDateOnlyUtc(start);
   if (!startDate) return start;
+  const endDate = end ? parseDateOnlyUtc(end) : null;
   if (!endDate || endDate.getTime() === startDate.getTime()) {
-    return SHORT_DATE_YEAR_UTC.format(startDate);
+    return formatShortDateWithYearUtc(start);
   }
   const sameYear = startDate.getUTCFullYear() === endDate.getUTCFullYear();
   const startLabel = sameYear
-    ? SHORT_DATE_UTC.format(startDate)
-    : SHORT_DATE_YEAR_UTC.format(startDate);
-  return `${startLabel} – ${SHORT_DATE_YEAR_UTC.format(endDate)}`;
+    ? formatShortDateUtc(start)
+    : formatShortDateWithYearUtc(start);
+  return `${startLabel} – ${formatShortDateWithYearUtc(end!)}`;
 }
 
 /** Adds whole days to a YYYY-MM-DD date and returns YYYY-MM-DD. */
 export function addDaysIso(iso: string, days: number): string {
-  const date = parseDateOnly(iso);
+  const date = parseDateOnlyUtc(iso);
   if (!date) return iso;
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 }
 
 export function formatDayCount(count: number): string {
-  return `${count} ${count === 1 ? "day" : "days"}`;
+  return plural(count, "day", "days");
 }
 
 /** Maps ISO-2 codes to country names; unknown codes stay as codes. */
@@ -167,21 +144,6 @@ export function describeApiError(err: unknown, fallback: string): string {
   return fallback;
 }
 
-/** Builds a URL with non-empty query parameters. */
-export function buildItineraryQueryHref(
-  basePath: string,
-  params: Record<string, string | number | undefined | null>,
-): string {
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== null && value !== "") {
-      search.set(key, String(value));
-    }
-  }
-  const query = search.toString();
-  return query ? `${basePath}?${query}` : basePath;
-}
-
 /** Parses an optional whole number from a query value, or undefined. */
 export function parseOptionalInt(
   raw: string | string[] | undefined,
@@ -192,22 +154,6 @@ export function parseOptionalInt(
   if (!value || !/^\d+$/.test(value.trim())) return undefined;
   const parsed = Number.parseInt(value, 10);
   return parsed >= min && parsed <= max ? parsed : undefined;
-}
-
-/** Parses a query parameter into a positive 1-indexed page number. */
-export function parsePageParam(raw: string | string[] | null | undefined): number {
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  if (!value) return 1;
-  const parsed = Number.parseInt(value, 10);
-  return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
-}
-
-/** Extracts a single trimmed string from a Next.js searchParam value. */
-export function readQueryValue(raw: string | string[] | undefined, maxLength?: number): string {
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  if (!value) return "";
-  const trimmed = value.trim();
-  return maxLength ? trimmed.slice(0, maxLength) : trimmed;
 }
 
 /** Saves a Blob as a file through a temporary object URL (ITN-28). */

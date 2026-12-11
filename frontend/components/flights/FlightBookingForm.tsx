@@ -16,10 +16,10 @@ import {
 import {
   Button,
   ButtonLink,
-  DatePicker,
   FormField,
   Heading,
   Input,
+  SkeletonBlock,
 } from "@/components/ui";
 import { formatCents, formatDuration } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
@@ -145,6 +145,7 @@ export function FlightBookingForm({
     return { adults, children, infants };
   }, [passengerTypes]);
 
+  const farePending = passengerTypes.some((type) => type === null);
   const fareTotal = flights?.reduce((total, flight, index) => {
     const seatPrice = cabinOptions[index]?.seatPrice ?? 0;
     return (
@@ -358,7 +359,7 @@ export function FlightBookingForm({
       <div className="app-container flights-page" aria-busy="true">
         <p className="eyebrow">Passenger details</p>
         <Heading as="h1">Loading your selected flights</Heading>
-        <div className="flight-panel-skeleton" />
+        <SkeletonBlock className="flight-panel-skeleton" />
       </div>
     );
   }
@@ -439,14 +440,15 @@ export function FlightBookingForm({
                     error={fieldKey("fullName")}
                     onChange={(event) => updatePassenger(index, "fullName", event.target.value)}
                   />
-                  <DatePicker
+                  <Input
                     id={`passenger-${index}-dateOfBirth`}
                     label="Date of birth"
+                    type="date"
+                    required
                     value={passenger.dateOfBirth}
-                    onChange={(value) => updatePassenger(index, "dateOfBirth", value)}
+                    onChange={(event) => updatePassenger(index, "dateOfBirth", event.target.value)}
                     max={departureDate}
                     error={fieldKey("dateOfBirth")}
-                    clearable={false}
                   />
                   <Input
                     id={`passenger-${index}-passportNumber`}
@@ -576,11 +578,11 @@ export function FlightBookingForm({
             </div>
             <div>
               <dt>Adults · children · infants</dt>
-              <dd>{passengerSummary.adults} · {passengerSummary.children} · {passengerSummary.infants}</dd>
+              <dd>{farePending ? "Awaiting dates of birth" : [passengerSummary.adults, passengerSummary.children, passengerSummary.infants].join(" · ")}</dd>
             </div>
             <div>
               <dt>Flight fares</dt>
-              <dd className="tabular-val">{formatCents(fareTotal)}</dd>
+              <dd className="tabular-val">{farePending ? "Not yet calculated" : formatCents(fareTotal)}</dd>
             </div>
             <div>
               <dt>Extra baggage</dt>
@@ -588,7 +590,7 @@ export function FlightBookingForm({
             </div>
             <div className="flight-summary-total">
               <dt>Estimated total</dt>
-              <dd className="tabular-val">{formatCents(fareTotal + baggageFee)}</dd>
+              <dd className="tabular-val">{farePending ? "Enter all dates of birth" : formatCents(fareTotal + baggageFee)}</dd>
             </div>
           </dl>
           <p className="meta-text">

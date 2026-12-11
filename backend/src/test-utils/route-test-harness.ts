@@ -58,7 +58,7 @@ const actorMap = new Map<string, TestActor>(
   Object.values(ACTORS).map((actor) => [actor.id, actor]),
 );
 
-export const TEST_JWT_SECRET = 'unit-test-jwt-secret';
+const TEST_JWT_SECRET = 'unit-test-jwt-secret';
 
 export interface RouteTestHarness {
   app: INestApplication;

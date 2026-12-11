@@ -83,7 +83,7 @@ export function PublicItineraryActions({ itineraryId, authorId }: PublicItinerar
         status={cloning ? "pending" : "idle"}
         pendingLabel="Cloning…"
       >
-        {user ? "Clone to my itineraries" : "Log in to clone"}
+        {user ? "Clone to my itineraries" : "Sign in to clone"}
       </Button>
       <LinkButton tone="quiet" onClick={handleReport}>
         Report itinerary

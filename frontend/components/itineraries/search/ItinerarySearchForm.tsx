@@ -10,7 +10,7 @@ import {
   type CountryOption,
 } from "@/lib/api";
 import { ROUTES } from "@/lib/routes";
-import { buildItineraryQueryHref } from "../itinerary-helpers";
+import { buildQueryHref } from "@/lib/query";
 
 export interface ItinerarySearchValues {
   q: string;
@@ -107,7 +107,7 @@ export function ItinerarySearchForm({ initial, countries, cities }: ItinerarySea
     if (nextErrors.minDays || nextErrors.maxDays) return;
 
     router.push(
-      buildItineraryQueryHref(ROUTES.itineraries, {
+      buildQueryHref(ROUTES.itineraries, {
         q: values.q.trim() || undefined,
         country: values.country || undefined,
         cityId: values.cityId || undefined,

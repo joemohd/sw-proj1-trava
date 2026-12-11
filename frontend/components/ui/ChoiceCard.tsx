@@ -1,7 +1,7 @@
 import type { HTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-export function ChoiceStack({
+function ChoiceStack({
   className,
   children,
   ...props

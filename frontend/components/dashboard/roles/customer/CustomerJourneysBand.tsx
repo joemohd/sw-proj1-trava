@@ -12,7 +12,6 @@ import {
   MetaText,
   PlaneIcon,
   Tag,
-  type BadgeTone,
 } from "@/components/ui";
 import {
   getFlightETicketUrl,
@@ -21,6 +20,7 @@ import {
   type HotelReservationSummary,
 } from "@/lib/api";
 import {
+  bookingStatusTone,
   formatCents,
   formatDuration,
   formatShortDateUtc,
@@ -35,20 +35,6 @@ interface CustomerJourneysBandProps {
   onRetry?: () => void;
   upcomingFlights: FlightBookingItem[];
   upcomingHotels: HotelReservationSummary[];
-}
-
-function bookingStatusTone(status: string): BadgeTone {
-  switch (status) {
-    case "Confirmed":
-      return "success";
-    case "Pending Payment":
-      return "warning";
-    case "Cancelled":
-    case "Expired":
-      return "error";
-    default:
-      return "accent";
-  }
 }
 
 function shouldShowFlightFirst(

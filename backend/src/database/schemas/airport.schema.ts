@@ -70,5 +70,5 @@ export class Airport {
     imageUrls: string[];
 }
 
-export type AirportDocument = HydratedDocument<Airport>;
+type AirportDocument = HydratedDocument<Airport>;
 export const AirportSchema = SchemaFactory.createForClass(Airport);

@@ -74,7 +74,7 @@ export class City {
     timeZone: string;
 }
 
-export type CityDocument = HydratedDocument<City>;
+type CityDocument = HydratedDocument<City>;
 export const CitySchema = SchemaFactory.createForClass(City);
 
 CitySchema.index(

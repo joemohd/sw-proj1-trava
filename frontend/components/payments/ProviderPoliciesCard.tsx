@@ -19,7 +19,7 @@ import {
   sortTiersForDisplay,
 } from "./payment-helpers";
 
-export interface PolicyAcceptance {
+interface PolicyAcceptance {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   /** Inline field error (GEN-02), e.g. when continuing without accepting. */

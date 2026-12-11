@@ -16,6 +16,8 @@ import {
   ApiError,
   deleteAdminContent,
   listAdminReports,
+  previewAdminContent,
+  type AdminContentPreview,
   resolveAdminReport,
   type AdminReportEntry,
   type ModeratedContentType,
@@ -71,7 +73,12 @@ export function AdminModerationView() {
   const [directIdError, setDirectIdError] = useState<string | undefined>(
     undefined,
   );
-  const [directConfirmOpen, setDirectConfirmOpen] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
+  const [directTarget, setDirectTarget] = useState<{
+    type: ModeratedContentType;
+    id: string;
+    preview: AdminContentPreview;
+  } | null>(null);
 
   const loadReports = useCallback(
     async (signal?: AbortSignal) => {
@@ -133,7 +140,7 @@ export function AdminModerationView() {
     void loadReports();
   };
 
-  const handleOpenDirectDelete = (e: FormEvent) => {
+  const handleOpenDirectDelete = async (e: FormEvent) => {
     e.preventDefault();
     const trimmed = directId.trim();
     if (!/^[a-fA-F0-9]{24}$/.test(trimmed)) {
@@ -141,15 +148,22 @@ export function AdminModerationView() {
       return;
     }
     setDirectIdError(undefined);
-    setDirectConfirmOpen(true);
+    if (previewing) return;
+    const id = directId.trim();
+    setPreviewing(true);
+    try {
+      const preview = await previewAdminContent(directType, id);
+      setDirectTarget({ type: directType, id, preview });
+    } catch (error) {
+      setDirectIdError(error instanceof ApiError ? error.message : "Couldn’t load this item. Try again.");
+    } finally {
+      setPreviewing(false);
+    }
   };
 
   const handleConfirmDirectDelete = async (reason: string) => {
-    const res = await deleteAdminContent(
-      directType,
-      directId.trim(),
-      reason || undefined,
-    );
+    if (!directTarget) return;
+    const res = await deleteAdminContent(directTarget.type, directTarget.id, reason || undefined);
     toast(res.message || "Content permanently deleted.");
     setDirectId("");
     void loadReports();
@@ -299,17 +313,13 @@ export function AdminModerationView() {
                 <form
                   className="role-form-grid-3 items-end"
                   noValidate
-                  onSubmit={handleOpenDirectDelete}
+                  onSubmit={(event) => void handleOpenDirectDelete(event)}
                 >
                   <DropdownSelect
                     label="Content type"
                     value={directType}
-                    options={[
-                      { value: "post", label: "Blog Post" },
-                      { value: "comment", label: "Comment" },
-                      { value: "review", label: "Hotel Review" },
-                      { value: "itinerary", label: "Itinerary" },
-                    ]}
+                    options={CONTENT_TYPE_OPTIONS.slice(1)}
+                    disabled={previewing}
                     onChange={(val) =>
                       setDirectType(val as ModeratedContentType)
                     }
@@ -323,11 +333,18 @@ export function AdminModerationView() {
                       if (directIdError) setDirectIdError(undefined);
                     }}
                     error={directIdError}
+                    disabled={previewing}
                     disableNativeValidation
                   />
                   <div>
-                    <Button type="submit" variant="destructive" size="sm">
-                      Delete content
+                    <Button
+                      type="submit"
+                      variant="secondary"
+                      size="sm"
+                      status={previewing ? "pending" : "idle"}
+                      pendingLabel="Looking up content…"
+                    >
+                      Preview content
                     </Button>
                   </div>
                 </form>
@@ -371,11 +388,21 @@ export function AdminModerationView() {
 
           {/* Direct Delete Confirmation Dialog */}
           <ConfirmActionDialog
-            open={directConfirmOpen}
-            onOpenChange={setDirectConfirmOpen}
+            open={Boolean(directTarget)}
+            onOpenChange={(open) => { if (!open) setDirectTarget(null); }}
             label="Direct Deletion"
-            title={`Delete ${directType} ${directId.trim().slice(-8)}?`}
-            description="This permanently removes the content item and resolves any open reports referencing it. This action cannot be undone."
+            title="Permanently delete this item?"
+            description={directTarget && (
+              <>
+                <dl className="grid gap-2 break-words">
+                  <div><dt>Content</dt><dd>{directTarget.preview.summary ?? "No text"}</dd></div>
+                  <div><dt>Author</dt><dd>{directTarget.preview.author?.fullName ?? "Unavailable"}</dd></div>
+                  <div><dt>Moderation status</dt><dd>{directTarget.preview.isHidden ? "Hidden" : "Not hidden"}</dd></div>
+                  <div><dt>Content ID</dt><dd>{directTarget.id}</dd></div>
+                </dl>
+                <p className="mt-4">This resolves any open reports on the item. It cannot be undone.</p>
+              </>
+            )}
             confirmLabel="Delete permanently"
             destructive
             showReasonField

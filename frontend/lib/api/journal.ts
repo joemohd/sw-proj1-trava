@@ -1,3 +1,4 @@
+import { DESIGN_TOKENS } from "@/lib/design-tokens";
 import { apiFetch, type ApiFetchOptions } from "./client";
 
 /*
@@ -13,7 +14,7 @@ export const COMMENT_MAX_LENGTH = 500; // BLG-05
 export const POST_MAX_IMAGES = 5; // BLG-10
 export const SEARCH_MAX_LENGTH = 100; // BLG-09
 export const REPORT_REASON_MAX_LENGTH = 1000; // GEN-09
-export const JOURNAL_PAGE_SIZE = 10; // GEN-05
+export const JOURNAL_PAGE_SIZE = DESIGN_TOKENS.DEFAULT_PAGE_SIZE; // GEN-05
 
 /** Backend PostStatus values (lowercase). Authors may only set draft/published. */
 export type PostStatus = "draft" | "published" | "archived";
@@ -132,14 +133,14 @@ export interface LikeStatus {
 }
 
 /** BLG-12 */
-export interface AuthorItinerary {
+interface AuthorItinerary {
   id: string;
   title: string;
   startDate: string;
   dayCount: number;
 }
 
-export interface AuthorItinerariesPage extends PageMeta {
+interface AuthorItinerariesPage extends PageMeta {
   items: AuthorItinerary[];
 }
 

@@ -37,11 +37,11 @@ if (process.env.MONGODB_URI?.startsWith('mongodb+srv://')) {
   dns.setServers(['1.1.1.1', '8.8.8.8']);
 }
 
-export interface CapturedEmail extends MailMessage {
+interface CapturedEmail extends MailMessage {
   sentAt: Date;
 }
 
-export class FakeStripeService {
+class FakeStripeService {
   private seq = 1;
   private intents = new Map<
     string,

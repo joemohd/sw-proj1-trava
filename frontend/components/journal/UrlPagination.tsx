@@ -1,9 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { Pagination } from "@/components/ui";
+import { UrlPagination as SharedUrlPagination } from "@/components/ui";
 import { JOURNAL_PAGE_SIZE } from "@/lib/api";
-import { buildQueryHref } from "./journal-helpers";
 
 export interface UrlPaginationProps {
   /** Base pathname (e.g. `/journal`, `/journal/tags/kyoto`, `/authors/123`). */
@@ -19,7 +17,7 @@ export interface UrlPaginationProps {
 }
 
 /**
- * URL-driven pagination wrapper around the shared `Pagination` primitive (GEN-05).
+ * URL-driven pagination wrapper around the shared `UrlPagination` primitive (GEN-05).
  */
 export function UrlPagination({
   basePath,
@@ -30,23 +28,15 @@ export function UrlPagination({
   pageSize = JOURNAL_PAGE_SIZE,
   ariaLabel = "Journal pagination",
 }: UrlPaginationProps) {
-  const router = useRouter();
-
-  const handlePageChange = (nextPage: number) => {
-    const href = buildQueryHref(basePath, {
-      ...preservedParams,
-      [pageParam]: nextPage > 1 ? nextPage : undefined,
-    });
-    router.push(href);
-  };
-
   return (
     <div className="journal-pagination-wrap">
-      <Pagination
+      <SharedUrlPagination
+        basePath={basePath}
+        pageParam={pageParam}
+        preservedParams={preservedParams}
         page={page}
         totalItems={totalItems}
         pageSize={pageSize}
-        onPageChange={handlePageChange}
         ariaLabel={ariaLabel}
       />
     </div>

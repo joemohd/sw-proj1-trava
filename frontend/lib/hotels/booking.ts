@@ -9,10 +9,24 @@ import type {
   AvailableHotelRoomWithTotal,
   CreateHotelBookingPayload,
   HotelDetailsCancellationTier,
+  HotelReservationSummary,
 } from "@/lib/api";
 import { formatPersonName } from "@/lib/format";
+import { ROUTES } from "@/lib/routes";
 
-export const MAX_ROOMS_PER_BOOKING = 10;
+/** HTL-18: re-check the same stay without assuming its previous rooms are still free. */
+export function hotelBookingRecheckHref(booking: HotelReservationSummary | null): string {
+  if (!booking?.hotel) return ROUTES.hotels;
+
+  return ROUTES.hotel(booking.hotel.id, {
+    checkIn: booking.checkIn.slice(0, 10),
+    checkOut: booking.checkOut.slice(0, 10),
+    guests: booking.guests.total,
+    rooms: booking.rooms.length,
+  });
+}
+
+const MAX_ROOMS_PER_BOOKING = 10;
 export const MAX_ADULTS_PER_ROOM = 20;
 export const MAX_CHILD_AGE = 17;
 

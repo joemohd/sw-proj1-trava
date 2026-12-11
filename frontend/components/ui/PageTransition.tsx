@@ -8,7 +8,6 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { DESIGN_TOKENS } from "@/lib/design-tokens";
 import { AUTH_ROUTES } from "@/lib/routes";
 
 export interface PageTransitionProps {
@@ -66,14 +65,17 @@ function RouteFade({
     const el = containerRef.current;
     if (!el || typeof el.animate !== "function") return;
 
+    const styles = getComputedStyle(el);
+    const durationToken = scope === "panel" ? "--duration-slow" : "--duration-page";
+    const duration = styles.getPropertyValue(durationToken).trim();
+    const milliseconds = Number.parseFloat(duration) * (duration.endsWith("ms") ? 1 : 1000);
+    if (!Number.isFinite(milliseconds) || milliseconds <= 0) return;
+
     const animation = el.animate(
       [{ opacity: 0 }, { opacity: 1 }],
       {
-        duration:
-          scope === "panel"
-            ? DESIGN_TOKENS.PANEL_TRANSITION_MS
-            : DESIGN_TOKENS.PAGE_TRANSITION_MS,
-        easing: DESIGN_TOKENS.EASE_CALM,
+        duration: milliseconds,
+        easing: styles.getPropertyValue("--ease-calm").trim(),
       },
     );
 

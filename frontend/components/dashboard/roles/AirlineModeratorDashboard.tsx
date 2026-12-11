@@ -1,6 +1,5 @@
 "use client";
 
-import "@/styles/customer-dashboard.css";
 import "@/styles/role-workspace.css";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -22,7 +21,12 @@ import {
 import { formatShortDateUtc, parseLocalTime } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
 import { DashboardCard } from "../DashboardCard";
-import { ErrorPanel, RolePageHeader, StatusBadge } from "../shared";
+import {
+  ErrorPanel,
+  ProviderDeactivatedBanner,
+  RolePageHeader,
+  StatusBadge,
+} from "../shared";
 import type { RoleDashboardProps } from "./types";
 
 /**
@@ -88,6 +92,7 @@ export function AirlineModeratorDashboard({ user }: RoleDashboardProps) {
   return (
     <div
       className="role-shell"
+      role="region"
       aria-label={`Airline moderator dashboard for ${user.username}`}
     >
       <RolePageHeader
@@ -116,13 +121,7 @@ export function AirlineModeratorDashboard({ user }: RoleDashboardProps) {
         }
         banner={
           airline?.status === "deactivated" ? (
-            <div className="role-banner" data-tone="warning" role="alert">
-              <span>
-                <strong>This airline is currently deactivated by an administrator.</strong>{" "}
-                Listings are hidden from public search and new flight creation is
-                disabled. Existing Confirmed bookings remain valid.
-              </span>
-            </div>
+            <ProviderDeactivatedBanner provider="airline" />
           ) : null
         }
       />

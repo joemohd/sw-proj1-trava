@@ -1,6 +1,6 @@
 import { Badge, type BadgeTone } from "@/components/ui";
-import { formatCents } from "@/lib/format";
-import { formatDateTime } from "@/lib/hotels/reservations";
+import { REFUND_STATUS_TONE } from "@/components/payments/payment-helpers";
+import { formatCents, formatDateTime } from "@/lib/format";
 
 export type RefundPanelStatus = "Pending" | "Refunded" | "Failed" | "none";
 
@@ -15,17 +15,17 @@ export interface RefundStatusPanelProps {
 const STATUS: Record<RefundPanelStatus, { label: string; tone: BadgeTone; copy: string }> = {
   Pending: {
     label: "Pending",
-    tone: "warning",
+    tone: REFUND_STATUS_TONE.Pending,
     copy: "Your refund is on its way. Card refunds usually arrive within 5–10 business days.",
   },
   Refunded: {
     label: "Refunded",
-    tone: "success",
+    tone: REFUND_STATUS_TONE.Refunded,
     copy: "The refund has been sent to your original payment method.",
   },
   Failed: {
     label: "Failed",
-    tone: "error",
+    tone: REFUND_STATUS_TONE.Failed,
     copy: "The refund couldn't be processed automatically. Our team has been notified and will follow up.",
   },
   none: {

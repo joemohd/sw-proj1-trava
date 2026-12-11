@@ -1,8 +1,7 @@
 "use client";
 
-import { Elements } from "@stripe/react-stripe-js";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Breadcrumbs,
@@ -28,17 +27,23 @@ import {
   createPayment,
   getBookingPolicies,
   getMyFlightBooking,
+  getMyHotelBooking,
   getPayment,
   normalizeBookingStatus,
   type BookingPolicies,
   type BookingStatus,
   type FlightBookingItem,
+  type HotelReservationDetail,
   type Payment,
   type PaymentBookingType,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { formatShortDateUtc } from "@/lib/format";
 import { ROUTES } from "@/lib/routes";
-import { STRIPE_PUBLISHABLE_KEY, getElementsOptions, getStripe, isStripeTestKey } from "@/lib/stripe";
+import { flightBookingSearchHref } from "@/lib/flights/booking-search";
+import { hotelBookingRecheckHref } from "@/lib/hotels/booking";
+import { guestsLabel, roomLabel } from "@/lib/hotels/reservations";
+import { isStripeTestKey } from "@/lib/stripe";
 import { ProviderPoliciesCard } from "./ProviderPoliciesCard";
 import { StripePaymentForm } from "./StripePaymentForm";
 import {
@@ -49,21 +54,48 @@ import {
   isAbortError,
   secondsUntil,
   shortId,
+  VERIFY_BACKOFF_MS,
+  wait,
 } from "./payment-helpers";
 
 export interface PaymentCheckoutViewProps {
   type: PaymentBookingType;
   bookingId: string;
+  /** Optional return path when redirecting to login from an alternate checkout route. */
+  loginNextPath?: string;
+  /** Optional server-prefetched hotel reservation (skips redundant client fetch). */
+  initialHotel?: HotelReservationDetail | null;
+  /** Optional server-prefetched provider policies (skips redundant client fetch). */
+  initialPolicies?: BookingPolicies | null;
 }
 
 /**
- * PAY-01, PAY-02, PAY-04, FLT-22, HTL-18: checkout for a Pending Payment booking —
- * live 10-minute hold, mandatory provider-policy acceptance, then Stripe Elements.
+ * PAY-01, PAY-02, PAY-04, FLT-22, HTL-18: unified checkout for both flight and hotel
+ * Pending Payment bookings — live 10-minute hold, mandatory provider-policy acceptance,
+ * then Stripe Elements.
  */
-export function PaymentCheckoutView({ type, bookingId }: PaymentCheckoutViewProps) {
+export function PaymentCheckoutView({
+  type,
+  bookingId,
+  loginNextPath,
+  initialHotel = null,
+  initialPolicies = null,
+}: PaymentCheckoutViewProps) {
   return (
-    <AuthenticatedShell allowedRoles={["user"]} mainLabel="Checkout">
-      {() => <CheckoutContent key={`${type}:${bookingId}`} type={type} bookingId={bookingId} />}
+    <AuthenticatedShell
+      allowedRoles={["user"]}
+      mainLabel={type === "flight" ? "Flight checkout" : "Hotel checkout"}
+      loginNextPath={loginNextPath}
+    >
+      {() => (
+        <CheckoutContent
+          key={`${type}:${bookingId}`}
+          type={type}
+          bookingId={bookingId}
+          initialHotel={initialHotel}
+          initialPolicies={initialPolicies}
+        />
+      )}
     </AuthenticatedShell>
   );
 }
@@ -81,20 +113,22 @@ type Phase =
 
 type Hold = { deadline: string; remaining: number };
 
-const VERIFY_BACKOFF_MS = [0, 1000, 1500, 2500, 4000];
-
-const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
-
 const isSettled = (status: BookingStatus | null) => status === "Confirmed" || status === "Completed";
 
-function CheckoutContent({ type, bookingId }: PaymentCheckoutViewProps) {
+function CheckoutContent({
+  type,
+  bookingId,
+  initialHotel = null,
+  initialPolicies = null,
+}: PaymentCheckoutViewProps) {
   const router = useRouter();
   const checkboxId = useId();
 
   const [reloadKey, setReloadKey] = useState(0);
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
-  const [policies, setPolicies] = useState<BookingPolicies | null>(null);
+  const [policies, setPolicies] = useState<BookingPolicies | null>(initialPolicies);
   const [flight, setFlight] = useState<FlightBookingItem | null>(null);
+  const [hotel, setHotel] = useState<HotelReservationDetail | null>(initialHotel);
   const [payment, setPayment] = useState<Payment | null>(null);
   const [hold, setHold] = useState<Hold | null>(null);
   const [expired, setExpired] = useState(false);
@@ -102,7 +136,9 @@ function CheckoutContent({ type, bookingId }: PaymentCheckoutViewProps) {
   const [acceptError, setAcceptError] = useState<string | undefined>();
 
   const typeLabel = BOOKING_TYPE_LABEL[type];
-  const searchHref = type === "flight" ? ROUTES.flights : ROUTES.hotels;
+  const searchHref = type === "flight"
+    ? flightBookingSearchHref(flight)
+    : hotelBookingRecheckHref(hotel);
 
   /** FLT-22 / HTL-18: (re)start the live countdown only when the deadline changes. */
   const applyHold = useCallback((deadline: string | null) => {
@@ -184,26 +220,44 @@ function CheckoutContent({ type, bookingId }: PaymentCheckoutViewProps) {
     [applyHold, bookingId, goToConfirmation, type],
   );
 
-  // Initial load: policies (+ flight booking summary for the hold & total)
+  // Initial load: policies + booking summary (reuses SSR-prefetched hotel data on first load)
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
 
+    const loadPolicies =
+      reloadKey === 0 && initialPolicies
+        ? Promise.resolve(initialPolicies)
+        : getBookingPolicies(type, bookingId, { signal });
+
+    const loadHotel =
+      type === "hotel"
+        ? reloadKey === 0 && initialHotel
+          ? Promise.resolve(initialHotel)
+          : getMyHotelBooking(bookingId, { signal }).catch((err: unknown) => {
+              if (isAbortError(err)) throw err;
+              return null;
+            })
+        : Promise.resolve(null);
+
     Promise.all([
-      getBookingPolicies(type, bookingId, { signal }),
+      loadPolicies,
       type === "flight"
         ? getMyFlightBooking(bookingId, { signal }).catch((err: unknown) => {
             if (isAbortError(err)) throw err;
             return null;
           })
         : Promise.resolve(null),
+      loadHotel,
     ])
-      .then(async ([loadedPolicies, loadedFlight]) => {
+      .then(async ([loadedPolicies, loadedFlight, loadedHotel]) => {
         if (signal.aborted) return;
         setPolicies(loadedPolicies);
         setFlight(loadedFlight);
+        setHotel(loadedHotel);
 
-        const status = normalizeBookingStatus(loadedFlight?.status);
+        const booking = loadedFlight ?? loadedHotel;
+        const status = normalizeBookingStatus(booking?.status);
         if (status === "Expired") {
           setExpired(true);
           setPhase({ kind: "review" });
@@ -213,7 +267,7 @@ function CheckoutContent({ type, bookingId }: PaymentCheckoutViewProps) {
           setPhase({ kind: "closed", status });
           return;
         }
-        if (loadedFlight?.holdExpiresAt) applyHold(loadedFlight.holdExpiresAt);
+        if (booking?.holdExpiresAt) applyHold(booking.holdExpiresAt);
 
         if (loadedPolicies.accepted) {
           setPhase({ kind: "preparing" });
@@ -239,7 +293,7 @@ function CheckoutContent({ type, bookingId }: PaymentCheckoutViewProps) {
       });
 
     return () => controller.abort();
-  }, [applyHold, bookingId, handleFlowError, preparePayment, reloadKey, type]);
+  }, [applyHold, bookingId, handleFlowError, initialHotel, initialPolicies, preparePayment, reloadKey, type]);
 
   const busy = phase.kind === "preparing" || phase.kind === "verifying";
 
@@ -293,13 +347,7 @@ function CheckoutContent({ type, bookingId }: PaymentCheckoutViewProps) {
     applyHold(next.holdExpiresAt);
   };
 
-  const stripePromise = getStripe();
-  const clientSecret = payment?.clientSecret ?? null;
-  // Elements options must keep a stable identity for a given clientSecret
-  const elementsOptions = useMemo(
-    () => (clientSecret ? getElementsOptions(clientSecret) : null),
-    [clientSecret],
-  );
+  const stripeConfigured = isStripeTestKey();
 
   const header = (
     <header className="pay-header">
@@ -378,7 +426,7 @@ function CheckoutContent({ type, bookingId }: PaymentCheckoutViewProps) {
         {header}
         <div className="pay-panel" role="status">
           <EmptyState
-            mark={confirmed ? "✓" : "—"}
+            mark={confirmed ? <CheckIcon size={18} /> : "—"}
             title={confirmed ? "This booking is already paid" : "This booking can't be paid"}
             description={
               confirmed
@@ -397,7 +445,7 @@ function CheckoutContent({ type, bookingId }: PaymentCheckoutViewProps) {
   }
 
   const policiesAccepted = Boolean(policies?.accepted);
-  const totalCents = payment?.amount ?? flight?.total ?? null;
+  const totalCents = payment?.amount ?? flight?.total ?? hotel?.total ?? null;
   const currency = payment?.currency ?? PLATFORM_CURRENCY;
   const amountLabel = formatPaymentAmount(totalCents, currency);
   const heldItems = type === "flight" ? "seats" : "rooms";
@@ -439,7 +487,7 @@ function CheckoutContent({ type, bookingId }: PaymentCheckoutViewProps) {
           </p>
           <div className="pay-actions">
             <ButtonLink href={searchHref} variant="primary" size="sm">
-              {type === "flight" ? "Search flights" : "Search hotels"}
+              {type === "flight" ? "Search flights again" : "Re-check room availability"}
             </ButtonLink>
             <ButtonLink href={ROUTES.bookings} variant="secondary" size="sm">
               View my bookings
@@ -453,6 +501,8 @@ function CheckoutContent({ type, bookingId }: PaymentCheckoutViewProps) {
           type={type}
           bookingId={bookingId}
           flight={flight}
+          hotel={hotel}
+          policies={policies}
           totalLabel={totalCents === null ? null : amountLabel}
         />
 
@@ -529,21 +579,20 @@ function CheckoutContent({ type, bookingId }: PaymentCheckoutViewProps) {
               expired={expired}
               payment={payment}
               amountLabel={amountLabel}
-              stripeReady={Boolean(stripePromise)}
+              stripeReady={stripeConfigured}
               onRetryPrepare={handleRetryPrepare}
             >
-              {stripePromise && payment && elementsOptions && (
-                <Elements key={payment.clientSecret} stripe={stripePromise} options={elementsOptions}>
-                  <StripePaymentForm
-                    paymentId={payment.id}
-                    amountLabel={amountLabel}
-                    initialError={payment.lastError}
-                    disabled={expired}
-                    onStripeSuccess={handleStripeSuccess}
-                    onPaymentRefreshed={handlePaymentRefreshed}
-                    onHoldExpired={handleExpire}
-                  />
-                </Elements>
+              {stripeConfigured && payment?.clientSecret && (
+                <StripePaymentForm
+                  clientSecret={payment.clientSecret}
+                  paymentId={payment.id}
+                  amountLabel={amountLabel}
+                  initialError={payment.lastError}
+                  disabled={expired}
+                  onStripeSuccess={handleStripeSuccess}
+                  onPaymentRefreshed={handlePaymentRefreshed}
+                  onHoldExpired={handleExpire}
+                />
               )}
             </PaymentStepBody>
           </section>
@@ -628,13 +677,11 @@ function PaymentStepBody({
         Card details go straight to Stripe and never reach Trava&apos;s servers.
       </p>
       {children}
-      {isStripeTestKey(STRIPE_PUBLISHABLE_KEY) && (
-        <p className="pay-testmode meta-text">
-          <span className="pay-testmode-label">Test mode</span> No real money moves. Use card{" "}
-          <span className="pay-mono">4242 4242 4242 4242</span> with any future date and CVC, or{" "}
-          <span className="pay-mono">4000 0000 0000 0002</span> to see a decline.
-        </p>
-      )}
+      <p className="pay-testmode meta-text">
+        <span className="pay-testmode-label">Test mode</span> No real money moves. Use card{" "}
+        <span className="pay-mono">4242 4242 4242 4242</span> with any future date and CVC, or{" "}
+        <span className="pay-mono">4000 0000 0000 0002</span> to see a decline.
+      </p>
     </>
   );
 }
@@ -643,20 +690,25 @@ function OrderSummary({
   type,
   bookingId,
   flight,
+  hotel,
+  policies,
   totalLabel,
 }: {
   type: PaymentBookingType;
   bookingId: string;
   flight: FlightBookingItem | null;
+  hotel: HotelReservationDetail | null;
+  policies: BookingPolicies | null;
   totalLabel: string | null;
 }) {
   const Icon = type === "flight" ? PlaneIcon : HotelIcon;
   const first = flight?.segments[0];
   const last = flight?.segments[flight.segments.length - 1];
+  const hotelPolicy = policies?.providers[0];
 
   const rows: LedgerRow[] = [
     { label: "Booking", value: BOOKING_TYPE_LABEL[type] },
-    { label: "Booking ID", value: <span className="pay-mono">{bookingId}</span> },
+    { label: "Booking ID", value: <span className="pay-mono">{shortId(bookingId)}</span> },
   ];
   if (flight) {
     rows.push({ label: "Passengers", value: String(flight.passengers.length) });
@@ -664,6 +716,32 @@ function OrderSummary({
     if (flight.baggageFee > 0) {
       rows.push({ label: "Extra baggage", value: formatPaymentAmount(flight.baggageFee) });
     }
+  }
+  if (hotel) {
+    const checkInLabel = formatShortDateUtc(hotel.checkIn);
+    const checkOutLabel = formatShortDateUtc(hotel.checkOut);
+    rows.push({
+      label: "Check-in",
+      value: hotelPolicy?.checkInTime
+        ? `${checkInLabel} · from ${hotelPolicy.checkInTime}`
+        : checkInLabel,
+    });
+    rows.push({
+      label: "Check-out",
+      value: hotelPolicy?.checkOutTime
+        ? `${checkOutLabel} · by ${hotelPolicy.checkOutTime}`
+        : checkOutLabel,
+    });
+    rows.push({
+      label: "Stay",
+      value: `${hotel.nights} ${hotel.nights === 1 ? "night" : "nights"} · ${guestsLabel(hotel.guests)}`,
+    });
+    hotel.rooms.forEach((room, index) => {
+      rows.push({
+        label: roomLabel(room, index),
+        value: typeof room.price === "number" ? formatPaymentAmount(room.price) : "Included",
+      });
+    });
   }
   rows.push({
     label: "Total due",
@@ -683,12 +761,21 @@ function OrderSummary({
             <Icon size={16} aria-hidden="true" />
             <p className="pay-route-codes">
               {first.departure.iataCode}
-              <span className="pay-route-line" aria-label="to" />
+              <span className="pay-route-line" role="img" aria-label="to" />
               {last.arrival.iataCode}
             </p>
             <p className="meta-text">
               {flight?.segments.map((segment) => segment.flightNumber).join(" · ")}
               {first.cabinName ? ` · ${first.cabinName}` : ""}
+            </p>
+          </div>
+        ) : hotel ? (
+          <div className="pay-route">
+            <Icon size={16} aria-hidden="true" />
+            <p className="pay-route-codes">{hotel.hotel?.name ?? "Hotel stay"}</p>
+            <p className="meta-text tabular-val">
+              {formatShortDateUtc(hotel.checkIn)} – {formatShortDateUtc(hotel.checkOut)} ·{" "}
+              {hotel.nights} {hotel.nights === 1 ? "night" : "nights"}
             </p>
           </div>
         ) : (
@@ -711,7 +798,7 @@ function OrderSummary({
 
 function CheckoutSkeleton() {
   return (
-    <div className="pay-layout" aria-busy="true" aria-label="Loading checkout">
+    <div className="pay-layout" role="status" aria-busy="true" aria-label="Loading checkout">
       <div className="pay-summary">
         <div className="pay-summary-inner">
           <SkeletonLine variant="short" />

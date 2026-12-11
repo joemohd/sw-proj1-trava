@@ -150,9 +150,9 @@ export class PostLike {
     postId: Types.ObjectId;
 }
 
-export type BlogPostDocument = HydratedDocument<BlogPost>;
-export type TagDocument = HydratedDocument<Tag>;
-export type PostLikeDocument = HydratedDocument<PostLike>;
+type BlogPostDocument = HydratedDocument<BlogPost>;
+type TagDocument = HydratedDocument<Tag>;
+type PostLikeDocument = HydratedDocument<PostLike>;
 export const PostLikeSchema = SchemaFactory.createForClass(PostLike);
 export const TagSchema = SchemaFactory.createForClass(Tag);
 export const BlogPostSchema = SchemaFactory.createForClass(BlogPost);

@@ -16,7 +16,7 @@ export function todayIsoUtc(now: Date = new Date()): string {
 }
 
 /** True for a real calendar date in YYYY-MM-DD form. */
-export function isIsoDate(value: string | null | undefined): value is string {
+function isIsoDate(value: string | null | undefined): value is string {
   if (!value || !ISO_DATE.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
@@ -28,12 +28,12 @@ function utcMidnight(value: string): number {
 }
 
 /** Whole nights between check-in and check-out (accepts dates or ISO datetimes). */
-export function nightsBetween(checkIn: string, checkOut: string): number {
+function nightsBetween(checkIn: string, checkOut: string): number {
   return Math.max(0, Math.round((utcMidnight(checkOut) - utcMidnight(checkIn)) / DAY_MS));
 }
 
 /** Whole days from `today` until `date` (negative once it has passed). */
-export function daysUntil(date: string, today: string = todayIsoUtc()): number {
+function daysUntil(date: string, today: string = todayIsoUtc()): number {
   return Math.floor((utcMidnight(date) - utcMidnight(today)) / DAY_MS);
 }
 
@@ -60,23 +60,6 @@ export function validateStayDates(
     errors.checkOut = "Check-out must be after check-in.";
   }
   return errors;
-}
-
-/**
- * Parses a dollar amount typed by the user into integer cents (PAY-04).
- * Returns undefined for blank input and null for invalid input.
- */
-export function dollarsToCents(input: string): number | null | undefined {
-  const trimmed = input.trim();
-  if (trimmed === "") return undefined;
-  if (!/^\d+(\.\d{0,2})?$/.test(trimmed)) return null;
-  return Math.round(Number(trimmed) * 100);
-}
-
-/** Integer cents back to a plain dollar string for form inputs ("" when unset). */
-export function centsToDollarsInput(cents: number | undefined): string {
-  if (cents === undefined || !Number.isFinite(cents)) return "";
-  return cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2);
 }
 
 /**

@@ -161,6 +161,7 @@ export class HotelsService {
       city: cityNames.get(cityKey) ?? null,
       country: countryNames.get(cityKey) || null,
       reviewCount,
+      averageRating: reviewCount ? hotel.averageRating : 0,
     };
     const hasCheckIn = query.checkIn !== undefined;
     const hasCheckOut = query.checkOut !== undefined;
@@ -255,11 +256,26 @@ export class HotelsService {
     const hotels = await this.hotelModel.find(hotelFilter).exec();
     if (!hotels.length) return this.paginate([], dto.page, dto.limit);
 
-    const rooms = await this.roomModel.find({ hotelId: { $in: hotels.map((hotel) => hotel._id) }, status: RoomStatus.ACTIVE }).exec();
-    const bookings = await this.protectedBookingsForRooms(rooms.map((room) => room._id));
+    const rooms = await this.roomModel.find({ hotelId: { $in: hotels.map((hotel) => hotel._id) } }).exec();
+    const activeRooms = rooms.filter((room) => room.status === RoomStatus.ACTIVE);
+    const ratedHotels = new Set(hotels.filter((hotel) => hotel.averageRating > 0).map((hotel) => hotel._id.toString()));
+    const ratedRooms = rooms.filter((room) => ratedHotels.has(room.hotelId.toString()));
+    const ratedRoomHotels = new Map(
+      ratedRooms.map((room) => [room._id.toString(), room.hotelId.toString()]),
+    );
+    const [bookings, reviewedRooms] = await Promise.all([
+      this.protectedBookingsForRooms(activeRooms.map((room) => room._id)),
+      ratedRoomHotels.size
+        ? this.hotelBookingModel.distinct(
+            'rooms.roomId',
+            this.visibleReviewsFilter(ratedRooms.map((room) => room._id)),
+          ).exec()
+        : [],
+    ]);
+    const hotelsWithReviews = new Set(reviewedRooms.map((roomId) => ratedRoomHotels.get(roomId.toString())));
 
     const freeByHotel = new Map<string, RoomRecord[]>();
-    for (const room of rooms) {
+    for (const room of activeRooms) {
       if (!this.isBookable(room, stay, bookings)) continue;
       const key = room.hotelId.toString();
       const list = freeByHotel.get(key) ?? [];
@@ -279,11 +295,12 @@ export class HotelsService {
       const cheapest = Math.min(...free.map((room) => room.pricePerNight));
       if (dto.minPrice !== undefined && cheapest < dto.minPrice) continue;
       if (dto.maxPrice !== undefined && cheapest > dto.maxPrice) continue;
-      if (dto.minRating !== undefined && hotel.averageRating < dto.minRating) continue;
+      const averageRating = hotelsWithReviews.has(hotel._id.toString()) ? hotel.averageRating : 0;
+      if (dto.minRating !== undefined && averageRating < dto.minRating) continue;
       results.push({
         id: hotel._id.toString(), name: hotel.name, cityId: hotel.cityId.toString(),
         city: cityNames.get(hotel.cityId.toString()) ?? null, country: countryNames.get(hotel.cityId.toString()) ?? null,
-        starClass: hotel.starClass, averageRating: hotel.averageRating, imageUrls: hotel.imageUrls ?? [],
+        starClass: hotel.starClass, averageRating, imageUrls: hotel.imageUrls ?? [],
         cheapestRoomPrice: cheapest, totalStayPrice: cheapest * nights, freeRoomsCount: free.length, nights,
       });
     }
@@ -371,7 +388,7 @@ export class HotelsService {
         user: this.reviewAuthor(booking.userId as ReviewAuthorRecord | null),
       };
     });
-    return { averageRating: hotel.averageRating, ratingsCount: total, page: dto.page, limit: dto.limit, total, totalPages: Math.ceil(total / dto.limit), items };
+    return { averageRating: total ? hotel.averageRating : 0, ratingsCount: total, page: dto.page, limit: dto.limit, total, totalPages: Math.ceil(total / dto.limit), items };
   }
 
   private visibleReviewsFilter(roomIds: Types.ObjectId[]) {

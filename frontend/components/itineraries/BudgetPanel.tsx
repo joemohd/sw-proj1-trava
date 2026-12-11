@@ -175,7 +175,7 @@ export function BudgetPanel({ state, showBookings = false, headingId = "itn-budg
         </div>
       ) : (
         loading && (
-          <div className="itn-skeleton-stack" aria-label="Loading budget">
+          <div className="itn-skeleton-stack" role="status" aria-busy="true" aria-label="Loading budget">
             <SkeletonLine variant="title" />
             <SkeletonLine />
             <SkeletonLine />

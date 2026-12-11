@@ -6,6 +6,7 @@ import { AuthenticatedShell } from "@/components/layout/AuthenticatedShell";
 import {
   Breadcrumbs,
   Button,
+  ButtonLink,
   DataTable,
   DownloadIcon,
   EmptyState,
@@ -259,13 +260,15 @@ export function AirlineFlightDetailView({ flightId }: { flightId: string }) {
             actions={
               flight ? (
                 <>
-                  <a
+                  <ButtonLink
                     href={getFlightPassengersExportUrl(flight.id)}
-                    className="btn btn-secondary btn-sm"
+                    variant="secondary"
+                    size="sm"
+                    native
                   >
                     <DownloadIcon size={14} />
                     Export passengers CSV
-                  </a>
+                  </ButtonLink>
                   {isScheduled && (
                     <Button
                       variant="destructive"
@@ -477,13 +480,15 @@ export function AirlineFlightDetailView({ flightId }: { flightId: string }) {
                           (passport numbers omitted).
                         </p>
                       </div>
-                      <a
+                      <ButtonLink
                         href={getFlightPassengersExportUrl(flight.id)}
-                        className="btn btn-secondary btn-sm"
+                        variant="secondary"
+                        size="sm"
+                        native
                       >
                         <DownloadIcon size={14} />
                         Export CSV
-                      </a>
+                      </ButtonLink>
                     </div>
                     <DataTable
                       columns={manifestColumns}

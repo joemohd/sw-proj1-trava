@@ -119,7 +119,14 @@ export function AdminAnalyticsView() {
       render: (r) => {
         const pct = maxRevenue > 0 ? Math.round((r.revenue / maxRevenue) * 100) : 0;
         return (
-          <div className="analytics-bar-track" aria-label={`${pct}% of top provider`}>
+          <div
+            className="analytics-bar-track"
+            role="progressbar"
+            aria-valuenow={pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={`${pct}% of top provider`}
+          >
             <div className="analytics-bar-fill" style={{ width: `${pct}%` }} />
           </div>
         );

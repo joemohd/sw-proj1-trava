@@ -6,6 +6,7 @@ export function PaymentPageFallback({ label, narrow = false }: { label: string; 
   return (
     <div
       className={cn("app-container pay-page", narrow && "pay-page-narrow")}
+      role="status"
       aria-busy="true"
       aria-label={label}
     >

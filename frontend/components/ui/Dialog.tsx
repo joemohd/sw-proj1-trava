@@ -7,8 +7,9 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "@/lib/cn";
+import { Button } from "./Button";
 
-export type DialogVariant = "modal" | "drawer";
+type DialogVariant = "modal" | "drawer";
 
 export interface DialogProps {
   open: boolean;
@@ -128,14 +129,13 @@ export function Dialog({
             {title}
           </h3>
         </div>
-        <button
-          type="button"
-          className="btn btn-icon"
+        <Button
+          variant="icon"
           aria-label={resolvedCloseLabel}
           onClick={() => dialogRef.current?.close()}
         >
           ✕
-        </button>
+        </Button>
       </div>
 
       <div className="dialog-body">{children}</div>

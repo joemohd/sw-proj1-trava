@@ -14,7 +14,7 @@ import {
 } from "@/lib/api";
 import { getServerHotelBooking, getServerHotelBookingPolicies } from "@/lib/api/server";
 
-export const HOTEL_CACHE_TAGS = {
+const HOTEL_CACHE_TAGS = {
   cities: "hotel-cities",
   hotel: (id: string) => `hotel-${id}`,
 };

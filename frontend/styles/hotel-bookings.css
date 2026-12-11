@@ -12,12 +12,27 @@
     display: grid;
     gap: var(--space-5);
     padding-block: clamp(1.75rem, 4vw, 3rem) var(--section-space);
-    max-inline-size: 64rem;
+    max-inline-size: 68rem;
   }
 
   .hotel-bookings-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding-block-end: var(--space-5);
+    border-block-end: 1px solid var(--border-subtle);
+  }
+
+  .hotel-bookings-header-copy {
     display: grid;
     gap: var(--space-2);
+    max-inline-size: var(--measure-prose);
+  }
+
+  .hotel-bookings-header-copy > * {
+    margin: 0;
   }
 
   /* One row of tabs that never wraps a label; scrolls sideways on narrow screens. */
@@ -412,7 +427,7 @@
      6. CHECKOUT & CONFIRMATION (HTL-17) — everything else is in payments.css
      ------------------------------------------------------------------------ */
   html:has(.pay-page .hotel-detail-facts) {
-    scroll-padding-block-start: calc(68px + env(safe-area-inset-top, 0px) + var(--space-4));
+    scroll-padding-block-start: calc(var(--nav-offset) + var(--space-4));
   }
 
   .hotel-confirmation-reference {

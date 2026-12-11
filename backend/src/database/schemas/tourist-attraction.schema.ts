@@ -58,5 +58,5 @@ export class TouristAttraction {
     imageUrls: string[];
 }
 
-export type TouristAttractionDocument = HydratedDocument<TouristAttraction>;
+type TouristAttractionDocument = HydratedDocument<TouristAttraction>;
 export const TouristAttractionSchema = SchemaFactory.createForClass(TouristAttraction);

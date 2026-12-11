@@ -6,7 +6,6 @@
 
 @layer components {
   .auth-shell {
-    --auth-header-height: 68px;
     position: relative;
     block-size: 100dvh;
     background-color: var(--bg-primary);
@@ -16,22 +15,13 @@
 
   /* Stationary full-height sky photo flowing behind the form and fading right to left */
   .auth-sky-backdrop {
+    --auth-sky-mask: linear-gradient(to left, black 58%, transparent 100%);
     position: fixed;
     inset: 0;
     pointer-events: none;
     overflow: hidden;
-    -webkit-mask-image: linear-gradient(
-      to left,
-      #000 0%,
-      #000 58%,
-      transparent 100%
-    );
-    mask-image: linear-gradient(
-      to left,
-      #000 0%,
-      #000 58%,
-      transparent 100%
-    );
+    -webkit-mask-image: var(--auth-sky-mask);
+    mask-image: var(--auth-sky-mask);
   }
 
   .auth-sky-image {
@@ -121,14 +111,14 @@
     overflow-y: auto;
     overscroll-behavior-y: contain;
     scroll-padding-block: calc(
-        var(--auth-header-height) + env(safe-area-inset-top, 0px) + var(--space-5)
+        var(--nav-offset) + var(--space-5)
       )
       var(--space-6);
     background-color: var(--bg-frosted);
     backdrop-filter: var(--blur-frosted);
     -webkit-backdrop-filter: var(--blur-frosted);
     padding-block-start: calc(
-      var(--auth-header-height) + env(safe-area-inset-top, 0px) + var(--space-6)
+      var(--nav-offset) + var(--space-6)
     );
     padding-block-end: clamp(2.5rem, 6vw, 4rem);
     padding-inline: clamp(1.25rem, 5vw, 4rem);
@@ -152,7 +142,7 @@
       flex-direction: column;
       justify-content: space-between;
       padding-block-start: calc(
-        var(--auth-header-height) + env(safe-area-inset-top, 0px) + var(--space-5)
+        var(--nav-offset) + var(--space-5)
       );
       padding-block-end: clamp(2rem, 4vw, 3.25rem);
       padding-inline: clamp(2rem, 4vw, 3.25rem);
@@ -264,7 +254,7 @@
     color: var(--text-secondary);
     cursor: pointer;
     opacity: 0.82;
-    transition: opacity var(--duration-hover) ease-out;
+    transition: opacity var(--duration-hover) var(--ease-calm);
   }
 
   .auth-password-toggle:hover {
@@ -372,7 +362,7 @@
     text-decoration-thickness: 1px;
     text-underline-offset: 0.22em;
     cursor: pointer;
-    transition: color var(--duration-hover) ease-out;
+    transition: color var(--duration-hover) var(--ease-calm);
   }
 
   .auth-inline-link:hover {

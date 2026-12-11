@@ -118,15 +118,20 @@ export function HotelReservationsView({ initialData }: HotelReservationsViewProp
       {() => (
         <div className="app-container hotel-bookings-page">
           <header className="hotel-bookings-header">
-            <Eyebrow>Bookings</Eyebrow>
-            <Heading as="h1">Hotel reservations</Heading>
-            <Prose variant="lead" className="m-0">
-              Your stays, from rooms on hold to trips you&apos;ve already taken.
-            </Prose>
+            <div className="hotel-bookings-header-copy">
+              <Eyebrow>Bookings</Eyebrow>
+              <Heading as="h1">Hotel reservations</Heading>
+              <Prose variant="lead" className="m-0">
+                Your stays, from rooms on hold to trips you&apos;ve already taken.
+              </Prose>
+            </div>
+            <ButtonLink href={ROUTES.hotels} variant="secondary" size="sm">
+              Search hotels
+            </ButtonLink>
           </header>
 
           {loading && !data ? (
-            <ReservationsSkeleton rows={3} />
+            <ReservationsSkeleton rows={3} inline />
           ) : error && !data ? (
             <div className="hotel-error-panel" role="alert">
               <p className="hotel-error-title">Reservations unavailable</p>

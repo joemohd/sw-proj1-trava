@@ -18,7 +18,7 @@ import { Spinner } from "./Spinner";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive" | "icon";
 export type ButtonSize = "md" | "sm";
-export type ButtonTone = "default" | "on-dark";
+type ButtonTone = "default" | "on-dark";
 export type ButtonStatus = "idle" | "pending" | "done";
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
@@ -212,39 +212,69 @@ export interface ButtonLinkProps
   /** Use `on-dark` over photography or dark surfaces for WCAG-safe inverted contrast. */
   tone?: ButtonTone;
   fullWidth?: boolean;
+  /** Render a native `<a>` instead of `next/link` (e.g. for API file downloads). */
+  native?: boolean;
   children: ReactNode;
 }
 
 /**
- * Semantic Next.js navigation link styled identically to `Button`.
+ * Semantic Next.js navigation link (or native download anchor) styled identically to `Button`.
  */
 export function ButtonLink({
   variant = "primary",
   size = "md",
   tone = "default",
   fullWidth = false,
+  native = false,
   className,
   children,
   ...props
 }: ButtonLinkProps) {
+  const classes = cn(
+    "btn",
+    VARIANT_CLASS[variant],
+    size === "sm" && "btn-sm",
+    tone === "on-dark" && "btn-on-dark",
+    fullWidth && "btn-block",
+    className,
+  );
+
+  if (native || props.download !== undefined) {
+    const {
+      href,
+      replace: _replace,
+      scroll: _scroll,
+      shallow: _shallow,
+      passHref: _passHref,
+      prefetch: _prefetch,
+      locale: _locale,
+      ...anchorProps
+    } = props;
+    void _replace;
+    void _scroll;
+    void _shallow;
+    void _passHref;
+    void _prefetch;
+    void _locale;
+    return (
+      <a
+        href={typeof href === "string" ? href : String(href)}
+        className={classes}
+        {...anchorProps}
+      >
+        {children}
+      </a>
+    );
+  }
+
   return (
-    <Link
-      className={cn(
-        "btn",
-        VARIANT_CLASS[variant],
-        size === "sm" && "btn-sm",
-        tone === "on-dark" && "btn-on-dark",
-        fullWidth && "btn-block",
-        className,
-      )}
-      {...props}
-    >
+    <Link className={classes} {...props}>
       {children}
     </Link>
   );
 }
 
-export interface IconToggleButtonProps
+interface IconToggleButtonProps
   extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange"> {
   pressed?: boolean;
   defaultPressed?: boolean;
@@ -258,7 +288,7 @@ export interface IconToggleButtonProps
 /**
  * Stateful toggle icon button (e.g. bookmark, like) using `aria-pressed`.
  */
-export function IconToggleButton({
+function IconToggleButton({
   pressed: controlledPressed,
   defaultPressed = false,
   onPressedChange,
@@ -299,7 +329,7 @@ export function IconToggleButton({
   );
 }
 
-export type LinkButtonTone = ButtonTone | "quiet";
+type LinkButtonTone = ButtonTone | "quiet";
 
 export type LinkButtonProps =
   | ({

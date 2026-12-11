@@ -79,7 +79,7 @@ export class AuditLog {
     metadata: Record<string, unknown>;
 }
 
-export type AuditLogDocument = HydratedDocument<AuditLog>;
+type AuditLogDocument = HydratedDocument<AuditLog>;
 export const AuditLogSchema = SchemaFactory.createForClass(AuditLog);
 
 AuditLogSchema.index({ createdAt: -1, _id: -1 });

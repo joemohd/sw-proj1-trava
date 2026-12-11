@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { CABIN_TYPES, MAX_PASSENGERS_PER_BOOKING } from "@/lib/api";
-import { SkeletonLine } from "@/components/ui";
+import { SkeletonBlock, SkeletonLine } from "@/components/ui";
 import { FlightBookingScreen } from "@/components/flights/FlightBookingScreen";
 import type { BookingLegSelection } from "@/components/flights/FlightBookingScreen";
 import { ROUTES } from "@/lib/routes";
@@ -80,7 +80,7 @@ export default function FlightBookPage(props: FlightBookPageProps) {
       fallback={
         <div className="app-container flights-page">
           <SkeletonLine variant="title" />
-          <div className="flight-panel-skeleton" />
+          <SkeletonBlock className="flight-panel-skeleton" />
         </div>
       }
     >

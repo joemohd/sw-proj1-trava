@@ -156,3 +156,43 @@ export async function apiFetch<T>(
 
   return data as T;
 }
+
+/**
+ * Shared fetch wrapper for binary (Blob) downloads such as PDFs.
+ * Reuses the same cookie credentials, 401 refresh retry, and ApiError handling as apiFetch.
+ */
+export async function apiFetchBlob(
+  path: string,
+  { params, headers, ...init }: Omit<ApiFetchOptions, "body"> = {},
+  fallbackError = "Download failed.",
+): Promise<Blob> {
+  const url = buildUrl(path, params);
+  const requestInit: RequestInit = {
+    ...init,
+    credentials: "include",
+    headers: new Headers(headers),
+  };
+
+  let response = await fetch(url, requestInit);
+
+  if (response.status === 401 && shouldAttemptRefresh(path)) {
+    const refreshed = await ensureSessionRefreshed();
+    if (refreshed) {
+      response = await fetch(url, requestInit);
+    }
+  }
+
+  if (!response.ok) {
+    const contentType = response.headers.get("content-type") ?? "";
+    const data: unknown = contentType.includes("application/json")
+      ? await response.json().catch(() => null)
+      : null;
+    throw new ApiError(
+      response.status,
+      extractErrorMessage(data, response.statusText || fallbackError),
+      data,
+    );
+  }
+
+  return response.blob();
+}

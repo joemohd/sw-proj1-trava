@@ -16,10 +16,9 @@ import {
   type AvailableRoomsResponse,
   type HotelDetails,
 } from "@/lib/api";
-import { HOTEL_PAGE_SIZE, MAX_GUESTS, MAX_ROOMS } from "@/lib/hotels/search-params";
+import { buildHotelSearchHref, HOTEL_PAGE_SIZE, MAX_GUESTS, MAX_ROOMS, parseHotelSearchParams } from "@/lib/hotels/search-params";
 import { getCachedHotel, getHotelLocation } from "@/lib/hotels/server-data";
 import { validateStayDates } from "@/lib/hotels/stay";
-import { ROUTES } from "@/lib/routes";
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 
@@ -107,15 +106,12 @@ async function HotelDetail({ params, searchParams }: HotelPageProps) {
     getHotelLocation(hotel),
     listHotelReviews(hotel.id, { page: 1, limit: HOTEL_PAGE_SIZE }).catch(() => null),
   ]);
-  const backToSearch = await searchParams.then((raw) => {
-    const keep = new URLSearchParams();
-    for (const key of ["checkIn", "checkOut", "guests", "rooms"]) {
-      const value = first(raw[key]);
-      if (value) keep.set(key, value);
-    }
-    const query = keep.toString();
-    return query ? `${ROUTES.hotels}?${query}` : ROUTES.hotels;
-  });
+  const raw = await searchParams;
+  const originalSearch = first(raw.search);
+  const backCriteria = originalSearch
+    ? Object.fromEntries(new URLSearchParams(originalSearch))
+    : { checkIn: raw.checkIn, checkOut: raw.checkOut, guests: raw.guests, rooms: raw.rooms };
+  const backToSearch = buildHotelSearchHref(parseHotelSearchParams(backCriteria));
 
   return (
     <div className="app-container hotel-detail">
@@ -151,7 +147,7 @@ async function HotelDetail({ params, searchParams }: HotelPageProps) {
 
 export default function HotelPage({ params, searchParams }: HotelPageProps) {
   return (
-    <PublicShell mainLabel="Hotel details" activeHref={ROUTES.hotels}>
+    <PublicShell mainLabel="Hotel details">
       <Suspense fallback={<HotelDetailSkeleton />}>
         <HotelDetail params={params} searchParams={searchParams} />
       </Suspense>
@@ -161,7 +157,7 @@ export default function HotelPage({ params, searchParams }: HotelPageProps) {
 
 function RoomsSkeleton() {
   return (
-    <div className="hotel-booking" role="status" aria-label="Loading rooms">
+    <div className="hotel-booking" role="status" aria-busy="true" aria-label="Loading rooms">
       <div className="hotel-booking-main">
         <SkeletonLine variant="title" />
         <SkeletonBlock className="hotel-room-skeleton" />
@@ -173,7 +169,7 @@ function RoomsSkeleton() {
 
 function HotelDetailSkeleton() {
   return (
-    <div className="app-container hotel-detail" role="status" aria-label="Loading hotel">
+    <div className="app-container hotel-detail" role="status" aria-busy="true" aria-label="Loading hotel">
       <SkeletonLine variant="short" />
       <SkeletonLine variant="title" />
       <SkeletonBlock className="hotel-gallery-skeleton" />

@@ -14,7 +14,7 @@ import {
 import { cn } from "@/lib/cn";
 import { normalizePhoneNumber } from "@/lib/phone";
 
-export { normalizePhoneNumber };
+;
 
 export interface FieldErrorProps {
   id?: string;

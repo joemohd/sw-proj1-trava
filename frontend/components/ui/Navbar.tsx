@@ -9,15 +9,16 @@ import { Dialog } from "./Dialog";
 import { MenuIcon } from "./Icons";
 import { Wordmark } from "./Logo";
 
-export interface AvatarChipProps extends HTMLAttributes<HTMLSpanElement> {
+interface AvatarChipProps extends HTMLAttributes<HTMLSpanElement> {
   initials: string;
   label?: string;
 }
 
-export function AvatarChip({ initials, label, className, ...props }: AvatarChipProps) {
+function AvatarChip({ initials, label, className, ...props }: AvatarChipProps) {
   return (
     <span
       className={cn("avatar-chip", className)}
+      role="img"
       aria-label={label ?? initials}
       {...props}
     >
@@ -32,7 +33,7 @@ export interface NavLinkItem {
   current?: boolean;
 }
 
-export interface NavbarUser {
+interface NavbarUser {
   username: string;
   profileHref?: string;
 }
@@ -99,6 +100,18 @@ export function Navbar({
   const hasActions = actions !== undefined || hasDefaultAuth;
   const showMobileDrawer = hasLinks;
 
+  const renderUsername = (mobile = false) => {
+    if (!user) return null;
+    const usernameClass = mobile ? "app-navbar-drawer-username" : "app-navbar-username";
+    return user.profileHref ? (
+      <Link href={user.profileHref} className={usernameClass} onClick={() => setMenuOpen(false)}>
+        {user.username}
+      </Link>
+    ) : (
+      <span className={usernameClass}>{user.username}</span>
+    );
+  };
+
   const renderDesktopAuth = () => {
     if (!authReady) {
       return (
@@ -115,13 +128,7 @@ export function Navbar({
     if (user) {
       return (
         <>
-          <Link
-            href={user.profileHref ?? ROUTES.profile}
-            className="app-navbar-username"
-            aria-label={`View profile for ${user.username}`}
-          >
-            {user.username}
-          </Link>
+          {renderUsername()}
           {onSignOut && (
             <LinkButton
               tone="quiet"
@@ -232,13 +239,7 @@ export function Navbar({
                   actions
                 ) : user ? (
                   <>
-                    <Link
-                      href={user.profileHref ?? ROUTES.profile}
-                      className="app-navbar-drawer-username"
-                      onClick={() => setMenuOpen(false)}
-                    >
-                      {user.username}
-                    </Link>
+                    {renderUsername(true)}
                     {onSignOut && (
                       <Button
                         variant="secondary"

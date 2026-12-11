@@ -7,10 +7,12 @@
  * `city` / `country` (e.g. from an itinerary city group, ITN-25).
  * Prices in the URL are integer cents, the same unit as the API (PAY-04).
  */
+import { DESIGN_TOKENS } from "@/lib/design-tokens";
+import { buildQueryHref, readQueryString } from "@/lib/query";
 import { ROUTES } from "@/lib/routes";
 import { validateStayDates, type StayErrors } from "./stay";
 
-export const HOTEL_PAGE_SIZE = 10;
+export const HOTEL_PAGE_SIZE = DESIGN_TOKENS.DEFAULT_PAGE_SIZE;
 export const MAX_GUESTS = 40;
 export const MAX_ROOMS = 10;
 
@@ -46,8 +48,7 @@ export interface HotelSearchCriteria {
 type RawParams = Record<string, string | string[] | undefined>;
 
 function first(raw: string | string[] | undefined): string {
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  return value?.trim().slice(0, 120) ?? "";
+  return readQueryString(raw, 120);
 }
 
 function intInRange(raw: string, min: number, max: number): number | undefined {
@@ -96,27 +97,21 @@ export function hasActiveFilters(criteria: HotelSearchCriteria): boolean {
 /** Builds a /hotels URL; `page` is dropped unless > 1. */
 export function buildHotelSearchHref(criteria: HotelSearchCriteria): string {
   const [sortBy, sortOrder] = criteria.sort ? criteria.sort.split("-") : [];
-  const entries: [string, string | number | undefined][] = [
-    ["q", criteria.q || undefined],
-    ["city", criteria.city || undefined],
-    ["country", criteria.country || undefined],
-    ["checkIn", criteria.checkIn || undefined],
-    ["checkOut", criteria.checkOut || undefined],
-    ["guests", criteria.guests],
-    ["rooms", criteria.rooms > 1 ? criteria.rooms : undefined],
-    ["minPrice", criteria.minPrice],
-    ["maxPrice", criteria.maxPrice],
-    ["minRating", criteria.minRating],
-    ["sortBy", sortBy],
-    ["sortOrder", sortOrder],
-    ["page", criteria.page > 1 ? criteria.page : undefined],
-  ];
-  const params = new URLSearchParams();
-  for (const [key, value] of entries) {
-    if (value !== undefined) params.set(key, String(value));
-  }
-  const query = params.toString();
-  return query ? `${ROUTES.hotels}?${query}` : ROUTES.hotels;
+  return buildQueryHref(ROUTES.hotels, {
+    q: criteria.q,
+    city: criteria.city,
+    country: criteria.country,
+    checkIn: criteria.checkIn,
+    checkOut: criteria.checkOut,
+    guests: criteria.guests,
+    rooms: criteria.rooms > 1 ? criteria.rooms : undefined,
+    minPrice: criteria.minPrice,
+    maxPrice: criteria.maxPrice,
+    minRating: criteria.minRating,
+    sortBy,
+    sortOrder,
+    page: criteria.page > 1 ? criteria.page : undefined,
+  });
 }
 
 /** Same search with price, rating and sort cleared (GEN-04 recovery). */

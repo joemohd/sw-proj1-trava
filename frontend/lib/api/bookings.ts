@@ -16,7 +16,7 @@ export const BOOKING_STATUS_OPTIONS = [
   ...BOOKING_STATUSES.map((status) => ({ value: status, label: status })),
 ];
 
-export interface BookingAirport {
+interface BookingAirport {
   airportId: string;
   iataCode: string;
   /** UTC ISO timestamp */
@@ -49,7 +49,7 @@ export interface BookingPassenger {
   seats: { segment: number; seat: string }[];
 }
 
-export interface PendingFlightChange {
+interface PendingFlightChange {
   segmentIndex: number;
   flightId: string;
   amountDue: number;
@@ -71,7 +71,7 @@ export interface FlightBookingItem {
   pendingChange: PendingFlightChange | null;
 }
 
-export interface FlightBookingGroupPage {
+interface FlightBookingGroupPage {
   items: FlightBookingItem[];
   page: number;
   pageSize: number;
@@ -218,7 +218,7 @@ export function normalizeHotelStatus(status: string | null | undefined): Booking
   return BOOKING_STATUSES.find((value) => value.toLowerCase() === key) ?? null;
 }
 
-export interface HotelBookingRoomRequest {
+interface HotelBookingRoomRequest {
   roomId: string;
   /** 0–20; at least one adult across the whole reservation (HTL-16). */
   adults: number;
@@ -262,7 +262,7 @@ export interface CreatedHotelBooking {
   holdExpiresAt: string;
 }
 
-export interface HotelReviewReply {
+interface HotelReviewReply {
   text: string;
   moderatorId?: string;
   repliedAt: string;
@@ -276,7 +276,7 @@ export interface MyHotelReview {
   reply: HotelReviewReply | null;
 }
 
-export interface HotelBookingPayment {
+interface HotelBookingPayment {
   paymentIntentId: string;
   amount: number;
   currency: string;
@@ -285,7 +285,7 @@ export interface HotelBookingPayment {
 }
 
 /** A refund record, as GET /api/refunds/:id returns it (PAY-03). */
-export interface HotelRefundRecord {
+interface HotelRefundRecord {
   id: string;
   bookingType: "hotel" | "flight";
   bookingId: string;
@@ -307,7 +307,7 @@ export interface HotelReservationDetail extends HotelReservationSummary {
   refund?: HotelRefundRecord | null;
 }
 
-export type HotelRefundStatus = "Pending" | "Refunded" | "Failed" | "none";
+type HotelRefundStatus = "Pending" | "Refunded" | "Failed" | "none";
 
 /** POST /api/hotel-bookings/:id/cancel response (HTL-21, PAY-03). */
 export interface CancelHotelBookingResponse {

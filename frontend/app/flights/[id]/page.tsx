@@ -11,6 +11,7 @@ import {
   EmptyState,
   FlightRoute,
   Heading,
+  SkeletonBlock,
   SkeletonLine,
 } from "@/components/ui";
 import { formatCents, formatDuration } from "@/lib/format";
@@ -45,7 +46,7 @@ export async function generateMetadata({
   const flight = await getFlight(id);
   return flight
     ? {
-        title: `${flight.airline.name} ${flight.number} — Trava flights`,
+        title: `${flight.airline.name} ${flight.number} — Flights — Trava`,
         description: `${flight.departure.iataCode} to ${flight.arrival.iataCode}, with airport-local times and available cabin options.`,
       }
     : { title: "Flight not found — Trava" };
@@ -53,10 +54,15 @@ export async function generateMetadata({
 
 function FlightDetailSkeleton() {
   return (
-    <div className="app-container flights-page">
+    <div
+      className="app-container flights-page"
+      role="status"
+      aria-busy="true"
+      aria-label="Loading flight"
+    >
       <SkeletonLine variant="short" />
       <SkeletonLine variant="title" />
-      <div className="flight-panel-skeleton" />
+      <SkeletonBlock className="flight-panel-skeleton" />
     </div>
   );
 }

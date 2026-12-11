@@ -1,7 +1,7 @@
 import type { HTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
-export interface FlightEndpoint {
+interface FlightEndpoint {
   /** Airport-local time string (e.g. "14:20", GEN-06). */
   time: string;
   /** IATA airport code + timezone qualifier (e.g. "CPH · Local"). */
@@ -46,7 +46,7 @@ export function FlightRoute({
         <span className="meta-text">{stopsLabel}</span>
       </div>
 
-      <div style={{ textAlign: "end" }}>
+      <div className="text-end">
         <div className="flight-time">
           {arrival.time}
           {arrival.dayOffset && <sup> {arrival.dayOffset}</sup>}

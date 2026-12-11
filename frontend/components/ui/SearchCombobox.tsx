@@ -27,6 +27,9 @@ export interface SearchComboboxProps {
   /** Optional recent suggestions prepended when the input is empty. */
   recentSuggestions?: SearchSuggestion[];
   placeholder?: string;
+  error?: string;
+  /** The form accepts a suggestion, not arbitrary text. */
+  requireSelection?: boolean;
   debounceMs?: number;
   className?: string;
   fieldClassName?: string;
@@ -65,6 +68,8 @@ export function SearchCombobox({
   getInstantSuggestions,
   recentSuggestions = [],
   placeholder,
+  error,
+  requireSelection = false,
   debounceMs = 180,
   className,
   fieldClassName,
@@ -202,7 +207,7 @@ export function SearchCombobox({
 
   return (
     <div ref={containerRef} className={cn("combobox-root", fieldClassName)}>
-      <FormField label={label} htmlFor={inputId}>
+      <FormField label={label} htmlFor={inputId} error={error} errorId={`${inputId}-error`}>
         <input
           ref={inputRef}
           id={inputId}
@@ -212,6 +217,8 @@ export function SearchCombobox({
           aria-expanded={open}
           aria-controls={listboxId}
           aria-activedescendant={activeOptionId}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${inputId}-error` : undefined}
           autoComplete="off"
           placeholder={placeholder}
           value={value}
@@ -235,7 +242,7 @@ export function SearchCombobox({
             setActiveIndex(-1);
           }}
           onKeyDown={handleKeyDown}
-          className={cn("input", className)}
+          className={cn("input", error && "is-invalid", className)}
         />
       </FormField>
 
@@ -251,7 +258,7 @@ export function SearchCombobox({
           ) : displayedSuggestions.length === 0 && hasLoaded ? (
             <div className="combobox-empty">
               {value.trim()
-                ? `No matches for "${value.trim()}" — press Enter to search anyway.`
+                ? `No matches for "${value.trim()}". ${requireSelection ? "Try another name or code." : "Press Enter to search anyway."}`
                 : "Start typing to see suggestions."}
             </div>
           ) : (

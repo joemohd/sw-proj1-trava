@@ -38,7 +38,7 @@ export class PasswordResetToken {
     expiresAt: Date;
 }
 
-export type PasswordResetTokenDocument = HydratedDocument<PasswordResetToken>;
+type PasswordResetTokenDocument = HydratedDocument<PasswordResetToken>;
 export const PasswordResetTokenSchema = SchemaFactory.createForClass(PasswordResetToken);
 
 // TODO: Do not rely on this index for TTL; MongoDB doesn't instantaneously delete the documents

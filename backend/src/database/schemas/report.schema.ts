@@ -93,7 +93,7 @@ export class Report {
     resolutionNote: string | null;
 }
 
-export type ReportDocument = HydratedDocument<Report>;
+type ReportDocument = HydratedDocument<Report>;
 export const ReportSchema = SchemaFactory.createForClass(Report);
 
 // GEN-09: a registered user can report a post, comment, review or itinerary at most once per item

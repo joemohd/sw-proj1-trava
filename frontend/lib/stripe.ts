@@ -1,16 +1,17 @@
-import { loadStripe, type Appearance, type Stripe, type StripeElementsOptions } from "@stripe/stripe-js";
+import type { Stripe, StripeElementsOptions } from "@stripe/stripe-js";
+import { loadStripe } from "@stripe/stripe-js/pure";
 
 /**
  * Stripe.js loader for test-mode payments (PAY-01).
  * Only the publishable key lives in the browser; secret keys stay in the NestJS backend.
  */
-export const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "";
+const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "";
 
 let stripePromise: Promise<Stripe | null> | null = null;
 
 /** Lazily loads Stripe.js once per page session. Returns null when no key is configured. */
 export function getStripe(): Promise<Stripe | null> | null {
-  if (!STRIPE_PUBLISHABLE_KEY) return null;
+  if (!isStripeTestKey()) return null;
   stripePromise ??= loadStripe(STRIPE_PUBLISHABLE_KEY);
   return stripePromise;
 }
@@ -20,74 +21,63 @@ export function isStripeTestKey(key: string = STRIPE_PUBLISHABLE_KEY): boolean {
 }
 
 /**
- * Stripe Elements render inside an iframe and cannot read our CSS custom
- * properties, so these literals mirror `styles/tokens.css` (paper, ink, fjord
- * accent, status-error, sharp 0px editorial radius).
+ * Stripe's iframe can't inherit custom properties from the page. Read the
+ * active theme after mount and pass resolved values into its Appearance API.
  */
-const STRIPE_APPEARANCE: Appearance = {
-  theme: "flat",
-  variables: {
-    fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-    fontSizeBase: "15px",
-    fontLineHeight: "1.35",
-    colorPrimary: "#425159",
-    colorBackground: "#ffffff",
-    colorText: "#1c1e22",
-    colorTextSecondary: "#52565d",
-    colorTextPlaceholder: "#666a71",
-    colorDanger: "#8f342e",
-    colorSuccess: "#315a45",
-    colorWarning: "#875818",
-    borderRadius: "0px",
-    spacingUnit: "4px",
-    gridRowSpacing: "16px",
-    gridColumnSpacing: "16px",
-    focusBoxShadow: "none",
-    focusOutline: "2px solid #425159",
-  },
-  rules: {
-    ".Input": {
-      border: "1px solid #878983",
-      boxShadow: "none",
-      padding: "12px",
-    },
-    ".Input:hover": {
-      borderColor: "#52565d",
-    },
-    ".Input:focus": {
-      borderColor: "#425159",
-      outline: "2px solid #425159",
-      outlineOffset: "2px",
-    },
-    ".Input--invalid": {
-      borderColor: "#8f342e",
-      color: "#1c1e22",
-    },
-    ".Label": {
-      fontSize: "13px",
-      fontWeight: "500",
-      color: "#1c1e22",
-      marginBottom: "6px",
-    },
-    ".Error": {
-      fontSize: "13px",
-      color: "#8f342e",
-    },
-    ".Tab": {
-      border: "1px solid #cdc9be",
-      boxShadow: "none",
-    },
-    ".Tab--selected": {
-      borderColor: "#425159",
-      backgroundColor: "#eef1f3",
-    },
-  },
-};
-
 export function getElementsOptions(clientSecret: string): StripeElementsOptions {
+  const bodyStyles = getComputedStyle(document.body);
+  const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const token = (name: string) => bodyStyles.getPropertyValue(name).trim();
+  const length = (name: string) => {
+    const value = token(name);
+    return value.endsWith("rem") ? `${Number.parseFloat(value) * rootFontSize}px` : value;
+  };
+  const accent = token("--accent");
+  const text = token("--text-primary");
+  const secondaryText = token("--text-secondary");
+  const error = token("--status-error");
+  const caption = length("--text-caption");
+  const gridSpacing = length("--space-4");
+  const focusOutline = `2px solid ${accent}`;
+
   return {
     clientSecret,
-    appearance: STRIPE_APPEARANCE,
+    appearance: {
+      theme: "flat",
+      variables: {
+        fontFamily: token("--font-sans-fallback"),
+        fontSizeBase: bodyStyles.fontSize,
+        fontLineHeight: token("--leading-ui"),
+        colorPrimary: accent,
+        colorBackground: token("--bg-elevated"),
+        colorText: text,
+        colorTextSecondary: secondaryText,
+        colorTextPlaceholder: token("--text-muted"),
+        colorDanger: error,
+        colorSuccess: token("--status-success"),
+        colorWarning: token("--status-warning"),
+        borderRadius: length("--radius"),
+        spacingUnit: length("--space-1"),
+        gridRowSpacing: gridSpacing,
+        gridColumnSpacing: gridSpacing,
+        focusBoxShadow: "none",
+        focusOutline,
+      },
+      rules: {
+        ".Input": {
+          border: `1px solid ${token("--border-strong")}`,
+          boxShadow: "none",
+          padding: length("--space-3"),
+        },
+        ".Input:hover": { borderColor: secondaryText },
+        ".Input:focus": { borderColor: accent, outline: focusOutline, outlineOffset: "2px" },
+        ".Input--invalid": { borderColor: error, color: text },
+        ".Label": { fontSize: caption, fontWeight: "500", color: text, marginBottom: "6px" },
+        ".Error": { fontSize: caption, color: error },
+        ".Tab": { border: `1px solid ${token("--border-default")}`, boxShadow: "none" },
+        ".Tab--selected": { borderColor: accent, backgroundColor: token("--bg-accent-tint") },
+      },
+    },
     loader: "auto",
     fonts: [
       { cssSrc: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" },

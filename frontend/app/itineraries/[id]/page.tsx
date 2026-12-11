@@ -142,7 +142,7 @@ async function ItineraryDetailContent({ params }: ItineraryPageProps) {
 
 export default function PublicItineraryPage({ params }: ItineraryPageProps) {
   return (
-    <PublicShell mainLabel="Itinerary" activeHref={ROUTES.itineraries}>
+    <PublicShell mainLabel="Itinerary">
       <Suspense fallback={<ItineraryDetailSkeleton />}>
         <ItineraryDetailContent params={params} />
       </Suspense>

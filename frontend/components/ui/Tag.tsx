@@ -1,7 +1,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-export type TagVariant = "default" | "muted" | "accent" | "ink";
+type TagVariant = "default" | "muted" | "accent" | "ink";
 
 export interface TagProps extends HTMLAttributes<HTMLSpanElement> {
   variant?: TagVariant;

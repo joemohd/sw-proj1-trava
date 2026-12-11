@@ -144,6 +144,7 @@ export function RoomScheduleDrawer({
             )}
             <form
               className="role-form-stack pt-2"
+              noValidate
               onSubmit={(e) => void handleAddAvailability(e)}
             >
               <div className="role-form-grid-2">
@@ -201,6 +202,7 @@ export function RoomScheduleDrawer({
             )}
             <form
               className="role-form-stack pt-2"
+              noValidate
               onSubmit={(e) => void handleBlockDates(e)}
             >
               <DropdownSelect
